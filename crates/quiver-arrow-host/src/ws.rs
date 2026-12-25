@@ -22,14 +22,6 @@ pub fn ws_target(
     Ok(daemon_path(&namespace, path))
 }
 
-/// Bridge key for a connection, namespaced by host so ids can not collide.
-pub fn ws_key(
-    host: &str,
-    conn_id: &str,
-) -> String {
-    format!("arrow:{host}:{conn_id}")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -47,12 +39,5 @@ mod tests {
         for bad in ["/../v0/health", "//evil", "/a%2e%2e/b", "ws"] {
             assert!(ws_target(&hosts, &host, bad).is_err(), "{bad}");
         }
-    }
-
-    /// Two arrows using the same client-chosen id must not collide.
-    #[test]
-    fn connection_keys_are_scoped_by_host() {
-        assert_ne!(ws_key("aaaa", "1"), ws_key("bbbb", "1"));
-        assert_eq!(ws_key("aaaa", "1"), ws_key("aaaa", "1"));
     }
 }

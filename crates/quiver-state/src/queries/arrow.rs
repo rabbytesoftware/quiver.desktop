@@ -12,10 +12,6 @@ use crate::dto::manifest::{
 use crate::namespace::{bare_namespace, namespace_segment};
 use crate::Result;
 
-pub fn is_enabled(namespace: &str) -> bool {
-    !namespace.is_empty()
-}
-
 fn or_on_not_found<T>(
     result: Result<T>,
     fallback: T,
@@ -265,12 +261,6 @@ mod tests {
         assert!(fetch_channels(&broken, NS).await.is_err());
         assert!(fetch_dependencies(&broken, NS).await.is_err());
         assert!(fetch_dependents(&broken, NS).await.is_err());
-    }
-
-    #[test]
-    fn an_empty_namespace_is_not_fetched() {
-        assert!(!is_enabled(""));
-        assert!(is_enabled("a"));
     }
 
     #[tokio::test]

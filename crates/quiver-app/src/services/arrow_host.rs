@@ -125,8 +125,8 @@ mod tests {
     #[test]
     fn the_daemon_path_headers_and_body_reach_the_transport_request() {
         let mut headers = Headers::new();
-        headers.append("Accept", "text/html");
-        headers.append("bad header name", "x");
+        headers.set("Accept", "text/html");
+        headers.set("bad header name", "x");
         let req = daemon_request(ArrowRequest {
             method: "POST".into(),
             uri: "/v0/ui/ns/a?b=1".into(),

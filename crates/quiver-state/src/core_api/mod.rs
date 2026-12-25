@@ -88,7 +88,6 @@ impl ApiError {
 pub enum Method {
     Get,
     Post,
-    Put,
     Patch,
     Delete,
 }
@@ -101,7 +100,6 @@ impl fmt::Display for Method {
         f.write_str(match self {
             Method::Get => "GET",
             Method::Post => "POST",
-            Method::Put => "PUT",
             Method::Patch => "PATCH",
             Method::Delete => "DELETE",
         })

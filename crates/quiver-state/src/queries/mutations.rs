@@ -81,14 +81,6 @@ impl Mutations {
         self.runtime_method(namespace, "install", variables).await
     }
 
-    pub async fn uninstall(
-        &self,
-        namespace: &str,
-        variables: &Variables,
-    ) -> Result<()> {
-        self.runtime_method(namespace, "uninstall", variables).await
-    }
-
     pub async fn stop(
         &self,
         namespace: &str,
@@ -244,7 +236,7 @@ mod tests {
         let (api, _q, m) = setup();
         let ns = "github.com/rabbyte/minecraft@v1.21.4";
         let seg = "github.com%2Frabbyte%2Fminecraft%40v1.21.4";
-        for verb in ["install", "uninstall", "stop", "execute", "backup"] {
+        for verb in ["install", "stop", "execute", "backup"] {
             api.route_status(
                 Method::Post,
                 &format!("/v0/runtime/{seg}/{verb}"),
@@ -253,7 +245,6 @@ mod tests {
             );
         }
         m.install(ns, &vars(&[("K", "v")])).await.unwrap();
-        m.uninstall(ns, &Variables::new()).await.unwrap();
         m.stop(ns, &Variables::new()).await.unwrap();
         m.execute_arrow(ns, &Variables::new()).await.unwrap();
         m.execute(ns, "backup", &Variables::new()).await.unwrap();
@@ -265,8 +256,8 @@ mod tests {
             Some(json!({"variables": {}})),
             "variables default to an empty object"
         );
-        assert_eq!(calls[3].path, format!("/v0/runtime/{seg}/execute"));
-        assert_eq!(calls[4].path, format!("/v0/runtime/{seg}/backup"));
+        assert_eq!(calls[2].path, format!("/v0/runtime/{seg}/execute"));
+        assert_eq!(calls[3].path, format!("/v0/runtime/{seg}/backup"));
         assert!(calls.iter().all(|c| c.method == Method::Post));
     }
 

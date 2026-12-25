@@ -2,9 +2,11 @@
 
 mod fake;
 mod forgetting;
+mod memory_announced_rows;
 mod register;
 
 use fake::{Daemon, Failure};
+use memory_announced_rows::MemoryAnnouncedRows;
 
 use super::namespace::namespace_segment;
 use super::*;

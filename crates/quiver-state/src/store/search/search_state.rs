@@ -13,7 +13,6 @@ pub struct SearchState {
     pub local_error: bool,
     pub pass_failed: bool,
     pub submit_query: Option<String>,
-    pub restore_query: Option<String>,
 }
 
 impl Default for SearchState {
@@ -29,7 +28,6 @@ impl Default for SearchState {
             local_error: false,
             pass_failed: false,
             submit_query: None,
-            restore_query: None,
         }
     }
 }

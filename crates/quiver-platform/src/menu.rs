@@ -52,18 +52,7 @@ pub struct MenuSpec {
     pub submenus: Vec<SubmenuSpec>,
 }
 
-impl MenuSpec {
-    /// Every action in the menu, in order.
-    pub fn actions(&self) -> impl Iterator<Item = MenuAction> + '_ {
-        self.submenus
-            .iter()
-            .flat_map(|s| s.items.iter())
-            .filter_map(|item| match item {
-                MenuItemSpec::Action { action, .. } => Some(*action),
-                MenuItemSpec::Separator => None,
-            })
-    }
-}
+impl MenuSpec {}
 
 fn item(
     action: MenuAction,
@@ -145,7 +134,6 @@ mod tests {
 
     #[test]
     fn close_window_is_kept_on_cmd_w() {
-        assert!(macos_menu().actions().any(|a| a == MenuAction::CloseWindow));
         let window = &macos_menu().submenus[2];
         assert!(window.items.contains(&item(
             MenuAction::CloseWindow,

@@ -25,10 +25,6 @@ impl SearchStore {
         self.store.snapshot()
     }
 
-    pub fn phase(&self) -> SearchPhase {
-        self.store.read(|s| s.phase)
-    }
-
     pub fn set_query(
         &self,
         ask: impl Into<SearchAsk>,
@@ -207,7 +203,7 @@ pub(crate) mod tests {
     fn moves_to_local_when_lane_a_answers_even_with_no_hits() {
         let s = SearchStore::default();
         s.set_local(vec![]);
-        assert_eq!(s.phase(), SearchPhase::Local);
+        assert_eq!(s.snapshot().phase, SearchPhase::Local);
     }
 
     #[test]
@@ -215,11 +211,11 @@ pub(crate) mod tests {
         let s = SearchStore::default();
         s.set_local(vec![held("github.com/a/one")]);
         s.begin_pass(job());
-        assert_eq!(s.phase(), SearchPhase::Discovering);
+        assert_eq!(s.snapshot().phase, SearchPhase::Discovering);
         s.end_pass(summary(0, 0));
-        assert_eq!(s.phase(), SearchPhase::Settling);
+        assert_eq!(s.snapshot().phase, SearchPhase::Settling);
         s.settle(vec![held("github.com/a/one")]);
-        assert_eq!(s.phase(), SearchPhase::Settled);
+        assert_eq!(s.snapshot().phase, SearchPhase::Settled);
     }
 
     #[test]
@@ -265,7 +261,7 @@ pub(crate) mod tests {
             vec!["github.com/a/fletcher-1", "github.com/a/fletcher-2"]
         );
         assert_eq!(s.snapshot().local.len(), 2);
-        assert_eq!(s.phase(), SearchPhase::Settled);
+        assert_eq!(s.snapshot().phase, SearchPhase::Settled);
     }
 
     #[test]
@@ -322,7 +318,7 @@ pub(crate) mod tests {
         assert_eq!(snap.query, "other");
         s.set_local(vec![]);
         s.set_query("");
-        assert_eq!(s.phase(), SearchPhase::Idle);
+        assert_eq!(s.snapshot().phase, SearchPhase::Idle);
     }
 
     #[test]
@@ -330,8 +326,8 @@ pub(crate) mod tests {
         let s = SearchStore::default();
         s.begin_pass(job());
         s.set_local(vec![]);
-        assert_eq!(s.phase(), SearchPhase::Discovering);
+        assert_eq!(s.snapshot().phase, SearchPhase::Discovering);
         s.set_local_error();
-        assert_eq!(s.phase(), SearchPhase::Discovering);
+        assert_eq!(s.snapshot().phase, SearchPhase::Discovering);
     }
 }

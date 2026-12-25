@@ -19,11 +19,10 @@ fn ok(
     content_type: &str,
 ) -> ArrowResponse {
     let mut resp = ArrowResponse::new(200, body.as_bytes().to_vec());
-    resp.headers.append("content-type", content_type);
-    resp.headers
-        .append("content-length", body.len().to_string());
-    resp.headers.append("access-control-allow-origin", "*");
-    resp.headers.append("x-frame-options", "DENY");
+    resp.headers.set("content-type", content_type);
+    resp.headers.set("content-length", body.len().to_string());
+    resp.headers.set("access-control-allow-origin", "*");
+    resp.headers.set("x-frame-options", "DENY");
     resp
 }
 
@@ -72,7 +71,7 @@ async fn unknown_host_is_404_and_never_reaches_the_upstream() {
     )
     .await;
     assert_eq!(resp.status, 404);
-    assert!(resp.headers.contains("content-security-policy"));
+    assert!(resp.headers.get("content-security-policy").is_some());
 }
 
 #[tokio::test]
@@ -137,7 +136,7 @@ async fn strips_credentials_and_forces_identity_encoding() {
         ("Accept-Encoding", "gzip, br"),
         ("x-custom", "kept"),
     ] {
-        req.headers.append(k, v);
+        req.headers.set(k, v);
     }
     run(stub.clone(), &hosts, req).await;
 
@@ -234,7 +233,7 @@ async fn upstream_failures_become_502_and_504_with_a_csp() {
     )
     .await;
     assert_eq!(refused.status, 502);
-    assert!(refused.headers.contains("content-security-policy"));
+    assert!(refused.headers.get("content-security-policy").is_some());
 
     let slow = get(
         Arc::new(Broken::Hangs),
@@ -265,7 +264,10 @@ async fn dot_segments_in_the_path_are_400_and_never_reach_the_upstream() {
         )
         .await;
         assert_eq!(resp.status, 400, "{path}");
-        assert!(resp.headers.contains("content-security-policy"), "{path}");
+        assert!(
+            resp.headers.get("content-security-policy").is_some(),
+            "{path}"
+        );
     }
 }
 

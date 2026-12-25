@@ -248,7 +248,7 @@ async fn does_not_ask_again_for_a_namespace_a_reread_showed_is_not_a_library_row
     h.send_json(json!({"event":"upserted","namespace":"dep@1","name":"D"}));
     rig.changed.recv().await.unwrap();
     assert_eq!(asked.recv().await.unwrap(), "dep@1");
-    s.reseed();
+    s.reseeder().reseed();
     rig.changed.recv().await.unwrap();
     h.send_json(json!({"event":"upserted","namespace":"dep@1","name":"D"}));
     rig.changed.recv().await.unwrap();
@@ -355,9 +355,9 @@ async fn coalesces_a_burst_of_reread_requests_into_one_more_seed() {
     });
     let s = rig.subscribe(seed);
     rig.changed.recv().await.unwrap(); // initial seed through
-    s.reseed(); // in flight, blocked on the gate
+    s.reseeder().reseed(); // in flight, blocked on the gate
     for _ in 0..5 {
-        s.reseed();
+        s.reseeder().reseed();
     }
     gate.add_permits(10);
     rig.changed.recv().await.unwrap();
@@ -393,7 +393,7 @@ async fn a_seed_superseded_by_a_newer_one_writes_nothing() {
     let s = rig.subscribe(seed);
     let _h = rig.api.wait_stream("/v0/arrow", 0).await;
     // Enqueue a newer seed while the first is parked: it bumps the generation.
-    s.reseed();
+    s.reseeder().reseed();
     first_gate.add_permits(1);
     rig.changed.recv().await.unwrap();
     let names: Vec<_> = rig
@@ -437,7 +437,7 @@ async fn a_reseed_requested_from_a_thread_outside_the_runtime_still_runs() {
     let (stream, _live) = rig.ready(seed).await;
     let reseeder = stream.reseeder();
     let stream = std::thread::spawn(move || {
-        stream.reseed();
+        stream.reseeder().reseed();
         reseeder.reseed();
         stream
     })

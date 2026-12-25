@@ -53,7 +53,6 @@ fn http_method(method: Method) -> http::Method {
     match method {
         Method::Get => http::Method::GET,
         Method::Post => http::Method::POST,
-        Method::Put => http::Method::PUT,
         Method::Patch => http::Method::PATCH,
         Method::Delete => http::Method::DELETE,
     }
@@ -108,10 +107,7 @@ impl RawFetch for TransportCoreApi {
                 body: String::from_utf8_lossy(resp.body()).into_owned(),
             }),
             Ok(Err(e)) => Ok(unanswered(502, format!("quiver proxy: {e}"))),
-            Err(_) => Ok(unanswered(
-                504,
-                "quiver.core did not answer in time".into(),
-            )),
+            Err(_) => Ok(unanswered(504, "quiver.core did not answer in time".into())),
         }
     }
 }

@@ -116,7 +116,7 @@ mod tests {
         assert_eq!(resp.id, 41);
         assert_eq!(resp.status, 200);
         assert_eq!(resp.body, b"/v0/ui/github.com%2Fuser%2Fchat/a?b=1");
-        assert!(resp.headers.contains("content-security-policy"));
+        assert!(resp.headers.get("content-security-policy").is_some());
     }
 
     #[tokio::test]

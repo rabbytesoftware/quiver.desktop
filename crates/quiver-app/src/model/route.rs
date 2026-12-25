@@ -73,20 +73,6 @@ impl Route {
             } => "/settings/developer".into(),
         }
     }
-    pub fn screen(&self) -> &'static str {
-        match self {
-            Self::Home => "home",
-            Self::FirstLaunch => "first-launch",
-            Self::Recommended => "recommended",
-            Self::Search { .. } | Self::Extensions { .. } => "search",
-            Self::Downloads => "downloads",
-            Self::Library => "library",
-            Self::Collections => "collections",
-            Self::Collection { .. } => "collection",
-            Self::Arrow { .. } => "arrow",
-            Self::Settings { .. } => "settings",
-        }
-    }
     pub fn is_on_the_page_of(
         &self,
         shown: &Self,

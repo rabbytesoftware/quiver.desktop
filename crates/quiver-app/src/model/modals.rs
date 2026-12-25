@@ -78,10 +78,6 @@ impl ModalStack {
     pub fn views(&self) -> impl Iterator<Item = &AnyView> {
         self.entries.iter().map(|open| &open.view)
     }
-
-    pub fn ids(&self) -> impl Iterator<Item = &SharedString> {
-        self.entries.iter().map(|open| &open.id)
-    }
 }
 
 #[cfg(test)]
@@ -109,7 +105,11 @@ mod tests {
         stack.open("settings", a.clone().into());
         stack.open("methods", b.into());
         stack.open("settings", a.into());
-        let order: Vec<_> = stack.ids().map(|id| id.to_string()).collect();
+        let order: Vec<_> = stack
+            .entries
+            .iter()
+            .map(|open| open.id.to_string())
+            .collect();
         assert_eq!(order, ["methods", "settings"]);
         assert!(stack.close("methods"));
         assert!(!stack.close("methods"));
@@ -125,7 +125,11 @@ mod tests {
         stack.open_on("studio".into(), "inspect", view.into());
         assert!(stack.close_those_of_other_hosts("studio"));
         assert!(!stack.close_those_of_other_hosts("studio"));
-        let left: Vec<_> = stack.ids().map(|id| id.to_string()).collect();
+        let left: Vec<_> = stack
+            .entries
+            .iter()
+            .map(|open| open.id.to_string())
+            .collect();
         assert_eq!(left, ["rename", "inspect"]);
     }
 }

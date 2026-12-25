@@ -146,10 +146,6 @@ impl Translator {
         Self { locale }
     }
 
-    pub const fn locale(&self) -> Locale {
-        self.locale
-    }
-
     pub fn t(
         &self,
         key: Key,

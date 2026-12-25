@@ -322,7 +322,10 @@ mod tests {
 
     #[tokio::test]
     async fn never_retries_a_mutation_even_when_marked() {
-        let s = Script::new(vec![Ok(no_answer(502)), Ok(res(200, r#"{"success":true}"#))]);
+        let s = Script::new(vec![
+            Ok(no_answer(502)),
+            Ok(res(200, r#"{"success":true}"#)),
+        ]);
         let err = api_request(&s, Method::Post, "/v0/x", None, &config(3).0)
             .await
             .unwrap_err();

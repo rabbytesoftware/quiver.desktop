@@ -3,7 +3,6 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::domain::{ConnectionConfig, ConnectionStatus};
 use crate::remote::AddressProblem;
-use crate::store::search_pass::PlatformSource;
 use crate::Result;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,19 +46,4 @@ pub trait Backend: Send + Sync {
         id: &str,
         name: &str,
     ) -> Result<()>;
-}
-
-pub struct BackendPlatform(pub std::sync::Arc<dyn Backend>);
-
-#[async_trait]
-impl PlatformSource for BackendPlatform {
-    async fn platform(&self) -> String {
-        match self.0.get_platform().await {
-            Ok(platform) => platform,
-            Err(err) => {
-                log::error!("could not read the platform: {err}");
-                String::new()
-            }
-        }
-    }
 }

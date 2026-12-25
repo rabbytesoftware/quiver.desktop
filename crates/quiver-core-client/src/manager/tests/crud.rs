@@ -1,6 +1,7 @@
 use super::*;
 use crate::remote::testing::{moved_to_https, ok, DownOrUp, Seen, TwoWayCore};
 use crate::transport::http::test_authority::{TestAuthority, KNOWN};
+use std::sync::Mutex;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::block_in_place;
 use wiremock::matchers::{method, path};

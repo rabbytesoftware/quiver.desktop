@@ -1,7 +1,5 @@
 //! The four levels the engine tab offers.
 
-pub const LEVELS: [Level; 4] = [Level::Debug, Level::Info, Level::Warn, Level::Error];
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Level {
     Debug,
@@ -40,7 +38,7 @@ mod tests {
 
     #[test]
     fn canonical_levels_are_untouched() {
-        for level in LEVELS {
+        for level in [Level::Debug, Level::Info, Level::Warn, Level::Error] {
             assert_eq!(normalise_level(level.as_str()), level);
         }
     }

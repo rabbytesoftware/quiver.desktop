@@ -20,13 +20,6 @@ fn is_change(
 }
 
 impl VariableDraft {
-    pub fn of(saved: Vec<FormField>) -> Self {
-        Self {
-            saved,
-            edits: BTreeMap::new(),
-        }
-    }
-
     fn saved_field(
         &self,
         name: &str,
@@ -147,6 +140,13 @@ mod tests {
     use crate::arrow_details::variable_form::{field_kind, FieldError};
     use crate::domain::VariableType;
 
+    fn draft_of(saved: Vec<FormField>) -> VariableDraft {
+        VariableDraft {
+            saved,
+            edits: BTreeMap::new(),
+        }
+    }
+
     fn field(
         name: &str,
         var_type: VariableType,
@@ -181,7 +181,7 @@ mod tests {
     }
 
     fn draft() -> VariableDraft {
-        VariableDraft::of(vec![slots("4"), token(SecretState::Saved)])
+        draft_of(vec![slots("4"), token(SecretState::Saved)])
     }
 
     fn named(draft: &VariableDraft) -> Vec<(String, String)> {
@@ -260,7 +260,7 @@ mod tests {
             (ordinary("open"), "", secret()),
             (ordinary("open"), "door", secret()),
         ] {
-            let mut draft = VariableDraft::of(vec![slots("4"), before]);
+            let mut draft = draft_of(vec![slots("4"), before]);
             draft.set("SLOTS", "8");
             draft.set("TOKEN", typed);
             assert_eq!(named(&draft).len(), 2, "{typed}");

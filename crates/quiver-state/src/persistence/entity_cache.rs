@@ -18,6 +18,7 @@ pub struct EntityCache {
 }
 
 impl EntityCache {
+    #[cfg(any(test, feature = "testing"))]
     pub fn in_memory() -> Self {
         Self {
             rows: Mutex::default(),

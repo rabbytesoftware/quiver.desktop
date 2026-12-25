@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use quiver_release::build_info::{build_stamp, release_tag, BuildStamp};
 use quiver_release::ResolvedAsset;
 use quiver_state::arrow_details::release_variables::{
-    is_self_arrow, release_variables, ReleaseFailure, ReleaseResolveErrorKind,
+    release_variables, ReleaseFailure, ReleaseResolveErrorKind,
 };
 
 /// What this binary was built from. Every field is `None` for an unstamped (dev, PR) build.
@@ -103,17 +103,6 @@ pub async fn asset_variables(
     )
 }
 
-pub async fn resolve_release_variables(
-    source: &dyn ReleaseSource,
-    namespace: &str,
-    tag: Option<&str>,
-) -> Result<Vec<(String, String)>, ReleaseFailure> {
-    if !is_self_arrow(namespace) {
-        return Ok(Vec::new());
-    }
-    asset_variables(source, tag).await
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
@@ -158,25 +147,10 @@ mod tests {
         }
     }
 
-    const SELF_NS: &str = "github.com/rabbytesoftware/quiver.desktop";
-
-    #[tokio::test]
-    async fn another_arrow_needs_no_variables_and_asks_nobody() {
-        let source = Fake::new(Ok(asset(Some("ab"))));
-        let vars = resolve_release_variables(&source, "github.com/other/arrow", None)
-            .await
-            .unwrap();
-        assert!(vars.is_empty());
-        assert!(source.asked.lock().unwrap().is_empty());
-    }
-
     #[tokio::test]
     async fn quivers_own_row_gets_the_url_and_the_checksum_for_the_requested_tag() {
         let source = Fake::new(Ok(asset(Some("ab12"))));
-        let vars =
-            resolve_release_variables(&source, &format!("{SELF_NS}@stable"), Some("stable-26.5"))
-                .await
-                .unwrap();
+        let vars = asset_variables(&source, Some("stable-26.5")).await.unwrap();
         assert_eq!(
             vars,
             vec![
@@ -196,18 +170,14 @@ mod tests {
     #[tokio::test]
     async fn an_asset_without_a_published_checksum_is_refused_not_installed_anyway() {
         let source = Fake::new(Ok(asset(None)));
-        let failure = resolve_release_variables(&source, SELF_NS, None)
-            .await
-            .unwrap_err();
+        let failure = asset_variables(&source, None).await.unwrap_err();
         assert_eq!(failure.kind, ReleaseResolveErrorKind::Unverifiable);
     }
 
     #[tokio::test]
     async fn a_resolver_failure_keeps_its_kind_and_detail() {
         let source = Fake::new(Err(quiver_release::Error::RateLimited("slow down".into())));
-        let failure = resolve_release_variables(&source, SELF_NS, None)
-            .await
-            .unwrap_err();
+        let failure = asset_variables(&source, None).await.unwrap_err();
         assert_eq!(failure.kind, ReleaseResolveErrorKind::RateLimited);
         assert_eq!(failure.detail, "slow down");
     }

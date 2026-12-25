@@ -46,7 +46,7 @@ mod tests {
             ("Content-Security-Policy", "frame-ancestors 'none'"),
             ("Content-Security-Policy-Report-Only", "default-src 'none'"),
         ] {
-            resp.headers.append(k, v);
+            resp.headers.set(k, v);
         }
         resp
     }

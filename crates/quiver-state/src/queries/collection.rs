@@ -6,12 +6,6 @@ use crate::dto::collection::{
 use crate::namespace::encode_uri_component;
 use crate::Result;
 
-/// A bare `/collection/` route (an empty splat) has nothing to fetch -- don't fire
-/// `/v0/collection/` at the backend for it.
-pub fn is_enabled(namespace: &str) -> bool {
-    !namespace.is_empty()
-}
-
 pub fn collection_path(namespace: &str) -> String {
     format!("/v0/collection/{}", encode_uri_component(namespace))
 }
@@ -54,7 +48,6 @@ mod tests {
             .await
             .unwrap();
         assert_eq!((d.item.arrow_count, d.item.followed), (1, true));
-        assert!(!is_enabled(""));
     }
 
     #[tokio::test]

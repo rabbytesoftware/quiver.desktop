@@ -1,7 +1,6 @@
 use indexmap::IndexMap;
 use serde::Deserialize;
 
-pub use super::arrow_event::ArrowEventDto;
 use super::extension::{to_accepted_types, to_extends, AcceptedTypeDto, ExtendsDto};
 use super::manifest::{to_arrow_dependencies, to_targets, ArrowDependencyDto, ArrowManifestDto};
 use super::methods::{to_offered_methods, MethodDto};

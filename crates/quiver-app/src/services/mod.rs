@@ -35,7 +35,7 @@ pub use core_api::TransportCoreApi;
 pub use error::{Error, Result};
 pub use events::ChannelEvents;
 pub use lifecycle::{AppServices, ServicesConfig};
-pub use release_vars::{resolve_release_variables, BuildInfo, NativeReleaseSource, ReleaseSource};
+pub use release_vars::{BuildInfo, NativeReleaseSource, ReleaseSource};
 pub use secrets::KeyringSecrets;
 pub use settings::{FileKeyValue, FileSettings};
 pub use tone::tone_of;

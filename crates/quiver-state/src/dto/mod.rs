@@ -2,7 +2,6 @@
 //! (`src/lib/core-store/dtos/v0`). Every nullable list the wire can send is defaulted here, at the boundary.
 
 pub mod arrow;
-mod arrow_event;
 pub mod collection;
 pub mod config;
 mod discover_request;

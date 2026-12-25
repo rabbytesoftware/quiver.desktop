@@ -201,7 +201,7 @@ async fn reconnects_once_on_an_abnormal_close_without_duplicating_replayed_names
     rig.wait_for(|s| s.streamed.len() == 1).await;
     first.close(Some((1013, "slow consumer")));
     let second = rig.api.wait_stream(STREAM, 1).await;
-    assert_eq!(rig.store.phase(), SearchPhase::Discovering);
+    assert_eq!(rig.store.snapshot().phase, SearchPhase::Discovering);
     second.send_json(result("github.com/a/b"));
     second.close(Some((1000, "completed")));
     rig.wait_phase(SearchPhase::Settled).await;
@@ -235,7 +235,7 @@ async fn gives_up_after_the_safety_deadline_if_a_reconnected_stream_never_closes
     let before = tokio::time::Instant::now();
     rig.wait_for(|s| s.pass_failed).await;
     assert!(before.elapsed() >= PASS_DEADLINE - Duration::from_millis(1));
-    assert_eq!(rig.store.phase(), SearchPhase::Settling);
+    assert_eq!(rig.store.snapshot().phase, SearchPhase::Settling);
 }
 
 #[tokio::test(start_paused = true)]
@@ -247,7 +247,7 @@ async fn a_pass_that_completed_inside_the_safety_window_is_not_failed() {
     second.close(Some((1000, "completed")));
     rig.wait_phase(SearchPhase::Settled).await;
     tokio::time::sleep(PASS_DEADLINE * 2).await;
-    assert_eq!(rig.store.phase(), SearchPhase::Settled);
+    assert_eq!(rig.store.snapshot().phase, SearchPhase::Settled);
     assert!(!rig.store.snapshot().pass_failed);
 }
 
@@ -321,7 +321,7 @@ async fn dispose_drops_a_lane_a_answer_that_lands_after_it() {
     rig.controller.dispose();
     release.notify_waiters();
     tokio::time::sleep(Duration::from_millis(10)).await;
-    assert_eq!(rig.store.phase(), SearchPhase::Idle);
+    assert_eq!(rig.store.snapshot().phase, SearchPhase::Idle);
 }
 
 #[tokio::test(start_paused = true)]
@@ -330,7 +330,7 @@ async fn a_failed_lane_a_sets_the_error_unless_the_query_was_replaced() {
     rig.api.route_error(Method::Get, LANE_A, 500, "boom");
     rig.controller.set_query("server", false);
     rig.wait_for(|s| s.local_error).await;
-    assert_eq!(rig.store.phase(), SearchPhase::Local);
+    assert_eq!(rig.store.snapshot().phase, SearchPhase::Local);
 }
 
 #[tokio::test(start_paused = true)]
@@ -340,7 +340,7 @@ async fn a_pass_whose_post_never_returned_a_ticket_does_not_begin() {
     rig.controller.set_query("server", true);
     rig.wait_phase(SearchPhase::Local).await;
     tokio::time::sleep(IDLE_BEFORE_PASS * 2).await;
-    assert_eq!(rig.store.phase(), SearchPhase::Local);
+    assert_eq!(rig.store.snapshot().phase, SearchPhase::Local);
     assert_eq!(rig.api.open_count(STREAM), 0);
 }
 

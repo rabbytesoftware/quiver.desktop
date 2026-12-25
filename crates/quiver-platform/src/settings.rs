@@ -17,13 +17,8 @@ use serde_json::Value;
 use crate::private_file::replace_private;
 use crate::{Error, Result};
 
-/// File names the Tauri app used, under [`crate::AppPaths::data_dir`].
-pub const CONNECTIONS_FILE: &str = "connections.json";
-pub const DEVICE_FILE: &str = "device.json";
 pub const LIBRARY_FILE: &str = "library.json";
 pub const ARROW_SETTINGS_FILE: &str = "arrow-settings.json";
-/// Key of this installation's pairing id inside [`DEVICE_FILE`].
-pub const DEVICE_ID_KEY: &str = "device_id";
 
 #[derive(Debug)]
 pub struct SettingsStore {
@@ -121,15 +116,6 @@ impl SettingsStore {
         self.lock().keys().cloned().collect()
     }
 
-    pub fn remove(
-        &self,
-        key: &str,
-    ) -> Result<bool> {
-        let existed = self.contains(key);
-        self.update(|entries| drop(entries.remove(key)))?;
-        Ok(existed)
-    }
-
     pub fn contains(
         &self,
         key: &str,
@@ -207,11 +193,11 @@ mod tests {
     #[test]
     fn a_file_an_installed_quiver_already_has_is_read_as_is() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join(DEVICE_FILE);
+        let path = dir.path().join("device.json");
         std::fs::write(&path, r#"{"device_id":"7d1f"}"#).unwrap();
         let store = SettingsStore::open(&path).unwrap();
         assert_eq!(
-            store.get::<String>(DEVICE_ID_KEY).unwrap().as_deref(),
+            store.get::<String>("device_id").unwrap().as_deref(),
             Some("7d1f")
         );
     }
@@ -287,20 +273,5 @@ mod tests {
         store.set("a", &1).unwrap();
         let mode = std::fs::metadata(&path).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
-    }
-
-    #[test]
-    fn remove_deletes_the_key_from_the_file() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("s.json");
-        let store = SettingsStore::open(&path).unwrap();
-        store.set("a", &1).unwrap();
-        assert_eq!(store.keys(), ["a"]);
-        assert!(store.remove("a").unwrap());
-        assert!(!store.remove("a").unwrap());
-        assert_eq!(
-            SettingsStore::open(&path).unwrap().get::<i32>("a").unwrap(),
-            None
-        );
     }
 }

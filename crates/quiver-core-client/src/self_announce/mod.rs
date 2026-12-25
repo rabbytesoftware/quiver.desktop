@@ -13,7 +13,7 @@ mod namespace;
 #[cfg(test)]
 mod tests;
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 
@@ -49,57 +49,6 @@ pub trait AnnouncedRows: Send + Sync {
         &self,
         identity: &str,
     );
-}
-
-/// An [`AnnouncedRows`] that remembers nothing across runs.
-#[derive(Default)]
-pub struct MemoryAnnouncedRows {
-    identities: Mutex<Vec<String>>,
-}
-
-impl MemoryAnnouncedRows {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn with(identities: &[&str]) -> Self {
-        Self {
-            identities: Mutex::new(identities.iter().map(|s| s.to_string()).collect()),
-        }
-    }
-
-    pub fn snapshot(&self) -> Vec<String> {
-        self.list()
-    }
-}
-
-impl AnnouncedRows for MemoryAnnouncedRows {
-    fn list(&self) -> Vec<String> {
-        self.identities
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
-    }
-
-    fn add(
-        &self,
-        identity: &str,
-    ) {
-        let mut rows = self.identities.lock().unwrap_or_else(|e| e.into_inner());
-        if !rows.iter().any(|known| known == identity) {
-            rows.push(identity.to_string());
-        }
-    }
-
-    fn drop_identity(
-        &self,
-        identity: &str,
-    ) {
-        self.identities
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .retain(|known| known != identity);
-    }
 }
 
 /// The hook the connection manager calls when the LOCAL connection becomes

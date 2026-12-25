@@ -23,20 +23,6 @@ pub fn format_number(value: f64) -> String {
     }
 }
 
-pub fn format_number_fixed(
-    value: f64,
-    fraction_digits: usize,
-) -> String {
-    let text = format!("{:.*}", fraction_digits, value.abs());
-    let (int_part, frac) = text.split_once('.').unwrap_or((&text, ""));
-    let sign = if value < 0.0 { "-" } else { "" };
-    if frac.is_empty() {
-        format!("{sign}{}", group_thousands(int_part))
-    } else {
-        format!("{sign}{}.{frac}", group_thousands(int_part))
-    }
-}
-
 fn group_thousands(digits: &str) -> String {
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
     for (i, ch) in digits.chars().enumerate() {
@@ -132,7 +118,6 @@ mod tests {
         assert_eq!(format_number(1234.0), "1,234");
         assert_eq!(format_number(-1234567.0), "-1,234,567");
         assert_eq!(format_number(0.0), "0");
-        assert_eq!(format_number_fixed(0.5, 2), "0.50");
     }
 
     #[test]

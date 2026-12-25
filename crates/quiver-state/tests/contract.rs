@@ -4,6 +4,8 @@
 mod answers;
 #[path = "contract/arrow_details.rs"]
 mod arrow_details;
+#[path = "contract/arrow_event_dto.rs"]
+mod arrow_event_dto;
 #[path = "contract/arrow_events.rs"]
 mod arrow_events;
 #[path = "contract/downloads.rs"]

@@ -96,10 +96,6 @@ impl ArrowStream {
         Reseeder(Arc::downgrade(&self.inner))
     }
 
-    pub fn reseed(&self) {
-        self.inner.request_reseed();
-    }
-
     pub fn dispose(&self) {
         self.inner.disposed.store(true, Ordering::SeqCst);
         let _ = self.inner.tx.send(Cmd::Stop);

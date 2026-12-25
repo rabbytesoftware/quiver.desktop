@@ -49,7 +49,6 @@ const STATE_FILE: &str = "state.json";
 pub struct AppServices {
     pub manager: Arc<ConnectionManager>,
     presence: Presence,
-    pub events: Arc<ChannelEvents>,
     pub api: Arc<dyn CoreApi>,
     pub backend: Arc<dyn Backend>,
     pub arrows: ArrowStore,
@@ -191,7 +190,6 @@ impl AppServices {
         Self {
             manager,
             presence,
-            events,
             api,
             backend,
             arrows,

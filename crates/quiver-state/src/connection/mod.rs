@@ -7,7 +7,7 @@ mod fake;
 mod listeners;
 mod store;
 
-pub use backend::{Backend, BackendPlatform, ConnectionsSnapshot};
+pub use backend::{Backend, ConnectionsSnapshot};
 #[cfg(any(test, feature = "testing"))]
 pub use fake::FakeBackend;
 pub use listeners::{setup_connection_listeners, ConnectionListeners};

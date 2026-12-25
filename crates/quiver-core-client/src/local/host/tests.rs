@@ -18,10 +18,7 @@ fn a_debug_build_scopes_home_under_the_checkout_it_was_built_from() {
 /// their actual `~/.quiver`.
 #[test]
 fn a_release_build_never_overrides_the_real_home() {
-    assert_eq!(
-        dev_quiver_home("/Users/dev/quiver.desktop", false),
-        None
-    );
+    assert_eq!(dev_quiver_home("/Users/dev/quiver.desktop", false), None);
 }
 
 #[cfg(unix)]
@@ -68,10 +65,7 @@ fn pipe_host_arg_names_the_pipe_explicitly() {
 #[cfg(windows)]
 #[test]
 fn dev_pipe_name_is_none_in_a_release_build() {
-    assert_eq!(
-        dev_pipe_name("C:\\dev\\quiver.desktop", false),
-        None
-    );
+    assert_eq!(dev_pipe_name("C:\\dev\\quiver.desktop", false), None);
 }
 
 #[cfg(windows)]

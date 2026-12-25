@@ -20,10 +20,3 @@ pub fn spawn_action<V, R>(
     })
     .detach();
 }
-
-pub fn spawn_detached(
-    handle: &Handle,
-    work: impl Future<Output = ()> + Send + 'static,
-) {
-    handle.spawn(work);
-}

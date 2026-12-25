@@ -34,6 +34,7 @@ impl ArrowWindowsState {
         self.arrows.is_empty() && self.asked.is_empty()
     }
 
+    #[cfg(any(test, feature = "testing"))]
     pub fn holds(
         &self,
         host: &str,
