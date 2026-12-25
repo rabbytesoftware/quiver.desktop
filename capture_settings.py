@@ -6,12 +6,14 @@
 Writes <folder>/<theme>/<name>.png and .json (the bridge's ui.tree). Needs Xvfb, openbox, xdotool and ImageMagick.
 Every launch has a display of its own, and WORKERS of them run at a time."""
 import base64
+import http.server
 import json
 import os
 import pathlib
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from queue import Queue
@@ -23,6 +25,7 @@ WORKERS = 4
 SCREEN = "1960x1240x24"
 SIZE = (1384, 844)
 WIDTHS = [(800, 600), (1000, 844), (1280, 844), (1920, 1080)]
+HOST_PORT = 7421
 TRIES = 60
 FRAMES = 4
 PAINTED_IN = 0.03
@@ -61,6 +64,10 @@ def native(chord):
     return "native", {"keys": chord}
 
 
+def press(x, y):
+    return "press", {"at": (x, y)}
+
+
 def gone(id_):
     return "wait.node", {"id": id_, "present": False, "timeout_ms": 5000}
 
@@ -83,7 +90,8 @@ SESSIONS = [
     ]),
     ({"QUIVER_DEMO_ROUTE": "settings"}, widths("general")),
     ({"QUIVER_DEMO_ROUTE": "settings:appearance"}, [
-        ("appearance-manual", [there("settings.theme.auto")]),
+        ("appearance-manual", [there("settings.theme.manual"), click("settings.theme.manual")]),
+        ("appearance-colours", [press(1108, 248), click("theme-add")]),
         ("appearance-chip-hovered", [hover("settings.theme.auto")]),
         ("appearance-auto", [click("settings.theme.auto")]),
     ]),
@@ -106,6 +114,15 @@ SESSIONS = [
         ("engine-retry-hovered", [hover("settings.engine.retry")]),
     ]),
     ({"QUIVER_DEMO_ROUTE": "settings:engine", "QUIVER_DEMO_CORE": "waiting"}, [("engine-waiting", [])]),
+    ({"QUIVER_DEMO_ROUTE": "settings:engine", "QUIVER_DEMO_CORE": "current"}, [
+        ("engine-up-to-date", [there("settings.core.check")]),
+    ]),
+    ({"QUIVER_DEMO_ROUTE": "settings:engine", "QUIVER_DEMO_CORE": "outdated"}, [
+        ("engine-update", [there("settings.core.update")]),
+    ]),
+    ({"QUIVER_DEMO_ROUTE": "settings", "QUIVER_DEMO_CORE": "outdated"}, [
+        ("general-update", [there("settings.about.core.update")]),
+    ]),
     ({"QUIVER_DEMO_ROUTE": "settings:developer"}, [
         ("developer", [there("settings.console.open")]),
         ("developer-middle", [scroll("settings.console.open", -600)]),
@@ -117,11 +134,14 @@ SESSIONS = [
         ("remote-remove-hovered", [hover(f"{LAB}.remove")]),
         ("remote-switch-hovered", [hover(f"{LAB}.switch")]),
         ("remote-adding", [click("remote.add"), there("remote.add.name")]),
-        ("remote-adding-typed", [typed("remote.add.name", "Home Lab"), typed("remote.add.url", "http://home-lab:7420")]),
+        ("remote-adding-typed", [typed("remote.add.name", "Home Lab"), typed("remote.add.url", f"http://127.0.0.1:{HOST_PORT}")]),
         ("remote-adding-continue-hovered", [hover("remote.add.continue")]),
-        ("remote-adding-problem", [typed("remote.add.url", " nope"), click("remote.add.continue")]),
+        ("remote-adding-code", [click("remote.add.continue"), there("remote.add.code")]),
+        ("remote-adding-code-typed", [click("remote.add.code"), ("ui.type", {"text": "4812"})]),
+        ("remote-adding-problem", [click("remote.add.back"), there("remote.add.url"), typed("remote.add.url", " nope"), click("remote.add.continue")]),
         ("remote-renaming", [click("remote.add.cancel"), right_click(LAB), ("menu", {}), native("Down"), native("Down"),
                              native("Return"), there("remote.rename.name")]),
+        ("remote-removing", [click("remote.rename.cancel"), click(f"{LAB}.remove")]),
     ]),
     ({"QUIVER_DEMO_ROUTE": "remote"}, [
         ("remote-on-800", [click("remote.control"), there("remote.add"),
@@ -179,6 +199,19 @@ SESSIONS = [
 ]
 
 
+class StandInHost(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = b'{"success": true, "data": {"status": "ok"}}'
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_):
+        pass
+
+
 class Desktop:
     def __init__(self):
         self.folder = tempfile.TemporaryDirectory(prefix="quiver-pictures-")
@@ -215,6 +248,11 @@ class Picture:
         self.desktop, self.bridge = desktop, bridge
 
     def act(self, method, params):
+        if method == "press":
+            window = self.desktop.run("xdotool", "search", "--onlyvisible", "--name", "^Quiver$").split()[0].decode()
+            x, y = map(str, params["at"])
+            self.desktop.run("xdotool", "mousemove", "--window", window, x, y, "click", "1")
+            return
         if method == "tooltip":
             time.sleep(TOOLTIP_AFTER)
             return
@@ -239,6 +277,8 @@ class Picture:
             window = self.desktop.run("xdotool", "search", "--onlyvisible", "--name", "^Minecraft Server$").split()[0]
             self.desktop.run("xdotool", "windowactivate", "--sync", window.decode())
             return self.desktop.run("import", "-window", window.decode(), "png:-")
+        if name == "remote-removing":
+            return self.desktop.run("import", "-window", "root", "-crop", f"{SIZE[0]}x{SIZE[1]}+0+0", "+repage", "png:-")
         return base64.b64decode(self.bridge.call("window.screenshot")["png_base64"])
 
     def tree_at_rest(self):
@@ -266,7 +306,7 @@ def photographed(session, theme, wanted, out, desktops):
     if not any(part in name for name, _ in shots for part in wanted):
         return []
     desktop, problems = desktops.get(), []
-    app = subprocess.Popen([APP, "--demo"], env=desktop.env | env | {"QUIVER_DEMO_THEME": theme}, text=True,
+    app = subprocess.Popen([APP, "--demo"], env=desktop.env | env | {"QUIVER_DEMO_THEME": theme, "QUIVER_DEMO_STRIP": "none"}, text=True,
                            stdout=subprocess.PIPE, stderr=open(f"{desktop.home}/app.log", "w"), start_new_session=True)
     try:
         port = next(line for line in app.stdout if line.startswith("QUIVER_BRIDGE_PORT="))
@@ -293,11 +333,13 @@ def photographed(session, theme, wanted, out, desktops):
 
 def main():
     out, wanted = pathlib.Path(sys.argv[1]), sys.argv[2:] or [""]
+    host = http.server.ThreadingHTTPServer(("127.0.0.1", HOST_PORT), StandInHost)
+    threading.Thread(target=host.serve_forever, daemon=True).start()
     desktops = Queue()
     made = [Desktop() for _ in range(WORKERS)]
     for desktop in made:
         desktops.put(desktop)
-    themes = os.environ.get("THEMES", "light dark").split()
+    themes = os.environ.get("THEMES", "auto-light auto-dark").split()
     jobs = [(session, theme) for theme in themes for session in SESSIONS]
     for theme in themes:
         (out / theme).mkdir(parents=True, exist_ok=True)
