@@ -1,8 +1,21 @@
-WORKING J52 to J59; 9080eb84 is checked
-2026-12-25 02:16Z
+WORKING J52 to J60; 9080eb84 is checked
+2026-12-25 03:05Z
+
+
+## J52 to J60 (f35a93f7; its full checks are running)
+
+- J52: when no Core answers, both programs are asked with `--version`, at most five seconds each, and are ended after that. The self-installed one runs when both builds are known and its own is the same or higher, else the bundled one; one alone runs unasked. The log names the one taken, where it lies, and both builds. Tests: ten shapes of the line, six pairs of builds, a program that never ends.
+- J53: the folder is looked into before the lock is put into it, in `instance::claim`, and the answer goes to the start with the claim. A test starts twice in a new folder in the real order.
+- J54: a row of Quiver's own repository is kept whatever its selector, and none is added beside it. Of two rows the one the person added wins; only rows that Quiver recorded as its own are removed. A list that can't be read adds nothing, a list that is `null` is an empty library. The price: a kept `@nightly-rolling` isn't moved to `@stable` by a release, the person switches it.
+- J55: Windows makes the menu from a character message that GPUI never lets come. `observe_keystrokes` hears Alt+Space in every window of Quiver and posts the `WM_SYSCOMMAND` the system would. Type-checked only. While a web page has the keyboard, the page gets the key, not Quiver.
+- J56: after a press on the button a small move of the pointer asked for the tooltip again; it came half a second later, over the place where the button had been, and nothing drew the window again when the pointer left. Now a tooltip is drawn only while its element is under the pointer and nothing lies over it, and leaving it draws the window again. It holds for every tooltip. Tests: element moved, covered, gone, pointer left.
+- J57: `raster-images` of resvg, which brings gif 0.13.3, zune-jpeg 0.4.21 and zune-core 0.4.12 into Cargo.lock. Read from the data in the SVG only, up to 16 million pixels; a file on the disk or another SVG inside is not read. See the question.
+- J58: `format_date_here` in quiver-state/src/i18n/format.rs is the one place for a day by the local clock, for Downloads and for an arrow's Settings.
+- J59: back, forward, Settings and the console do nothing while a dialog is open, by each of their six keys. Tab stayed inside already. Kept, because they act on the window with the dialog in it: closing the window, quitting, and the macOS menu's minimise and hide.
+- J60: `removal_question` reads the rows with `extensions_of`, as the sidebar does. The last version of an app names all its extensions; when another version stays, only an installed one of the removed version is named. Uninstall is as it was.
 
 ## Open questions
-- J52, crates/quiver-core-client/src/local/sidecar/cores/core_program.rs:19: nothing in this repository shows what `quiver version` prints, and I can't read quiver.core. Please paste its whole output (stdout and exit code) for a stable, a nightly and a dev build, and say whether a time of the build (`built_at`, as `/versions` has it) is in it, since when, and whether the command touches the data folder or needs a daemon. With a time in it I'd compare the times. Without one: two stable releases by their numbers, the same version as equal, and everything else, a nightly against a stable too, goes to the bundled Core, because its age can't be told. J53 to J59 go on meanwhile.
+- J57, crates/quiver-ui/src/pictures/embedded.rs, picture_of: which formats Core lets through inside an SVG stands nowhere in this repository. Now PNG, JPEG, GIF and WebP are drawn. If Core lets fewer through, name them and the others go.
 
 ## J51, the problems of a refusal (00779c00)
 
