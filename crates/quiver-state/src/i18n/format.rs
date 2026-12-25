@@ -75,7 +75,14 @@ fn month_name(month: i64) -> &'static str {
         .unwrap_or_default()
 }
 
-pub fn format_date(ms: i64) -> String {
+pub fn format_date_here(
+    ms: i64,
+    offset_ms: fn(i64) -> i64,
+) -> String {
+    format_date(ms + offset_ms(ms))
+}
+
+fn format_date(ms: i64) -> String {
     let time = CivilTime::of_epoch_ms(ms);
     format!("{} {}, {}", month_name(time.month), time.day, time.year)
 }
@@ -152,6 +159,7 @@ mod tests {
         let noon = 1_772_721_000_000;
         assert_eq!(format_date(noon), "Mar 5, 2026");
         assert_eq!(format_date(0), "Jan 1, 1970");
+        assert_eq!(format_date_here(0, |_| -1), "Dec 31, 1969");
     }
 
     #[test]

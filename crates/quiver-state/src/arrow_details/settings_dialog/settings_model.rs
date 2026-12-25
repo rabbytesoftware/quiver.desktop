@@ -30,7 +30,7 @@ impl SettingsModel {
         };
         Self {
             sections: settings_sections(detail, entries),
-            info: InfoLine::all_of(detail, usage),
+            info: InfoLine::all_of(detail, usage, input.offset_ms),
             management,
             has_allowed: input.has_allowed,
             extensions: ExtensionLine::all_of(input, tr),
