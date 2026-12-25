@@ -182,3 +182,6 @@ At 463fe79d:
 
 ## 02:45Z
 Withdrawn: my remark that the picture script belongs on the code branch. It stays on the pictures branch only; don't add it to the code branch. The remark about the two types in `pointer_glide.rs` stands.
+
+## 02:54Z
+claude/atlantis-look-settings 11f0d95d has the shared controls: merge it into your branch now, before your next pictures. What changed for you: `card_edge` is gone and `elevation::*` takes no line, an edge is drawn with `Edge`; Select moved to choices/selects/; the root's line height is 1.4 for all text, so every line height you set by hand to make up for 1.618 goes; no control shrinks when pressed; new are `WordButton::disabled`, `Dialog::at_once`, `TabsLook`. Its clippy and workspace tests run at this moment; a fault of its own is mended there, not at yours: name it in STATUS.
