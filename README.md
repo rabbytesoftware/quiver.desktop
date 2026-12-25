@@ -56,7 +56,7 @@ You need a stable Rust toolchain. On Linux install the GPUI system libraries lis
 Before opening a PR run `make gate`. Run `make help` for the rest.
 
 The crates below `quiver-ui` never depend on `gpui`; `cargo xtask check-deps` enforces it. Files stay under
-300 lines (500 is a hard limit, `cargo xtask check-layout`). See [CONTRIBUTING.md](CONTRIBUTING.md).
+300 lines (500 is a hard limit) with one type and no comments (`cargo xtask check-layout`). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 

@@ -1,7 +1,8 @@
 # Architecture
 
 Quiver Desktop is a native Rust application on GPUI. Dependencies point one way; `cargo xtask check-deps`
-enforces it (CI runs it) and `cargo xtask check-layout` enforces the file-size and naming rules.
+enforces it (CI runs it) and `cargo xtask check-layout` enforces the size and naming rules, one type a
+file, and that no file carries a comment or silences a lint.
 
 ## Crate graph
 

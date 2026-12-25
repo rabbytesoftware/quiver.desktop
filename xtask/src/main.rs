@@ -27,7 +27,7 @@ fn main() -> Result<()> {
     let rest: Vec<String> = args.collect();
     match task.as_deref() {
         Some("check-deps") => structure::check_dependency_direction(),
-        Some("check-layout") => layout::check_file_sizes_and_names(),
+        Some("check-layout") => layout::check_layout(),
         Some("check-ids") => element_ids::check_element_ids(),
         Some("gate") => gate::run(),
         Some("resolve-core-version") => {
