@@ -167,3 +167,7 @@ At e2f12892:
 - crates/quiver-e2e/tests/scenarios/core/update_core.rs:146: `!job["finished_at"].is_null()` passes for a failed job too. A job of Core's own update says done once its steps have ended: ask for that stage.
 - crates/quiver-e2e/tests/scenarios/extensions/parent_update_refused.rs:21-28: "before it begins" isn't shown. An update that ran and was undone would also leave `outdated` on the old version. Check that no run or job of the update began.
 - crates/quiver-e2e/tests/scenarios/extensions/extension_in_settings.rs:22-25: "Themes" and "Maps" may be matched anywhere under `arrow.settings.`, so it doesn't show that each extension stands under its type. Tie each to its group.
+
+## 01:58Z
+For the scenario of Core's own update, beside the rolled-back one: a good update of Core as an arrow. After the swap and the restart the job reads as done, not as `interrupted`, and the row names the new version. By reading, the end of the run could be missed when Core is shut down before it is recorded; repeat it 20 times. If it is missed once, say so in STATUS at once with the log of Core.
+Core to test against: feature/atlantis, now ec65c96d (the startup split into parts, one copy of a helper gone; no change in what it does).
