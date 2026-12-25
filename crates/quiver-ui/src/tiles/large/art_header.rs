@@ -17,7 +17,7 @@ use crate::style::pressable::ClickFn;
 use crate::text::tracked_text::TrackedText;
 use crate::text::wrapped_text::wrapping_box;
 use crate::tiles::large::ground::ground;
-use crate::tiles::large::large_art::LargeArt;
+use crate::tiles::large::large_art::{own_color, LargeArt};
 use crate::tiles::large::large_card::{naming, LargeCard};
 use crate::tiles::large::large_card_fit::LargeCardFit;
 use crate::tiles::tile_art::TileArt;
@@ -113,14 +113,14 @@ impl RenderOnce for ArtHeader {
         let fit = LargeCardFit::header(self.art_width);
         let ink = LargeCard::ink(self.surface.as_ref());
         let is_drawn = self.art.is_drawn(cx);
-        let (palette, corner) = (cx.quiver().palette, Radius::CONTROL);
-        let ground = ground(self.surface.as_ref(), is_drawn, fit, corner, &palette);
+        let own = own_color(&self.art, cx.quiver().drawn);
+        let ground = ground(self.surface.as_ref(), is_drawn, fit, Radius::CONTROL, own);
         let title = self.title(fit.title, ink);
         let gap = px(fit.gap);
         let art = LargeArt {
             art: self.art,
             corners: Corners {
-                top_right: px(corner),
+                top_right: px(Radius::CONTROL),
                 ..Corners::default()
             },
         };

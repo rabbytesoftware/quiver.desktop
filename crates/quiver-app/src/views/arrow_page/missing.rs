@@ -18,7 +18,7 @@ const TITLE: f32 = 44.0;
 const TITLE_TRACKING: f32 = -0.04 * TITLE;
 const TITLE_WIDTH: f32 = 340.0;
 const ADDRESS: f32 = 12.0;
-const ADDRESS_LINE: f32 = 1.4 * ADDRESS;
+const ADDRESS_LINE: f32 = 16.0;
 
 fn button(
     id: &'static str,

@@ -24,7 +24,7 @@ use crate::text::wrapped_text::wrapping_box;
 use crate::tiles::flying::flying_art::FlyingArt;
 use crate::tiles::large::banner_notice::BannerNotice;
 use crate::tiles::large::ground::ground;
-use crate::tiles::large::large_art::LargeArt;
+use crate::tiles::large::large_art::{own_color, LargeArt};
 use crate::tiles::large::large_card_fit::LargeCardFit;
 use crate::tiles::tile_art::TileArt;
 
@@ -177,7 +177,7 @@ impl LargeCard {
             .gap(px(TITLE_ICON_GAP * size))
             .when(icon.is_some(), |row| row.pb(px(TITLE_ICON_BELOW * size)))
             .children(icon)
-            .child(marked(&self.id, "name").child(name))
+            .child(marked(&self.id, "name").flex_1().child(name))
     }
 
     fn words(
@@ -301,7 +301,7 @@ impl RenderOnce for LargeCard {
             is_drawn,
             fit,
             SQUARE,
-            &cx.quiver().palette,
+            own_color(&self.art, cx.quiver().drawn),
         );
         let card = div()
             .id(self.id.clone())

@@ -10,6 +10,7 @@ const NEAR: f32 = 1.0;
 
 #[derive(Clone, Copy)]
 struct Shown {
+    name: &'static str,
     width: f32,
     fit: fn(f32) -> LargeCardFit,
     address: &'static str,
@@ -19,6 +20,7 @@ struct Shown {
 }
 
 const PAGE: Shown = Shown {
+    name: "DOOM",
     width: 1002.0,
     fit: LargeCardFit::page,
     address: TWO_LINES,
@@ -35,7 +37,7 @@ impl Render for Shown {
         _: &mut Context<Self>,
     ) -> impl IntoElement {
         let fit = (self.fit)(self.width);
-        let art = TileArt::new("DOOM", "id", "D", 20.0);
+        let art = TileArt::new(self.name, "id", "D", 20.0);
         let button = div()
             .debug_selector(|| "button".into())
             .w(px(180.0))
@@ -157,5 +159,31 @@ fn an_address_breaks_after_a_slash_and_nowhere_else(cx: &mut TestAppContext) {
     ] {
         let shown = Shown { address, ..PAGE };
         assert_places(shown, &[("card.source", 26.0, lines * LINE)], cx);
+    }
+}
+
+#[gpui::test]
+fn a_title_takes_the_room_there_is_and_pushes_down_what_follows(cx: &mut TestAppContext) {
+    let widths = (0..60).map(|step| 898.0 + 1.7 * step as f32);
+    for (name, width) in ["Try Download 2", "Try a Download with a Much Longer Name"]
+        .into_iter()
+        .flat_map(|name| widths.clone().map(move |width| (name, width)))
+    {
+        let shown = Shown {
+            name,
+            width,
+            fit: LargeCardFit::download,
+            has_icon: true,
+            ..PAGE
+        };
+        let (_, window) = open(cx, move |_, _| shown);
+        let mut bounds = |part| window.debug_bounds(part).unwrap();
+        let [title, line, words] =
+            ["card.name", "card.description", "card.actions"].map(&mut bounds);
+        assert!(line.top() >= title.bottom(), "{name} at {width}");
+        assert!(
+            (title.right() - words.right()).abs() < px(NEAR),
+            "{name} at {width}"
+        );
     }
 }
