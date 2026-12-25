@@ -7,16 +7,11 @@ use gpui::{
 use crate::motion::eased_color::between;
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
+use crate::motion::sign::Sign;
 use crate::style::ids::child_id;
 
 const AWAY: f32 = 0.0;
 const THERE: f32 = 1.0;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Sign {
-    Over,
-    Held,
-}
 
 pub struct PointerGlide {
     sign: Sign,

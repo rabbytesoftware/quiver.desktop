@@ -8,4 +8,5 @@ pub(crate) mod pace;
 pub(crate) mod pointer_glide;
 pub(crate) mod repeated;
 pub(crate) mod repeating;
+mod sign;
 pub(crate) mod wanted_motion;
