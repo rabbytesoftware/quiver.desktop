@@ -13,6 +13,7 @@ use crate::views::search::{SearchView, SCREEN};
 use crate::views::tiles::Cards;
 
 const COLUMNS: usize = 3;
+const PLACEHOLDERS: usize = 6;
 const LABEL_ABOVE: f32 = 20.0;
 const LABEL_BELOW: f32 = 14.0;
 const NOTHING_ABOVE: f32 = 22.0;
@@ -39,9 +40,10 @@ pub(in crate::views::search) fn results(
     });
     let has_network = !model.network.is_empty() || model.discovering;
     let network = has_network.then(|| {
-        let waiting = model
-            .discovering
-            .then(|| placeholders(SCREEN, COLUMNS, COLUMNS));
+        let waiting = model.discovering.then(|| match model.network.is_empty() {
+            true => placeholders(SCREEN, PLACEHOLDERS, COLUMNS),
+            false => placeholders(SCREEN, COLUMNS, COLUMNS).mt(px(CardGrid::ROW_GAP)),
+        });
         labelled("search.shelf.network", text::SHELF_NETWORK, view, cx)
             .child(cards(view, model.network.len(), |results| &results.network))
             .children(waiting)

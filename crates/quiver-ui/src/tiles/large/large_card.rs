@@ -30,19 +30,19 @@ use crate::tiles::tile_art::TileArt;
 
 const SQUARE: f32 = 0.0;
 const SOURCE: f32 = 11.0;
-const SOURCE_LINE: f32 = 1.4 * SOURCE;
+pub(super) const SOURCE_LINE: f32 = 1.4 * SOURCE;
 const SOURCE_OPACITY: f32 = 0.75;
-const TITLE_LINE: f32 = 0.95;
+pub(super) const TITLE_LINE: f32 = 0.95;
 const TITLE_TRACKING: f32 = -0.045;
 const TITLE_ICON: f32 = 1.05;
 const TITLE_ICON_RADIUS: f32 = 0.2;
 const TITLE_ICON_GAP: f32 = 0.3;
-const DESCRIPTION_LINE: f32 = 1.45;
-const DESCRIPTION_LINES: usize = 2;
+pub(super) const DESCRIPTION_LINE: f32 = 1.45;
+pub(super) const DESCRIPTION_LINES: usize = 2;
 const DESCRIPTION_WIDTH: f32 = 400.0;
 const DESCRIPTION_OPACITY: f32 = 0.86;
 const ACTIONS_GAP: f32 = 10.0;
-const ACTIONS_ABOVE: f32 = 14.0;
+pub(super) const ACTIONS_ABOVE: f32 = 14.0;
 const DETAILS_BEFORE: f32 = 6.0;
 
 #[derive(IntoElement)]

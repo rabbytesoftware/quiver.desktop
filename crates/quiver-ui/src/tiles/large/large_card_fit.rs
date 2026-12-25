@@ -1,5 +1,9 @@
+use super::large_card::{
+    ACTIONS_ABOVE, DESCRIPTION_LINE, DESCRIPTION_LINES, SOURCE_LINE, TITLE_LINE,
+};
 use super::share::Share;
 
+const GAPS_BETWEEN_WORDS: f32 = 4.0;
 const STACKED_UNTIL: f32 = 760.0;
 const TIGHT_UNTIL: f32 = 900.0;
 const BANNER_SHARE: f32 = 0.56;
@@ -88,6 +92,14 @@ impl LargeCardFit {
 
     pub fn banner_height(&self) -> f32 {
         self.banner_width / 2.0
+    }
+
+    pub(super) fn words_height(&self) -> f32 {
+        let title = TITLE_LINE * self.title;
+        let description = DESCRIPTION_LINE * self.description * DESCRIPTION_LINES as f32;
+        let actions = ACTIONS_ABOVE + self.control_height;
+        let around = 2.0 * self.padding_y + GAPS_BETWEEN_WORDS * self.gap;
+        around + SOURCE_LINE + title + description + actions
     }
 
     fn at(

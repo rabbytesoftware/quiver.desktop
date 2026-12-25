@@ -15,12 +15,11 @@ use quiver_state::theme::NamedArt;
 
 use crate::bridge::{follow_store, observe_store};
 use crate::model::{AppModel, Route};
-use crate::views::grid_page::{back_link, failed_read, page, placeholders, start_feed, Feed};
+use crate::views::grid_page::{back_link, failed_read, page, start_feed, Feed};
 use crate::views::measured_banner::MeasuredBanner;
 
 const SCREEN: &str = "collection";
 const COLUMNS: usize = 4;
-const PLACEHOLDERS: usize = 4;
 
 pub struct CollectionView {
     app: Entity<AppModel>,
@@ -126,7 +125,7 @@ impl Render for CollectionView {
                 .child(parts::hero(self, detail, window, cx))
                 .child(parts::members(self, members.len(), cx)),
             CollectionPage::Failed => failed_read(SCREEN, collection_key(&self.id), &self.app, cx),
-            CollectionPage::Loading => placeholders(SCREEN, PLACEHOLDERS, COLUMNS),
+            CollectionPage::Loading => parts::loading(self, window, cx),
         };
         let back = back_link(SCREEN, &self.app, cx);
         let below = parts::below_the_way_back(body);

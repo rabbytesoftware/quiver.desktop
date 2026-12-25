@@ -169,6 +169,7 @@ pub use tiles::large::art_header::ArtHeader;
 pub use tiles::large::banner_notice::BannerNotice;
 pub use tiles::large::large_card::LargeCard;
 pub use tiles::large::large_card_fit::LargeCardFit;
+pub use tiles::large::large_placeholder::LargePlaceholder;
 pub use tiles::level::Level;
 pub use tiles::level_meter::LevelMeter;
 pub use tiles::parent_badge::ParentBadge;

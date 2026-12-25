@@ -2,6 +2,7 @@ mod back_link;
 mod failed;
 mod feed;
 mod layout;
+mod placeholders;
 mod reading;
 mod states;
 mod tag_chips;
@@ -16,7 +17,8 @@ pub use back_link::back_link;
 pub use failed::{failed, failed_read};
 pub use feed::{start_feed, Feed};
 pub use layout::{content_width, content_width_within, page, page_no_wider_than};
-pub use states::{notice, placeholders};
+pub use placeholders::{placeholder_chips, placeholders};
+pub use states::notice;
 pub use tag_chips::{chip_row, tag_chips};
 
 const TITLE_ABOVE: f32 = 12.0;
@@ -35,6 +37,16 @@ pub fn page_header(
 
 pub fn below_the_header(content: impl IntoElement) -> Div {
     div().mt(px(CARDS_ABOVE)).child(content)
+}
+
+pub fn placeholder_page(
+    screen: &str,
+    count: usize,
+    columns: usize,
+    cx: &App,
+) -> Div {
+    let cards = below_the_header(placeholders(screen, count, columns));
+    div().child(placeholder_chips(cx)).child(cards)
 }
 
 pub fn below_the_way_back(

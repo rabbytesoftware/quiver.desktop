@@ -12,7 +12,8 @@ use quiver_ui::{Button, Chip};
 use crate::bridge::{follow_store, observe_store};
 use crate::model::{AppModel, Route};
 use crate::views::grid_page::{
-    below_the_header, below_the_way_back, chip_row, failed, notice, page, page_header, placeholders,
+    below_the_header, below_the_way_back, chip_row, failed, notice, page, page_header,
+    placeholder_page,
 };
 use crate::views::tiles::Cards;
 
@@ -160,7 +161,7 @@ impl Render for LibraryView {
         let title = app.t(home::LIBRARY);
         let body = match self.model.state {
             PageState::Failed => return page(SCREEN, &self.app, self.failed(cx), cx),
-            PageState::Loading => below_the_header(placeholders(SCREEN, PLACEHOLDERS, COLUMNS)),
+            PageState::Loading => placeholder_page(SCREEN, PLACEHOLDERS, COLUMNS, cx),
             PageState::Empty => self.empty(cx),
             PageState::Shown => self.shown(cx),
         };

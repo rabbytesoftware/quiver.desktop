@@ -8,7 +8,7 @@ use quiver_state::tile::TileInput;
 use quiver_ui::SectionHeader;
 
 use crate::model::Route;
-use crate::views::grid_page::{placeholders, tag_chips};
+use crate::views::grid_page::{placeholder_chips, placeholders, tag_chips};
 use crate::views::home::{HomeView, SCREEN};
 use crate::views::tiles::Cards;
 
@@ -23,7 +23,12 @@ pub(super) fn shelf(
     on_it: &Rc<[TileInput]>,
     cx: &Context<HomeView>,
 ) -> Div {
-    let chips = (section == HomeSection::Popular).then(|| chips(view, cx));
+    let chips = match section {
+        HomeSection::Popular => Some(chips(view, cx)),
+        HomeSection::Skeleton => Some(placeholder_chips(cx)),
+        HomeSection::Continue | HomeSection::Library | HomeSection::Collections => None,
+    };
+    let chips = chips.map(|chips| chips.mt(px(CHIPS_CLOSER)).mb(px(CHIPS_BELOW)));
     div()
         .mt(px(ABOVE))
         .child(header(view, section, cx))
@@ -49,10 +54,12 @@ fn header(
     let id = name(section).replace('.', "-");
     let header = SectionHeader::new(SharedString::from(id), app.t(section.title()));
     let (to, link_id) = match section {
-        HomeSection::Popular => (Route::Recommended, "home.popular.browse-all"),
+        HomeSection::Popular | HomeSection::Skeleton => {
+            (Route::Recommended, "home.popular.browse-all")
+        }
         HomeSection::Library => (Route::Library, "home.library.view-all"),
         HomeSection::Collections => (Route::Collections, "home.collections.view-all"),
-        HomeSection::Continue | HomeSection::Skeleton => return header,
+        HomeSection::Continue => return header,
     };
     let Some(label) = view.model.link_text(section, &app.translator) else {
         return header;
@@ -74,8 +81,6 @@ fn chips(
     tag_chips(SCREEN, all, tags, chosen, move |tag, cx| {
         shown.update(cx, |view, cx| view.choose(tag, cx));
     })
-    .mt(px(CHIPS_CLOSER))
-    .mb(px(CHIPS_BELOW))
 }
 
 fn cards(
