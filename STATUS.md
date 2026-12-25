@@ -1,7 +1,16 @@
-CHECKED 02e130c1
-2026-12-25 23:17Z
+STOPPED 02e130c1
+2026-12-25 23:22Z
 
 No open questions.
+
+## STOPPED at 02e130c1 (LEAD.md, 23:21Z)
+
+- **Done, pushed and checked**: look-lists 87abd8c1, look-settings 8c637cb0, J66 to J70 with Linux, and the three small points of 23:13Z. The full round on 02e130c1 is green; its numbers are below.
+- **Half done**: nothing. There is no work that isn't in a commit.
+- **Not begun**: the merge of look-page (seen at 1c3d6edb, which has 4036b3e2 in it, not named yet) and of cleanup (seen at 4b7c4c04).
+- **Untested**: the E2E box, the page's dialogs in a real WebView2, all of this on a real Mac.
+- For whoever goes on: two worktrees must not share one target folder. Cargo takes the build of the one for the other and tests the wrong tree.
+- Every program started here has ended, the watch on LEAD.md too.
 
 ## CHECKED 02e130c1: the three small points of 23:13Z
 
