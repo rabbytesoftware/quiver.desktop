@@ -1,4 +1,3 @@
-"""The virtual desktop the apps run in: Xvfb + openbox + software Vulkan, and cleanup between runs."""
 import os
 import subprocess
 import time
@@ -15,7 +14,6 @@ def app_env(home, extra=None):
         "HOME": home,
         "QUIVER_HOME": os.path.join(home, ".quiver"),
         "DISPLAY": DISPLAY,
-        # lavapipe (software Vulkan) for GPUI and software rendering for WebKitGTK.
         "ZED_ALLOW_EMULATED_GPU": "1",
         "VK_ICD_FILENAMES": "/usr/share/vulkan/icd.d/lvp_icd.json",
         "WEBKIT_DISABLE_COMPOSITING_MODE": "1",

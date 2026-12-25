@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Screenshot the gallery under Xvfb. Run through the container:
-#   QUIVER_BOX_SLOT=ui scripts/box.sh bash crates/quiver-ui/capture.sh actions:light actions:dark
-# Each argument is page:mode[:open]; PNGs land in docker/native/evidence/gallery-<page>-<mode>[-<open>].png
 set -euo pipefail
 OUT=docker/native/evidence
 BIN=/work/target/debug/examples/gallery

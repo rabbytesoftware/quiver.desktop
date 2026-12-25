@@ -86,7 +86,7 @@ What the store keeps, and why:
 
 - The local answer can arrive after the network pass has begun. It fills its shelf and never takes the phase back.
 - The job's summary is kept in the store, because quiver.core forgets the job 30 seconds after the pass ends.
-- `submit_query` and `restore_query` carry the words, not a flag. The field and the page are siblings, and the words may
+- `submit_query` carries the words, not a flag. The field and the page are siblings, and the words may
   change between the request and the moment the page takes it.
 - Restoring a page isn't a new search. The local lane runs again, and the network isn't asked.
 - New words cancel both lanes. Enter cancels only the network pass, so the local answer that is on its way still counts.
@@ -94,6 +94,9 @@ What the store keeps, and why:
 - Closing the stream is how a pass is cancelled. quiver.core has no request for it.
 - Both lanes ask with this computer's platform. The local lane asks for quiver.core's largest `limit`, 100, because
   sorting and narrowing work on the answer Desktop holds.
+- A typed namespace that exists is opened, and nothing is searched. Quiver asks for the arrow and the collection of that
+  name at once. Core answers 500 and not 404 when an arrow's repository is asked for as a collection, so an arrow that
+  exists counts all the same. A namespace with a version is never asked for as a collection.
 - For one frame after the route changes, the store may still hold the answer to the words before. The page shows an
   answer only when its words are the store's.
 
@@ -526,6 +529,23 @@ connection, and the part isn't shown. A 404 with a `code` is about the arrow or 
 
 Tests that open a socket take `SOCKET_TESTS` and run one at a time, because the deadlines they use are real and short.
 A test that waits for a stream to end has a time limit only so that a mistake fails and doesn't hang the run.
+
+### The Core of this computer
+
+- Its home is `QUIVER_HOME`, else `~/.quiver`, on Windows `C:\Users\<name>\Documents\.quiver`. Quiver follows Core's own
+  rule to the letter, because the Core that installed itself lies in `self/` below it.
+- Its address never depends on when it is asked for: the socket `~/.quiver/quiver.sock`, wherever
+  `QUIVER_HOME` points, or the pipe `quiver`. An address made anew at
+  every connection would start a Core each time and leave the last one running.
+- A debug build has a Core of its own. Its home is `.quiver` in the checkout, also for finding an installed Core. The
+  path of a socket may have about 104 bytes, which a checkout can exceed, so the socket lies in the folder for temporary
+  files, under a hash of the checkout's path. The pipe has the same hash in its name.
+
+### Open files
+
+Every request to quiver.core is a file of this process, and macOS starts an app with a limit of 256. When it is reached,
+Core looks as if it were down. So Quiver raises the limit first of all, as far as the system allows. On macOS that is
+`kern.maxfilesperproc`, although the hard limit says there is none. What it did is logged once there is a log.
 
 ### Requests to quiver.core
 

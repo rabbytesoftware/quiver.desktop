@@ -1,8 +1,3 @@
-; Quiver Desktop installer (NSIS, per-user: %LOCALAPPDATA%\Quiver, no elevation), built by
-; `cargo xtask package windows`:
-;   makensis /DVERSION=<v> /DSTAGE=<dir with the exes + icon.ico> /DOUT=<setup.exe> quiver.nsi
-; Install location, uninstaller name ($INSTDIR\uninstall.exe) and silent switch (/S) are what the
-; shipped ARROW.md lifecycles (detect, install, update, uninstall) rely on: do not change them.
 Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
@@ -37,7 +32,6 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
-; Installs the Visual C++ runtime when missing (see the hook file for why).
 !include "windows-installer-hooks.nsh"
 
 VIProductVersion "${VERSION}.0"

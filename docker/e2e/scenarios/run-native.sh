@@ -18,7 +18,6 @@ case "$(uname -m)" in
 	x86_64)  CORE_ARCH=amd64 ;;
 	*)       CORE_ARCH="$(uname -m)" ;;
 esac
-# The name a quiver.core release asset carries for this machine, which the daemon's own asset picker has to recognise.
 CORE_ASSET="quiver-linux-$CORE_ARCH"
 
 mkdir -p "$RESULTS" "$NATIVE_RESULTS"
@@ -30,8 +29,6 @@ record "quiver.desktop native E2E"
 record "run started: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 record "host:        $(uname -sm) in a container, display $DISPLAY"
 record ""
-
-# --- build -----------------------------------------------------------------
 
 needed=("$BUILD_BIN/quiver-$CORE_V1" "$BUILD_BIN/quiver-$CORE_V2" "$BUILD_BIN/quiver-$CORE_V3" "$BUILD_BIN/quiver-$CORE_V4"
 	"$BUILD_BIN/quiverdesktop-$DESK_V1")
@@ -52,18 +49,10 @@ for artifact in "${needed[@]}"; do
 done
 record ""
 
-# --- the app under test ----------------------------------------------------
-
-# The app with the oldest quiver.core beside it as its sidecar, laid out the way a fresh install ships (the names
-# `cargo xtask package` gives a bundle): the app starts the sidecar, which then installs itself under
-# <QUIVER_HOME>/self and is the build every later update replaces.
 mkdir -p "$APP_DIR"
 install -m 0755 "$BUILD_BIN/quiverdesktop-$DESK_V1" "$APP_DIR/quiverdesktop"
 install -m 0755 "$BUILD_BIN/quiver-$CORE_V1" "$APP_DIR/quiver"
 
-# --- upstream --------------------------------------------------------------
-
-# `make play-box-online` keeps the real github.com: no stand-in, no hosts entries, no local CA.
 if [ "${PLAYGROUND:-0}" != "online" ]; then
 	say "Standing up the local GitHub stand-in"
 	: >"$RESULTS/upstream.log"
@@ -87,8 +76,6 @@ publish_core_release() {
 	git_tag rabbytesoftware/quiver.core "$tag"
 }
 
-# What every test starts from: quiver.core and quiver.desktop each with one release, and the two small arrows the
-# tests add to the library.
 seed_baseline() {
 	reset_upstream
 	publish_core_release "$CORE_V1"
@@ -137,8 +124,6 @@ seed_small_arrows() {
 seed_arrow_apps() {
 	if [ -f "$CHAT_CHECKOUT/ARROW.md" ] && [ -d "$CHAT_DIST" ]; then
 		publish_manifest rabbytesoftware/quiver.chat develop "$CHAT_CHECKOUT/ARROW.md"
-		# The ARROW.md fetches releases/download/${REF}/..., so the archives sit under every ref a test installs from
-		# (develop) as well as the rolling nightly.
 		local ref
 		for ref in nightly develop; do
 			publish_release rabbytesoftware/quiver.chat "$ref" \
@@ -155,8 +140,6 @@ seed_arrow_apps() {
 		publish_manifest "rabbytesoftware/e2e-static-app-$n" develop "$UPSTREAM_STATE/fixtures/e2e-static-app-$n/ARROW.md"
 	done
 }
-
-# --- the environment the tests read ------------------------------------------
 
 export QUIVER_E2E_APP_BINARY="$APP_DIR/quiverdesktop"
 export QUIVER_E2E_TMP="$SPEC_HOMES"
@@ -183,11 +166,6 @@ export QUIVER_E2E_ARROWS="$E2E_DIR/fixtures/arrows"
 export QUIVER_E2E_TCP_PORT=40299
 export CARGO_TARGET_DIR="$CARGO_TARGET"
 
-# A desktop session has a Secret Service (the OS keyring the app keeps remote pairing tokens in: pairing with a
-# remote fails without one, "Secret Service: no result found"). The box's bare Xvfb has none, so give the app's
-# environment a session bus and an unlocked default keyring, the way a logged-in desktop would. The default
-# collection is a plain-text (unencrypted) `login` keyring written ahead of time: creating one through the
-# Secret Service API asks for a password in a GUI prompt, which nobody is there to answer.
 start_secret_service() {
 	command -v gnome-keyring-daemon >/dev/null || return 0
 	mkdir -p "$HOME/.local/share/keyrings"
@@ -236,8 +214,6 @@ play_online() {
 	if ! curl -fsS -o /dev/null --max-time 10 https://api.github.com/zen; then
 		record "WARNING: github.com is not reachable from the box; searching and installing will fail"
 	fi
-	# The sidecar is the latest published quiver.core nightly, not the checkout built for the tests (which can be
-	# weeks old): the release asset, checked against the release's own checksums.txt.
 	local base="https://github.com/rabbytesoftware/quiver.core/releases/download/${CORE_PLAY_TAG:-nightly-latest}"
 	local fetched=/tmp/quiver-core-nightly
 	mkdir -p "$fetched"
@@ -273,7 +249,6 @@ kill_arrow_processes() {
 	return 0
 }
 
-# Test names, from the test binary itself. A name containing a filter passed on the command line selects it.
 list_tests() {
 	( cd "$DESK_SRC" && cargo test --locked -p quiver-e2e --test scenarios -- --list --format terse 2>/dev/null ) \
 		| sed -n 's/: test$//p'

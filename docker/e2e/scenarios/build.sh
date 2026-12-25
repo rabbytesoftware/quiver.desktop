@@ -1,28 +1,4 @@
 #!/usr/bin/env bash
-# Builds every artifact the scenarios drive, once, into the container's own build volume.
-#
-# WHAT GETS BUILT, AND WHY SEVERAL CORES:
-#
-#   quiver.core   stable-26.5.90 to .93: v1 is what a scenario starts with, v2 is what "upstream" publishes
-#                 mid-scenario so the self-update has somewhere real to go, v3/v4 are the releases after that,
-#                 for scenarios that update more than once. Version, commit and channel are -ldflags stamps,
-#                 exactly as the release workflows stamp them, because selfarrow.EnsureRegistered refuses to
-#                 register an unstamped build at all and files a stamped one as quiver.core@stable.
-#
-#   quiver.desktop  the native app WITH the e2e bridge (`--features e2e-bridge`, the debug-only JSON-RPC control
-#                 surface, see docs/e2e.md), stamped DESK_V1 through
-#                 QUIVER_DESKTOP_RELEASE_TAG (what the running app announces itself under). It is installed under
-#                 the names a real bundle has (quiverdesktop, quiver-arrow-window, sidecar quiver), see run-native.sh.
-#                 The bridge binary is for this box only; releases are built without it (cargo xtask
-#                 check-release-artifact fails on one that has it).
-#
-# RELEASE PROFILE, NOT DEBUG, and this is not an optimisation choice: a debug build takes the checkout-scoped
-# QUIVER_HOME and a /tmp socket (cfg!(debug_assertions)), while the scenarios are about the app finding a daemon at
-# the PRODUCTION address. LTO is switched off through the environment (not the manifest) because a fat-LTO link of
-# a GPUI binary is minutes of CPU that buys the scenarios nothing.
-#
-# NOTHING IS WRITTEN INTO THE BIND-MOUNTED CHECKOUTS except Cargo.lock if cargo must touch it: the cargo target
-# directory, the Go caches and the synced quiver.core sources live in named volumes.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -34,14 +10,10 @@ DESK_SRC=/workspace/quiver.desktop
 
 step() { echo; echo "=== $* ==="; }
 
-# --- sources ---------------------------------------------------------------
-
 sync_sources() {
 	step "syncing quiver.core into the build volume"
 	mkdir -p "$CORE_SRC"
 
-	# Extracting over the previous run's copy keeps every file a newer checkout deleted or renamed, and a stale Go
-	# file beside the current ones fails the build with errors in code nobody touched.
 	find "$CORE_SRC" -mindepth 1 -delete
 
 	tar -C /workspace/quiver.core -cf - \
@@ -50,8 +22,6 @@ sync_sources() {
 		. | tar -C "$CORE_SRC" -xf -
 	echo "core: $(du -sh "$CORE_SRC" | cut -f1)"
 }
-
-# --- quiver.core -----------------------------------------------------------
 
 build_core_at() {
 	local version="$1" out="$2"
@@ -77,9 +47,6 @@ build_core() {
 	build_core_at "$CORE_V4" "$BUILD_BIN/quiver-$CORE_V4"
 }
 
-# --- quiver.desktop --------------------------------------------------------
-
-# Where cargo finds the app binary: `quiver` today, `quiverdesktop` once the bin is renamed to the installed name.
 built_app_binary() {
 	local dir="$CARGO_TARGET/release" name
 	for name in quiverdesktop quiver; do
@@ -109,14 +76,11 @@ build_desktop() {
 	build_desktop_at "$DESK_V1" "$BUILD_BIN/quiverdesktop-$DESK_V1"
 }
 
-# The scenarios test binary, compiled here so `run-native.sh` only has to run it.
 build_scenarios() {
 	step "building the scenarios test target (quiver-e2e)"
 	( cd "$DESK_SRC" && CARGO_TARGET_DIR="$CARGO_TARGET" cargo test --locked -p quiver-e2e --test scenarios --no-run ) \
 		|| fail "crates/quiver-e2e has no scenarios test target yet (crates/quiver-e2e/tests/scenarios.rs)"
 }
-
-# --- quiver.chat -----------------------------------------------------------
 
 build_chat() {
 	rm -rf "$CHAT_DIST"

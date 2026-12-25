@@ -29,6 +29,9 @@ frame costs about 100 ms of CPU here; on a real GPU it is a fraction of a millis
 | Frames | `native-bridge`: `app.ping` frame counter (root renders = window draws) before and after the idle window. |
 | Scrolling | `native-bridge --demo`, real wheel events through `xdotool`; single notch: ms from the notch to the next frame; burst: frames painted and elapsed for 180 (8 ms apart) and 60 (40 ms apart) notches. |
 
+`scripts/perf-box.sh` is the dev container with a checkout of quiver.core (`QUIVER_CORE_DEV_PATH`) and a volume for the
+builds. The scripts sleep on purpose: they measure over fixed windows, and are no tests.
+
 Run it: `scripts/perf-box.sh cargo xtask perf build` then `... cargo xtask perf startup` and `... cargo xtask perf scroll`.
 
 ## Results: startup, memory, idle (median [min..max], N=5)

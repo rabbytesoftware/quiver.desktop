@@ -266,6 +266,8 @@ From the RFC of the look:
 - The keys of the Edit menu are bound in the context `QuiverPageEdit`, which no element has. The bindings exist so
   that the menu's items carry their keys. AppKit then sends `cut:`, `copy:`, `paste:` and `selectAll:` to whatever has
   the keyboard, a web view included, and GPUI never takes the keys itself.
+- The Edit menu has no Undo and Redo: AppKit takes the keys of a menu before the app sees them, and its Undo knows nothing
+  of the app. Close stays in the Window menu.
 - About is AppKit's own panel and Services the system's own submenu.
 - `HttpTransport::new` expects a TLS backend: if the system has none the build is broken, and no request could work.
 

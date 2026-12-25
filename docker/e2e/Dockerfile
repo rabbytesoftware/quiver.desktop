@@ -1,13 +1,3 @@
-# E2E verification box for the native (GPUI) app: a disposable Linux desktop (Xvfb + openbox + Mesa lavapipe
-# software Vulkan, with a VNC/noVNC view for humans), the Rust toolchain to build the app with its debug-only
-# e2e bridge, and Go to build quiver.core versions from source. No browser driver and no node: the scenarios
-# are Rust tests (`cargo test -p quiver-e2e --test scenarios`) that drive the app over its bridge.
-#
-# System libraries are those of docker/native/Dockerfile (the dev container that proved GPUI renders here);
-# keep the two in step. Base ubuntu:24.04 matches GitHub Actions' ubuntu-latest.
-#
-# The build context is THIS directory, not the repo root: the repo is bind-mounted at run time (see
-# docker-compose.yml), and a repo-root context would send gigabytes of target/ to the daemon on every image build.
 FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -17,9 +7,6 @@ ENV DEBIAN_FRONTEND=noninteractive \
     VNC_PORT=5900 \
     NOVNC_PORT=6080
 
-# --- Desktop + capture + the tools the shell harness uses -------------------
-# openbox is required, not decoration: without a window manager the capture is black. imagemagick/scrot/xdotool
-# are for evidence and for tests that need a pixel-level look.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     xvfb openbox x11vnc x11-utils x11-xserver-utils xauth xdotool wmctrl scrot imagemagick \
     python3 python3-pil python3-websockify dbus-x11 gnome-keyring libsecret-1-dev \
@@ -34,7 +21,6 @@ RUN git init -q /opt/novnc \
     && git -C /opt/novnc checkout -q ${NOVNC_COMMIT} \
     && ln -s /opt/novnc/vnc.html /opt/novnc/index.html
 
-# --- GPUI build prerequisites (same list as docker/native/Dockerfile) --------
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential cmake clang pkg-config file patchelf \
     libfontconfig-dev libfreetype-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
@@ -42,12 +28,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libzstd-dev libasound2-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# --- WebView of the arrow apps (wry = WebKitGTK on Linux, embedded in the main window) --------------------
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# --- Toolchains --------------------------------------------------------------
 ARG GO_VERSION=1.26.2
 ARG GO_SHA256_AMD64=990e6b4bbba816dc3ee129eaeaf4b42f17c2800b88a2166c265ac1a200262282
 ARG GO_SHA256_ARM64=c958a1fe1b361391db163a485e21f5f228142d6f8b584f6bef89b26f66dc5b23
@@ -83,8 +67,6 @@ RUN arch="$(dpkg --print-architecture)" \
     && /tmp/rustup-init -y --default-toolchain ${RUST_VERSION} --profile minimal \
     && rm /tmp/rustup-init
 
-# GPUI under software Vulkan: lavapipe is an "emulated GPU" GPUI refuses unless told otherwise; no Wayland here.
-# Set in the image so every process that launches the app (a test, a scenario, a human over VNC) is treated alike.
 ENV ZED_ALLOW_EMULATED_GPU=1 \
     VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json \
     WEBKIT_DISABLE_COMPOSITING_MODE=1 \

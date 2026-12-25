@@ -54,6 +54,18 @@ The stand-in serves whatever sits in a release's directory at `releases/download
 `checksums.txt` quiver.core verifies against) and answers `releases/expanded_assets/<tag>`. Every tag has a commit of its
 own (`fixtures/tag-release.sh`, the same tag always the same commit), and `build.sh` stamps a Core with the commit of its tag.
 
+What the box takes care of:
+
+- The app is built in the release profile, because a debug build has a Core of its own in the checkout and the scenarios
+  are about the one of an installed Quiver. Core is stamped, because it doesn't file an unstamped build in its catalogue.
+- Nothing is built inside the checkouts, which belong to another system: what is built lies in volumes. The copy of Core's
+  sources is made anew each time, since one stale Go file fails the build.
+- Core and the app are the ones people get. Only the names of GitHub's hosts and one certificate authority are the box's.
+- `api.github.com` answers in several lines with nested objects, as the real one does, because `install.sh` reads it
+  without `jq`. A file `.nodigest` beside a release takes its digests away.
+- The keyring is written unlocked before the start: to make one, the Secret Service would open a dialog.
+- WebKitGTK can't start its own sandbox under docker's seccomp profile, so the box switches both off.
+
 `queue`, `update_running`, `dependency_job`, `port_added` and `version_picker` need a Core with the
 download queue. A Core without `/v0/download` fails the first three with "this Core has no queue".
 `version_picker` and `switch_waits` also need a Core that switches versions, and `switch_waits` one whose jobs have
@@ -65,6 +77,21 @@ No scenario covers sideloading yet, nor the update of the desktop itself.
 The chat scenario needs a checkout of quiver.chat, from `QUIVER_CHAT_DEV_PATH` (`../quiver.chat` if unset), with its
 interface built once: `npm ci && npm run build` in its `frontend`. The box has no node. Without the
 checkout compose stops and names the missing folder; without the built interface only that scenario fails.
+
+## Pictures of the app and the gallery
+
+These run in the dev container and leave their pictures in `docker/native/evidence/`:
+
+```
+scripts/box.sh bash crates/quiver-app/capture.sh home home-scrolled:scroll=800
+scripts/box.sh bash crates/quiver-app/capture_boards.sh light
+scripts/box.sh bash crates/quiver-ui/capture.sh actions:light overlays:dark:dialog
+```
+
+`capture.sh` of the app starts `--demo` and takes the client area for each `name[:action...]`. The actions are
+`scroll=<px>`, `click=<x>,<y>`, `rclick=<x>,<y>`, `hover=<x>,<y>`, `key=<xdotool key>` and `resize=<w>,<h>`.
+`capture_boards.sh` takes every screen in `light`, `dark` or `both`, each from a start of its own. The gallery's takes
+`page:mode[:open]`. `QUIVER_BOX_SLOT` gives a build folder of its own to whoever builds beside another.
 
 ## Writing a scenario (`crates/quiver-e2e/tests/`)
 

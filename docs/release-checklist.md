@@ -90,6 +90,11 @@ On every connection to the LOCAL daemon the app announces itself (`quiver-core-c
 | nightly | `nightly-rolling` | none | `@nightly-rolling` | no |
 | PR, local or e2e build | none | none | the repository's default channel | no |
 
+The tag of a stable build comes from the workflow, because its checkout has no tags. A local build takes the tag that
+points at its very commit, and no other. `quiver-release::build_info` checks what was stamped: anything that isn't a
+release's tag counts as no stamp. An announce later forgets only rows that Quiver itself announced, never one a person
+added.
+
 `build-label` (`QUIVER_DESKTOP_STAMP_LABEL`) is display only. A channel the repository does not publish yet falls
 back to the default one. **Known limit: only stable builds declare what is running**; a beta, hotfix or nightly
 build's row resolves to whatever its channel pointed at when first registered, so its first version check can
@@ -102,7 +107,8 @@ branch-driven workflows keep only their trigger and tag derivation and call it w
 `nightly.yml` (push to `develop`, tag `nightly-rolling`, replaced each run), `prerelease.yml` (push to
 `beta/**` / `hotfix/**`, tags `beta-<series>[-n]` / `hotfix-<v>[-n]`, then comments on the PR) and
 `stable-release.yml` (merged PR `beta/*` or `hotfix/*` into `master`, tag `stable-<series>[.patch]`, then
-`backport.yml`). It can also be run by hand (`workflow_dispatch`, `publish: false` uploads workflow artifacts
+`backport.yml`). The tag `nightly` can't be used here: GitHub keeps a name for ever
+once an immutable release had it. It can also be run by hand (`workflow_dispatch`, `publish: false` uploads workflow artifacts
 only). Its `prepare` job resolves the quiver.core tag (`cargo xtask resolve-core-version` for beta/stable/nightly;
 `extract-core-version` of the latest stable for a hotfix, also when a hotfix is promoted to stable), checks that
 release exists, and for stable creates and pushes the tag. Its `build` job runs `.github/actions/build-native` on ubuntu, macos-26 and windows: fetch the sidecar, `cargo build
@@ -156,7 +162,7 @@ macOS path (`lipo`, `hdiutil`, `codesign`, `notarytool`) has never run; the firs
 `cargo xtask package windows` compiles `installer/windows/quiver.nsi` with `makensis` (`windows-installer-hooks.nsh` installs the VC++ runtime when missing; `QUIVER_VCREDIST_PATH`
 must point at `vc_redist.x64.exe`, which the action downloads and checks for a Microsoft signature). The
 installer is per-user and has no elevation of its own; **a UAC prompt appears only when the VC++ runtime is
-missing** (the `runas` step). There is still no Authenticode signing in the pipeline:
+missing** (the `runas` step; `docs/installing.md` says why). There is still no Authenticode signing in the pipeline:
 
 ```powershell
 signtool sign /fd SHA256 /f <cert>.pfx /p <password> /tr http://timestamp.digicert.com /td SHA256 Quiver_*-setup.exe
