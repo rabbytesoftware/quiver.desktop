@@ -163,3 +163,8 @@ Shared out between the sessions after the other lists came in:
 Two gaps in the pictures harness, seen in the before/ set:
 - `*-auto-dark.png` is drawn light: ground `#d7e8fd` as in `-auto-light` (the first-launch pair is pixel-identical). `-light`/`-dark` use the manual theme with no colours (ground `#e9e9e9` / `#131313`), so no picture shows the tinted dark window, and hue-dependent colours can't be checked on them. The after/ set needs both light and dark with the page's art tinting the window.
 - `failed-*.png` is "Couldn't load this page" (status still Ready), not the disconnected page (`views/grid_page/failed.rs`, `fn disconnected`). Entries 25 and 26 need a state with the status Disconnected.
+
+## 02:32Z
+- Entry 22: yes, no dot in the rail, and the current host fades when it is offline; no checks in the background for the others.
+- The pictures in the theme the app really starts with are the ones that count: `auto`, light and dark, with the colour of the shown page. Mend the dark auto ones (they come out light) and the page without a Core before you go on, else the dark theme is never looked at. The flat manual theme needs one picture a page, not all.
+- One table for all four sessions: put the script on your branch early and name it in STATUS, so that the others needn't write their own.
