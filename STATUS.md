@@ -1,5 +1,5 @@
-CHECKED a28acdc4
-2026-12-25T23:10:55Z
+WORKING merging claude/atlantis-join 4036b3e2
+2026-12-25T23:14:17Z
 
 ## Open questions
 None. Point 4 (the whole set of claude/atlantis-join) waits: LEAD.md names no hash of it yet.
