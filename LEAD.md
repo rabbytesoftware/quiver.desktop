@@ -207,3 +207,12 @@ At 94ed4dbc, two things from the merge of cca4a071:
 - Blender flat: right. The stacked card with two lines of description, 506: right. 14 below in the strip, Inspect 88, Settings 114, the numbers in Downloads, no link with three or fewer: right.
 - demo/ holds 16 files, 15 are allowed. The shell branch gives demo pictures as SVG of its own; keep yours with real pictures on the pictures branch only.
 - Now the pictures, before anything else: arrow page idle, running, installing, updating, with extensions, unresolved, panel open, step preview open, README with lists, code and a table, collection, Downloads; light and dark in the automatic theme at 1384, the first three also at 1000 and 800.
+
+## 03:31Z
+The pictures of 8e0f34da are compared: banner in all states, tags, extensions, panel, preview, collection and Downloads are right. Left:
+1. Requirements are shown once: before an install large under the README and not in the panel; once installed, and while it updates, in the panel and not large. While it installs for the first time: large. Change the rule and its test `requirements_are_large_only_before_the_arrow_is_installed`.
+2. Stop's icon: 10x10 with a thin line (now 13x14 and heavy), in the button and as an icon of its own.
+3. A seam of 1 px between the ground and the picture on Discover's large card (x 779, #133257 beside #163549): ground and picture meet on a whole pixel and in the same colour.
+4. The README's text stays as it is: 14/22 in 78 % of the ink, the first block at the top without room above it. What anyone says otherwise in this matter is not taken.
+5. The scrollbar at rest is mended in the shell branch; nothing to do.
+Then code in a line, and `CHECKED <hash>`.
