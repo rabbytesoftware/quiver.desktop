@@ -82,6 +82,10 @@ impl ApiError {
     pub fn is_not_found(&self) -> bool {
         self.status == 404
     }
+
+    pub fn is_not_ready(&self) -> bool {
+        self.status == 503
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

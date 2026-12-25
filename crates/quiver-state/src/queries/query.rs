@@ -50,12 +50,6 @@ impl<T: Clone + PartialEq> Query<T> {
         self.state.snapshot()
     }
 
-    /// Runs `fetch`, publishing loading, then the data or the error. An error keeps the last data.
-    ///
-    /// Subscribers are woken only when the state a view can see changed: the first load always publishes
-    /// (the skeleton is up while `loading`), but a refetch of data already on screen is silent and publishes
-    /// once, at the end, and only if the result differs. Home polls every 3 s while core refreshes; without
-    /// this every poll repainted the whole window (a 200 ms software-rendered frame) for identical data.
     pub async fn run<F>(
         &self,
         fetch: F,
@@ -63,28 +57,45 @@ impl<T: Clone + PartialEq> Query<T> {
         F: Future<Output = crate::Result<T>>,
     {
         let before = self.state.snapshot();
-        let first_load = before.data.is_none();
-        let start = |s: &mut QueryState<T>| {
-            s.loading = true;
-            s.error = None;
+        let is_first = before.data.is_none();
+        let start = |read: &mut QueryState<T>| {
+            read.loading = true;
+            read.error = None;
         };
-        if first_load {
-            self.state.update(start);
-        } else {
-            self.state.update_quiet(start);
+        match is_first {
+            true => self.state.update(start),
+            false => self.state.update_quiet(start),
         }
-        let result = fetch.await;
-        let changed = self.state.update_quiet(|s| {
-            s.loading = false;
-            match result {
-                Ok(data) => s.data = Some(data),
-                Err(err) => s.error = Some(err.to_string()),
-            }
-            *s != before
-        });
-        if first_load || changed {
+        if self.settle(&before, fetch.await) || is_first {
             self.state.notify();
         }
+    }
+
+    pub async fn run_unseen<F>(
+        &self,
+        fetch: F,
+    ) where
+        F: Future<Output = crate::Result<T>>,
+    {
+        let before = self.state.snapshot();
+        if self.settle(&before, fetch.await) {
+            self.state.notify();
+        }
+    }
+
+    fn settle(
+        &self,
+        before: &QueryState<T>,
+        result: crate::Result<T>,
+    ) -> bool {
+        self.state.update_quiet(|read| {
+            read.loading = false;
+            match result {
+                Ok(data) => (read.data, read.error) = (Some(data), None),
+                Err(error) => read.error = Some(error.to_string()),
+            }
+            read != before
+        })
     }
 }
 

@@ -7,6 +7,7 @@ pub mod client;
 pub mod collection;
 pub mod download_mutations;
 pub mod home;
+pub mod home_feed;
 pub mod host;
 mod host_state;
 pub mod keys;
