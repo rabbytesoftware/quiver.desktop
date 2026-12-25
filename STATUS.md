@@ -1,5 +1,11 @@
-CHECKED 99f7732e
-2026-12-25 03:36 UTC
+STOPPED 99f7732e
+2026-12-25 03:50 UTC
+
+Stopped as the note of 03:49Z says. Everything is committed and pushed; no run is going.
+- Done: the list and all notes up to 03:34Z, except what is named below.
+- Half done: nothing.
+- Waits for other branches: list entries 7 and 9 to 12, and the name on the first-launch card (about 2 px high) for "lists"; the installing block's width of 180, the banner's gaps and the README's headings for "page"; fields that stick out of Quiver's Settings dialog for "settings".
+- Untested: everything on Windows was only type-checked, last at cfcfe2ea; baselines at scale 1.5 and 2; the new ARROW.md with a real Core; the scenarios of the box.
 
 No open questions. The row of tags stays as it is (note of 03:34Z).
 
