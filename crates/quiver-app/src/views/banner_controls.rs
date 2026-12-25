@@ -57,7 +57,7 @@ pub fn action_icon(action: &Action) -> Option<IconName> {
         Action::Update | Action::Switch { .. } => Some(IconName::Update),
         Action::Restart => Some(IconName::ArrowClockwise),
         Action::Start => Some(IconName::PlayBold),
-        Action::Stop => Some(IconName::Stop),
+        Action::Stop => Some(IconName::StopSmall),
         Action::AddToLibrary => Some(IconName::Plus),
         Action::Run(_) => None,
     }
