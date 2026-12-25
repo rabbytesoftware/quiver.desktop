@@ -188,3 +188,13 @@ claude/atlantis-look-settings 11f0d95d has the shared controls: merge it into yo
 
 ## 02:55Z
 11f0d95d (controls) and your 5b63ea81 conflict in app.rs, demo.rs, mode_bar.rs and row_look.rs. You make that merge, before anything else, and name it as `base <hash>` in STATUS as soon as it compiles and quiver-ui's tests pass; the other three take it and don't resolve it themselves.
+
+## 03:02Z
+after/bcd19c4d is very close. Left, all yours:
+1. The notice's warning icon ("Can't reach quiver.core."): oklch(0.62 0.16 75), not the dot's lighter yellow; its dark value beside it.
+2. First launch: "Quiver" on the card stands about 2 px high.
+3. The two version lines at the foot of the sidebar stand about 1 px low.
+4. The overview's button reads "Back", not "Go back".
+5. Hyphens stand apart in small text ("cross - platform", about 3 px over the line). Compare with the browser's setting of the same Inter file at the same size: find whether it is a missing feature of the font (contextual forms, kerning) or a glyph from another font, and mend it for all text.
+6. A thin scrollbar shows at the right edge with the sidebar hidden or peeking: only where there is something to scroll, and only while it scrolls or is hovered, as everywhere else.
+Pictures missing: the marks while dragging (between rows, into a folder), and a folder being renamed. Then `base` as soon as it stands; the other three wait for it.
