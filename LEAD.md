@@ -139,3 +139,6 @@ One more for your part, the bold titles on Windows. Cause proven there: crates/q
 1. Look first whether the font's own project (github.com/floriankarsten/space-grotesk, the static TTFs of its releases or of its fonts folder) has a SemiBold whose STAT says 600. If so, that file, unchanged, and the Medium and Bold of the same release if the version differs.
 2. If not: the file we have, with only the STAT entry mended to 600; outlines, metrics and names stay. SpaceGrotesk-OFL.txt stays beside it and says in one line what was changed (the licence allows it, it reserves no font name).
 A test in quiver-app reads the shipped files and checks that each one's OS/2 weight and STAT weight, if it has one, are the same and are the weight the app asks for. Say in STATUS which of the two it was, with the source and its hash.
+
+## 02:38Z
+- Commit ef4612f8 adds a compiled Python file, `xtask/src/perf/__pycache__/bridge.cpython-313.pyc`. It is build output of running a tool and has no place in the branch: remove it with a new commit (only that one, the older `.pyc` files were there before), and check `git status` for such files before the next commits.
