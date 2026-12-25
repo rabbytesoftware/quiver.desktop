@@ -323,3 +323,11 @@ J64. With Core gone, Downloads goes on saying "Downloading 263 KB/s, 3 min left"
 ## 03:36Z
 J65. Begin with the look branches now, on 4b361fbf. First merge origin/claude/atlantis-look-shell at 99f7732e (3358 tests). Then J63 and J64 on top of it; J63 has to take away "Hide sidebar" after its click as well. The other three (look-lists, look-settings, look-page) are named here one by one when they are checked; merge each when its hash is here, the four share the base cca4a071. In a conflict the look branch's numbers win for how something is drawn, yours for what it does. After every merge: fmt, clippy, the tests of the crates it touches, the element ids and tables of both sides kept. One full round at the end of the four.
 ARROW.md has the name "Quiver" now and carries tags; the box scenario core/bootstrap.rs has to pass with it against a real Core in the last round.
+
+## 03:44Z
+More from the Windows machine, after J63 and J64:
+J66. With Core gone, "Try again" on an arrow's page does nothing (no start in the log); "Retry" in the sidebar starts Core at once. Every "Try again" or "Retry" on the disconnected page goes the way of the sidebar's. It belongs to J64's one place.
+J67. After a switch the open arrow is no longer marked in the sidebar: the page follows the new name, the mark has to as well; also the row's folder, its place and an open console.
+J68. Search shows arrows under "In your library" that aren't in the library (they come from Core's local lane, which knows more than the library). The section is decided by the rows of the library, by namespace; everything else is "From the network".
+J69. alert, confirm and prompt of an arrow's page are headed "arrow-app.<id>.localhost says" on Windows: they carry the arrow's name. WebView2 lets the app answer them itself (ScriptDialogOpening, with its own dialogs off); use the app's native dialog as elsewhere, and keep that endless alerts can't hold the window open. If macOS and Linux show the address too, there as well.
+J70. The reason of a failed job is cut off on the arrow's page and in Downloads: it can be read whole, wrapped where there is room, else in its tooltip.
