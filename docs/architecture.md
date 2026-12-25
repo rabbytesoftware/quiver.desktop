@@ -350,6 +350,7 @@ A run or an update of Quiver's own row also carries its release, which `OwnRelea
 
 - The side card stands beside the overview, and under it when the page is 760 px wide or less. An overview with neither
   a README nor requirements is left out.
+- What an arrow requires stands once: large under the README until the arrow is installed, in the side card after that.
 - The extensions of an installed app stand above the overview. Those of an app that isn't installed stand under it, and
   show no card until something is typed.
 - An app that takes more than one kind of extension shows a tab for each, also when it has none. At most three cards

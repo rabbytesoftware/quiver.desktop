@@ -10,7 +10,7 @@ const UNKNOWN: &str = "github.com/nobody/nothing";
 
 type Place = (&'static str, [f32; 4]);
 
-const PAGE: [Place; 16] = [
+const PAGE: [Place; 15] = [
     ("arrow.hero", [0.0, 38.0, 1002.0, 280.5]),
     ("arrow.hero.banner", [440.9, 38.0, 561.1, 280.5]),
     ("arrow.action.install", [34.0, 226.8, 180.0, 44.0]),
@@ -19,14 +19,13 @@ const PAGE: [Place; 16] = [
     ("arrow.open-inspect", [907.0, 332.5, 95.0, 28.0]),
     ("arrow.columns", [0.0, 394.5, 1002.0, 843.0]),
     ("arrow.readme", [0.0, 394.5, 618.0, 702.0]),
-    ("arrow.side-card", [662.0, 394.5, 340.0, 641.9]),
+    ("arrow.side-card", [662.0, 394.5, 340.0, 506.9]),
     ("arrow.version.channel", [902.0, 436.5, 80.0, 28.0]),
     ("arrow.maintainers", [662.0, 514.5, 340.0, 109.0]),
     ("arrow.network", [662.0, 623.5, 340.0, 107.0]),
-    ("arrow.requirements", [662.0, 730.5, 340.0, 135.0]),
-    ("arrow.runs-on", [662.0, 865.5, 340.0, 72.3]),
-    ("arrow.links", [662.0, 937.8, 340.0, 94.6]),
-    ("arrow.link.1", [682.0, 999.6, 72.0, 16.8]),
+    ("arrow.runs-on", [662.0, 730.5, 340.0, 72.3]),
+    ("arrow.links", [662.0, 802.8, 340.0, 94.6]),
+    ("arrow.link.1", [682.0, 864.6, 72.0, 16.8]),
 ];
 const MISSING: [Place; 3] = [
     ("arrow.missing.label", [0.0, 114.0, 63.0, 12.0]),

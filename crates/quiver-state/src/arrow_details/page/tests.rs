@@ -400,11 +400,13 @@ fn requirements_are_told_only_when_they_are_written() {
 }
 
 #[test]
-fn requirements_are_large_only_before_the_arrow_is_installed() {
+fn requirements_stand_once_large_until_the_arrow_is_installed_and_then_beside() {
     for (state, is_large) in [
         (S::Absent, true),
         (S::Installing, true),
+        (S::Removed, true),
         (S::Ready, false),
+        (S::Updating, false),
         (S::Running, false),
     ] {
         let mut detail = game(state);
@@ -412,7 +414,11 @@ fn requirements_are_large_only_before_the_arrow_is_installed() {
         let page = page_of(&input(&detail, &HostDownloads::default()));
         let beside = page.side.requirements.len();
         let large = page.requirements.len();
-        assert_eq!((beside, large > 0), (3, is_large), "{state:?}");
+        let expected = match is_large {
+            true => (0, 3),
+            false => (3, 0),
+        };
+        assert_eq!((beside, large), expected, "{state:?}");
     }
 }
 
