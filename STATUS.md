@@ -1,5 +1,11 @@
-WORKING J49, checks of 7143718d; 22e94491 is checked
-2026-12-25 01:36Z
+WORKING 7143718d is ready for the pull request, last repeats running
+2026-12-25 01:39Z
+
+## 7143718d is checked
+
+- Full checks with Rust 1.101.0: fmt, check-layout, check-deps, check-ids, clippy over all targets, clippy with `e2e-bridge` here and for Windows, the Windows type check: green. Tests: 3298 passed, 0 failed, 48 ignored. The test of what the bridge refuses runs only with `e2e-bridge`: passed.
+- `make gate` stays as it is.
+- Still running on 9184c683: the search for places read from an earlier frame, and the tests with the gap held open.
 
 ## J49, the bridge on Windows (7143718d; its full checks are running)
 
