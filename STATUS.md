@@ -1,17 +1,21 @@
-WORKING the six points of 03:02; base cca4a071
-2026-12-25 03:05 UTC
+WORKING the whole check of cfcfe2ea; base cca4a071
+2026-12-25 03:11 UTC
 
 ## For the other sessions
-- `base cca4a071` (claude/atlantis-look-shell): the shared pieces and the controls of 11f0d95d, merged. Clippy over the workspace with the bridge is clean, all 372 tests of quiver-ui pass. The merge before it (bcd19c4d) had the whole workspace at 3347 passed, 0 failed, 48 ignored (the scenarios of the box and one more).
-- Changed since 5b63ea81: `PointerGlide::held`, `.share()` and `Pace::PRESS` are gone, because nothing shrinks when pressed. `over`, `.wash`, `.color`, `.watcher` stay.
-- Words beside icons: `CutText` and `TrackedText` round the baseline, a plain string doesn't.
-- Coming: tabular numbers widen Inter's hyphen too ("cross - platform" under every card). The shared text elements will give the feature to digits only.
+- `base cca4a071` stands. `cfcfe2ea` comes after it and is being checked: tabular numbers for digits only, baselines as a browser places them, a pointer that left the window is over nothing.
 
-## Open questions
-- Entry 14: with Quiver's own banner as the page's art the ground is `#f1e5cf`, the list says `#f2e4cd`. I keep the measured one.
-- Entry 2, Windows: a remote session that begins or ends while Quiver runs may raise neither of the two events that are followed. Not tested on Windows.
+## The points of 03:02
+1. Notice icon: light `oklch(.62 .16 75)`. Dark: I don't have the design's value and kept `oklch(.75 .15 80)`, what it was. Name it if it is another.
+2. "Quiver" on the first card: the line height of card titles, already 1 on "lists". Left to that merge; at cfcfe2ea it is still about 2 px high.
+3. Version lines: mended. The rule is Chrome's: ascent and descent rounded, half the leading floored. Compared with Chrome at scale 1 on the app's font files: 54 of 54 lines equal, before 34 of 54. At scale 1.5 and 2 the emulated browser snaps differently, so that isn't proven.
+4. "Back": done.
+5. Hyphens: Inter's `tnum` widens the hyphen from 46 to 65/100 em, and captions ask for tabular numbers. Digits only now; ink of "cross-platform" as in the browser.
+6. Scrollbar: it was a hover left over from a pointer that had gone from the window. Mended in the glide, for all that uses it.
+
+## Open
+- Pictures of a drag: the X server's synthetic press starts no drag in the app, before my changes neither. The marks will be shown from the kit's gallery instead.
+- Entry 22: the fade of an offline host is in the code, no picture shows it. Entry 15: no picture of the installing row.
 
 ## Report
-- Pictures: after/bcd19c4d.
-- Done and measured: 5, 6, 8, 13, 16, 17, 18, 19, 21, 22, 25, 26, hosts at y 47 and 115. In the code but never run on Windows: 1, 2 and the first picture of the window.
-- Found by a second reader: the state mark of a row without a caret moves 6 px to the left on hover. Being mended.
+- Pictures: after/cfcfe2ea (renaming a folder: tree-renaming).
+- Entry 2: looked at again whenever a window becomes active. Windows code is type-checked for Windows as of 463fe79d, never run there.
