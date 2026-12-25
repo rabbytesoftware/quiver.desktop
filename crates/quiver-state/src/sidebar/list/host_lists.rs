@@ -183,9 +183,13 @@ mod tests {
     }
 
     #[test]
-    fn a_host_without_a_saved_library_has_an_empty_list() {
+    fn a_host_without_a_saved_library_has_a_list_nobody_read() {
         let list = Rig::new().list("new", ConnectionStatus::Ready);
-        assert_eq!(list, SidebarList::default());
+        let unread = SidebarList {
+            is_unread: true,
+            ..SidebarList::default()
+        };
+        assert_eq!(list, unread);
     }
 
     #[test]
