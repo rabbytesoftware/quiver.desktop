@@ -51,6 +51,7 @@ impl Family {
     ) -> bool {
         let (status, row) = arrow(&self.core, identity).await;
         let row = row.unwrap_or_else(|| panic!("{identity} answered {status}"));
+        assert_ne!(row.state, "", "{identity} has no state");
         row.state != "absent"
     }
 

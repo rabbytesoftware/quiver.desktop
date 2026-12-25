@@ -55,7 +55,9 @@ pub async fn library(d: &Daemon) -> Vec<(String, Vec<String>)> {
         .get("/v0/arrow?user_installed=true")
         .await
         .expect("library");
-    let items: Vec<Value> = reply.data().unwrap_or_default();
+    let answered = format!("library: {} {}", reply.status, reply.body);
+    let items: Option<Vec<Value>> = reply.data();
+    let items = items.unwrap_or_else(|| panic!("{answered}"));
     items
         .iter()
         .map(|i| {
