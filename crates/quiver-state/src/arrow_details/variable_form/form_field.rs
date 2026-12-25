@@ -2,7 +2,7 @@ use std::fmt;
 
 use super::{field_kind, validate, FieldError, FieldKind, SecretState};
 use crate::arrow_details::release_variables::RELEASE_VARIABLE_NAMES;
-use crate::domain::{ArrowDetail, ArrowState, ArrowVariable};
+use crate::domain::{ArrowDetail, ArrowVariable};
 use crate::hidden::Hidden;
 use crate::saved_settings::{is_sensitive, SavedArrow, SavedSettings, SecretName};
 
@@ -96,10 +96,6 @@ pub fn form_fields(
             }
         })
         .collect()
-}
-
-pub fn applies_from_next_start(state: ArrowState) -> bool {
-    matches!(state, ArrowState::Running | ArrowState::Detached)
 }
 
 #[cfg(test)]
@@ -254,11 +250,5 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(state(), Some(SecretState::Saved));
-    }
-
-    #[test]
-    fn only_a_running_arrow_keeps_the_old_values() {
-        assert!(applies_from_next_start(ArrowState::Running));
-        assert!(!applies_from_next_start(ArrowState::Ready));
     }
 }
