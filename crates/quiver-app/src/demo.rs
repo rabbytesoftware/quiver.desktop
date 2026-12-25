@@ -106,7 +106,7 @@ fn show_library(model: &AppModel) {
     let count = generated_count();
     let boards = DemoLibrary::of_the_boards();
     if count == 0 {
-        return show(model, &boards);
+        return show(model, &boards.and(extensions::installed()));
     }
     let generated = DemoLibrary::generated(count);
     show(model, &boards.without_spinners().and(generated));
