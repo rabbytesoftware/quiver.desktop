@@ -133,3 +133,6 @@ Fonts: SG = Space Grotesk, IN = Inter, JB = JetBrains Mono. "-" = does not apply
 
 ## 02:19Z
 - taffy 0.9.0 leaves `gap` out as soon as one child of a row or column has an auto margin and there is room left. `quiver-app/src/views/search/parts/top.rs:38` has that pair (`ml_auto` beside `gap`): margins on the children instead. Look for it in every file of your area; it explains distances that are missing though the constant is right.
+
+## 02:35Z
+The script that takes the pictures is a tool for this work and doesn't go into the pull request: it lives on your -pictures branch, not on the code branch (this replaces what was said before). If it is in a commit of the code branch already, take it out with a new commit. States added to the demo data stay in the code, under all rules. Where the script waits for the app, let the bridge say when it is ready (wait.signal, a tree that no longer changes), not a fixed time.
