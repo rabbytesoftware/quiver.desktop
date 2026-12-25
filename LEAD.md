@@ -230,3 +230,6 @@ The order stays: lint, the two of Windows, that state pushed for CI with its has
 ## 23:56Z
 At 5029e48b `crates/quiver-state/src/downloads/` has 16 source files (tests not counted); the limit is 15. It came with fa2df0f5: d8d87164 had 15, and `heard_jobs.rs` is the added one.
 Right: move related files into a subfolder of `downloads/` (for example what belongs to hearing jobs, `heard_jobs.rs` with `heard_jobs/`), no behaviour change.
+
+## 00:02Z
+- J44. Core drops the setting `arrows.auto_retry` (nothing reads it any more). The scenario core/core_settings.rs changes it (:86, :88), so take another number and another switch that Core keeps and really reads; the demo data and the tests of the developer page (demo/settings.rs, views/settings/developer/tests.rs, dto/config.rs) stop naming it too. The scenario must pass with a Core that has the old setting and with one that hasn't.
