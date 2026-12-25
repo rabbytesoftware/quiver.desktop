@@ -55,7 +55,9 @@ impl CoreSettings {
         let (namespace, number) = (entry.namespace.clone(), card.reads.begin());
         let of_the_demo = read_own(entry, CoreAnswer::from_environment());
         if let Some(detail) = of_the_demo.filter(|_| self.app.read(cx).demo) {
-            return self.row_answered(part, number, Ok(detail), cx);
+            let ahead = detail.available.clone().map(Release::from);
+            self.row_answered(part, number, Ok(detail), cx);
+            return self.updates.card_mut(part).checked(Ok(ahead));
         }
         let api = self.app.read(cx).services.api.clone();
         self.ask(
