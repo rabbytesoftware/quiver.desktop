@@ -6,8 +6,6 @@ pub(crate) enum Easing {
     Stops(&'static [(f32, f32)]),
 }
 
-pub(crate) const LINEAR: Easing = Easing::Stops(&[(0.0, 0.0), (1.0, 1.0)]);
-
 pub(crate) const SPRING: Easing = Easing::Stops(&[
     (0.0, 0.0),
     (0.1, 0.189),

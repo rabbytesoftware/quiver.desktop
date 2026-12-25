@@ -9,7 +9,7 @@ use quiver_theme::{FontFamily, Radius};
 
 use crate::presses::{clicked, forget_a_press_on};
 use crate::sidebar::rows::drop_line::DropLine;
-use crate::sidebar::rows::row_look::{hover_wash, RowLook};
+use crate::sidebar::rows::row_look::{hover_wash, RowLook, BORDER};
 use crate::sidebar::rows::row_title::RowTitle;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::{keyed_focus, FocusableExt};
@@ -25,7 +25,6 @@ const HEIGHT: f32 = 36.0;
 pub(crate) const ROW_MARGIN_X: f32 = 6.0;
 pub(crate) const ROW_MARGIN_Y: f32 = 2.0;
 const PADDING: f32 = 6.0;
-const BORDER: f32 = 1.0;
 const GAP: f32 = 6.0;
 const PICTURE: f32 = 18.0;
 const TEXT: f32 = 13.0;

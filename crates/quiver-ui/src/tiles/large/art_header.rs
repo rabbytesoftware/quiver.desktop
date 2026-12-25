@@ -116,6 +116,7 @@ impl RenderOnce for ArtHeader {
         let (palette, corner) = (cx.quiver().palette, Radius::CONTROL);
         let ground = ground(self.surface.as_ref(), is_drawn, fit, corner, &palette);
         let title = self.title(fit.title, ink);
+        let gap = px(fit.gap);
         let art = LargeArt {
             art: self.art,
             corners: Corners {
@@ -131,16 +132,26 @@ impl RenderOnce for ArtHeader {
             .min_w_0()
             .px(px(fit.padding_x))
             .py(px(fit.padding_y))
-            .gap(px(fit.gap))
             .child(
                 wrapping_box()
+                    .debug_selector(|| "art-header.source".into())
                     .w_full()
                     .mb_auto()
                     .child(naming(self.source, ink)),
             )
-            .child(wrapping_box().w_full().child(title))
-            .children(self.controls)
-            .child(div().mt_auto());
+            .child(
+                wrapping_box()
+                    .debug_selector(|| "art-header.name".into())
+                    .w_full()
+                    .mt(gap)
+                    .child(title),
+            )
+            .children(
+                self.controls
+                    .into_iter()
+                    .map(|control| div().mt(gap).child(control)),
+            )
+            .child(div().mt_auto().pt(gap));
         let picture = div()
             .relative()
             .flex_none()

@@ -1,10 +1,9 @@
 use gpui::prelude::*;
-use gpui::{div, relative, AnyElement, Corners, Div, Edges, Pixels, Stateful, StyleRefinement};
+use gpui::{div, AnyElement, Corners, Div, Edges, Pixels, Stateful};
 
 use crate::buttons::face::Face;
 
 const GROUP: &str = "plated-button";
-const PRESSED_INSET: f32 = 0.015;
 
 pub(crate) struct Plate {
     pub rest: Face,
@@ -23,11 +22,9 @@ impl Plate {
         let hover = self.hover;
         let is_enabled = self.is_enabled;
         let plate = self.at_rest().when(is_enabled, |plate| {
-            plate
-                .group_hover(GROUP, move |style| {
-                    style.bg(hover.background).border_color(hover.line)
-                })
-                .group_active(GROUP, pressed)
+            plate.group_hover(GROUP, move |style| {
+                style.bg(hover.background).border_color(hover.line)
+            })
         });
         button
             .group(GROUP)
@@ -77,9 +74,4 @@ impl Plate {
             .bg(self.rest.background)
             .children(self.children)
     }
-}
-
-fn pressed(style: StyleRefinement) -> StyleRefinement {
-    let inset = relative(PRESSED_INSET);
-    style.top(inset).left(inset).right(inset).bottom(inset)
 }

@@ -1,7 +1,4 @@
-use gpui::{
-    point, px, App, BoxShadow, ElementId, FocusHandle, Hsla, InteractiveElement, SharedString,
-    Window,
-};
+use gpui::{App, ElementId, FocusHandle, InteractiveElement, SharedString, Window};
 
 pub fn keyed_focus(
     id: &ElementId,
@@ -32,22 +29,3 @@ pub trait FocusableExt: InteractiveElement + Sized {
 }
 
 impl<T: InteractiveElement + Sized> FocusableExt for T {}
-
-fn spread(
-    color: Hsla,
-    px_: f32,
-) -> BoxShadow {
-    BoxShadow {
-        color,
-        offset: point(px(0.), px(0.)),
-        blur_radius: px(0.),
-        spread_radius: px(px_),
-    }
-}
-
-pub fn ring(
-    color: Hsla,
-    width: f32,
-) -> BoxShadow {
-    spread(color, width)
-}
