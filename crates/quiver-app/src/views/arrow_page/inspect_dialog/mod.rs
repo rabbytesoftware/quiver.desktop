@@ -12,7 +12,7 @@ use quiver_state::i18n::Translator;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
     ActiveQuiver, Dialog, LargeCard, Palette, ScrollArea, Select, SelectLook, SelectOption,
-    TabItem, Tabs,
+    TabItem, Tabs, TabsLook,
 };
 use std::rc::Rc;
 
@@ -146,8 +146,10 @@ impl InspectDialog {
         });
         let tabs = tabs
             .selected(shown.unwrap_or_default())
+            .look(TabsLook::Dialog)
             .on_change(cx.processor(|dialog, index, _, cx| dialog.turn_to(index, cx)));
         div()
+            .debug_selector(|| TABS.into())
             .flex_none()
             .px(px(TABS_PADDING))
             .border_b_1()
@@ -229,6 +231,7 @@ impl Render for InspectDialog {
             .map(|header| header.children(platforms));
         Dialog::new(INSPECT)
             .open(true)
+            .at_once()
             .width(WIDTH)
             .h(px(HEIGHT))
             .show_close(false)

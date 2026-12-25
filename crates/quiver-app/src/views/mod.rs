@@ -17,6 +17,8 @@ mod hover_cost;
 pub mod library;
 pub mod measured_banner;
 pub mod menus;
+#[cfg(test)]
+pub mod places;
 pub mod recommended;
 pub mod remote;
 pub mod removal;

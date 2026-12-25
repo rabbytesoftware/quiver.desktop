@@ -1,9 +1,11 @@
-use gpui::{Div, Hsla, Stateful, Styled};
-use quiver_theme::Tokens;
+use gpui::{Div, Hsla, ParentElement, Stateful, Styled};
+use quiver_theme::{Radius, Tokens};
 
 use crate::style::elevation;
 use crate::style::palette::Palette;
+use crate::surfaces::edge::Edge;
 
+pub(crate) const BORDER: f32 = 1.0;
 const NESTING_WASH: f32 = 0.16;
 const NESTING_LINE: f32 = 0.55;
 const SLOT_LINE: f32 = 0.24;
@@ -35,14 +37,16 @@ impl RowLook {
             Self::Open => row.bg(hover_wash(palette)),
             Self::Selected => row
                 .bg(palette.sidebar_selected)
-                .shadow(elevation::raised(palette.sidebar_line)),
+                .shadow(elevation::raised())
+                .child(Edge::hairline(palette.sidebar_line, Radius::ROW).outside_a_border(BORDER)),
             Self::Nesting => row
                 .bg(palette.tint.opacity(NESTING_WASH))
                 .border_color(palette.tint.opacity(NESTING_LINE)),
             Self::Editing => row.bg(palette.sidebar_selected).border_color(palette.tint),
             Self::Carried => row
                 .bg(palette.card)
-                .shadow(elevation::carried(palette.line))
+                .shadow(elevation::carried())
+                .child(Edge::around(palette.line, Radius::ROW).outside_a_border(BORDER))
                 .opacity(CARRIED_OPACITY),
             Self::EmptySlot => row.border_dashed().border_color(ink.opacity(SLOT_LINE)),
             Self::LitSlot => row.border_dashed().border_color(ink.opacity(LIT_SLOT_LINE)),

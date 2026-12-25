@@ -1,11 +1,14 @@
 use std::ops::Range;
+use std::sync::Arc;
 
-use gpui::{point, px, FontId, Pixels, Point, ShapedGlyph, SharedString, Window};
+use gpui::{point, px, FontFeatures, FontId, Pixels, Point, ShapedGlyph, SharedString, Window};
 
 use crate::text::text_look::TextLook;
 use crate::text::text_row::TextRow;
 
 const ELLIPSIS: &str = "…";
+const LIGATURES: [&str; 2] = ["liga", "clig"];
+const OFF: u32 = 0;
 
 pub(super) struct ShapedText {
     glyphs: Vec<(FontId, ShapedGlyph)>,
@@ -15,13 +18,21 @@ pub(super) struct ShapedText {
     baseline: Pixels,
 }
 
+fn letters_apart() -> FontFeatures {
+    let features = LIGATURES.map(|feature| (feature.to_owned(), OFF));
+    FontFeatures(Arc::new(features.into()))
+}
+
 impl ShapedText {
     pub(super) fn of(
         text: SharedString,
         look: &TextLook,
         window: &Window,
     ) -> Self {
-        let run = look.style.to_run(text.len());
+        let mut run = look.style.to_run(text.len());
+        if look.tracking != px(0.0) {
+            run.font.features = letters_apart();
+        }
         let line = window
             .text_system()
             .shape_line(text.clone(), look.size, &[run], None);

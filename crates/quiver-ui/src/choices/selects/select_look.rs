@@ -1,7 +1,7 @@
 use gpui::{FontWeight, Hsla};
 use quiver_theme::FontFamily;
 
-use crate::choices::select_shape::SelectShape;
+use crate::choices::selects::select_shape::SelectShape;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SelectLook {

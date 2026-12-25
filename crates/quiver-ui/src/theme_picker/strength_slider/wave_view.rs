@@ -1,11 +1,11 @@
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    div, px, relative, BoxShadow, Context, Div, FocusHandle, InteractiveElement, KeyDownEvent,
+    div, px, relative, Context, Div, FocusHandle, Hsla, InteractiveElement, KeyDownEvent,
     MouseButton, MouseDownEvent, ParentElement, Styled, Window,
 };
 
-use crate::style::focus::ring;
 use crate::style::reveal::revealed;
+use crate::surfaces::edge::Edge;
 use crate::theme_picker::controls::drag_probe::drag_probe;
 use crate::theme_picker::look::{Look, THUMB_FILL, TRACK_FILL, WAVE_FAINT, WAVE_STRONG};
 use crate::theme_picker::picker::ThemePicker;
@@ -29,7 +29,7 @@ impl ThemePicker {
         let is_focused = self.wave.focus.is_focused(window);
         self.wave.is_pointed &= is_focused;
         let is_keyed = is_focused && !self.wave.is_pointed;
-        let ring = is_keyed.then(|| vec![ring(look.palette().tint, RING)]);
+        let ring = is_keyed.then(|| look.palette().tint);
         let slid = (self.theme.color_count() > 0).then(|| progress(self.strength(), self.backing));
         let inks = [look.tone(WAVE_STRONG), look.tone(WAVE_FAINT)];
         let stage = div()
@@ -40,7 +40,7 @@ impl ThemePicker {
             .child(track(look))
             .child(wave_stroke(inks, slid))
             .when_some(slid, |stage, shown| {
-                let thumb = thumb(look, shown, ring.unwrap_or_default());
+                let thumb = thumb(look, shown, ring);
                 let shown = is_focused.then(|| revealed(&WAVE.into(), window, cx));
                 stage.child(slider(&self.wave.focus, cx).children(shown).child(thumb))
             });
@@ -97,7 +97,7 @@ fn slider(
 fn thumb(
     look: &Look,
     shown: f32,
-    ring: Vec<BoxShadow>,
+    ring: Option<Hsla>,
 ) -> Div {
     let [width, height] = thumb_size(shown);
     let pill = div()
@@ -108,7 +108,7 @@ fn thumb(
         .rounded_full()
         .cursor_pointer()
         .bg(look.tone(THUMB_FILL))
-        .shadow(ring)
+        .children(ring.map(|line| Edge::around(line, width / 2.0).width(RING)))
         .debug_selector(|| "theme-thumb".into());
     div()
         .absolute()

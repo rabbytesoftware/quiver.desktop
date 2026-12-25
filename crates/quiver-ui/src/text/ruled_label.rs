@@ -7,6 +7,7 @@ use crate::text::tracked_text::TrackedText;
 
 const GAP: f32 = 12.0;
 const TEXT: f32 = 10.0;
+const LINE: f32 = 12.0;
 const TRACKING: f32 = 0.09 * TEXT;
 
 #[derive(IntoElement)]
@@ -26,7 +27,7 @@ impl RenderOnce for RuledLabel {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let ink = palette.muted_foreground;
-        let label = TrackedText::new(self.0.to_uppercase(), TEXT, TEXT, TRACKING, ink)
+        let label = TrackedText::new(self.0.to_uppercase(), TEXT, LINE, TRACKING, ink)
             .weight(FontWeight::MEDIUM)
             .family(FontFamily::Mono.family());
         div()

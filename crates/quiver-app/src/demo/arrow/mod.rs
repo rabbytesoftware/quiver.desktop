@@ -10,6 +10,9 @@ use quiver_state::domain::{
 use quiver_state::namespace::bare_namespace;
 
 mod arrows;
+mod manifest;
+
+pub use manifest::manifest;
 
 const MINECRAFT_README: &str = "## About\n\nMinecraft Server packages a vanilla Java Edition server with sane defaults, automatic world backups, and RCON wired up out of the box. It targets Java 21 and runs on macOS, Linux and Windows.\n\n## What you get\n\n- Vanilla server jar, pinned to this arrow's exact ref\n- World auto-backup before every stop\n- RCON enabled on a local port unless overridden\n- Clean shutdown via a graceful stop signal, not a hard kill\n\n## Lifecycle\n\n```mermaid\nstateDiagram-v2\n    [*] --> Ready: install\n    Ready --> Starting: start\n    Starting --> Running\n    Running --> Stopping: stop\n    Stopping --> Ready\n    Running --> Running: backup\n```\n\n## Getting started\n\n- [ ] Set `MOTD` and `DIFFICULTY` in Settings\n- [ ] Run **Start** -- first boot generates the world and can take a minute or two\n- [ ] Watch the Activity tab for progress\n";
 const EVERY_KIND_OF_BLOCK: &str = include_str!("every_kind_of_block.md");

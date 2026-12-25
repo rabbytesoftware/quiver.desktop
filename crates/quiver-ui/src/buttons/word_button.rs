@@ -9,13 +9,13 @@ use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
-use crate::style::pressable::{ClickFn, Pressable};
+use crate::style::pressable::{ClickFn, Pressable, DISABLED_OPACITY};
 use crate::text::cut_text::CutText;
 
 const TEXT: f32 = 12.0;
 const UNDERLINED_TEXT: f32 = 11.5;
 const MONO_TEXT: f32 = 10.5;
-const LINE: f32 = 16.0;
+const LINE: f32 = 16.8;
 const LINE_OF_ITS_TEXT: f32 = 1.4;
 const GAP: f32 = 4.0;
 const ICON: f32 = 14.0;
@@ -31,6 +31,7 @@ pub struct WordButton {
     is_mono: bool,
     text: Option<f32>,
     ink: Option<Hsla>,
+    is_disabled: bool,
     on_click: ClickFn,
 }
 
@@ -50,6 +51,7 @@ impl WordButton {
             is_mono: false,
             text: None,
             ink: None,
+            is_disabled: false,
             on_click: Rc::new(on_click),
         }
     }
@@ -94,6 +96,14 @@ impl WordButton {
         self
     }
 
+    pub fn disabled(
+        mut self,
+        is_disabled: bool,
+    ) -> Self {
+        self.is_disabled = is_disabled;
+        self
+    }
+
     pub fn underlined(mut self) -> Self {
         self.is_underlined = true;
         self
@@ -127,12 +137,12 @@ impl RenderOnce for WordButton {
             self.id.to_string(),
             Kind::Button,
             self.label.clone(),
-            true,
+            !self.is_disabled,
             state,
         );
         let pressable = Pressable {
             id: self.id,
-            enabled: true,
+            enabled: !self.is_disabled,
             ring: FocusRing::around(palette.tint, Radius::BADGE, 0.0),
             on_click: Some(self.on_click),
         };
@@ -150,7 +160,10 @@ impl RenderOnce for WordButton {
             .font_weight(weight)
             .text_color(color)
             .when(self.is_underlined, |words| words.underline())
-            .hover(move |style| style.text_color(palette.foreground))
+            .when(!self.is_disabled, |words| {
+                words.hover(move |style| style.text_color(palette.foreground))
+            })
+            .when(self.is_disabled, |words| words.opacity(DISABLED_OPACITY))
             .child(CutText::new(self.label))
             .children(self.icon.map(|icon| Icon::new(icon).size(ICON)))
             .child(reported)
