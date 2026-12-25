@@ -47,7 +47,7 @@ hyper-util = { version = "0.1", features = ["client", "client-legacy", "http1", 
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
 libc = "=0.2.189"
 log = "0.4"
-resvg = { version = "0.45", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
+resvg = { version = "0.45", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "raster-images"] }
 raw-window-handle = "0.6"
 native-tls = "0.2"
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring", "pem"] }
