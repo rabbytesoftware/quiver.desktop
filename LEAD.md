@@ -191,3 +191,6 @@ The flat dots of the first preset page and the solid page on Linux are right as 
 
 ## 03:34Z
 One more for this part, found by the shell part: in Quiver's own settings (long descriptions and values), tab Variables, the four fields stick out of the dialog by about 170 px on the right. settings_dialog/mod.rs:310, the scroll area has no `min_w_0`. A long value or description never widens the dialog; test it with such an arrow at 1384 and 800.
+
+## 03:44Z
+The same cause as the last one, seen on Windows: in an arrow's settings, General/Version, once another version is picked, the sentence that ends "... Its folder and its data stay." doesn't wrap and pushes both menus and "Up to date" out of the dialog. Text in the dialog wraps, controls keep their place; test every tab with long texts at 1384 and 800.
