@@ -1,7 +1,16 @@
-STOPPED e511168a562898b70076c977d87257e8650fed71
-2026-12-25T04:38:44Z
+WORKING point 2 and 3
+2026-12-25T22:36:46Z
 
-# Report
+# Report of this session
+
+- Point 1 done: `docker/native/evidence` is gone. The capture scripts and `compare-boards` write into `target/pictures`, `cargo xtask perf` into `target/perf`; git ignores both. The decision log, `docs/e2e.md` and `docs/performance.md` follow; the numbers of the latter stay.
+- Found on the way: `check-layout` did not look into TOML, ignore files, JSON, the desktop entry, plist and Markdown, and comments were left there. It sees them now and they are gone; the reasons that no document had yet are in `docs/`. The PR template and the draft reminder named make targets that don't exist; they name `make gate`.
+- `core-version.local.example` held nothing but comments and is gone. `make fetch-sidecar` no longer copies it to `core-version.local`; a pin written there by hand works as before.
+- Point 2 (second reader): running.
+- Point 3 (full round): the build of the tests is running, nothing is passed yet.
+- `check-layout` fails, as expected before the merge, only on `demo/collections.rs:1-2`, `quiver-ui/src/lib.rs:1`, `quiver-theme/src/lib.rs:1`.
+
+# Report of the first session (up to e511168a)
 
 ## Done
 
@@ -14,29 +23,6 @@ STOPPED e511168a562898b70076c977d87257e8650fed71
 - C7: `check-layout` sees comments, silenced lints, several types in a file and folders of more than 15 source files, for every file git knows. It does not check that a file bears the name of its type: about 220 files use the short name of their folder, such as `downloads/card.rs`.
 
 A fault of my own, found and mended in 466a3849: since e06f0b26 the jobs of the GTK thread ran inside a future, and the process could abort when GTK turned its loop within a job. A test covers it; it aborts without the fix.
-
-## Half done, and where
-
-- `cargo xtask check-layout` FAILS on this commit, so the gate and CI are red until these go:
-  - `quiver-app/src/demo/collections.rs:1-2`: two comments
-  - `quiver-ui/src/lib.rs:1` and `quiver-theme/src/lib.rs:1`: an allow attribute
-  They wait for the merge of enhancement/look-and-feel-migration, which has not been made.
-- `docker/native/evidence`: the decision that the whole folder goes is not carried out. Only `e2e-SUMMARY.txt` and `perf/startup-tauri.json` are gone. The pictures, the other `perf/*.json`, the mention in `docs/decision-log.md` and the target folder of the capture scripts are open.
-- The review of the diff by a second reader was started and stopped without a result.
-
-## Checks
-
-- Base: 3328 passed, 0 failed, 48 ignored.
-- Last whole run: 3297 passed, 0 failed, 48 ignored. It ran on the working tree just before the last commits, and it overlapped with the edit of `gtk_thread.rs`. After that edit only the GTK tests of `quiver-app` ran: 12 passed, five times.
-- On the last content: `cargo fmt --all --check`, clippy for all targets (also with `e2e-bridge` before the last edits), `check-deps`, `check-ids`: clean. `check-layout`: fails, see above.
-- `quiver-platform`, `core-client`, `release`, `arrow-host` and `state` type-check for Windows and macOS on the last commit.
-
-## Untested
-
-- `quiver-app` was not built for Windows or macOS; its changed lines for macOS are in `native_menu/system_menu.rs`.
-- The end-to-end scenarios were not run, only compiled. The bridge, its client and the MCP server changed.
-- The packaging and signing of `xtask/src/package/macos.rs` was not run.
-- On Linux without HOME but with XDG_DATA_HOME and XDG_STATE_HOME the folders are now found also when XDG_CACHE_HOME is missing; before, that was an error.
 
 # Open questions
 
