@@ -1401,3 +1401,17 @@ a panel of our own says so with `not_while_open`. The menus are the system's and
 This takes back the entry of 2026-12-23. The board shrinks a pressed button together with its label. GPUI 0.2.2 can only
 move the plate behind the label, which looks like a different effect, so nothing shrinks. Hover glides in and out
 (`motion/pointer_glide.rs`), and a control that is disabled forgets where the pointer was.
+
+## 2026-12-25 — The dialogs of a page on Windows
+
+WebView2 heads `alert`, `confirm` and `prompt` with "arrow-app.<id>.localhost says" and lets nobody change it. So its own
+dialogs are off (`AreDefaultScriptDialogsEnabled`) and Quiver answers `ScriptDialogOpening`.
+
+- The rules are those of macOS and are shared (`quiver-platform/src/page_dialogs`): the name, the cut text, one dialog at
+  a time, and none after 3 in a row, so a page that asks for ever can't keep its window from being closed.
+- `alert` and `confirm` are task dialogs, as Quiver's own questions are. A task dialog has no field, so `prompt` is a
+  dialog of the system from a template in memory, which is made as high as its text.
+- Such a dialog returns only with its answer. It waits on a thread of its own, and the page's deferral stays on the
+  window's thread. A page that goes ends its dialog with `QuestionEnd`, and the answer is no.
+- With the engine's dialogs off, `beforeunload` comes to Quiver as well. It is accepted at once, which is what WebKit
+  does on macOS when nobody asks.

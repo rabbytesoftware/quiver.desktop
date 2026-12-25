@@ -96,8 +96,9 @@ What the store keeps, and why:
 - For one frame after the route changes, the store may still hold the answer to the words before. The page shows an
   answer only when its words are the store's.
 
-`SearchEntry.namespace` has no version, and `versions` carries them. `installed` means the library holds it. `known`
-also covers what the vault has seen. A `ListedArrow` puts the row of the library beside the result, and a card takes its
+`SearchEntry.namespace` has no version, and `versions` carries them. `installed` and `known` say what quiver.core knows of
+an arrow, which is more than the library has, so only a row of the library puts one under "In your library"; everything
+else is "From the network". A `ListedArrow` puts the row of the library beside the result, and a card takes its
 state and its version from that row.
 
 A `SearchPath` says what is searched: every arrow, or the extensions of one app. Both are the same page. An app's page
@@ -567,7 +568,7 @@ menu: a page asks through a channel, and a native menu is given its light or dar
 touches a system directly in five places, because each needs a type of wry, muda or GTK:
 
 - `embedded/native/windows/`: WebView2, for the shortcuts, for a page that closes itself, to hear a page's
-  messages, and to free the text those calls return (`take_pwstr`).
+  messages, to answer its dialogs, and to free the text those calls return (`take_pwstr`).
 - `embedded/native/linux/`: GTK, gdkx11 and WebKitGTK.
 - `services/native_menu/`: the system's menu, through muda or GTK.
 - `services/motion/gtk_motion.rs`: whether GTK animates (`gtk-enable-animations`), read and followed on its thread.

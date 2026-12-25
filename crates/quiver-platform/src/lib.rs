@@ -15,6 +15,8 @@ pub mod linux;
 pub mod macos;
 pub mod menu;
 pub mod motion;
+#[cfg(any(windows, target_os = "macos", test))]
+pub mod page_dialogs;
 mod page_speaker;
 pub mod paths;
 pub mod placement;

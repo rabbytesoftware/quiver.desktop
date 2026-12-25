@@ -1,8 +1,12 @@
+mod dialogs;
 mod downloads;
+mod text;
 
 use std::cell::Cell;
+use std::rc::Rc;
 
 use quiver_platform::{Colour, Tone};
+use raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     ICoreWebView2AcceleratorKeyPressedEventArgs, ICoreWebView2WebMessageReceivedEventArgs,
     COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
@@ -23,11 +27,13 @@ use crate::services::arrow_windows::embedded::page::frame::PageFrame;
 use crate::services::arrow_windows::embedded::page::look::{PageLook, BLANK_PAGE};
 use crate::services::arrow_windows::embedded::page::{DownloadDesk, PageGate};
 use crate::services::arrow_windows::embedded::parent::ParentHandle;
+use dialogs::Dialogs;
 use downloads::hear_downloads;
 
 pub(in super::super) struct NativePage {
     view: WebView,
     drawn: Cell<bool>,
+    dialogs: Rc<Dialogs>,
 }
 
 impl NativePage {
@@ -50,10 +56,13 @@ impl NativePage {
             .map_err(|error| error.to_string())?;
         hear_chords(&view, gate.clone());
         hear_messages(&view, gate.clone());
-        hear_close(&view, gate);
+        hear_close(&view, gate.clone());
+        let window = window_of(parent).ok_or("the page's window isn't one of Windows")?;
+        let dialogs = Dialogs::of(&view, window, gate).map_err(|error| error.to_string())?;
         let page = Self {
             view,
             drawn: Cell::new(false),
+            dialogs,
         };
         page.wear(look);
         Ok(page)
@@ -61,6 +70,13 @@ impl NativePage {
 
     pub fn web(&self) -> &WebView {
         &self.view
+    }
+
+    pub fn answer_dialog(
+        &self,
+        given: Option<String>,
+    ) {
+        self.dialogs.answer(given);
     }
 
     pub fn hear_downloads(
@@ -111,6 +127,19 @@ impl NativePage {
         colour: Colour,
     ) {
         log_failure("painted", self.view.set_background_color(rgba(colour)));
+    }
+}
+
+impl Drop for NativePage {
+    fn drop(&mut self) {
+        self.dialogs.end();
+    }
+}
+
+fn window_of(parent: &ParentHandle) -> Option<isize> {
+    match parent.window_handle().ok()?.as_raw() {
+        RawWindowHandle::Win32(window) => Some(window.hwnd.get()),
+        _ => None,
     }
 }
 

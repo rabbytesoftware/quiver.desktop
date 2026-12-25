@@ -9,12 +9,9 @@ use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSModalResponse, NSTextFi
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 use objc2_web_kit::WKWebView;
 
-use super::dialog_answer::DialogAnswer;
-use super::dialog_pace::DialogPace;
-use super::dialog_text::{body_of, headline_of};
-use super::dialog_turn::DialogTurn;
 use super::every_dialog::remember;
 use super::open_dialog::OpenDialog;
+use crate::page_dialogs::{body_of, headline_of, DialogAnswer, DialogPace, DialogTurn};
 use crate::PageSpeaker;
 
 const ESCAPE: &str = "\u{1b}";

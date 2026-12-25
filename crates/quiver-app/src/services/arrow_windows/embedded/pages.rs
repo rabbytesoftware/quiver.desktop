@@ -35,6 +35,10 @@ impl Pages {
             PageJob::SaveTo(id, download, written) => {
                 self.with_page(id, |page| page.save_to(download, written));
             }
+            #[cfg(windows)]
+            PageJob::AnswerDialog(id, given) => {
+                self.with_page(id, |page| page.answer_dialog(given))
+            }
             PageJob::EndAll => self.open.clear(),
             #[cfg(target_os = "linux")]
             PageJob::Settle(done) => gtk_thread::after_what_was_queued(move || {

@@ -1,30 +1,30 @@
 use std::cell::RefCell;
 
-type Answer = Box<dyn FnOnce(bool)>;
+type Answer<T> = Box<dyn FnOnce(T)>;
 
-pub(super) struct DialogAnswer(RefCell<Option<Answer>>);
+pub struct DialogAnswer<T: Default>(RefCell<Option<Answer<T>>>);
 
-impl DialogAnswer {
-    pub fn to(answer: impl FnOnce(bool) + 'static) -> Self {
+impl<T: Default> DialogAnswer<T> {
+    pub fn to(answer: impl FnOnce(T) + 'static) -> Self {
         Self(RefCell::new(Some(Box::new(answer))))
     }
 
     pub fn give(
         &self,
-        agreed: bool,
+        given: T,
     ) -> bool {
         let answer = self.0.borrow_mut().take();
         let is_first = answer.is_some();
         if let Some(answer) = answer {
-            answer(agreed);
+            answer(given);
         }
         is_first
     }
 }
 
-impl Drop for DialogAnswer {
+impl<T: Default> Drop for DialogAnswer<T> {
     fn drop(&mut self) {
-        self.give(false);
+        self.give(T::default());
     }
 }
 
@@ -34,7 +34,7 @@ mod tests {
 
     use super::*;
 
-    fn answer() -> (DialogAnswer, Rc<RefCell<Vec<bool>>>) {
+    fn answer() -> (DialogAnswer<bool>, Rc<RefCell<Vec<bool>>>) {
         let given = Rc::new(RefCell::new(Vec::new()));
         let heard = given.clone();
         let answer = DialogAnswer::to(move |agreed| heard.borrow_mut().push(agreed));
