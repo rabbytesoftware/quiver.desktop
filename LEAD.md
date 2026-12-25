@@ -311,3 +311,6 @@ f35a93f7 is read; J52 to J60 are right as far as reading goes. Two left:
 J61. self_announce/flow.rs, row_to_keep: a row that Quiver recorded itself follows the build. When the only rows there are recorded ones and none is the wanted one, the wanted one is added and adopted, and the recorded ones go, as forget_earlier_announces does it now. A row that isn't recorded is the person's and stays on its channel (a switch gives the row a new name, so it counts as the person's; test that too). Else a stable build put over a nightly one offers the wrong update until somebody switches. The entry in the decision log says it that way.
 J62. 77fbee26 (a list without rows, `null`) needs its test.
 Then the full round on one hash: fmt, clippy both ways, the three check scripts, deny and audit (resvg's raster-images brings second versions of gif and zune: name what deny says, no exception without asking), xwin check, the workspace's tests, the E2E box. `CHECKED <hash>` in STATUS. The four look branches come right after it.
+
+## 03:06Z
+J57: all four formats stay; Core checks nothing inside an SVG. The guards in embedded.rs (no file, no other SVG, a largest size) are right. J55: a page that has the keyboard keeps Alt+Space, that is fine; the shortcut is tried on a real Windows machine later.
