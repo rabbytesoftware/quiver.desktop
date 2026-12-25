@@ -47,7 +47,10 @@ fn add_field(
     let typed = gtk::EntryBuffer::new(Some(proposed));
     let field = gtk::Entry::with_buffer(&typed);
     field.set_activates_default(true);
-    let words = dialog.message_area().downcast::<gtk::Box>().ok()?;
+    let words = dialog.message_area().downcast::<gtk::Box>();
+    let words = words
+        .inspect_err(|_| log::warn!("a question of an arrow's page has no room for its field"))
+        .ok()?;
     words.pack_end(&field, false, false, 0);
     Some(typed)
 }
