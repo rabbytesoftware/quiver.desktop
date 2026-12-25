@@ -11,6 +11,7 @@ pub const EMPTY_TITLE: Key = Key::new("home.empty.title");
 pub const EMPTY_CTA: Key = Key::new("home.empty.cta");
 pub const FIRST_LAUNCH_NAME: Key = Key::new("firstLaunch.name");
 pub const FIRST_LAUNCH_ABOUT: Key = Key::new("firstLaunch.about");
+pub const FIRST_LAUNCH_VERSION: Key = Key::new("firstLaunch.version");
 pub const FIRST_LAUNCH_SLOT: Key = Key::new("firstLaunch.slot");
 pub const FIRST_LAUNCH_FETCH: Key = Key::new("firstLaunch.step.fetch");
 pub const FIRST_LAUNCH_VERIFY: Key = Key::new("firstLaunch.step.verify");
@@ -38,6 +39,7 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
         FIRST_LAUNCH_ABOUT,
         Message::Text("A truly decentralized, cross-platform, open-source application store."),
     ),
+    (FIRST_LAUNCH_VERSION, Message::Text("latest")),
     (FIRST_LAUNCH_SLOT, Message::Text("Your library")),
     (FIRST_LAUNCH_FETCH, Message::Text("Fetch release")),
     (FIRST_LAUNCH_VERIFY, Message::Text("Verify checksum")),
