@@ -162,3 +162,12 @@ claude/atlantis-look-shell 5b63ea81 has the moving placeholder (`Skeleton`), the
 
 ## 02:55Z
 11f0d95d (controls) and 5b63ea81 (placeholders) conflict in four files. The shell part makes that one merge and names it `base <hash>` in claude/atlantis-look-shell-status. Take that hash instead of merging the two yourself; go on with your own entries until it is there. If you have merged them already, take theirs at those four files.
+
+## 03:04Z
+after/9058354f: Library, Collections, Search and the queue's cards match. Left:
+1. While Search is loading it says "0 results", "No apps", "No tags": it doesn't know that yet. Placeholders there, the words only when the answer is in.
+2. The large card's placeholder is two greys (225 and 202): one colour, as in the arrow page's placeholder of the shell part.
+3. Sort words are 16 high, 16.8 wanted.
+4. Downloads, the progress line: "43.5 MB on disk" after the time left. If the app has it and the demo lacks the number, give the demo one; if the app has no such word, add it: it stands there while a job knows how much it has written.
+After `base` of the shell part: the moving placeholders, the hover glide, then the dark ones, hover, the other widths, all in the automatic theme too, and Discover with a collection's banner.
+The large card's title, its gap and its icon come from the page part.
