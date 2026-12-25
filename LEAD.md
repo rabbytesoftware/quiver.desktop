@@ -177,3 +177,6 @@ Point 4 of the last note ("on disk" in the progress line) is taken back: `receiv
 
 ## 03:07Z
 `base cca4a071` (claude/atlantis-look-shell) is out: controls and placeholders in one state. Merge it now; it is the only common ground, no other hash of the other parts. In it `PointerGlide::held`, `.share()` and `Pace::PRESS` are gone, nothing shrinks when pressed. After the merge: clippy, the workspace's tests, new pictures in the automatic theme, light and dark, at 1384, 1000 and 800 wide. Then `CHECKED <hash>`.
+
+## 03:18Z
+d7c04b67 is right so far. `Skeleton::square()`: add it yourself in quiver-ui, the shell part doesn't touch it any more; every placeholder of a picture that is square on the page (cards, the large card, the arrow page's banner) uses it, text bars keep their corners. Library's loading: as many chip blocks as the page has chips, three.
