@@ -1,5 +1,3 @@
-//! The adapters that put `quiver-state` and the arrow host on the active connection, against a fake
-//! daemon on the local socket and a wiremock one standing in for a remote.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 

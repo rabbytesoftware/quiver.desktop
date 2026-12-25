@@ -1,6 +1,3 @@
-//! The slice of the daemon's JSON envelope API the announce needs (port of
-//! `apiRequest` / `apiFetch` in `src/lib/transport/api.ts`).
-
 use http::{Request, StatusCode};
 use serde::Deserialize;
 

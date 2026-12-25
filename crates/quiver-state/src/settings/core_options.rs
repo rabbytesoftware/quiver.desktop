@@ -1,10 +1,3 @@
-//! Quiver Core's own subsystems as settings (Developer tab): Fletcher's neighbours in `config.yaml` that the
-//! Engine tab does not cover. Every row is one scalar key of `GET /v0/config`, written back through the same
-//! `PATCH` (a `null` puts the daemon's default back). Core validates and explains a refusal ("must be a positive
-//! duration such as 30s or 5m"), so a typed value is sent as it is and the reason is shown under the row.
-//!
-//! A key the running daemon does not report (an older core) is left out rather than drawn as a dead control.
-
 use serde_json::{Map, Value};
 
 use super::EngineState;
@@ -14,19 +7,12 @@ use crate::i18n::Key;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum OptionKind {
     Toggle,
-    /// A whole number of at least `min`.
-    Count {
-        min: i64,
-    },
-    /// A Go duration (`30s`, `6h`); `off` allows `0s`, which turns the job off.
-    Duration {
-        off: bool,
-    },
+    Count { min: i64 },
+    Duration { off: bool },
 }
 
 #[derive(Debug)]
 pub struct CoreOption {
-    /// The e2e id: `settings.config.<id>`.
     pub id: &'static str,
     pub path: &'static [&'static str],
     pub label: Key,
@@ -127,7 +113,6 @@ pub const CORE_SECTIONS: &[CoreSection] = &[
 #[derive(Clone, PartialEq, Debug)]
 pub enum OptionValue {
     Toggle(bool),
-    /// A count or a duration, as text for its field.
     Text(String),
 }
 
@@ -135,11 +120,8 @@ pub enum OptionValue {
 pub struct CoreOptionRow {
     pub option: &'static CoreOption,
     pub value: OptionValue,
-    /// Configured differs from the daemon's default.
     pub can_reset: bool,
-    /// Why core refused the last value, verbatim.
     pub problem: Option<String>,
-    /// Saved, but the running daemon still uses the old value until it restarts.
     pub pending_restart: bool,
 }
 
@@ -161,7 +143,6 @@ fn shown(
     }
 }
 
-/// The rows, by section, of every option the daemon reports; `None` until the config has loaded.
 pub fn core_option_rows(state: &EngineState) -> Option<Vec<(Key, Vec<CoreOptionRow>)>> {
     let view = state.view.as_ref()?;
     let sections = CORE_SECTIONS
@@ -192,7 +173,6 @@ pub fn core_option_rows(state: &EngineState) -> Option<Vec<(Key, Vec<CoreOptionR
     Some(sections)
 }
 
-/// `{ "a": { "b": value } }` for the path `a.b`.
 pub fn option_patch(
     path: &[&str],
     value: Value,
@@ -204,8 +184,6 @@ pub fn option_patch(
     })
 }
 
-/// What a field entry sends: a count must be a whole number of at least its minimum (anything else reverts the
-/// field without asking core); a duration goes as typed, trimmed, for core to judge. Blank sends nothing.
 pub fn parse_option(
     kind: OptionKind,
     raw: &str,

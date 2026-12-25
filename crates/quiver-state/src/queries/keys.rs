@@ -1,5 +1,3 @@
-//! Query keys. An invalidation names a prefix and every key under it is stale.
-
 pub type QueryKey = Vec<String>;
 
 pub const ARROW_DETAIL_PREFIX: &str = "arrow";

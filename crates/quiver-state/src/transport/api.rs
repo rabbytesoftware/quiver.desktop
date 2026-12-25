@@ -1,5 +1,3 @@
-//! The response envelope and retry rules of `src/lib/transport/api.ts`, over a raw fetch.
-
 use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
@@ -55,7 +53,6 @@ impl RawResponse {
 
 #[async_trait]
 pub trait RawFetch: Send + Sync {
-    /// Err only when no answer came back at all.
     async fn fetch(
         &self,
         method: Method,
@@ -163,7 +160,6 @@ fn read_answer(answer: RawResponse) -> Result<ApiResult<Option<Value>>, ApiError
     Ok(ApiResult { status, data })
 }
 
-/// `GET /v0/health`, once, no retry. The daemon's health body is not enveloped, so only the status counts.
 pub async fn core_is_reachable(raw: &dyn RawFetch) -> bool {
     matches!(raw.fetch(Method::Get, "/v0/health", None).await, Ok(res) if res.is_ok())
 }

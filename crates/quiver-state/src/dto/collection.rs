@@ -14,14 +14,12 @@ pub struct CollectionMediaDto {
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct CollectionArrowDto {
-    /// `owner/repo@version` -- core sends no separate version field for a member arrow.
     pub namespace: String,
     pub resolved: bool,
     #[serde(default)]
     pub name: Option<String>,
     #[serde(default)]
     pub description: Option<String>,
-    /// The member's own media; both fields are empty strings when it declares none.
     #[serde(default)]
     pub media: Option<CollectionMediaDto>,
     #[serde(flatten)]

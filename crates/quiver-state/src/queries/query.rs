@@ -2,8 +2,6 @@ use std::future::Future;
 
 use crate::observable::Store;
 
-/// What a view renders for one read: the last data (kept while a refetch runs), the last error,
-/// and whether a fetch is in flight. `data == None && loading` is the first load.
 #[derive(Debug, Clone, PartialEq)]
 pub struct QueryState<T> {
     pub data: Option<T>,
@@ -50,12 +48,6 @@ impl<T: Clone + PartialEq> Query<T> {
         self.state.snapshot()
     }
 
-    /// Runs `fetch`, publishing loading, then the data or the error. An error keeps the last data.
-    ///
-    /// Subscribers are woken only when the state a view can see changed: the first load always publishes
-    /// (the skeleton is up while `loading`), but a refetch of data already on screen is silent and publishes
-    /// once, at the end, and only if the result differs. Home polls every 3 s while core refreshes; without
-    /// this every poll repainted the whole window (a 200 ms software-rendered frame) for identical data.
     pub async fn run<F>(
         &self,
         fetch: F,

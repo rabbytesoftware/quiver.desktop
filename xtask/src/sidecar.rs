@@ -1,10 +1,3 @@
-//! `fetch-sidecar`: downloads the quiver.core release binary the app ships beside it.
-//!
-//! Honours `core-version.local` (first non-comment line pins an exact release tag, seeded from
-//! `core-version.local.example` like the Makefile did); otherwise resolves the `stable` channel named in
-//! `installer/core-channels.json`. Output: `target/sidecar/<triple>/quiver[.exe]`, the file name the app
-//! looks for next to its executable.
-
 use crate::args::Args;
 use crate::core_version::resolve_channel;
 use crate::{gh, target};
@@ -16,14 +9,12 @@ const LOCAL_PIN: &str = "core-version.local";
 const LOCAL_PIN_EXAMPLE: &str = "core-version.local.example";
 const CHANNELS_FILE: &str = "installer/core-channels.json";
 
-/// Where the sidecar for `triple` is kept.
 pub fn sidecar_path(triple: &str) -> PathBuf {
     Path::new("target/sidecar")
         .join(triple)
         .join(format!("quiver{}", target::exe_suffix(triple)))
 }
 
-/// The first line of the pin file that is neither a comment nor blank.
 pub fn parse_pin(text: &str) -> Option<String> {
     text.lines()
         .map(str::trim)
@@ -49,7 +40,6 @@ fn stable_channel() -> Result<String> {
     }
 }
 
-/// The quiver.core tag to ship: the local pin, else the newest on the stable channel.
 pub fn core_tag() -> Result<String> {
     if let Some(pin) = local_pin()? {
         println!("using locally pinned quiver.core version {pin} (from {LOCAL_PIN})");

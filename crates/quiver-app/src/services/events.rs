@@ -1,7 +1,3 @@
-//! The connection layer's [`EventSink`] fanned out to any number of subscribers over unbounded
-//! channels. The Tauri app emitted `core://status` and `connection://changed`; `quiver-state`'s
-//! `Backend::on_core_status` / `on_connections_changed` hand out the receivers.
-
 use std::sync::{Mutex, PoisonError};
 
 use quiver_core_client::{ConnectionsState, CoreStatus, EventSink};
@@ -22,7 +18,6 @@ impl<T: Clone> Subscribers<T> {
         rx
     }
 
-    /// Delivers to every live subscriber; a dropped receiver unsubscribes.
     fn publish(
         &self,
         value: &T,
@@ -54,12 +49,10 @@ impl ChannelEvents {
         }
     }
 
-    /// Core status events from now on.
     pub fn subscribe_status(&self) -> UnboundedReceiver<ConnectionStatus> {
         self.status.subscribe()
     }
 
-    /// Connection-changed events from now on.
     pub fn subscribe_connections(&self) -> UnboundedReceiver<ConnectionsSnapshot> {
         self.connections.subscribe()
     }

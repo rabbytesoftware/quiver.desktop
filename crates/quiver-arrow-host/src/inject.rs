@@ -1,10 +1,5 @@
-//! Inserting the shim script into an arrow's HTML.
-
 const TAG: &[u8] = br#"<script src="/__arrow/shim.js"></script>"#;
 
-/// Inserts the shim `<script>` as early as possible: right after `<head ...>`,
-/// else after `<html ...>`, else after the doctype, else at the start. The
-/// match is on the whole tag name, so `<header>` is never taken for `<head>`.
 pub fn inject_shim(html: &[u8]) -> Vec<u8> {
     let lower: Vec<u8> = html.iter().map(u8::to_ascii_lowercase).collect();
     let at = open_tag_end(&lower, b"<head")
@@ -19,7 +14,6 @@ pub fn inject_shim(html: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Index just past the `>` of the first `name` tag whose name ends there.
 fn open_tag_end(
     lower: &[u8],
     name: &[u8],
@@ -74,7 +68,6 @@ mod tests {
         assert!(out.contains("<HEAD lang=\"en\"><script src=\"/__arrow/shim.js\"></script><meta>"));
     }
 
-    /// `<header>` starts with `<head` but is body content.
     #[test]
     fn a_header_element_is_not_a_head() {
         let out = s(inject_shim(b"<html><body><header>h</header></body></html>"));

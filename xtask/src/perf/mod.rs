@@ -1,11 +1,3 @@
-//! `cargo xtask perf`: performance, measured in the perf box
-//! (`scripts/perf-box.sh cargo xtask perf <task>`: Xvfb + openbox + software rendering). See docs/performance.md.
-//!
-//! * `build [core|native|all]`: quiver.core and the two builds of the app.
-//! * `startup [--runs N] [--idle S] [--demo] [variant...]`: cold starts, RSS, idle CPU and wake-ups.
-//! * `scroll`: the long-list and big-README scenarios of the demo.
-//! * `all`: every measurement, JSON into docker/native/evidence/perf/.
-
 use anyhow::{bail, Context, Result};
 use std::path::Path;
 use std::process::Command;

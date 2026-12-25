@@ -1,6 +1,3 @@
-//! `quiver-core-client`'s settings store (named JSON files) over `quiver-platform`'s one-file store,
-//! plus the file-backed key-value store `quiver-state` uses where the web app used `localStorage`.
-
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
@@ -8,8 +5,6 @@ use std::sync::{Mutex, PoisonError};
 use quiver_core_client::stores::SettingsStore;
 use quiver_state::persistence::KeyValueStore;
 
-/// One `quiver_platform::SettingsStore` per file name, opened lazily under the app data dir, so
-/// `connections.json` and `device.json` keep the names and locations the Tauri app used.
 pub struct FileSettings {
     dir: PathBuf,
     open: Mutex<HashMap<String, std::sync::Arc<quiver_platform::SettingsStore>>>,
@@ -64,8 +59,6 @@ impl SettingsStore for FileSettings {
     }
 }
 
-/// `quiver-state`'s string store in a settings file (the state's cache version marker, the
-/// self-announced rows, the cached catalog). A failure is returned and the caller carries on.
 pub struct FileKeyValue {
     store: quiver_platform::Result<quiver_platform::SettingsStore>,
 }

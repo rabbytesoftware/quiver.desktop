@@ -40,7 +40,6 @@ fn port() -> ArrowVariable {
 
 struct Hook {
     announced: mpsc::UnboundedSender<()>,
-    /// When set, the announce parks until released: it must never hold up the streams.
     park: Option<Arc<Notify>>,
 }
 
@@ -200,7 +199,6 @@ async fn does_not_report_ready_before_the_runtime_stream_is_subscribed() {
     assert_eq!(rig.status.status(), ConnectionStatus::Starting);
     rig.backend.emit_status(ConnectionStatus::Ready);
     rig.wait_status(ConnectionStatus::Ready).await;
-    // By the time ready is visible the subscription exists, so the socket is (being) opened.
     rig.api.wait_stream("/v0/runtime", 0).await;
 }
 
@@ -253,7 +251,7 @@ async fn adopts_the_connection_the_backend_reports_active() {
 async fn announces_on_a_local_connection_but_never_on_a_remote_one() {
     let mut rig = rig();
     let _l = rig.setup(None, true).await;
-    rig.announced.recv().await.unwrap(); // the boot adoption, on the local connection
+    rig.announced.recv().await.unwrap();
 
     let remote = ConnectionConfig {
         id: "r1".into(),
@@ -329,9 +327,6 @@ async fn applies_runtime_frames_ignores_unknown_namespaces_and_the_reconnect_sen
     );
 }
 
-/// A self-update swap replaces the daemon: the runtime stream is gone with it and never replays, so
-/// "updating" (and "running" for a supervised arrow the swap detached) would stay forever. The
-/// socket's reconnect re-reads the list, and that read must win over the frames seen before.
 #[tokio::test]
 async fn a_reconnect_replaces_the_runtime_state_the_live_frames_had_painted() {
     let rig = rig();

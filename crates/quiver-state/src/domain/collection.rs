@@ -36,13 +36,10 @@ pub struct CollectionDetail {
     pub item: CollectionListItem,
     pub url: Option<String>,
     pub maintainers: Vec<String>,
-    /// Always present, never undefined; empty-valued when the collection declares none.
     pub media: CollectionMedia,
     pub arrows: Vec<CollectionArrow>,
 }
 
-/// The exact route quiver.core resolved this member from -- `owner/repo@version`, or bare
-/// `owner/repo` when the member carries no version.
 pub fn collection_arrow_route(arrow: &CollectionArrow) -> String {
     match arrow.version.as_deref() {
         Some(v) if !v.is_empty() => format!("{}@{v}", arrow.namespace),

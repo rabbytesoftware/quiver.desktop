@@ -1,10 +1,7 @@
-//! Named, latched signals: the "wait on a signal, never a sleep" primitive.
-
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
 
-/// A set of signals that have fired. Raising is idempotent; waiting returns at once for a signal already raised.
 #[derive(Clone, Default)]
 pub struct Signals {
     inner: Arc<Inner>,
@@ -38,7 +35,6 @@ impl Signals {
             .unwrap_or(false)
     }
 
-    /// Resolves once `name` has been raised.
     pub async fn wait(
         &self,
         name: &str,
@@ -46,7 +42,6 @@ impl Signals {
         loop {
             let notified = self.inner.changed.notified();
             tokio::pin!(notified);
-            // Register interest before checking, so a raise between the check and the await is not lost.
             notified.as_mut().enable();
             if self.has(name) {
                 return;

@@ -1,6 +1,3 @@
-//! The writes (`src/lib/core-store/mutations`): lifecycle verbs, catalog rows, collection follows.
-//! Each is one daemon call; the results arrive over the streams, never from here.
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -17,16 +14,12 @@ use crate::Result;
 
 pub type Variables = BTreeMap<String, String>;
 
-/// What `POST /v0/runtime/:ns/update` did: `Started` (202) -- the update runs and reports over the
-/// runtime stream, like any other lifecycle method -- or `Current` (200), an idempotent no-op:
-/// nothing newer, and no runtime event will ever follow, so nothing may wait for one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UpdateOutcome {
     Started,
     Current,
 }
 
-/// `PATCH /v0/arrow/:ns` answer: what is ahead of the row's selector, if anything.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct RecheckResult {
     #[serde(default)]
@@ -60,8 +53,6 @@ impl Mutations {
             .await?)
     }
 
-    /// The plain request behind every lifecycle mutation, for callers that cannot hold state (a
-    /// context menu on a list row).
     pub async fn runtime_method(
         &self,
         namespace: &str,
@@ -102,9 +93,6 @@ impl Mutations {
         })
     }
 
-    /// The one universal "go" action -- `Target.Lifecycle.Execute`, always this exact call, never a
-    /// custom method name. Hard-gated to `ready` only by core itself (`BeginExecution.Validate`);
-    /// no manifest override is possible, so don't add a state check here that could drift from that.
     pub async fn execute_arrow(
         &self,
         namespace: &str,
@@ -113,7 +101,6 @@ impl Mutations {
         self.runtime_method(namespace, "execute", variables).await
     }
 
-    /// A manifest-declared custom method (`backup`, `rcon`, ...).
     pub async fn execute(
         &self,
         namespace: &str,
@@ -123,9 +110,6 @@ impl Mutations {
         self.runtime_method(namespace, method, variables).await
     }
 
-    /// `POST /v0/arrow/:ns`, no body. `namespace` is the identity the new row is filed under: its
-    /// selector (a channel, constraint, pinned ref or commit) travels in the path and never changes
-    /// afterwards. A refless namespace is registered under the repository's default channel.
     pub async fn register_arrow(
         &self,
         namespace: &str,
@@ -150,8 +134,6 @@ impl Mutations {
             .map_err(Into::into)
     }
 
-    /// `PATCH /v0/arrow/:ns`, no body: re-checks the row's selector against its repository and
-    /// answers what is ahead, if anything. An installed row stays where it is; only the update call moves it.
     pub async fn recheck_arrow(
         &self,
         namespace: &str,
@@ -179,11 +161,6 @@ impl Mutations {
             .await
     }
 
-    /// Follow and unfollow are the same request shape either way the boolean goes: optimistic flip
-    /// first, rollback on error. Both endpoints return no body to reconcile against, so the settle
-    /// invalidates rather than trusts the optimistic value forever -- it's the only way this ever
-    /// finds out the request landed on a `followed` quiver.core computed differently (a second
-    /// tab, a server-side no-op).
     async fn set_collection_followed(
         &self,
         method: Method,

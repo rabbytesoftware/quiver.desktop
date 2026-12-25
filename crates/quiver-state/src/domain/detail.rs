@@ -10,7 +10,6 @@ use super::platform_inference::PlatformInference;
 use super::step::ArrowTarget;
 use super::usage::Usage;
 
-/// A named credit -- quiver.core's `domain.Credit`: maintainers and credits are both arrays of this, never plain strings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArrowCredit {
     pub name: String,
@@ -32,7 +31,6 @@ pub enum VariableType {
     Number,
     Boolean,
     Select,
-    /// Also what the daemon's empty `type` means: a manifest that declares no type is a text field.
     #[serde(other)]
     String,
 }
@@ -71,7 +69,6 @@ impl PortProtocol {
     }
 }
 
-/// quiver.core's `netbridge.PortDef` -- name/protocol/default/required only. No live "currently bound" flag exists in core; don't invent one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArrowPort {
     pub name: String,
@@ -94,9 +91,6 @@ pub enum ChannelKind {
     Pointer,
 }
 
-/// One published release channel. `Ordered` carries ranked tags (`members`, highest-precedence
-/// first, `members[0]` equal to `latest`); `Pointer` is an unversioned branch/ref with nothing to
-/// rank, so `count`/`members` are absent and `latest` is its only version.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArrowChannel {
     pub name: String,
@@ -118,7 +112,6 @@ pub enum SelectorKind {
     Commit,
 }
 
-/// An older core sends no kind at all, which quiver.core itself reads as a pin of the identity's ref.
 pub fn parse_selector_kind(value: Option<&str>) -> SelectorKind {
     match value {
         Some("channel") => SelectorKind::Channel,
@@ -128,7 +121,6 @@ pub fn parse_selector_kind(value: Option<&str>) -> SelectorKind {
     }
 }
 
-/// A newer ref an installed row's selector points at, and the commit it resolves to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AvailableVersion {
     #[serde(rename = "ref", default)]
@@ -137,7 +129,6 @@ pub struct AvailableVersion {
     pub commit: String,
 }
 
-/// One resolved entry from `GET /v0/arrow/:ns/dependencies` -- namespace and ref already resolved.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArrowDependency {
     pub namespace: String,

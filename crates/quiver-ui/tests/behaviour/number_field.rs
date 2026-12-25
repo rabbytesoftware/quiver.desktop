@@ -32,7 +32,6 @@ fn typed_text_is_clamped_on_enter(cx: &mut TestAppContext) {
     let (host, cx) = open(cx, |_, _| Host { value: Some(10.0) });
     let field = centre(cx, "num");
     cx.simulate_click(field, Modifiers::none());
-    // Select all is cmd-a on macOS; there ctrl-a is "move to line start".
     cx.simulate_keystrokes(if cfg!(target_os = "macos") {
         "cmd-a"
     } else {

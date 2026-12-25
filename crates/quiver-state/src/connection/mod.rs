@@ -1,6 +1,3 @@
-//! Which daemon connections exist and which one is active (`src/lib/connection`), plus the
-//! [`Backend`] seam to the native shell that owns them.
-
 mod backend;
 #[cfg(any(test, feature = "testing"))]
 mod fake;

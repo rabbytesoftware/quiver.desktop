@@ -1,5 +1,3 @@
-//! Version negotiation with a freshly dialled peer.
-
 use ::http::{Request, Response};
 use serde::Deserialize;
 

@@ -1,11 +1,3 @@
-//! `compare-boards --shots <dir> --boards <dir> [--out <dir>] [--threshold <0-255>]`: for every PNG that
-//! exists in both directories (same file name) writes `<out>/<name>.png` (app | board | difference) and a
-//! `summary.tsv` with the share of pixels that differ. It renders nothing itself: the boards are
-//! exported by the design tool, the shots come from `crates/quiver-app/capture.sh`.
-//!
-//! The ratio is a pure measure (a pixel counts when any channel differs by more than the threshold,
-//! default 24). It is a pointer to where to look, not a pass/fail score.
-
 use anyhow::{bail, Context, Result};
 use std::fs::{self, File};
 use std::io::BufWriter;
@@ -84,8 +76,6 @@ fn differs(
     (0..3).any(|c| a[c].abs_diff(b[c]) > threshold)
 }
 
-/// Share of the compared area (the larger of the two sizes) whose pixels differ; pixels outside the
-/// smaller image count as different.
 pub fn difference_ratio(
     a: &Rgba,
     b: &Rgba,

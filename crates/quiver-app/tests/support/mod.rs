@@ -1,7 +1,3 @@
-//! A fake quiver.core on the LOCAL connection's unix socket, a wiremock one for REMOTE connections,
-//! and a `ServicesConfig` pointing at both. The local socket is the dev socket the connection layer
-//! derives from a checkout directory, so a test scopes it with a temp dir and the daemon looks
-//! "already running": `ensure_running` adopts it instead of spawning anything.
 #![cfg(unix)]
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
 
@@ -29,15 +25,12 @@ pub struct Recorded {
 
 pub enum Reply {
     Json(u16, String),
-    /// Accept the request and never answer it.
     Stall,
-    /// Upgrade to a WebSocket, send these text frames, then close with 1000 "completed".
     WebSocket(Vec<String>),
 }
 
 pub type Routes = Arc<dyn Fn(&Recorded) -> Reply + Send + Sync>;
 
-/// Answers `{"success":true,"data":null}` to everything.
 pub fn accept_everything() -> Routes {
     Arc::new(|_| Reply::Json(200, r#"{"success":true,"data":null}"#.into()))
 }
@@ -82,7 +75,6 @@ impl FakeDaemon {
         }
     }
 
-    /// Resolves when a request matching `wanted` arrives (or already did, since the last wait).
     pub async fn wait_for(
         &mut self,
         wanted: impl Fn(&Recorded) -> bool,
@@ -165,7 +157,6 @@ async fn serve(
             use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
             use tokio_tungstenite::tungstenite::protocol::CloseFrame;
             use tokio_tungstenite::tungstenite::Message;
-            // The request head was already consumed to route it, so replay it to the handshake.
             let replay = Replay {
                 head: std::io::Cursor::new(buf),
                 stream,
@@ -186,7 +177,6 @@ async fn serve(
     }
 }
 
-/// A stream that first yields bytes already read from the socket, then the socket itself.
 struct Replay {
     head: std::io::Cursor<Vec<u8>>,
     stream: UnixStream,
@@ -234,7 +224,6 @@ impl tokio::io::AsyncWrite for Replay {
     }
 }
 
-/// A scoped local connection: its socket path is derived from the temp checkout directory.
 pub struct LocalSetup {
     pub checkout: tempfile::TempDir,
     pub data: tempfile::TempDir,
@@ -303,8 +292,6 @@ fn socket_of(config: &LocalConfig) -> PathBuf {
     PathBuf::from(path)
 }
 
-/// A remote daemon that can be paired with (any code, token `remote-token`), is healthy, and
-/// answers everything else with an empty success envelope. Every request it gets is recorded.
 pub async fn remote_daemon() -> MockServer {
     let server = MockServer::start().await;
     Mock::given(method("POST"))

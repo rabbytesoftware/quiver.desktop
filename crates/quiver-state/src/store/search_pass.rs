@@ -1,7 +1,3 @@
-//! The search controller (`src/lib/core-store/search/pass.ts`): Lane A (the local index, asked as
-//! soon as a query is committed) and Lane B (a provider discovery pass, started after stillness or
-//! on Enter and streamed back), merged into the [`SearchStore`].
-
 mod control;
 mod local_lane;
 mod network_lane;
@@ -18,24 +14,16 @@ use crate::dto::search::{to_discovery_summary, DiscoveryJobDto};
 use crate::namespace::encode_uri_component;
 use crate::search::SearchAsk;
 
-/// Stillness before a provider pass. Measured from the committed query -- spec 2.2.1.
 pub const IDLE_BEFORE_PASS: Duration = Duration::from_millis(600);
-/// How long a reconnected stream may take to close. The clean close frame is the completion
-/// signal; this only bounds a pass whose stream broke abnormally and whose replay never reaches one.
 pub const PASS_DEADLINE: Duration = Duration::from_millis(25_000);
-/// A dropped stream is replayed by core, so one reconnect recovers it.
 const MAX_RECONNECTS: u32 = 1;
-/// Core's cap (`maxLimit`), not its default of 25. Spec 1.1.
 pub const SEARCH_LIMIT: u32 = 100;
 
-/// This machine's real `"os/arch"` key. Both lanes filter on the same platform, or the stream and
-/// the re-query cover different sets.
 #[async_trait]
 pub trait PlatformSource: Send + Sync {
     async fn platform(&self) -> String;
 }
 
-/// Neither lane is ever called with a blank query -- core 400s on Lane A, and the mock trims first.
 fn is_blank(q: &str) -> bool {
     q.trim().is_empty()
 }
@@ -260,7 +248,6 @@ impl Shared {
                 .as_ref()
                 .is_some_and(|i| i.code == 1000 && i.reason == "completed")
             {
-                // The close frame is the end of the stream; the job summary is readable from then on.
                 c.socket = None;
                 if let Some(h) = c.safety.take() {
                     h.abort();
@@ -273,8 +260,6 @@ impl Shared {
                 }
                 Next::Fail
             } else {
-                // Core replays everything the pass emitted, and `receive` dedups on the bare
-                // namespace, so a reconnect is safe to repeat over what we hold.
                 c.socket = None;
                 if c.safety.is_none() {
                     let shared = self.clone();

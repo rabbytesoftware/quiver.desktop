@@ -5,11 +5,8 @@ use crate::domain::Home;
 use crate::dto::home::{to_home, HomeDto};
 use crate::Result;
 
-/// How often to re-read while core says a refresh is in flight.
 pub const POLL: Duration = Duration::from_millis(3000);
 
-/// `GET /v0/home` -- the recommendation snapshot. A core that predates the endpoint answers 404,
-/// which reads as "no shelves" rather than an error.
 pub async fn fetch_home(api: &dyn CoreApi) -> Result<Home> {
     match api.get::<HomeDto>("/v0/home").await {
         Ok(dto) => Ok(to_home(dto)),
@@ -18,7 +15,6 @@ pub async fn fetch_home(api: &dyn CoreApi) -> Result<Home> {
     }
 }
 
-/// Polls only while core says a refresh is in flight.
 pub fn refetch_interval(current: Option<&Home>) -> Option<Duration> {
     current.is_some_and(|h| h.refreshing).then_some(POLL)
 }

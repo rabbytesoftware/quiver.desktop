@@ -4,7 +4,6 @@ use tokio::task::JoinHandle;
 
 use super::{Backend, ConnectionStore};
 
-/// Dropping it stops listening.
 pub struct ConnectionListeners {
     task: JoinHandle<()>,
 }
@@ -15,8 +14,6 @@ impl Drop for ConnectionListeners {
     }
 }
 
-/// Subscribes to connection changes, then seeds the store from the current list so it does not
-/// wait for an event. A failed seed is logged and leaves the subscription in place.
 pub async fn setup_connection_listeners(
     backend: Arc<dyn Backend>,
     store: ConnectionStore,

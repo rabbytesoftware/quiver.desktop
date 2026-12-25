@@ -1,5 +1,3 @@
-//! The `arrow-app` URI scheme: every request an arrow's page makes.
-
 use std::future::Future;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -18,14 +16,11 @@ use crate::upstream::ArrowUpstream;
 use crate::uri::{daemon_path, host_of};
 use crate::{SHIM_JS, SHIM_PATH};
 
-/// Same bound as the `quiver://` proxy; shorter under test so a hung
-/// upstream does not stall the suite.
 #[cfg(not(test))]
 const ARROW_TIMEOUT: Duration = Duration::from_secs(300);
 #[cfg(test)]
 const ARROW_TIMEOUT: Duration = Duration::from_millis(500);
 
-/// Headers that must not travel from an arrow's page to the daemon.
 const STRIPPED: [&str; 6] = [
     "origin",
     "referer",
@@ -71,9 +66,6 @@ fn is_html(resp: &ArrowResponse) -> bool {
         .is_some_and(|v| v.to_ascii_lowercase().starts_with("text/html"))
 }
 
-/// True when a path segment could climb out of the arrow's namespace once the
-/// daemon (or anything between) decodes or normalises it. Checked on the path
-/// only: `..` is ordinary in a query string.
 fn has_dot_segment(path: &str) -> bool {
     path.contains('\\')
         || path.split('/').any(|segment| {

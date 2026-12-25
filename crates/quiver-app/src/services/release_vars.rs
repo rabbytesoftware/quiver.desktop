@@ -1,7 +1,3 @@
-//! What the Tauri `resolve_release_asset`, `get_build_tag` and `get_build_stamp` commands gave the
-//! frontend, as one seam: Quiver's own row installs a release asset nothing in its manifest can
-//! name, so the app resolves it at click time and `quiver-state` decides what to do with the answer.
-
 use async_trait::async_trait;
 use quiver_release::build_info::{build_stamp, release_tag, BuildStamp};
 use quiver_release::ResolvedAsset;
@@ -9,19 +5,14 @@ use quiver_state::arrow_details::release_variables::{
     release_variables, ReleaseFailure, ReleaseResolveErrorKind,
 };
 
-/// What this binary was built from. Every field is `None` for an unstamped (dev, PR) build.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuildInfo {
-    /// The `stable-*` tag the build was cut from (`get_build_tag`).
     pub tag: Option<String>,
-    /// Commit, build time and release label for the build indicator (`get_build_stamp`).
     pub stamp: BuildStamp,
-    /// The channel the release pipeline published this build on; empty when unknown.
     pub channel: String,
 }
 
 impl BuildInfo {
-    /// Read the values baked in at compile time.
     pub fn baked() -> Self {
         let stamp = build_stamp();
         let channel = option_env!("QUIVER_DESKTOP_BUILD_CHANNEL")
@@ -41,8 +32,6 @@ impl BuildInfo {
 
 #[async_trait]
 pub trait ReleaseSource: Send + Sync {
-    /// This app's own release asset for the platform it runs on, from the release `tag` (the ref
-    /// the row is moving to) or the newest one.
     async fn resolve_release_asset(
         &self,
         tag: Option<&str>,
@@ -51,7 +40,6 @@ pub trait ReleaseSource: Send + Sync {
     fn build_info(&self) -> BuildInfo;
 }
 
-/// The real source: the GitHub release page and the compile-time stamp.
 pub struct NativeReleaseSource {
     info: BuildInfo,
 }

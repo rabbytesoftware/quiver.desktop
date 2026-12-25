@@ -9,7 +9,7 @@ async fn cancel_aborts_the_run_and_forgets_it() {
     m.cancel("a");
     assert_eq!(m.in_flight(), 0);
     assert!(task.await.unwrap_err().is_cancelled());
-    m.cancel("a"); // unknown id: not an error
+    m.cancel("a");
 }
 
 #[tokio::test]
@@ -36,8 +36,6 @@ async fn a_reused_id_aborts_the_run_it_replaces() {
     assert_eq!(m.in_flight(), 1);
     m.cancel_all();
 }
-
-// --- check_line and the oversize error body ----------------------------
 
 #[test]
 fn a_command_line_is_checked_against_the_ipc_guard() {
@@ -85,8 +83,6 @@ async fn a_transport_error_with_no_text_still_says_something_useful() {
     assert!(frames[0].contains("\"type\":\"error\""));
 }
 
-// --- start: the whole of console_exec minus Tauri's State -----------------
-
 #[tokio::test]
 async fn start_runs_the_command_streams_its_frames_and_forgets_the_run() {
     let m = ConsoleExecManager::new();
@@ -97,7 +93,6 @@ async fn start_runs_the_command_streams_its_frames_and_forgets_the_run() {
     ));
     let run = m.start("a".into(), t, "list".into(), sink, Duration::from_secs(1));
 
-    // The run has ended when its task has: nothing is waited for by the clock.
     run.await.unwrap();
     assert_eq!(m.in_flight(), 0);
     let frames = seen.lock().unwrap();
@@ -105,7 +100,6 @@ async fn start_runs_the_command_streams_its_frames_and_forgets_the_run() {
     assert!(frames[0].contains("exit"));
 }
 
-/// A transport whose stream never ends: a command that is still running.
 struct Endless;
 
 #[async_trait]
@@ -128,7 +122,6 @@ impl Transport for Endless {
         _d: Duration,
     ) -> Result<StreamResponse, Error> {
         let (tx, rx) = mpsc::channel(1);
-        // Hold the sender so the stream stays open until the run is aborted.
         tokio::spawn(async move {
             let _tx = tx;
             std::future::pending::<()>().await;
@@ -155,7 +148,6 @@ async fn start_registers_a_running_command_so_it_can_be_cancelled() {
 
     m.cancel("a");
     assert_eq!(m.in_flight(), 0);
-    // The task is gone once it is awaited: whatever it was going to say, it never says.
     assert!(run.await.unwrap_err().is_cancelled());
     assert!(
         seen.lock().unwrap().is_empty(),
@@ -182,7 +174,6 @@ async fn start_replaces_a_run_that_reuses_its_id() {
         second_sink,
         Duration::from_secs(5),
     );
-    // The second took the id, so the first was ended.
     assert!(first.await.unwrap_err().is_cancelled());
     assert_eq!(m.in_flight(), 1);
     m.cancel_all();

@@ -1,16 +1,9 @@
-//! `check-release-artifact <path>...`: fails if a built binary contains the e2e bridge.
-//!
-//! The bridge (`quiver-e2e`, feature `e2e-bridge` of `quiver-app`) is a remote-control surface for the UI and
-//! must never ship. Its port env var and crate name are string constants that survive `strip`, so their
-//! presence in a binary proves the feature was compiled in. A directory is scanned file by file.
-
 use anyhow::{bail, Context, Result};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 const FORBIDDEN: &[&str] = &["QUIVER_E2E_PORT", "quiver_e2e"];
 
-/// The forbidden markers found in `bytes`.
 pub fn markers_in(bytes: &[u8]) -> Vec<&'static str> {
     FORBIDDEN
         .iter()

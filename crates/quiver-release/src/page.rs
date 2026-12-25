@@ -1,9 +1,6 @@
-//! Reading GitHub's `expanded_assets` HTML fragment.
-
 use crate::asset::ReleaseAsset;
 use crate::{Error, Result};
 
-/// Undoes the `%XX` escapes of a URL path segment.
 pub(crate) fn percent_decode(segment: &str) -> String {
     let bytes = segment.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -30,7 +27,6 @@ pub(crate) fn percent_decode(segment: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// The `sha256:<hex>` closest to the end of `text`, if any.
 fn last_digest(text: &str) -> Option<String> {
     let mut found = None;
     let mut from = 0;
@@ -45,8 +41,6 @@ fn last_digest(text: &str) -> Option<String> {
     found
 }
 
-/// The assets an `expanded_assets` page lists, each with the digest shown
-/// beside it. Source archives are not assets.
 pub(crate) fn parse_assets(
     page: &str,
     origin: &str,

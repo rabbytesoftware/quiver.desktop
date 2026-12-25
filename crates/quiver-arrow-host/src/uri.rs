@@ -1,19 +1,13 @@
-//! Mapping between `arrow-app` URIs and the daemon's `/v0/ui` route.
-
 use http::Uri;
 
-/// wry turns `arrow-app://<host>/` into `http://arrow-app.<host>/` on Windows.
 const WINDOWS_HOST_PREFIX: &str = "arrow-app.";
 
-/// The arrow host a request was addressed to, in either platform form.
 pub fn host_of(uri: &Uri) -> Option<String> {
     let host = uri.host()?;
     let host = host.strip_prefix(WINDOWS_HOST_PREFIX).unwrap_or(host);
     Some(host.to_ascii_lowercase())
 }
 
-/// Percent-encodes everything but RFC 3986 unreserved characters, so a
-/// namespace is exactly one path segment (the daemon decodes `%2F`).
 pub fn encode_namespace(namespace: &str) -> String {
     let mut out = String::with_capacity(namespace.len());
     for b in namespace.bytes() {
@@ -26,12 +20,10 @@ pub fn encode_namespace(namespace: &str) -> String {
     out
 }
 
-/// The URL an arrow's window navigates to: its registered host at the root.
 pub fn app_url(host: &str) -> String {
     format!("{}://{host}/", crate::SCHEME)
 }
 
-/// `/v0/ui/<encoded namespace><path and query>`.
 pub fn daemon_path(
     namespace: &str,
     path_and_query: &str,
@@ -49,7 +41,6 @@ pub fn daemon_path(
     format!("/v0/ui/{}{}", encode_namespace(namespace), rest)
 }
 
-/// Whether a WebSocket path asked for by an arrow's page is safe to forward.
 pub fn is_safe_ws_path(path: &str) -> bool {
     if !path.starts_with('/')
         || path.starts_with("//")
@@ -109,7 +100,6 @@ mod tests {
         assert_eq!(daemon_path("a/b", "/"), "/v0/ui/a%2Fb/");
     }
 
-    /// Paths come from the arrow's page, so they are hostile input.
     #[test]
     fn ws_paths_are_screened() {
         for ok in ["/ws", "/ws?username=bob", "/a/b/c"] {

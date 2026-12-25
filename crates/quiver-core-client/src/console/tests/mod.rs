@@ -27,8 +27,6 @@ fn sink() -> (Collect, Arc<StdMutex<Vec<String>>>) {
     (Collect(Arc::clone(&seen)), seen)
 }
 
-/// A transport whose `request_stream` answers with a scripted status and
-/// chunks, and records the request it was given.
 struct Scripted {
     status: u16,
     chunks: Vec<Result<Vec<u8>, Error>>,
@@ -88,8 +86,6 @@ impl Transport for Scripted {
 fn ok(s: &str) -> Result<Vec<u8>, Error> {
     Ok(s.as_bytes().to_vec())
 }
-
-// --- splitter -----------------------------------------------------------
 
 mod exec;
 mod runs;

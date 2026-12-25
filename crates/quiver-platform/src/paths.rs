@@ -1,16 +1,7 @@
-//! Where the app keeps things, per OS.
-//!
-//! The locations are the ones Tauri's path resolver produced for the bundle
-//! identifier in `tauri.conf.json`, so a user upgrading from the Tauri build
-//! finds their existing settings. The environment is a parameter ([`PathEnv`])
-//! so every OS's answer is testable on any host.
-
 use std::path::{Path, PathBuf};
 
 use crate::{Error, Result};
 
-/// `identifier` in `src-tauri/tauri.conf.json`. Changing it orphans every
-/// existing user's settings.
 pub const APP_IDENTIFIER: &str = "com.rabbytesoftware.quiver";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,7 +52,6 @@ impl PathEnv {
     }
 }
 
-/// Every directory the app uses, resolved once.
 #[derive(Debug, Clone)]
 pub struct AppPaths {
     data: PathBuf,
@@ -69,7 +59,6 @@ pub struct AppPaths {
 }
 
 impl AppPaths {
-    /// Resolves against this process's environment.
     pub fn resolve() -> Result<Self> {
         Self::from_env(&PathEnv::from_process())
     }
@@ -108,7 +97,6 @@ impl AppPaths {
         Ok(Self { data, log })
     }
 
-    /// Settings files live here (`connections.json`, `device.json`).
     pub fn data_dir(&self) -> &Path {
         &self.data
     }
@@ -122,8 +110,6 @@ impl AppPaths {
 mod tests {
     use super::*;
 
-    /// The desktop shell ties a window to its menu entry and icon by the window's app id, which is this
-    /// constant: the Linux entry, its file name and its icons must all carry it.
     #[test]
     fn the_linux_desktop_entry_and_icons_are_named_by_the_app_identifier() {
         let entry = include_str!("../../../installer/linux/com.rabbytesoftware.quiver.desktop");
@@ -151,7 +137,6 @@ mod tests {
 
     #[test]
     fn the_identifier_stays_or_every_data_folder_is_lost() {
-        // Changing it orphans every user's data directory (the former tauri.conf.json `identifier`).
         assert_eq!(APP_IDENTIFIER, "com.rabbytesoftware.quiver");
     }
 

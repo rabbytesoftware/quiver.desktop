@@ -2,8 +2,6 @@ use serde::Deserialize;
 
 use crate::domain::{ActiveRun, ArrowState, LastReturn, RuntimeUpdate};
 
-/// `surface` is absent on a daemon that predates arrow apps, or when the run serves no page; the
-/// domain type already reads null and absent alike as `None`.
 pub type ActiveRunDto = ActiveRun;
 
 pub fn to_active_run(dto: Option<ActiveRunDto>) -> Option<ActiveRun> {

@@ -1,7 +1,3 @@
-//! "Take me there": Enter on a typed namespace goes to the arrow or collection if one exists, instead of
-//! searching for it. Core has no combined resolve endpoint, so the app asks both
-//! `GET /v0/{arrow,collection}/:namespace`; the calls are the data layer's, the decisions are here.
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TargetKind {
     Arrow,
@@ -14,9 +10,6 @@ pub struct NamespaceTarget {
     pub namespace: String,
 }
 
-/// `domain/user/repo[/auid]`, optionally `@version` on the last segment (core's `Namespace.Validate()`
-/// shape). Cheap enough to gate the two network round trips on: an ordinary one- or two-word query never
-/// reaches them.
 pub fn looks_like_namespace(input: &str) -> bool {
     let input = input.trim();
     if input.is_empty() || input.chars().any(char::is_whitespace) {
@@ -28,14 +21,10 @@ pub fn looks_like_namespace(input: &str) -> bool {
         && !input.contains("//")
 }
 
-/// A collection is never versioned, so a namespace carrying an `@ref` can only name an arrow. Core
-/// answers `/v0/collection` for one with a 500 ("internal error"), not a clean 404, so asking would fail
-/// every versioned lookup outright: do not ask.
 pub fn should_check_collection(namespace: &str) -> bool {
     !namespace.contains('@')
 }
 
-/// A collection wins the (rare) case where a namespace names both, since this app is collection-first.
 pub fn pick_target(
     namespace: &str,
     is_collection: bool,

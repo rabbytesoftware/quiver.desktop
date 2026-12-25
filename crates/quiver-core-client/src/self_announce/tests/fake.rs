@@ -1,5 +1,3 @@
-//! A daemon that answers the calls an announce makes and records them.
-
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -10,15 +8,11 @@ use super::{enc, LIST, NS};
 use crate::transport::{Transport, WsStream};
 use crate::Error;
 
-/// How a call fails.
 pub(super) enum Failure {
-    /// The daemon answers with this error status.
     Status(u16),
-    /// Nothing answers.
     Down,
 }
 
-/// One quiver.desktop row in the library.
 pub(super) struct Row {
     pub(super) reference: String,
     pub(super) resolved: String,
@@ -45,7 +39,6 @@ impl Daemon {
         }
     }
 
-    /// A row whose resolved ref is the ref itself.
     pub(super) fn with_row(
         mut self,
         reference: &str,
@@ -91,12 +84,10 @@ impl Daemon {
         self
     }
 
-    /// Every call, in the order it was made.
     pub(super) fn all_calls(&self) -> Vec<String> {
         self.calls.lock().unwrap().clone()
     }
 
-    /// Every mutation, in the order it was made.
     pub(super) fn calls(&self) -> Vec<String> {
         self.all_calls()
             .into_iter()
@@ -111,7 +102,6 @@ impl Daemon {
             .collect()
     }
 
-    /// The JSON body sent with the call that ended in `suffix`.
     pub(super) fn body_of(
         &self,
         suffix: &str,

@@ -1,8 +1,3 @@
-//! MCP server (stdio) that lets an agent drive the real Quiver app through the e2e bridge.
-//!
-//! Tools: `app_launch`, `app_stop`, `ui_tree`, `ui_find`, `ui_click`, `ui_type`, `ui_key`, `ui_scroll`,
-//! `wait_signal`, `wait_node`, `state_dump`, `logs`, `screenshot`. See `docs/e2e.md`.
-
 use anyhow::Result;
 use quiver_e2e::app::AppProcess;
 use quiver_e2e::client::Bridge;

@@ -1,5 +1,3 @@
-//! Putting the CLI's directory on PATH (the engine tab's "PATH" row).
-
 use crate::arrow_details::invoke::ActionFailure;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -12,11 +10,8 @@ pub struct PathStatus {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PathState {
-    /// The daemon already sees the directory on PATH.
     Ready,
-    /// Configured, but only terminals opened from now on will have it.
     Restart,
-    /// Neither: the user has to ask for it.
     Setup,
 }
 
@@ -35,12 +30,8 @@ pub struct PathStore {
     pub status: Option<PathStatus>,
     pub loading: bool,
     pub setting_up: bool,
-    /// A daemon that predates `/v0/system/path` answers 404; the panel hides the entry rather than
-    /// showing a failure the user cannot act on.
     pub unavailable: bool,
-    /// Owned by `load`: there is no status to show, so the row offers a retry.
     pub error: Option<String>,
-    /// Owned by `setup`: a status is already on screen, so this renders inline.
     pub setup_error: Option<String>,
 }
 
@@ -82,7 +73,6 @@ impl PathStore {
         self.setup_error = None;
     }
 
-    /// The response is the updated status, used as-is (no re-read).
     pub fn setup_done(
         &mut self,
         result: Result<PathStatus, ActionFailure>,

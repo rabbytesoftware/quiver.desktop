@@ -1,13 +1,8 @@
-//! Secrets (the bearer token of each paired remote connection) in the OS
-//! keyring.
-
 use std::collections::HashMap;
 use std::sync::Mutex;
 
 use crate::{Error, Result};
 
-/// Keyring service of every secret this app stores. The account is the
-/// connection id. Same as the Tauri app, so existing tokens are found.
 pub const KEYRING_SERVICE: &str = "quiver.desktop";
 
 pub fn arrow_secret_account(
@@ -24,19 +19,16 @@ pub trait SecretStore: Send + Sync {
         account: &str,
         secret: &str,
     ) -> Result<()>;
-    /// `None` when there is no secret under `account`.
     fn get(
         &self,
         account: &str,
     ) -> Result<Option<String>>;
-    /// Deleting what is not there is not an error.
     fn delete(
         &self,
         account: &str,
     ) -> Result<()>;
 }
 
-/// The OS keyring (Keychain, Credential Manager, Secret Service).
 #[derive(Debug, Clone)]
 pub struct KeyringStore {
     service: String,

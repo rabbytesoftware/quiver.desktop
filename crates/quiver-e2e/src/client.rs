@@ -1,5 +1,3 @@
-//! A client for the control bridge, used by scenarios and the MCP server.
-
 use crate::protocol::{Node, Ping, Request, Response, Tree};
 use crate::seen_state::SeenState;
 use crate::{Error, Result};
@@ -8,7 +6,6 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::TcpStream;
 
-/// A connected bridge. Calls are serialised: one request in flight at a time.
 pub struct Bridge {
     reader: BufReader<OwnedReadHalf>,
     writer: OwnedWriteHalf,
@@ -89,7 +86,6 @@ impl Bridge {
         self.call("ui.click", json!({ "id": id })).await.map(drop)
     }
 
-    /// Moves the pointer over the element's centre through the window system.
     pub async fn hover(
         &mut self,
         id: &str,
@@ -106,7 +102,6 @@ impl Bridge {
             .map(drop)
     }
 
-    /// Keys through the window system (X11 keysyms, space separated), for the OS's own menus.
     pub async fn os_key(
         &mut self,
         keys: &str,
@@ -142,7 +137,6 @@ impl Bridge {
             .map(drop)
     }
 
-    /// Waits for a named signal; never a sleep. The app latches signals, so one that already fired returns at once.
     pub async fn wait_signal(
         &mut self,
         signal: &str,
@@ -166,8 +160,6 @@ impl Bridge {
             .await
     }
 
-    /// Waits for a node to (dis)appear by a filter: `id` or `prefix`, plus `label_contains` / `state_contains`.
-    /// The result is the matching node (a placeholder when waiting for absence).
     pub async fn wait_matching(
         &mut self,
         mut filter: Value,

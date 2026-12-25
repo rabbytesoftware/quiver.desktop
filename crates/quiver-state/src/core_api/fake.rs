@@ -16,7 +16,6 @@ type Reply = Result<ApiResult<Option<Value>>, ApiError>;
 type Responder =
     Arc<dyn Fn(Option<Value>) -> Pin<Box<dyn Future<Output = Reply> + Send>> + Send + Sync>;
 
-/// One recorded call.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Call {
     pub method: Method,
@@ -108,7 +107,6 @@ impl FakeCoreApi {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Answers `method path` with `data` and a 200.
     pub fn route(
         &self,
         method: Method,
@@ -145,7 +143,6 @@ impl FakeCoreApi {
         });
     }
 
-    /// Answers through a future, so a test can park the reply until it is ready (see `Gate`).
     pub fn route_fn<F, Fut>(
         &self,
         method: Method,
@@ -187,7 +184,6 @@ impl FakeCoreApi {
         self.lock().reachable = reachable;
     }
 
-    /// The next `count` opens of `path` fail to connect.
     pub fn fail_opens(
         &self,
         path: &str,
@@ -268,7 +264,6 @@ impl FakeCoreApi {
         }
     }
 
-    /// How many streams were opened on `path` so far.
     pub fn open_count(
         &self,
         path: &str,
@@ -280,7 +275,6 @@ impl FakeCoreApi {
             .count()
     }
 
-    /// Waits (on a signal, never a timer) until the `index`th stream of `path` has been opened.
     pub async fn wait_stream(
         &self,
         path: &str,

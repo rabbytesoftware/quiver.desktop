@@ -1,7 +1,3 @@
-//! `GET /v0/arrow/:ns/manifest` and the other per-arrow endpoints -- everything the plain detail
-//! call deliberately lacks. Two real endpoints, not one: quiver.core never returns media,
-//! maintainers, credits, url, requirements, netbridge, variables or methods from the plain detail call.
-
 use indexmap::IndexMap;
 use serde::Deserialize;
 
@@ -29,11 +25,8 @@ pub struct ArrowMediaDto {
     pub banner: Option<String>,
 }
 
-/// Core's wire step is already the full raw definition, nothing to rename or reshape on the way in.
 pub type StepDto = ArrowStepDefinition;
 
-/// Core's `domain.Method` is `{available_in, steps}` under its name as the map key (`methods.add_service`):
-/// no `name` of its own, so it is taken from the key (`to_targets`).
 #[derive(Debug, Clone, Deserialize)]
 pub struct MethodDto {
     #[serde(default)]
@@ -56,9 +49,6 @@ pub struct TargetManifestDto {
     pub expose: Option<Exposes>,
 }
 
-/// The manifest's `metadata:` block as its author wrote it. Every list here can arrive as JSON
-/// null rather than absent or empty (Go marshals a nil slice that way). `tags` arriving null once
-/// crashed the whole arrow-details view, so every list is defaulted at this boundary.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct ManifestMetadataDto {
     #[serde(default)]
@@ -73,15 +63,12 @@ pub struct ManifestMetadataDto {
     pub media: Option<ArrowMediaDto>,
 }
 
-/// The manifest as its author wrote it -- the only place url/maintainers/credits/media/netbridge
-/// live on the wire. Row state (selector, resolved and available refs) is never here.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct ManifestContentDto {
     #[serde(default)]
     pub metadata: Option<ManifestMetadataDto>,
     #[serde(default)]
     pub variables: Option<Vec<ArrowVariable>>,
-    /// Neither of Quiver's own self-manifests declares `netbridge:`, so this is null for both.
     #[serde(default)]
     pub netbridge: Option<Vec<ArrowPort>>,
     #[serde(default)]
@@ -100,13 +87,10 @@ pub struct ArrowManifestDto {
     pub variables: Option<Vec<ArrowVariable>>,
     #[serde(default)]
     pub targets: Option<IndexMap<String, TargetManifestDto>>,
-    /// A pointer on the Go side, so null when core had no manifest to report.
     #[serde(default)]
     pub manifest: Option<ManifestContentDto>,
 }
 
-/// `GET /v0/arrow/:ns/readme` -- a third, separate endpoint. `:ns` is the full identity; 404s when
-/// the arrow has no ARROW.md prose.
 #[derive(Debug, Clone, Deserialize)]
 pub struct ArrowReadmeDto {
     pub readme: String,
@@ -119,22 +103,18 @@ pub struct ArrowDependencyDto {
     pub dep_type: String,
 }
 
-/// `GET /v0/arrow/:ns/dependencies` -- the resolved, topologically ordered plan. `:ns` is the full
-/// `namespace@ref`: resolution is version-specific.
 #[derive(Debug, Clone, Deserialize)]
 pub struct ArrowDependenciesDto {
     #[serde(default)]
     pub dependencies: Option<Vec<ArrowDependencyDto>>,
 }
 
-/// `GET /v0/arrow/:ns/dependents` -- namespace@ref of every installed arrow that declares a dependency on this one.
 #[derive(Debug, Clone, Deserialize)]
 pub struct ArrowDependentsDto {
     #[serde(default)]
     pub dependents: Option<Vec<String>>,
 }
 
-/// `type` comes off the wire as `domain.DepType`'s two real values; anything else reads as a tool.
 pub fn to_arrow_dependencies(dtos: Vec<ArrowDependencyDto>) -> Vec<ArrowDependency> {
     dtos.into_iter()
         .map(|d| ArrowDependency {

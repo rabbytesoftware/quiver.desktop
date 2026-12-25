@@ -1,6 +1,5 @@
 use serde::Deserialize;
 
-/// `GET` and `POST /v0/system/path`. `files` is always an array on a real daemon.
 #[derive(Debug, Clone, Deserialize)]
 pub struct PathStatusDto {
     pub bin_dir: String,
@@ -15,11 +14,8 @@ pub struct PathStatusDto {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PathStatus {
     pub bin_dir: String,
-    /// Whether the daemon's own `PATH` already has the directory.
     pub on_path: bool,
-    /// Whether the directory is set to stay on `PATH` in new terminals.
     pub configured: bool,
-    /// Where that setting is checked and written: shell files, or the user `Path` on Windows.
     pub files: Vec<String>,
 }
 

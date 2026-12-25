@@ -1,8 +1,3 @@
-//! `checksums <dir>`: writes `checksums.txt` (sha256sum format) for the release assets in a directory.
-//!
-//! The Rust updater (`quiver-release`) finds a manifest called `checksums.txt` when the release page shows
-//! no per-asset digest, and reads `<hex>  <name>` lines.
-
 use anyhow::{bail, Context, Result};
 use sha2::{Digest, Sha256};
 use std::fmt::Write as _;

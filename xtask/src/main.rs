@@ -1,4 +1,3 @@
-//! Repo tasks, run as `cargo xtask <task>` (alias in `.cargo/config.toml`).
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 mod args;

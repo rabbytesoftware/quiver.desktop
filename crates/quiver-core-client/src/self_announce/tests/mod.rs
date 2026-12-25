@@ -1,5 +1,3 @@
-//! The announce against a fake daemon, ported from `self-announce.test.ts`.
-
 mod fake;
 mod forgetting;
 mod memory_announced_rows;

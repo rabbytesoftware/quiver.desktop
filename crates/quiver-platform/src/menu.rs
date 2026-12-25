@@ -1,19 +1,3 @@
-//! The macOS application menu, as data.
-//!
-//! Without this Quiver would ship the stock menu, which captures Cmd+Z
-//! natively: AppKit resolves menu key-equivalents *before* the app sees them,
-//! and a native Undo targets whatever the toolkit's own undo stack is, not
-//! anything the app knows about. Omitting Edit > Undo/Redo lets those
-//! keystrokes reach the app, which can own them.
-//!
-//! Window > Close is deliberately KEPT, which is where this diverges from
-//! Crowbar's menu. Crowbar frees Cmd+W because it has in-app tabs to close;
-//! Quiver has no such binding yet, so omitting it would only make Cmd+W do
-//! nothing at all. Revisit when there is something in-app for it to close.
-//!
-//! The app crate turns a [`MenuSpec`] into native menus. Actions with a
-//! standard macOS role (everything here) should be wired to that role.
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuAction {
     About,
@@ -35,7 +19,6 @@ pub enum MenuItemSpec {
     Action {
         action: MenuAction,
         label: &'static str,
-        /// Key equivalent in `cmd-alt-h` form, `None` when the role has none.
         shortcut: Option<&'static str>,
     },
     Separator,
@@ -66,7 +49,6 @@ fn item(
     }
 }
 
-/// The menu bar of the macOS build: Quiver, Edit, Window.
 pub fn macos_menu() -> MenuSpec {
     use MenuAction::*;
     use MenuItemSpec::Separator;
@@ -86,7 +68,6 @@ pub fn macos_menu() -> MenuSpec {
                     item(Quit, "Quit Quiver", Some("cmd-q")),
                 ],
             },
-            // No Undo/Redo: freed for the app (see module docs).
             SubmenuSpec {
                 title: "Edit",
                 items: vec![
@@ -117,7 +98,6 @@ mod tests {
         assert_eq!(titles, ["Quiver", "Edit", "Window"]);
     }
 
-    /// The reason the menu exists: Cmd+Z must reach the app.
     #[test]
     fn no_undo_or_redo_captures_cmd_z() {
         for item in macos_menu().submenus.iter().flat_map(|s| &s.items) {

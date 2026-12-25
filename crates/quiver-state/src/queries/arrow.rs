@@ -236,7 +236,7 @@ mod tests {
 
     #[tokio::test]
     async fn each_optional_read_falls_back_on_a_404_and_errors_on_anything_else() {
-        let api = api(); // no routes: every call 404s
+        let api = api();
         assert_eq!(fetch_readme(&api, NS).await.unwrap(), None);
         assert!(fetch_channels(&api, NS).await.unwrap().is_empty());
         assert!(fetch_dependencies(&api, NS).await.unwrap().is_empty());

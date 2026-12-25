@@ -1,6 +1,3 @@
-//! The arrow host's upstream: every arrow page request goes to the daemon behind the ACTIVE
-//! connection. The bearer token is added by the transport, in Rust, so it never reaches a page.
-
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -23,13 +20,11 @@ impl CoreUpstream {
     }
 }
 
-/// `req.uri` is already the daemon path (`/v0/ui/<ns>/...`).
 fn daemon_request(req: ArrowRequest) -> Result<Request<Vec<u8>>> {
     let mut builder = Request::builder()
         .method(req.method.as_str())
         .uri(format!("quiver://localhost{}", req.uri));
     for (name, value) in req.headers.iter() {
-        // A header the HTTP types reject is dropped rather than failing the page's request.
         if let (Ok(name), Ok(value)) = (
             HeaderName::from_bytes(name.as_bytes()),
             HeaderValue::from_str(value),
@@ -86,7 +81,6 @@ impl ArrowUpstream for CoreUpstream {
     }
 }
 
-/// Text frames in both directions; everything else is dropped, as the bridge does.
 struct SocketRelay {
     socket: WsStream,
 }

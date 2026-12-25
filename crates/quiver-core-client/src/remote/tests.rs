@@ -30,18 +30,11 @@ impl StubTransport {
             mode: StubMode::Status(404, "".into()),
         }
     }
-    /// Mirrors what a real `Transport` returns when the peer can't be
-    /// reached at all — as opposed to `not_found()`, which is the peer
-    /// answering with a 404. Both must fall back to "v0", but only one of
-    /// them goes through `negotiate_version`'s `Err(_) => ...` arm.
     fn unreachable() -> Self {
         Self {
             mode: StubMode::Unreachable,
         }
     }
-    /// A peer that completes the TCP handshake and then goes silent. Not a
-    /// hypothetical: `reqwest::Client::new()` set no timeouts at all, so
-    /// this is what a half-dead remote core looked like from in here.
     fn stalls() -> Self {
         Self {
             mode: StubMode::Stalls,
@@ -100,18 +93,11 @@ async fn negotiate_version_falls_back_when_the_peer_is_unreachable() {
     assert_eq!(v, "v0");
 }
 
-// ── The reachability probe (finding B) ───────────────────────────────────
-
-/// A peer that answers 200 is reachable, and the probe must say so — the
-/// bound added below must not cost the working case anything.
 #[tokio::test]
 async fn a_peer_that_answers_is_reachable() {
     assert!(probe_health(&StubTransport::ok("{}")).await.is_ok());
 }
 
-/// A 404 on `/v0/health` is a peer that is up but is not serving this API.
-/// Reported as an error, and one that names the status, because "the URL is
-/// wrong" and "the host is down" need different fixes.
 #[tokio::test]
 async fn a_peer_that_answers_with_an_error_status_names_it() {
     let err = probe_health(&StubTransport::not_found()).await.unwrap_err();
@@ -143,8 +129,6 @@ async fn finding_out_about_a_certificate_has_a_limit_of_its_own() {
     assert!(matches!(version, Err(Error::Certificate { .. })));
 }
 
-// ── Pairing-code redemption ───────────────────────────────────────────
-
 #[tokio::test]
 async fn redeem_pairing_code_returns_the_token_on_success() {
     let json = r#"{"success":true,"data":{"token":"tok_abc123"}}"#;
@@ -159,9 +143,6 @@ async fn redeem_pairing_code_returns_the_token_on_success() {
     assert_eq!(token, "tok_abc123");
 }
 
-/// A rejected code (expired, already claimed, or simply wrong) comes back
-/// as a non-success status -- named in the error, the same way
-/// `probe_health` names a bad status rather than swallowing it.
 #[tokio::test]
 async fn redeem_pairing_code_names_the_status_on_failure() {
     let err = redeem_pairing_code(
@@ -188,9 +169,6 @@ async fn redeem_pairing_code_fails_when_the_peer_is_unreachable() {
     assert!(!err.to_string().is_empty());
 }
 
-/// A malformed or token-less success response must not be mistaken for a
-/// working pairing -- an empty string token would silently authenticate
-/// nothing on every request that follows.
 #[tokio::test]
 async fn redeem_pairing_code_fails_when_the_response_carries_no_token() {
     let json = r#"{"success":true,"data":null}"#;
@@ -205,10 +183,6 @@ async fn redeem_pairing_code_fails_when_the_response_carries_no_token() {
     assert!(!err.to_string().is_empty());
 }
 
-/// A `Transport` double that records the one request it receives, so a
-/// test can assert on exactly what `redeem_pairing_code` sent.
-/// `StubTransport`'s modes above only ever answer -- none of them keep a
-/// copy of what arrived.
 struct CapturingTransport {
     captured: std::sync::Mutex<Option<Request<Vec<u8>>>>,
 }

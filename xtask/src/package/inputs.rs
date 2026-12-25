@@ -1,10 +1,3 @@
-//! What a bundle is made of and where the pieces come from.
-//!
-//! The installed names are deliberate and match what the shipped `ARROW.md` lifecycles, the quiver-core-client
-//! sidecar lookup (`quiver` next to the running executable) and the Windows/Linux detect commands already
-//! expect: the GPUI app is installed as `quiverdesktop[.exe]` and the daemon sidecar as `quiver[.exe]`, side
-//! by side in one directory (arrow apps' webviews live inside the app, there is no helper binary).
-
 use crate::release_artifact;
 use crate::target::{exe_suffix, host_triple};
 use anyhow::{bail, Context, Result};
@@ -14,7 +7,6 @@ pub const PRODUCT: &str = "Quiver";
 pub const IDENTIFIER: &str = "com.rabbytesoftware.quiver";
 pub const INSTALLED_APP: &str = "quiverdesktop";
 pub const INSTALLED_SIDECAR: &str = "quiver";
-/// The cargo binary names the app may be built under (`quiverdesktop` after the bin rename, `quiver` before).
 const CARGO_APP_NAMES: &[&str] = &["quiverdesktop", "quiver"];
 
 #[derive(Debug, Clone)]
@@ -26,7 +18,6 @@ pub struct Inputs {
     pub out: PathBuf,
 }
 
-/// One binary and the name it is installed under.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Piece {
     pub source: PathBuf,
@@ -40,8 +31,6 @@ impl Inputs {
         bin_dir: Option<&str>,
         out: Option<&str>,
     ) -> Result<Self> {
-        // `cargo build --release` writes target/release; with an explicit `--target` it writes
-        // target/<triple>/release.
         let default_bin_dir = match triple {
             Some(t) => PathBuf::from("target").join(t).join("release"),
             None => PathBuf::from("target/release"),
@@ -60,7 +49,6 @@ impl Inputs {
         })
     }
 
-    /// The two binaries, checked to exist.
     pub fn pieces(&self) -> Result<Vec<Piece>> {
         let suffix = exe_suffix(&self.triple);
         let app = find_app(&self.bin_dir, suffix)?;
@@ -82,7 +70,6 @@ impl Inputs {
                 );
             }
         }
-        // The bundles are compressed images the scan cannot see into, so the raw binaries are checked here.
         release_artifact::check_files(&[&pieces[0].source])?;
         Ok(pieces)
     }
@@ -105,7 +92,6 @@ fn find_app(
         })
 }
 
-/// Copies every piece into `dir` under its installed name.
 pub fn copy_pieces(
     pieces: &[Piece],
     dir: &Path,

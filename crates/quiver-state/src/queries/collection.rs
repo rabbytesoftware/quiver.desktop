@@ -20,8 +20,6 @@ pub async fn fetch_collection_detail(
     ))
 }
 
-/// `GET /v0/collection?followed=true` -- the collections the user has already opted into, for Home
-/// and the full Collections page.
 pub async fn fetch_followed_collections(api: &dyn CoreApi) -> Result<Vec<CollectionListItem>> {
     let items = api
         .get::<Vec<CollectionListItemDto>>("/v0/collection?followed=true")

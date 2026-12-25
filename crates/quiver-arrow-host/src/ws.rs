@@ -1,13 +1,7 @@
-//! Scoping the WebSocket paths arrow pages use (through the shell).
-//!
-//! Arrow sockets must only ever reach their own surface, so the path is built
-//! from the registered host, never from the page.
-
 use crate::hosts::ArrowHosts;
 use crate::uri::{daemon_path, is_safe_ws_path};
 use crate::{Error, Result};
 
-/// The daemon path an arrow's WebSocket may open: always `/v0/ui/<its ns>/...`.
 pub fn ws_target(
     hosts: &ArrowHosts,
     host: &str,

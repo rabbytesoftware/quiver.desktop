@@ -1,5 +1,3 @@
-//! The four levels the engine tab offers.
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Level {
     Debug,
@@ -19,9 +17,6 @@ impl Level {
     }
 }
 
-/// Core accepts a wider vocabulary than this tab writes, and a hand-edited config (or an older core)
-/// can hold any of it. With no matching option the trigger would render the raw token with nothing
-/// selected, so every alias maps onto the closest canonical level, purely for display.
 pub fn normalise_level(raw: &str) -> Level {
     match raw {
         "debug" | "trace" => Level::Debug,

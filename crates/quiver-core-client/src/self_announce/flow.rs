@@ -11,10 +11,8 @@ use crate::{answered, Error};
 
 const STABLE_CHANNEL: &str = "stable";
 
-/// What an announce did that the host may need to react to.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AnnounceOutcome {
-    /// The row was adopted, so the catalog should be asked to re-read what it records.
     pub adopted: bool,
 }
 
@@ -117,7 +115,6 @@ async fn register(
     }
 }
 
-/// The selector this build files itself under; empty (refless) only when nothing names one.
 async fn selector_for(
     transport: &dyn Transport,
     config: &SelfAnnounceConfig,

@@ -1,6 +1,3 @@
-//! The seam between state and the daemon. quiver-state only talks to `dyn CoreApi`; the app wires
-//! it to `quiver-core-client` (HTTP/WS over the right transport). Mirrors `src/lib/transport/api.ts`.
-
 use std::fmt;
 
 use async_trait::async_trait;
@@ -106,15 +103,12 @@ impl fmt::Display for Method {
     }
 }
 
-/// The unwrapped envelope with the status kept beside the data, for the calls whose success
-/// statuses mean different things (`POST /v0/runtime/:ns/update`: 202 started, 200 nothing newer).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ApiResult<T> {
     pub status: u16,
     pub data: T,
 }
 
-/// What the daemon said when it closed a stream; absent when the transport could not tell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CloseInfo {
     pub code: u16,
@@ -123,13 +117,10 @@ pub struct CloseInfo {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StreamEvent {
-    /// One text frame.
     Message(String),
-    /// The stream ended; no further event follows.
     Closed(Option<CloseInfo>),
 }
 
-/// A WebSocket-like stream. Dropping it closes it.
 #[async_trait]
 pub trait CoreStream: Send {
     async fn next(&mut self) -> StreamEvent;
@@ -154,7 +145,6 @@ pub trait CoreApi: Send + Sync {
     async fn is_reachable(&self) -> bool;
 }
 
-/// Typed conveniences over [`CoreApi`] (a trait object cannot carry generic methods).
 #[async_trait]
 pub trait CoreApiExt: CoreApi {
     async fn get_json(
@@ -177,7 +167,6 @@ pub trait CoreApiExt: CoreApi {
         Ok(self.request(method, path, body).await?.data)
     }
 
-    /// `GET path` decoded into `T`. A missing payload decodes from `null`.
     async fn get<T: DeserializeOwned + Send>(
         &self,
         path: &str,

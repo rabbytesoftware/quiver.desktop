@@ -1,5 +1,3 @@
-//! Device-pairing: trading a one-time code for a bearer token.
-
 use serde::{Deserialize, Serialize};
 
 use super::{checked_address, HttpsOnly};

@@ -1,11 +1,3 @@
-//! The two halves of the desktop's self-announce, wired so that exactly ONE of them announces.
-//!
-//! * `quiver-core-client`'s `LocalSelfAnnounce` is the announcer. It is handed to the connection
-//!   manager (`ManagerDeps::self_announce`), which calls it for the LOCAL connection only.
-//! * `quiver-state`'s listeners also have an announce hook (the TypeScript `announceSelf` call
-//!   sites). It is a no-op here: a second announcer would be a second way for a remote daemon to
-//!   get this desktop registered in its catalog, which is the bug being fixed.
-
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -13,11 +5,9 @@ use quiver_core_client::AnnouncedRows;
 use quiver_state::listeners::SelfAnnounceHook;
 use quiver_state::persistence::KeyValueStore;
 
-/// `quiver-state`'s per-connection record of announced rows, as the announce flow wants it.
 pub(super) struct StoredRows(quiver_state::listeners::AnnouncedRows);
 
 impl StoredRows {
-    /// The record for the local connection, kept in `store`.
     pub(super) fn local(store: Arc<dyn KeyValueStore>) -> Self {
         Self(quiver_state::listeners::AnnouncedRows::open(
             store,

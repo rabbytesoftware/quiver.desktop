@@ -1,5 +1,3 @@
-//! Running one command against the daemon's exec route and relaying its frames.
-
 use std::time::Duration;
 
 use ::http::Request;
@@ -9,13 +7,10 @@ use super::splitter::NdjsonSplitter;
 use crate::console::FrameSink;
 use crate::transport::Transport;
 
-/// The exec route.
 const EXEC_PATH: &str = "/v0/console/exec";
 
-/// How much of an error response body is read to find its message.
 pub(super) const MAX_ERROR_BODY_BYTES: usize = 64 * 1024;
 
-/// `{"type":"error",...}`: a failure that is not the command's own exit.
 pub(super) fn error_frame(
     status: u16,
     message: &str,
@@ -23,8 +18,6 @@ pub(super) fn error_frame(
     serde_json::json!({"type": "error", "status": status, "message": message}).to_string()
 }
 
-/// The daemon's message out of a non-streaming error body
-/// (`{"success":false,"error":"..."}`), falling back to the bare status.
 fn error_message(
     status: u16,
     body: &[u8],
@@ -44,9 +37,6 @@ fn is_exit_frame(line: &str) -> bool {
 }
 
 fn exec_request(line: &str) -> Request<Vec<u8>> {
-    // Neither step can fail: a JSON object of one string always serialises, and the
-    // builder is given a fixed method, a well-formed URI and valid header names.
-    // The error arms exist so that no panic path is left in.
     let body = serde_json::to_vec(&serde_json::json!({ "line": line })).unwrap_or_default();
     Request::builder()
         .method("POST")

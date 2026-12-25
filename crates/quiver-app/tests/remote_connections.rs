@@ -1,6 +1,3 @@
-//! The Remote screen's add flow at the services level: pairing with a remote daemon files the
-//! connection in the list (and announces the change), switching makes it the active one, and a
-//! secret store that cannot keep the token fails the add instead of half-adding it.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -68,8 +65,6 @@ async fn adding_a_remote_lists_it_announces_the_change_and_can_then_be_switched_
     services.shutdown_async().await;
 }
 
-/// A host with no usable secret store (a Linux session without a Secret Service) must not end in a
-/// connection that is listed but cannot authenticate: the add fails and the list stays as it was.
 #[tokio::test]
 async fn a_secret_store_that_refuses_the_token_fails_the_add_and_lists_nothing() {
     struct Refusing;

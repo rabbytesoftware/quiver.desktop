@@ -3,7 +3,6 @@ use serde::{Deserialize, Serialize};
 use super::arrow::{ArrowOrigin, InferenceConfidence};
 use super::extension::{AcceptedType, Extends};
 
-/// `None` on a [`SearchEntry`] when the server cannot say, not when there is none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SearchProvenance {
@@ -41,7 +40,6 @@ pub struct DiscoveryProvider {
     pub ok: bool,
     pub returned: u32,
     pub reason: Option<String>,
-    /// Seconds.
     pub retry_after: Option<u32>,
 }
 
@@ -55,14 +53,6 @@ pub struct DiscoverySummary {
     pub providers: Vec<DiscoveryProvider>,
 }
 
-/// Whether the arrow is already yours, which is what separates the two result shelves (spec 9.3).
-///
-/// `installed` carries this: core sets it from the catalog alone. `known` cannot -- every
-/// `GET /v0/search` result is known by construction, because discovery indexes each arrow it proves.
-///
-/// Following a collection is the exception the boolean misses: it caches the collection's arrows
-/// into the vault without writing catalog rows, so a curated arrow reports `installed: false`
-/// while plainly being yours.
 pub fn is_held(entry: &SearchEntry) -> bool {
     entry.installed || entry.provenance == Some(SearchProvenance::Collection)
 }

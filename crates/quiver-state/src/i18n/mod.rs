@@ -1,8 +1,3 @@
-//! Translation: typed keys, `{name}` interpolation and plural selection (port of `src/lib/i18n`).
-//!
-//! `t(key)` / `t_with(key, params)` resolve against the locale in force; a key missing from a
-//! non-source locale falls back to the source locale (English).
-
 mod civil_time;
 pub mod detect;
 pub mod en;
@@ -15,7 +10,6 @@ pub use detect::{detect_locale, locale_forced, match_locale};
 pub use message::{Key, Message, Param, Params};
 pub use preference::{normalise_preference, LocalePreference};
 
-/// A shipped locale.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Locale {
     En,
@@ -44,7 +38,6 @@ impl Locale {
         }
     }
 
-    /// CLDR plural category for English: `one` only for exactly 1.
     fn is_singular(
         self,
         count: f64,
@@ -55,8 +48,6 @@ impl Locale {
     }
 }
 
-/// Fills `{name}` holes. A hole with no parameter stays visible; substituted text is not rescanned;
-/// numbers are formatted for the locale.
 pub fn interpolate(
     template: &str,
     params: Option<&Params>,
@@ -89,7 +80,6 @@ pub fn interpolate(
     out
 }
 
-/// Chooses the plural form for `count` (English: `one` only for exactly 1).
 fn select_plural(
     locale: Locale,
     one: &'static str,
@@ -103,7 +93,6 @@ fn select_plural(
     }
 }
 
-/// Renders a message. A plural message reached without a numeric `count` is treated as zero.
 pub fn render_message(
     locale: Locale,
     message: Message,
@@ -123,7 +112,6 @@ pub fn render_message(
     }
 }
 
-/// Translates `key` in `locale`; the key id itself when no catalogue has it.
 pub fn translate_in(
     locale: Locale,
     key: Key,
@@ -135,7 +123,6 @@ pub fn translate_in(
     }
 }
 
-/// A translator bound to one locale.
 #[derive(Clone, Copy, Debug)]
 pub struct Translator {
     locale: Locale,
@@ -161,7 +148,6 @@ impl Translator {
         translate_in(self.locale, key, Some(params))
     }
 
-    /// Plural message keyed on `{count}` only.
     pub fn t_count(
         &self,
         key: Key,

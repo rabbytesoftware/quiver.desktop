@@ -1,5 +1,3 @@
-//! Layout rules: no file over 500 lines, no `utils`/`helpers`/`common`/`misc` modules.
-
 use anyhow::{bail, Result};
 use std::fs;
 use std::path::Path;

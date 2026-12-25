@@ -1,17 +1,7 @@
-/// Quiver's own arrow namespace, refless: the one whose release assets this app can resolve, and
-/// the one it announces itself under on every daemon connection.
 pub const QUIVER_DESKTOP_NAMESPACE: &str = "github.com/rabbytesoftware/quiver.desktop";
 
-/// quiver.core's own arrow namespace, refless -- the daemon self-registers under this exactly like
-/// any other catalogued arrow, which is what lets its self-update channel be read via the ordinary
-/// `GET /v0/arrow/:ns/channels`.
 pub const QUIVER_CORE_NAMESPACE: &str = "github.com/rabbytesoftware/quiver.core";
 
-/// Whether `namespace` is one of Quiver's own two self-registered components. Refs are stripped
-/// since a catalog entry's namespace carries one while a search result's does not.
-///
-/// Deliberately separate from the self-update `is_self_arrow` of arrow-details: that one must never
-/// also match quiver.core. This is for the unrelated "hide Quiver's own rows from listings" preference.
 pub fn is_quiver_own_component(namespace: &str) -> bool {
     let bare = crate::namespace::bare_namespace(namespace);
     bare == QUIVER_DESKTOP_NAMESPACE || bare == QUIVER_CORE_NAMESPACE

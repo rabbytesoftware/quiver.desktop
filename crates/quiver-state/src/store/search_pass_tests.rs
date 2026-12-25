@@ -29,7 +29,6 @@ struct Rig {
 const LANE_A: &str = "/v0/search?q=server&limit=100&os=linux%2Famd64";
 const DISCOVER: &str = "/v0/search/discover";
 const JOB: &str = "/v0/search/discover/job-1";
-/// The stream carries the same `os` filter as both Lane A calls.
 const STREAM: &str = "/v0/search/discover/job-1?os=linux%2Famd64";
 
 fn result(namespace: &str) -> serde_json::Value {
@@ -79,7 +78,6 @@ impl Rig {
         self.wait_for(|s| s.phase == phase).await;
     }
 
-    /// Commits "server" and waits until the pass's stream is open.
     async fn start_pass(&self) -> FakeStreamHandle {
         self.controller.set_query("server", true);
         self.wait_phase(SearchPhase::Discovering).await;

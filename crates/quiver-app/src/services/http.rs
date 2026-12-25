@@ -1,10 +1,3 @@
-//! GPUI's HTTP client: what `img(url)` fetches an arrow's icon and banner with (`media.icon`, `media.banner`,
-//! the README's images). GPUI ships none, so without one every remote image failed with "Failed to load asset"
-//! and only the drawn stand-ins showed.
-//!
-//! Requests run on the app's tokio runtime (reqwest needs its reactor; GPUI polls the returned future on its
-//! own executor) and the body is read whole, capped, since an image is decoded in one piece anyway.
-
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -12,7 +5,6 @@ use futures_util::future::BoxFuture;
 use gpui::http_client::{self, AsyncBody, HttpClient, Request, Response, Url};
 use tokio::runtime::Handle;
 
-/// Larger answers are refused rather than buffered: no icon or banner is near this.
 const MAX_BYTES: usize = 32 * 1024 * 1024;
 
 pub struct ReqwestHttp {
@@ -118,7 +110,6 @@ mod tests {
             .uri("http://127.0.0.1:9/")
             .body(AsyncBody::from(()))
             .unwrap();
-        // Nothing listens on the discard port; the future is polled off the runtime, as GPUI does.
         let result = futures_util::FutureExt::now_or_never(client.send(request));
         assert!(result.is_none() || matches!(result, Some(Err(_))));
         let result = std::thread::spawn({
@@ -139,7 +130,6 @@ mod tests {
         assert!(result.is_err());
     }
 
-    /// A minimal executor that is not tokio's, standing in for GPUI's.
     fn futures_executor_block_on<F: std::future::Future>(future: F) -> F::Output {
         let mut future = std::pin::pin!(future);
         let waker = std::task::Waker::noop();

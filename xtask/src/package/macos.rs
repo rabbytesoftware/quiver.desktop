@@ -1,13 +1,3 @@
-//! macOS: `Quiver.app` (optionally universal) inside a `.dmg`, signed and notarized when the Apple secrets
-//! are present (the logic of the old `scripts/build-macos-dmg.sh`, minus the Tauri bundler).
-//!
-//! Signing is opt-in through the environment, exactly as before:
-//! * `APPLE_SIGNING_IDENTITY` ("Developer ID Application: Name (TEAMID)") turns signing + hardened runtime on.
-//!   The certificate must already be in a keychain (the CI workflow imports `APPLE_CERTIFICATE`).
-//! * `APPLE_ID` / `APPLE_PASSWORD` (app-specific) / `APPLE_TEAM_ID` turn notarization + stapling on.
-//!
-//! Without an identity the bundle is ad-hoc signed (Apple silicon refuses unsigned code).
-
 use super::command::{run, run_with_paths};
 use super::inputs::{copy_pieces, Inputs, Piece, IDENTIFIER, PRODUCT};
 use anyhow::{Context, Result};
@@ -22,8 +12,6 @@ pub fn info_plist(version: &str) -> String {
     INFO_PLIST.replace("{{VERSION}}", version)
 }
 
-/// Builds the .dmg. With `universal`, `inputs` is the arm64 build and `x86_64` the Intel one; each binary
-/// is merged with `lipo`.
 pub fn package(
     inputs: &Inputs,
     x86_64: Option<&Inputs>,
@@ -112,7 +100,6 @@ fn lipo_pieces(
     Ok(())
 }
 
-/// Nested code first, then the bundle (codesign --deep is deprecated for this).
 fn sign_app(
     app: &Path,
     identity: Option<&str>,

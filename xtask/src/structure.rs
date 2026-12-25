@@ -1,11 +1,7 @@
-//! Dependency-direction check: nothing below `quiver-ui` may depend on `gpui`, and no new crate may
-//! depend on `tauri`. Reads `cargo metadata` so it also catches transitive declarations in manifests.
-
 use anyhow::{bail, Context, Result};
 use serde_json::Value;
 use std::process::Command;
 
-/// Crates that must stay free of any GPUI dependency.
 const NO_GPUI: &[&str] = &[
     "quiver-core-client",
     "quiver-state",
@@ -15,7 +11,6 @@ const NO_GPUI: &[&str] = &[
     "quiver-theme",
 ];
 const FORBIDDEN: &[&str] = &["gpui", "gpui-component", "tauri"];
-/// The internal edges each no-GPUI crate may have.
 const ALLOWED_INTERNAL: &[(&str, &[&str])] = &[
     ("quiver-theme", &[]),
     ("quiver-platform", &[]),

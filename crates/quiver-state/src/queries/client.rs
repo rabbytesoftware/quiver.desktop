@@ -11,13 +11,9 @@ use crate::observable::Store;
 #[derive(Default)]
 struct Inner {
     data: HashMap<QueryKey, Value>,
-    /// Every prefix ever invalidated, in order.
     invalidations: Vec<QueryKey>,
 }
 
-/// What the TanStack `QueryClient` was used for: invalidating by key prefix (so open screens
-/// re-read) and holding data a mutation updates optimistically. A view re-reads a key when its
-/// [`QueryClient::epoch`] changes; [`QueryClient::subscribe`] wakes it.
 #[derive(Clone, Default)]
 pub struct QueryClient {
     inner: Arc<Mutex<Inner>>,
@@ -33,7 +29,6 @@ impl QueryClient {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Marks every key that starts with `prefix` stale.
     pub fn invalidate(
         &self,
         prefix: &[String],
@@ -42,7 +37,6 @@ impl QueryClient {
         self.revision.update(|r| *r += 1);
     }
 
-    /// How many invalidations have covered `key` so far; it changes exactly when a re-read is due.
     pub fn epoch(
         &self,
         key: &[String],

@@ -2,7 +2,6 @@ use serde_json::{Map, Value};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ConfigRow {
-    /// Dotted wire path relative to the section, e.g. `unmarked.min_stars`.
     pub key: String,
     pub value: Value,
 }
@@ -13,8 +12,6 @@ pub struct ConfigDisplayRow {
     pub value: String,
 }
 
-/// Walks a config object down to its leaves. An empty object is kept as a leaf, so a group with
-/// nothing in it still shows up rather than vanishing.
 pub fn flatten_config(section: &Map<String, Value>) -> Vec<ConfigRow> {
     let mut rows = Vec::new();
     flatten_into(section, "", &mut rows);
@@ -42,7 +39,6 @@ fn flatten_into(
     }
 }
 
-/// JS `String(x)` for a scalar.
 fn scalar_text(value: &Value) -> String {
     match value {
         Value::String(s) => s.clone(),
@@ -54,7 +50,6 @@ fn scalar_text(value: &Value) -> String {
     }
 }
 
-/// Renders one leaf the way the settings list shows it: scalars as-is, arrays comma-joined.
 pub fn format_config_value(value: &Value) -> String {
     match value {
         Value::Array(items) if items.is_empty() => "[]".into(),

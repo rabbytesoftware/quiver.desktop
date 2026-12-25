@@ -1,6 +1,3 @@
-//! The on-disk-capable entity cache behind the sidebar catalog (`src/lib/persistence`). IndexedDB
-//! became an in-memory map with a pluggable snapshot; everything best-effort, as before.
-
 mod aside_name;
 mod asked_versions;
 pub mod entity_cache;

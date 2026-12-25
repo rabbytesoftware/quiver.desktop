@@ -1,8 +1,3 @@
-//! `check-release-assets <dir> [--arrow ARROW.md]`: the assembled release must be installable by the
-//! updater: one asset per platform suffix `quiver-release` selects on (`.AppImage`, `.dmg`, `-setup.exe`), a
-//! `checksums.txt` that covers every bundle, and an `ARROW.md` that still takes the two variables the app
-//! supplies (`QUIVER_RELEASE_ASSET_URL`, `QUIVER_RELEASE_CHECKSUM`).
-
 use crate::args::Args;
 use crate::checksums::MANIFEST;
 use anyhow::{bail, Context, Result};
@@ -16,7 +11,6 @@ const PLATFORM_SUFFIXES: &[(&str, &str)] = &[
 ];
 const ARROW_VARIABLES: &[&str] = &["QUIVER_RELEASE_ASSET_URL", "QUIVER_RELEASE_CHECKSUM"];
 
-/// Problems found in a release made of `names` (file names) with the given checksum manifest and ARROW.md.
 pub fn problems(
     names: &[String],
     manifest: Option<&str>,

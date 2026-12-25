@@ -10,7 +10,6 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 
-/// What the bridge can ask of the running app. Element ids are the stable ids components report.
 #[async_trait]
 pub trait Driver: Send + Sync + 'static {
     async fn tree(&self) -> Tree;
@@ -23,7 +22,6 @@ pub trait Driver: Send + Sync + 'static {
         &self,
         id: &str,
     ) -> std::result::Result<(), String>;
-    /// The secondary button, through the window system (it opens the OS's own context menu).
     async fn right_click(
         &self,
         id: &str,
@@ -32,7 +30,6 @@ pub trait Driver: Send + Sync + 'static {
             "right-click on {id} is not supported by this driver"
         ))
     }
-    /// Keys through the window system rather than the app's dispatcher.
     async fn os_key(
         &self,
         keys: &str,
@@ -90,7 +87,6 @@ impl Default for BridgeHandles {
     }
 }
 
-/// Binds `127.0.0.1:port` (`0` = any), prints the port line on stdout and serves forever.
 pub async fn serve<D: Driver>(
     port: u16,
     driver: Arc<D>,
@@ -227,18 +223,13 @@ async fn dispatch<D: Driver>(
     }
 }
 
-/// Which elements `wait.node` is about: `id` exactly, or every id starting with `prefix`, narrowed by
-/// `label_contains` / `state_contains` (a node's free-form label and state text).
 struct NodeFilter {
     id: Option<String>,
     prefix: Option<String>,
     label_contains: Option<String>,
     state_contains: Option<String>,
-    /// Only nodes painted above / below this window y (`y_lt`, `y_gt`): how a scroll is observed.
     y_lt: Option<f32>,
     y_gt: Option<f32>,
-    /// `enabled: true` keeps only nodes that accept input: a button whose form state has not caught up with
-    /// the typing yet is painted disabled.
     enabled: Option<bool>,
 }
 
@@ -279,7 +270,6 @@ impl NodeFilter {
     }
 }
 
-/// Re-checks the tree on every frame the app paints until the filter's presence matches.
 async fn wait_node<D: Driver>(
     d: &D,
     h: &BridgeHandles,

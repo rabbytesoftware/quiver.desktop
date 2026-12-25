@@ -1,6 +1,3 @@
-//! Wire types for the two search lanes. Both lanes carry the same result shape: core builds one
-//! model and hands it to one mapper, so `GET /v0/search` and the discovery stream cannot drift.
-
 use serde::Deserialize;
 
 pub use super::discover_request::DiscoverRequestDto;
@@ -20,23 +17,18 @@ pub struct MediaDto {
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct SearchResultDto {
-    /// Bare, without a ref. `versions` carries the refs.
     pub namespace: String,
     pub name: String,
     #[serde(default)]
     pub description: String,
     #[serde(default)]
     pub tags: Option<Vec<String>>,
-    /// Both halves are optional in practice: core serialises an unset image as `""`.
     #[serde(default)]
     pub media: Option<MediaDto>,
-    /// Refs known locally, not every ref that exists upstream.
     #[serde(default)]
     pub versions: Option<Vec<String>>,
-    /// Advisory: install-time re-resolution is authoritative.
     #[serde(default)]
     pub compatible_os: Option<Vec<String>>,
-    /// Absent when the server cannot say which provenance the catalog recorded.
     #[serde(default)]
     pub provenance: Option<String>,
     #[serde(default)]
@@ -59,12 +51,10 @@ pub struct SearchResultDto {
     pub host_confidence: Option<String>,
 }
 
-/// The answer to `POST /v0/search/discover`, returned before any provider has been asked.
 #[derive(Debug, Clone, Deserialize)]
 pub struct DiscoveryJobStartedDto {
     pub job_id: String,
     pub query: String,
-    /// While the pass runs this is a floor rather than a promise.
     #[serde(default)]
     pub expires_at: String,
 }
@@ -80,8 +70,6 @@ pub struct DiscoveryProviderDto {
     pub retry_after: Option<u32>,
 }
 
-/// Everything the stream cannot carry: counts and the hosts that refused. Read once, after the
-/// socket closes -- they are written when the pass ends.
 #[derive(Debug, Clone, Deserialize)]
 pub struct DiscoveryJobDto {
     pub job_id: String,
@@ -95,8 +83,6 @@ pub struct DiscoveryJobDto {
     pub providers: Option<Vec<DiscoveryProviderDto>>,
 }
 
-/// Core writes an absent image as `""`, not as null or an omitted key, so presence alone is not
-/// enough; normalising here is what keeps `icon == None` the single way to ask.
 fn media_url(value: Option<&String>) -> Option<String> {
     value.filter(|v| !v.is_empty()).cloned()
 }

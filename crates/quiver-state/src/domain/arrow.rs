@@ -153,8 +153,6 @@ impl fmt::Debug for LastReturn {
     }
 }
 
-/// Where an arrow's manifest came from. `Declared`: the repository ships an `ARROW.md` /
-/// `arrow.yaml`. `Inferred`: quiver.core's Fletcher built one from the repository's release downloads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ArrowOrigin {
@@ -170,8 +168,6 @@ pub enum InferenceConfidence {
     Low,
 }
 
-/// An older daemon that sends none, or a newer one that sends a value this build does not know,
-/// reads as a declared arrow rather than a broken one.
 pub fn parse_arrow_origin(value: Option<&str>) -> ArrowOrigin {
     if value == Some("inferred") {
         ArrowOrigin::Inferred
@@ -189,7 +185,6 @@ pub fn parse_inference_confidence(value: Option<&str>) -> Option<InferenceConfid
     }
 }
 
-/// Only an explicit `Inferred` counts: anything else, including absent, is a declared manifest.
 pub fn is_inferred(origin: Option<ArrowOrigin>) -> bool {
     origin == Some(ArrowOrigin::Inferred)
 }

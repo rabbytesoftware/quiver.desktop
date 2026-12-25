@@ -1,5 +1,3 @@
-//! Registering and adopting, ported from the first three `describe` blocks.
-
 use super::*;
 
 mod tagged {

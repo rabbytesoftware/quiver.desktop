@@ -1,5 +1,3 @@
-//! Tiny flag parser for the xtask subcommands (`--flag value`, `--switch`, positionals).
-
 use anyhow::{bail, Result};
 use std::collections::HashMap;
 
@@ -11,7 +9,6 @@ pub struct Args {
 }
 
 impl Args {
-    /// `valued` lists the flags that take a value; every other `--name` is a switch.
     pub fn parse(
         raw: impl IntoIterator<Item = String>,
         valued: &[&str],

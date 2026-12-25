@@ -4,14 +4,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use super::key_value::KeyValueStore;
 use super::schemas::ArrowCatalogRecord;
 
-/// Where the snapshot lives in the key-value store.
 pub const SNAPSHOT_KEY: &str = "quiver:entity-cache:arrows";
 
 type Key = (String, String);
 
-/// The catalog cache: rows per connection, keyed by `(connection_id, namespace)`. Held in memory;
-/// after every write a snapshot goes to the [`KeyValueStore`] on a best-effort basis (a failed
-/// write costs persistence, never correctness), and the snapshot seeds the cache on creation.
 pub struct EntityCache {
     rows: Mutex<BTreeMap<Key, ArrowCatalogRecord>>,
     persistence: Option<Arc<dyn KeyValueStore>>,
@@ -26,7 +22,6 @@ impl EntityCache {
         }
     }
 
-    /// Loads whatever snapshot is readable; an unreadable or corrupt one reads as empty.
     pub fn with_persistence(store: Arc<dyn KeyValueStore>) -> Self {
         let rows = store
             .get(SNAPSHOT_KEY)
@@ -102,7 +97,6 @@ impl EntityCache {
         });
     }
 
-    /// Drops every row of every connection.
     pub fn wipe(&self) {
         self.mutate(BTreeMap::clear);
     }

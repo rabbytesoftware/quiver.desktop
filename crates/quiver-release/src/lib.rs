@@ -1,11 +1,3 @@
-//! Resolving this app's own release asset from its GitHub release page, and
-//! the build stamp baked into the binary. No GPUI, no Tauri.
-//!
-//! Nothing in the Tauri app updated itself in Rust beyond this: the self-update
-//! is an ARROW lifecycle run by quiver.core, which needs the asset URL and
-//! checksum this crate resolves (see [`resolve`]). Core updates and rollback
-//! are quiver.core's job and reach the app through its HTTP API.
-
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 mod asset;

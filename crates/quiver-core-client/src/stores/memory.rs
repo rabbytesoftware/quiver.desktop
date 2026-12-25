@@ -1,5 +1,3 @@
-//! In-memory stores, for tests and for hosts with nothing better yet.
-
 use std::collections::HashMap;
 use std::sync::Mutex;
 

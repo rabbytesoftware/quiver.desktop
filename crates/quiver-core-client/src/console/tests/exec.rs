@@ -151,5 +151,3 @@ async fn a_transport_that_cannot_connect_reports_one_error_frame() {
     assert_eq!(frames.len(), 1);
     assert!(frames[0].contains("no socket"));
 }
-
-// --- manager ------------------------------------------------------------

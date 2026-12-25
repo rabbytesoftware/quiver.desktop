@@ -13,7 +13,6 @@ pub struct HomeShelfDto {
     pub arrows: Option<Vec<SearchResultDto>>,
 }
 
-/// `GET /v0/home`. Each arrow is the same DTO `GET /v0/search` returns.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct HomeDto {
     #[serde(default)]

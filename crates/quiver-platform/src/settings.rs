@@ -1,11 +1,3 @@
-//! A JSON key/value file, replacing `tauri-plugin-store`.
-//!
-//! The file format is the plugin's: one JSON object, key to value, so the
-//! `connections.json` and `device.json` an existing install already has are
-//! read as they are. Every write goes to a sibling temp file and is renamed
-//! over the original, so a crash mid-write leaves the old file, never half of
-//! a new one.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -54,8 +46,6 @@ impl SettingsStore {
         self.entries.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// The value at `key`; `None` when absent. A value of the wrong shape is
-    /// an error.
     pub fn get<T: DeserializeOwned>(
         &self,
         key: &str,
@@ -71,8 +61,6 @@ impl SettingsStore {
             })
     }
 
-    /// Like [`Self::get`], but a missing or unreadable value is `None`, which
-    /// is how the Tauri app treated its saved connections.
     pub fn get_or_none<T: DeserializeOwned>(
         &self,
         key: &str,
@@ -189,7 +177,6 @@ mod tests {
         assert!(!dir.path().join("nested/s.json.tmp").exists());
     }
 
-    /// The format an install made by the Tauri build already has on disk.
     #[test]
     fn a_file_an_installed_quiver_already_has_is_read_as_is() {
         let dir = tempfile::tempdir().unwrap();

@@ -1,9 +1,5 @@
-//! Message and key types. A [`Key`] can only be made inside this crate (the catalogue constants),
-//! so a key that is used always exists: there is no way to spell one wrongly.
-
 use std::collections::HashMap;
 
-/// A catalogue key such as `settings.title`. Constants live next to their message in `en/`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Key(&'static str);
 
@@ -12,14 +8,11 @@ impl Key {
         Self(id)
     }
 
-    /// The dotted id, e.g. `nav.home`.
     pub const fn id(self) -> &'static str {
         self.0
     }
 }
 
-/// A catalogue message: plain text or a plural pair. Only `one`/`other` exist because the
-/// source locale is English; a locale with more categories extends this enum.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Message {
     Text(&'static str),
@@ -29,7 +22,6 @@ pub enum Message {
     },
 }
 
-/// Values for `{name}` holes. Numbers are formatted for the locale, text is inserted as is.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Param {
     Text(String),
@@ -66,7 +58,6 @@ impl From<u32> for Param {
     }
 }
 
-/// Named parameters of one translation.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Params(HashMap<&'static str, Param>);
 
@@ -75,7 +66,6 @@ impl Params {
         Self::default()
     }
 
-    /// Adds one parameter (builder style).
     pub fn with(
         mut self,
         name: &'static str,
@@ -85,7 +75,6 @@ impl Params {
         self
     }
 
-    /// `{count}` only: the common case of a plural message.
     pub fn count(n: usize) -> Self {
         Self::new().with("count", n)
     }
