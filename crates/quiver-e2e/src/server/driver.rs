@@ -9,7 +9,10 @@ pub trait Driver: Send + Sync + 'static {
     async fn click(
         &self,
         id: &str,
-        double: bool,
+    ) -> std::result::Result<(), String>;
+    async fn double_click(
+        &self,
+        id: &str,
     ) -> std::result::Result<(), String>;
     async fn hover(
         &self,

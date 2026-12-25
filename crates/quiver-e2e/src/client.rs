@@ -153,33 +153,39 @@ impl Bridge {
     pub async fn wait_node(
         &mut self,
         id: &str,
-        present: bool,
         timeout_ms: u64,
     ) -> Result<Node> {
-        self.wait_matching(json!({ "id": id }), present, timeout_ms)
-            .await
+        self.wait_matching(json!({ "id": id }), timeout_ms).await
     }
 
     pub async fn wait_matching(
         &mut self,
         mut filter: Value,
-        present: bool,
         timeout_ms: u64,
     ) -> Result<Node> {
-        filter["present"] = json!(present);
+        filter["present"] = json!(true);
         filter["timeout_ms"] = json!(timeout_ms);
-        let v = self.call("wait.node", filter.clone()).await?;
-        Ok(serde_json::from_value(v).unwrap_or_else(|_| Node {
-            id: filter["id"].as_str().unwrap_or_default().into(),
-            kind: String::new(),
-            label: String::new(),
-            enabled: false,
-            state: String::new(),
-            x: 0.0,
-            y: 0.0,
-            w: 0.0,
-            h: 0.0,
-        }))
+        let node = self.call("wait.node", filter).await?;
+        Ok(serde_json::from_value(node)?)
+    }
+
+    pub async fn wait_gone(
+        &mut self,
+        id: &str,
+        timeout_ms: u64,
+    ) -> Result<()> {
+        self.wait_none_matching(json!({ "id": id }), timeout_ms)
+            .await
+    }
+
+    pub async fn wait_none_matching(
+        &mut self,
+        mut filter: Value,
+        timeout_ms: u64,
+    ) -> Result<()> {
+        filter["present"] = json!(false);
+        filter["timeout_ms"] = json!(timeout_ms);
+        self.call("wait.node", filter).await.map(drop)
     }
 
     pub async fn state(&mut self) -> Result<Value> {

@@ -69,7 +69,7 @@ impl App {
         &mut self,
         id: &str,
     ) -> Node {
-        match self.bridge.wait_node(id, true, WAIT_MS).await {
+        match self.bridge.wait_node(id, WAIT_MS).await {
             Ok(node) => node,
             Err(e) => self.fail(&format!("node {id}: {e}")).await,
         }
@@ -104,11 +104,7 @@ impl App {
         &mut self,
         filter: serde_json::Value,
     ) -> Node {
-        match self
-            .bridge
-            .wait_matching(filter.clone(), true, WAIT_MS)
-            .await
-        {
+        match self.bridge.wait_matching(filter.clone(), WAIT_MS).await {
             Ok(node) => node,
             Err(e) => self.fail(&format!("node {filter}: {e}")).await,
         }
@@ -120,7 +116,7 @@ impl App {
     ) {
         if let Err(e) = self
             .bridge
-            .wait_matching(filter.clone(), false, WAIT_MS)
+            .wait_none_matching(filter.clone(), WAIT_MS)
             .await
         {
             self.fail(&format!("node {filter} never went away: {e}"))
@@ -157,7 +153,7 @@ impl App {
         &mut self,
         id: &str,
     ) {
-        if let Err(e) = self.bridge.wait_node(id, false, WAIT_MS).await {
+        if let Err(e) = self.bridge.wait_gone(id, WAIT_MS).await {
             self.fail(&format!("{id} never went away: {e}")).await;
         }
     }

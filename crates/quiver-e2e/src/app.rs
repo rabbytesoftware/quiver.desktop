@@ -3,8 +3,8 @@ use crate::protocol::{PORT_ENV, PORT_LINE_PREFIX};
 use crate::{Error, Result};
 use std::path::Path;
 use std::process::Stdio;
-use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio::process::{Child, Command};
+use tokio::io::{AsyncBufReadExt, BufReader, Lines};
+use tokio::process::{Child, ChildStdout, Command};
 
 pub struct AppProcess {
     child: Child,
@@ -29,19 +29,7 @@ impl AppProcess {
             .take()
             .ok_or_else(|| Error::Launch("no stdout".into()))?;
         let mut lines = BufReader::new(stdout).lines();
-        let port = loop {
-            match lines.next_line().await? {
-                Some(line) => {
-                    if let Some(rest) = line.strip_prefix(PORT_LINE_PREFIX) {
-                        break rest
-                            .trim()
-                            .parse()
-                            .map_err(|_| Error::Launch(format!("bad port line: {line}")))?;
-                    }
-                }
-                None => return Err(Error::Launch("app exited before the bridge came up".into())),
-            }
-        };
+        let port = port_in(&mut lines).await?;
         tokio::spawn(async move { while let Ok(Some(_)) = lines.next_line().await {} });
         Ok(Self { child, port })
     }
@@ -66,4 +54,14 @@ impl AppProcess {
     pub async fn wait_exit(&mut self) -> Result<std::process::ExitStatus> {
         Ok(self.child.wait().await?)
     }
+}
+
+async fn port_in(lines: &mut Lines<BufReader<ChildStdout>>) -> Result<u16> {
+    while let Some(line) = lines.next_line().await? {
+        if let Some(port) = line.strip_prefix(PORT_LINE_PREFIX) {
+            let port = port.trim().parse();
+            return port.map_err(|_| Error::Launch(format!("bad port line: {line}")));
+        }
+    }
+    Err(Error::Launch("app exited before the bridge came up".into()))
 }

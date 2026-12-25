@@ -1,23 +1,21 @@
 mod bridge_handles;
+mod dispatch;
 mod driver;
 mod node_filter;
 
 use std::sync::Arc;
-use std::time::Duration;
 
-use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::protocol::{Node, Ping, Request, Response, PORT_LINE_PREFIX};
-use crate::seen_state::SeenState;
+use crate::protocol::{Request, Response, PORT_LINE_PREFIX};
 use crate::{Error, Result};
-use node_filter::NodeFilter;
+use dispatch::dispatch;
 
 pub use bridge_handles::BridgeHandles;
 pub use driver::Driver;
 
-type RpcResult = std::result::Result<Value, (i64, String)>;
+const NOT_JSON: i64 = -32700;
 
 pub async fn serve<D: Driver>(
     port: u16,
@@ -41,17 +39,8 @@ async fn connection<D: Driver>(
     let (read, mut write) = stream.into_split();
     let mut lines = BufReader::new(read).lines();
     while let Ok(Some(line)) = lines.next_line().await {
-        let resp = match serde_json::from_str::<Request>(&line) {
-            Ok(req) => {
-                let id = req.id;
-                match dispatch(&*driver, &handles, &req.method, req.params).await {
-                    Ok(v) => Response::ok(id, v),
-                    Err((code, msg)) => Response::err(id, code, msg),
-                }
-            }
-            Err(e) => Response::err(0, -32700, e.to_string()),
-        };
-        let Ok(mut bytes) = serde_json::to_vec(&resp) else {
+        let answer = answer_to(&line, &*driver, &handles).await;
+        let Ok(mut bytes) = serde_json::to_vec(&answer) else {
             continue;
         };
         bytes.push(b'\n');
@@ -61,127 +50,19 @@ async fn connection<D: Driver>(
     }
 }
 
-fn app_err(e: String) -> (i64, String) {
-    (-32000, e)
-}
-
-async fn dispatch<D: Driver>(
-    d: &D,
-    h: &BridgeHandles,
-    method: &str,
-    p: Value,
-) -> RpcResult {
-    let id = p["id"].as_str().unwrap_or_default();
-    let timeout = Duration::from_millis(p["timeout_ms"].as_u64().unwrap_or(30_000));
-    match method {
-        "app.ping" => Ok(json!(Ping {
-            version: env!("CARGO_PKG_VERSION").into(),
-            pid: std::process::id(),
-            frame: *h.frames.borrow()
-        })),
-        "ui.tree" => Ok(json!(d.tree().await)),
-        "ui.find" => Ok(json!(d.tree().await.nodes.into_iter().find(|n| n.id == id))),
-        "ui.click" => d.click(id, false).await.map(|_| json!({})).map_err(app_err),
-        "ui.double_click" => d.click(id, true).await.map(|_| json!({})).map_err(app_err),
-        "ui.hover" => d.hover(id).await.map(|_| json!({})).map_err(app_err),
-        "ui.right_click" => d.right_click(id).await.map(|_| json!({})).map_err(app_err),
-        "os.key" => d
-            .os_key(p["keys"].as_str().unwrap_or_default())
-            .await
-            .map(|_| json!({}))
-            .map_err(app_err),
-        "ui.type" => d
-            .type_text(p["id"].as_str(), p["text"].as_str().unwrap_or_default())
-            .await
-            .map(|_| json!({}))
-            .map_err(app_err),
-        "ui.key" => d
-            .key(p["keys"].as_str().unwrap_or_default())
-            .await
-            .map(|_| json!({}))
-            .map_err(app_err),
-        "ui.scroll" => d
-            .scroll(
-                id,
-                p["dx"].as_f64().unwrap_or(0.0) as f32,
-                p["dy"].as_f64().unwrap_or(0.0) as f32,
-            )
-            .await
-            .map(|_| json!({}))
-            .map_err(app_err),
-        "wait.signal" => {
-            let name = p["signal"].as_str().unwrap_or_default();
-            tokio::time::timeout(timeout, h.signals.wait(name))
-                .await
-                .map(|_| json!({}))
-                .map_err(|_| (-32001, format!("timed out waiting for signal {name}")))
-        }
-        "wait.node" => {
-            let present = p["present"].as_bool().unwrap_or(true);
-            tokio::time::timeout(timeout, wait_node(d, h, &p, present))
-                .await
-                .map_err(|_| {
-                    (
-                        -32001,
-                        format!("timed out waiting for node {id} present={present}"),
-                    )
-                })
-        }
-        "state.dump" => Ok(d.state().await),
-        "wait.state" => {
-            let after = p["after"].as_u64().unwrap_or_default();
-            tokio::time::timeout(timeout, state_after(d, h, after))
-                .await
-                .map(|seen| json!(seen))
-                .map_err(|_| (-32001, format!("no other state than {after} came")))
-        }
-        "logs.recent" => Ok(json!(d.logs(p["n"].as_u64().unwrap_or(100) as usize).await)),
-        "window.screenshot" => {
-            use base64::Engine as _;
-            let png = d.screenshot_png().await.map_err(app_err)?;
-            Ok(json!({ "png_base64": base64::engine::general_purpose::STANDARD.encode(png) }))
-        }
-        "window.resize" => d
-            .resize(
-                p["width"].as_f64().unwrap_or(1200.0) as f32,
-                p["height"].as_f64().unwrap_or(800.0) as f32,
-            )
-            .await
-            .map(|_| json!({}))
-            .map_err(app_err),
-        other => Err((-32601, format!("unknown method {other}"))),
-    }
-}
-
-async fn wait_node<D: Driver>(
-    d: &D,
-    h: &BridgeHandles,
-    params: &Value,
-    present: bool,
-) -> Value {
-    let filter = NodeFilter::from_params(params);
-    let mut frames = h.frames.subscribe();
-    loop {
-        let found: Option<Node> = d.tree().await.nodes.into_iter().find(|n| filter.matches(n));
-        if found.is_some() == present {
-            return json!(found);
-        }
-        if frames.changed().await.is_err() {
-            return json!(null);
-        }
-    }
-}
-
-async fn state_after<D: Driver>(
+async fn answer_to<D: Driver>(
+    line: &str,
     driver: &D,
     handles: &BridgeHandles,
-    after: u64,
-) -> SeenState {
-    let mut revisions = handles.states.subscribe();
-    let newer = revisions.wait_for(|revision| *revision > after).await;
-    let revision = newer.map_or(after, |revision| *revision);
-    let state = driver.state().await;
-    SeenState { revision, state }
+) -> Response {
+    let asked = match serde_json::from_str::<Request>(line) {
+        Ok(asked) => asked,
+        Err(error) => return Response::err(0, NOT_JSON, error.to_string()),
+    };
+    match dispatch(driver, handles, &asked.method, asked.params).await {
+        Ok(result) => Response::ok(asked.id, result),
+        Err((code, message)) => Response::err(asked.id, code, message),
+    }
 }
 
 impl From<Error> for std::io::Error {
@@ -193,10 +74,11 @@ impl From<Error> for std::io::Error {
 #[cfg(test)]
 mod tests {
     use async_trait::async_trait;
+    use serde_json::{json, Value};
 
     use super::*;
     use crate::client::Bridge;
-    use crate::protocol::Tree;
+    use crate::protocol::{Node, Tree};
 
     struct Fake;
 
@@ -221,13 +103,17 @@ mod tests {
         async fn click(
             &self,
             id: &str,
-            _d: bool,
         ) -> std::result::Result<(), String> {
-            if id == "ok" {
-                Ok(())
-            } else {
-                Err(format!("no element {id}"))
+            if id != "ok" {
+                return Err(format!("no element {id}"));
             }
+            Ok(())
+        }
+        async fn double_click(
+            &self,
+            id: &str,
+        ) -> std::result::Result<(), String> {
+            self.click(id).await
         }
         async fn hover(
             &self,
@@ -337,6 +223,6 @@ mod tests {
     #[tokio::test]
     async fn wait_node_absent_resolves_for_a_missing_node() {
         let (mut b, _) = start().await;
-        b.wait_node("missing", false, 5_000).await.unwrap();
+        b.wait_gone("missing", 5_000).await.unwrap();
     }
 }
