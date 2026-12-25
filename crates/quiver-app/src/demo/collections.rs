@@ -1,11 +1,9 @@
 use quiver_state::domain::{
     CollectionArrow, CollectionDetail, CollectionListItem, CollectionMedia,
 };
-use quiver_state::namespace::name_in;
 use quiver_state::queries::Query;
 
-use super::pictures;
-use super::stage::Stage;
+use super::{art, Condition};
 
 const GAME_SERVERS: &str = "github.com/rabbyte/game-servers";
 
@@ -30,8 +28,8 @@ fn item(
 fn game_servers() -> CollectionListItem {
     CollectionListItem {
         media: CollectionMedia {
-            icon: pictures::icon_of(name_in(GAME_SERVERS)),
-            banner: pictures::banner_of(name_in(GAME_SERVERS)),
+            icon: art::icon(),
+            banner: Some(art::banner()),
         },
         ..item(
             GAME_SERVERS,
@@ -57,11 +55,10 @@ fn followed() -> Vec<CollectionListItem> {
 }
 
 pub fn seed_followed(query: &Query<Vec<CollectionListItem>>) {
-    let stage = Stage::from_environment();
-    query.store().update(|read| {
-        read.data = stage.answer(followed(), Vec::new());
-        read.error = stage.error();
-    });
+    if let Some(condition) = Condition::from_environment() {
+        return condition.read_as(query, Some(Vec::new()));
+    }
+    query.store().update(|s| s.data = Some(followed()));
 }
 
 fn member(
@@ -86,6 +83,9 @@ pub fn seed_detail(
     query: &Query<CollectionDetail>,
     id: &str,
 ) {
+    if let Some(condition) = Condition::from_environment() {
+        return condition.read_as(query, None);
+    }
     let item = followed()
         .into_iter()
         .find(|c| c.namespace == id)
@@ -114,17 +114,12 @@ pub fn seed_detail(
     let detail = CollectionDetail {
         url: Some(format!("https://{}", item.namespace)),
         maintainers: vec!["rabbyte".into()],
-        media: item.media.clone(),
+        media: CollectionMedia {
+            icon: None,
+            banner: Some(art::banner()),
+        },
         arrows,
         item,
     };
-    let stage = Stage::from_environment();
-    query.store().update(|read| {
-        let without_arrows = CollectionDetail {
-            arrows: Vec::new(),
-            ..detail.clone()
-        };
-        read.data = stage.answer(detail, without_arrows);
-        read.error = stage.error();
-    });
+    query.store().update(|s| s.data = Some(detail));
 }

@@ -47,14 +47,17 @@ pub fn rows() -> Vec<Row> {
             "Media server. Currently being removed.",
             None,
         ),
-        row(
+        Row {
+            banner: true,
+            ..row(
                 "Minecraft Server",
                 "minecraft",
                 "v1.21.4",
                 Running,
                 "Vanilla Minecraft dedicated server with automatic world backups.",
                 Some("2026-11-09T10:00:00Z"),
-            ),
+            )
+        },
         row(
             "NATS",
             "nats",

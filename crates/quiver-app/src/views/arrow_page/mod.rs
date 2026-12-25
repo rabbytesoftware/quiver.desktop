@@ -12,6 +12,7 @@ mod settings_dialog;
 mod shown;
 mod shown_arrow;
 mod side_card;
+pub(in crate::views) mod skeleton;
 #[cfg(test)]
 pub(crate) mod testing;
 mod versions;
@@ -30,7 +31,7 @@ use self::overview::Readme;
 use self::settings_dialog::SettingsDialog;
 use self::shown_arrow::ShownArrow;
 use crate::model::AppModel;
-use crate::views::grid_page::{back_link, content_width, failed_read, page, placeholders};
+use crate::views::grid_page::{back_link, content_width, failed_read, page};
 
 const SCREEN: &str = "arrow";
 const HERO_ABOVE: f32 = 14.0;
@@ -38,7 +39,6 @@ const COLUMNS_ABOVE: f32 = 34.0;
 const COLUMNS_GAP: f32 = 44.0;
 const SIDE_WIDTH: f32 = 340.0;
 const STACKED_UNTIL: f32 = 760.0;
-const PLACEHOLDERS: usize = 4;
 
 pub struct ArrowPageView {
     app: Entity<AppModel>,
@@ -147,11 +147,15 @@ impl ArrowPageView {
         window: &Window,
         cx: &Context<Self>,
     ) -> Div {
-        let Some(card) = self.app.read(cx).opened_card() else {
-            return placeholders(SCREEN, PLACEHOLDERS, PLACEHOLDERS);
+        let app = self.app.read(cx);
+        let width = content_width(app, window);
+        let hero = match app.opened_card() {
+            Some(card) => hero::before_it_is_read(self, card, window, cx).into_any_element(),
+            None => skeleton::hero(width).into_any_element(),
         };
-        let hero = hero::before_it_is_read(self, card, window, cx);
-        div().child(div().mt(px(HERO_ABOVE)).child(hero))
+        div()
+            .child(div().mt(px(HERO_ABOVE)).child(hero))
+            .child(skeleton::below_the_hero(width))
     }
 }
 

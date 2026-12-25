@@ -81,12 +81,12 @@ async fn a_list_that_stands_still_is_an_empty_place_too(cx: &mut TestAppContext)
     });
     cx.run_until_parked();
     let_it_arrive(cx);
-    let slot = cx
-        .debug_bounds("sidebar.empty")
-        .expect("an empty list says so");
-    drag(slot.center(), cx);
+    let bar = cx
+        .debug_bounds("sidebar.unread.0")
+        .expect("a list nobody read shows bars");
+    drag(bar.center(), cx);
     assert_eq!(pulls.take(), [WindowPull::Move]);
-    right_click("sidebar.empty", cx);
+    right_click("sidebar.unread.0", cx);
     assert!(menu.is_off("New folder"));
     menu.pick("Hide Sidebar", cx);
     let shell = app.read_with(cx, |app, _| app.shell);

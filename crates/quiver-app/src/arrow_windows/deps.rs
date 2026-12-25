@@ -4,7 +4,6 @@ use std::sync::Arc;
 use gpui::{App, Entity, Window};
 use quiver_platform::presence::Comeback;
 use quiver_state::persistence::KeyValueStore;
-use quiver_theme::gradient::Backing;
 use quiver_ui::AlertNotice;
 
 use super::hosting::{closed_by_person, not_saved, not_saved_line, not_saved_notice};
@@ -22,7 +21,6 @@ pub struct OwnWindowsDeps {
     pub windows: ArrowWindows,
     pub pages: Option<Arc<EmbeddedPages>>,
     pub store: Arc<dyn KeyValueStore>,
-    pub backing: Backing,
     pub on_comeback: Rc<dyn Fn(Comeback)>,
     pub find_parent: FindParent,
     pub page_gone: Rc<dyn Fn() -> Option<PagesGone>>,
@@ -35,7 +33,6 @@ pub struct OwnWindowsDeps {
 impl OwnWindowsDeps {
     pub fn of(
         app: &Entity<AppModel>,
-        backing: Backing,
         cx: &App,
     ) -> Self {
         let services = &app.read(cx).services;
@@ -45,7 +42,6 @@ impl OwnWindowsDeps {
             windows: services.arrow_windows.clone(),
             pages: services.pages.clone(),
             store: services.key_value.clone(),
-            backing,
             on_comeback: services.on_comeback(),
             find_parent: Rc::new(ParentHandle::of),
             page_gone: Rc::new(move || leaving.as_ref()?.all_gone()),

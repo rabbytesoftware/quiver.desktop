@@ -7,6 +7,7 @@ pub struct Row {
     pub state: ArrowState,
     pub description: &'static str,
     pub used: Option<&'static str>,
+    pub banner: bool,
     pub tags: &'static [&'static str],
 }
 
@@ -25,6 +26,7 @@ pub const fn row(
         state,
         description,
         used,
+        banner: false,
         tags: tags_of(slug),
     }
 }

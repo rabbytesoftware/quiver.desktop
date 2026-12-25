@@ -3,6 +3,7 @@ use quiver_state::namespace::name_in;
 use quiver_state::search::AppInField;
 use quiver_state::settings::SettingsTab;
 use quiver_state::theme::Scheme;
+use quiver_theme::Mode;
 
 use crate::model::{ArrowDialog, Route};
 
@@ -69,12 +70,28 @@ pub fn scheme_from_environment() -> Option<Scheme> {
     }
 }
 
+pub fn system_from_environment() -> Option<Mode> {
+    match std::env::var("QUIVER_DEMO_THEME").ok()?.as_str() {
+        "auto-dark" => Some(Mode::Dark),
+        "auto-light" => Some(Mode::Light),
+        _ => None,
+    }
+}
+
 pub fn sidebar_from_environment() -> Option<(quiver_state::shell::SidebarSide, Option<f64>)> {
     parse_sidebar(&std::env::var("QUIVER_DEMO_SIDEBAR").ok()?)
 }
 
 pub fn asks_for_first_launch() -> bool {
     std::env::var("QUIVER_DEMO_ROUTE").is_ok_and(|spec| spec.starts_with(FIRST_LAUNCH))
+}
+
+pub fn hides_the_strip() -> bool {
+    std::env::var("QUIVER_DEMO_STRIP").is_ok_and(|strip| strip == "none")
+}
+
+pub fn asks_for_hosts() -> bool {
+    std::env::var_os("QUIVER_DEMO_HOSTS").is_some()
 }
 
 pub fn folder_from_environment() -> Option<String> {

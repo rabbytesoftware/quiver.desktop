@@ -94,7 +94,14 @@ impl LargeCardFit {
         self.banner_width / 2.0
     }
 
-    pub(super) fn words_height(&self) -> f32 {
+    pub fn height(&self) -> f32 {
+        match self.is_stacked {
+            true => self.banner_height() + self.words_height(),
+            false => self.banner_height().max(self.words_height()),
+        }
+    }
+
+    fn words_height(&self) -> f32 {
         let title = TITLE_LINE * self.title;
         let description = DESCRIPTION_LINE * self.description * DESCRIPTION_LINES as f32;
         let actions = ACTIONS_ABOVE + self.control_height;
@@ -161,6 +168,14 @@ mod tests {
                 assert!((fit.banner_width - banner).abs() < 0.01, "at {width}");
                 assert!((fit.banner_height() * 2.0 - banner).abs() < 0.01);
             }
+        }
+    }
+
+    #[test]
+    fn a_card_is_as_high_as_its_banner_or_as_both_when_they_are_stacked() {
+        for (width, height) in [(1002.0, 280.6), (898.0, 251.4), (618.0, 510.3)] {
+            let seen = LargeCardFit::page(width).height();
+            assert!((seen - height).abs() < 0.1, "{seen} at {width}");
         }
     }
 

@@ -1,7 +1,5 @@
 use quiver_state::domain::{Home, HomeShelf, SearchEntry};
 
-use super::pictures;
-
 fn popular(
     publisher: &str,
     slug: &str,
@@ -13,8 +11,6 @@ fn popular(
         namespace: format!("github.com/{publisher}/{slug}"),
         name: name.into(),
         description: description.into(),
-        icon: pictures::icon_of(slug),
-        banner: pictures::banner_of(slug),
         tags: tags.iter().map(|tag| (*tag).into()).collect(),
         versions: vec!["v1".into()],
         known: true,

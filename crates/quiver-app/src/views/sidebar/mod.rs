@@ -7,7 +7,7 @@ mod modes;
 mod parts;
 mod search;
 #[cfg(test)]
-mod testing;
+pub(crate) mod testing;
 #[cfg(test)]
 mod tests;
 mod tree;

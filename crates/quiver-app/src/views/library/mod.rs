@@ -161,7 +161,7 @@ impl Render for LibraryView {
         let title = app.t(home::LIBRARY);
         let body = match self.model.state {
             PageState::Failed => return page(SCREEN, &self.app, self.failed(cx), cx),
-            PageState::Loading => placeholder_page(SCREEN, PLACEHOLDERS, COLUMNS, cx),
+            PageState::Loading => placeholder_page(SCREEN, PLACEHOLDERS, COLUMNS),
             PageState::Empty => self.empty(cx),
             PageState::Shown => self.shown(cx),
         };

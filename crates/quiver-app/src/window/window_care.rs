@@ -5,6 +5,7 @@ use quiver_platform::placement::SavedWindow;
 use quiver_platform::presence::Comeback;
 use quiver_ui::{ActiveQuiver as _, QuiverTheme};
 
+use super::backing::background_of;
 use super::blur::blur_behind;
 use super::placing::{after, Standing};
 use super::{WindowMemory, WindowPlan};
@@ -25,7 +26,7 @@ impl WindowCare {
     ) -> Self {
         let WindowPlan {
             memory,
-            backing,
+            mut backing,
             pages,
             on_comeback,
             ..
@@ -53,10 +54,14 @@ impl WindowCare {
         });
         let recoloured = cx.observe_global_in::<QuiverTheme>(window, move |_, window, cx| {
             window.refresh();
-            if tone == tone_of(cx.quiver().mode) {
+            let worn = (tone_of(cx.quiver().mode), cx.quiver().backing);
+            if (tone, backing) == worn {
                 return;
             }
-            tone = tone_of(cx.quiver().mode);
+            if backing != worn.1 {
+                window.set_background_appearance(background_of(worn.1));
+            }
+            (tone, backing) = worn;
             blur_behind(window, backing, tone);
         });
         Self {

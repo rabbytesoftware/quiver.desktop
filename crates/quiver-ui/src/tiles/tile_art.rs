@@ -5,6 +5,7 @@ use gpui::{
 };
 use quiver_theme::{Mode, Oklch, Radius};
 
+use crate::loading::skeleton::Skeleton;
 use crate::pictures::arrow_icon::ArrowIcon;
 use crate::pictures::dot_pattern::DotPattern;
 use crate::pictures::photo::Photo;
@@ -247,9 +248,9 @@ impl RenderOnce for TileArt {
 }
 
 fn awaited(palette: &Palette) -> Div {
-    let block = filling().bg(palette.soft_strong);
+    let whole = relative(1.0);
     filling()
         .debug_selector(|| "tile-awaited".into())
         .bg(palette.pane)
-        .child(block)
+        .child(Skeleton::new(whole, whole))
 }

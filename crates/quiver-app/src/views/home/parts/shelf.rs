@@ -25,7 +25,7 @@ pub(super) fn shelf(
 ) -> Div {
     let chips = match section {
         HomeSection::Popular => Some(chips(view, cx)),
-        HomeSection::Skeleton => Some(placeholder_chips(cx)),
+        HomeSection::Skeleton => Some(placeholder_chips()),
         HomeSection::Continue | HomeSection::Library | HomeSection::Collections => None,
     };
     let chips = chips.map(|chips| chips.mt(px(CHIPS_CLOSER)).mb(px(CHIPS_BELOW)));

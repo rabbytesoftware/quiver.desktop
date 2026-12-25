@@ -11,6 +11,7 @@ use crate::motion::cubic_bezier::CubicBezier;
 use crate::motion::easing::Easing;
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
@@ -78,7 +79,8 @@ impl RenderOnce for RowButton {
     ) -> impl IntoElement {
         let turn = glided(child_id(&self.id, "turn"), self.turned, TURN, window, cx);
         let palette = cx.quiver().palette;
-        let ink = palette.sidebar_foreground;
+        let (ink, quiet) = (palette.sidebar_foreground, palette.sidebar_muted_foreground);
+        let over = PointerGlide::over(&self.id, Pace::ROW_HOVER, window, cx);
         let reported = probe(self.id.to_string(), Kind::Button, self.label, true, "");
         let button = Pressable {
             id: self.id,
@@ -90,8 +92,9 @@ impl RenderOnce for RowButton {
             .element(window, cx)
             .p(px(PADDING))
             .rounded(px(Radius::ROW))
-            .text_color(palette.sidebar_muted_foreground)
-            .hover(move |style| style.bg(ink.opacity(HOVER_WASH)).text_color(ink))
+            .text_color(over.color(quiet, ink))
+            .bg(over.wash(ink.opacity(HOVER_WASH)))
+            .child(over.watcher())
             .child(Icon::new(self.icon).size(ICON).rotate(turn * FRAC_PI_2))
             .child(reported)
     }

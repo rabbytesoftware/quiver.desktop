@@ -17,7 +17,7 @@ pub use back_link::back_link;
 pub use failed::{failed, failed_read};
 pub use feed::{start_feed, Feed};
 pub use layout::{content_width, content_width_within, page, page_no_wider_than};
-pub use placeholders::{placeholder_chips, placeholders};
+pub use placeholders::{placeholder_banner, placeholder_chips, placeholders};
 pub use states::notice;
 pub use tag_chips::{chip_row, tag_chips};
 
@@ -43,10 +43,9 @@ pub fn placeholder_page(
     screen: &str,
     count: usize,
     columns: usize,
-    cx: &App,
 ) -> Div {
     let cards = below_the_header(placeholders(screen, count, columns));
-    div().child(placeholder_chips(cx)).child(cards)
+    div().child(placeholder_chips()).child(cards)
 }
 
 pub fn below_the_way_back(

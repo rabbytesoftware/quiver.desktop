@@ -5,6 +5,7 @@ use quiver_state::search::{SortKey, SORT_KEYS};
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, WordButton};
 
+use super::awaited;
 use crate::views::caption::caption_in_line;
 use crate::views::search::SearchView;
 
@@ -27,16 +28,17 @@ pub(in crate::views::search) fn top(
             .text_color(cx.quiver().palette.muted_foreground)
             .child(app.t(text::RESULTS_PASS_FAILED))
     });
+    let is_unknown = model.is_asking && model.count == 0;
+    let shown = match is_unknown {
+        true => awaited::count().into_any_element(),
+        false => caption_in_line(&count, COUNT_LINE, cx).into_any_element(),
+    };
     let said = div()
         .debug_selector(|| "search.count".into())
         .flex()
         .items_center()
         .gap(px(GAP))
-        .child(
-            div()
-                .flex_none()
-                .child(caption_in_line(&count, COUNT_LINE, cx)),
-        )
+        .child(shown)
         .children(failure);
     let sorts = div()
         .flex()

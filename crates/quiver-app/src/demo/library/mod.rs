@@ -4,7 +4,7 @@ mod rows;
 use quiver_state::domain::{AcceptedType, ArrowState};
 use quiver_state::persistence::ArrowCatalogRecord;
 
-use super::{extensions, pictures};
+use super::{art, extensions};
 use row::Row;
 
 const DEMO_ARROWS: &str = "QUIVER_DEMO_ARROWS";
@@ -21,8 +21,8 @@ fn record_of(row: &Row) -> ArrowCatalogRecord {
         name: row.name.into(),
         description: row.description.into(),
         tags: row.tags.iter().map(|tag| (*tag).into()).collect(),
-        banner: pictures::banner_of(row.slug),
-        icon: pictures::icon_of(row.slug),
+        icon: row.banner.then(art::icon).flatten(),
+        banner: row.banner.then(art::banner),
         version: row.version.into(),
         last_used_at: row.used.map(Into::into),
         accepts: accepts(row.slug),
@@ -68,6 +68,14 @@ impl DemoLibrary {
         Self {
             records: rows.iter().map(record_of).collect(),
             states: rows.iter().map(|row| row.state).collect(),
+        }
+    }
+
+    pub fn of_extensions() -> Self {
+        let records = extensions::installed();
+        Self {
+            states: vec![ArrowState::Ready; records.len()],
+            records,
         }
     }
 

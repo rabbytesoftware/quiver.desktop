@@ -5,6 +5,7 @@ use quiver_state::i18n::Key;
 use quiver_state::search::{is_narrowed, toggle, Facet, FacetKind, Selection};
 use quiver_ui::{ActiveQuiver, FilterRow, WordButton};
 
+use super::awaited;
 use super::for_apps::for_apps;
 use crate::views::caption::caption;
 use crate::views::search::SearchView;
@@ -82,6 +83,9 @@ pub(super) fn nothing(
     view: &SearchView,
     cx: &Context<SearchView>,
 ) -> Div {
+    if view.results.is_asking {
+        return awaited::rows();
+    }
     div()
         .px(px(NOTHING_PADDING))
         .text_size(px(NOTHING_TEXT))
