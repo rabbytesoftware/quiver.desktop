@@ -20,7 +20,7 @@ use crate::views::tiles::Cards;
 const SCREEN: &str = "library";
 const COLUMNS: usize = 4;
 const PLACEHOLDERS: usize = 8;
-const CHIP_WIDTHS: [f32; 3] = [58.0, 82.0, 83.0];
+const CHIP_WIDTHS: [f32; 3] = [58.0, 84.0, 85.0];
 
 pub struct LibraryView {
     app: Entity<AppModel>,
