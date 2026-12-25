@@ -348,3 +348,13 @@ The stop note above is over: go on. Answer to your question on J69: Linux too. T
 - The question before leaving a page (`beforeunload`) keeps working as it does on the other two.
 - The page has to get its answer when its window closes while a dialog is open; nothing may stay waiting.
 - Its own commit, after J66 to J70 are checked. Test it in the box: alert, confirm, prompt, an endless alert, closing the window with one open.
+
+## 23:13Z
+4036b3e2 is taken. Next:
+
+1. Look-page (a28acdc4) merges 4036b3e2 into its own branch, mends three small things and makes the pictures. You take its hash when it is named here; don't merge a28acdc4 yourself.
+2. Meanwhile, on your branch, small things that are open:
+   - A way back to a page of an old version shows the arrow's name, not the last part of its address (`grid_page/back_link.rs`).
+   - `DialogTurns::take` changes something and answers a question at once: separate the two.
+   - `quiver-ui/src/pictures` has 16 files; 15 is the most. Group it by what belongs together.
+3. Then `claude/atlantis-cleanup`, when its hash is named here.
