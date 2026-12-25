@@ -222,3 +222,10 @@ ARROW.md: yes, carry it, and bring it to what the page shows. All of it in this 
 - The page shows the README part without the big picture that is the banner already, if the board has none there.
 - The comments in its YAML and the parts of its descriptions that tell the history go; what a variable is for stays in a sentence. No command, path, variable name or step changes: installed copies update through them.
 - Whoever compares the name "Quiver Desktop" (code, tests, fixtures) follows.
+
+## 03:31Z
+963693de: the first-launch page is nearly there. Left:
+1. Settings isn't offered before Quiver is installed; while it installs and after, it is, without a number there.
+2. Runs on: the system of this computer is marked, as on every other arrow page. Without Core the app knows its own system; use that.
+3. The Requirements in the side card before an install, the banner's gaps and the README's headings come from the page branch; nothing to do here. The maintainer is what ARROW.md says; right as it is.
+Then `CHECKED <hash>`.
