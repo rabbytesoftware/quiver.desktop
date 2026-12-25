@@ -23,7 +23,7 @@ pub(crate) struct ScrollThumb {
 impl RenderOnce for ScrollThumb {
     fn render(
         self,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
         let Some((length, place)) = ScrollTrack::of(&self.handle, self.axis).thumb() else {
@@ -35,7 +35,9 @@ impl RenderOnce for ScrollThumb {
             .rounded_full()
             .bg(cx.quiver().palette.foreground.opacity(OPACITY))
             .opacity(0.0)
-            .group_hover(self.group, |style| style.opacity(1.0));
+            .when(window.is_window_hovered(), |thumb| {
+                thumb.group_hover(self.group, |style| style.opacity(1.0))
+            });
         let (thumb, name) = match self.axis {
             Axis::Vertical => (
                 thumb.right(px(MARGIN)).top(start).w(px(WIDTH)).h(length),
