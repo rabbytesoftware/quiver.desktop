@@ -22,12 +22,12 @@ import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP = ROOT / "target/debug/quiverdesktop"
+APP = Path(os.environ.get("QUIVER_E2E_APP_BINARY", ROOT / "target/debug/quiver"))
 SCREEN = "2000x3000x24"
 DESIGN = (1384, 844)
 WHOLE = (1384, 2400)
 WIDTHS = [(800, 600), (1000, 844), (1280, 844), (1920, 1080)]
-SAME_PICTURES = 6
+SAME_PICTURES = 3
 ANSWER_WITHIN = 30
 MINECRAFT = "github.com/rabbyte/minecraft"
 GAMES = "github.com/rabbyte/game-servers"
@@ -95,9 +95,12 @@ def scenes():
             shots = [("rest", DESIGN, []), ("whole", WHOLE, [])]
             if theme == "light":
                 shots += [(f"{width}", (width, height), []) for width, height in WIDTHS]
+            size = DESIGN if page == "library" else WHOLE
+            pointed = {act: steps for act, steps in acts.items() if steps[0][0] == HOVER}
+            shots += [(act, size, steps) for act, steps in pointed.items()]
             yield f"{page}.{theme}", lit, shots
-            for act, steps in acts.items():
-                yield f"{page}.{theme}", lit, [(act, WHOLE if page != "library" else DESIGN, steps)]
+            for act in acts.keys() - pointed.keys():
+                yield f"{page}.{theme}", lit, [(act, size, acts[act])]
     staged = ["home", "library", "recommended", "collections", "collection", "search", "downloads"]
     routes = {page: env.get("QUIVER_DEMO_ROUTE", page) for page, env, _ in pages()}
     for page in staged:
@@ -180,9 +183,12 @@ def shoot(app, name, shots, folder):
     port = next(line for line in app.stdout if line.startswith("QUIVER_BRIDGE_PORT="))
     bridge = Bridge(int(port.split("=")[1]))
     bridge.call("wait.signal", signal="first-frame", timeout_ms=ANSWER_WITHIN * 1000)
+    size = None
     for shot, (width, height), steps in shots:
-        bridge.call("window.resize", width=width, height=height)
-        bridge.settled_picture()
+        if size != (width, height):
+            size = (width, height)
+            bridge.call("window.resize", width=width, height=height)
+            bridge.settled_picture()
         for method, params in steps:
             waits = {"timeout_ms": ANSWER_WITHIN * 1000} if method == WAIT else {}
             bridge.call(method, **params, **waits)
@@ -194,18 +200,12 @@ def shoot(app, name, shots, folder):
         (folder / f"{name}.{shot}.json").write_text(f"[\n{rows}\n]\n")
 
 
-def serve_pictures(folder):
-    for name, size in (("banner", "1280x640"), ("icon", "256x256")):
-        source = ROOT / f"docs/quiver-{name}.svg"
-        fill = ["-resize", f"{size}^", "-gravity", "center", "-extent", size]
-        command = ["convert", "-background", "none", str(source), *fill, f"{folder}/{name}.png"]
-        subprocess.run(command, check=True)
-
+def serve_pictures():
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *_):
             pass
 
-    handler = functools.partial(Quiet, directory=folder)
+    handler = functools.partial(Quiet, directory=ROOT / "docs")
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return f"http://127.0.0.1:{server.server_port}"
@@ -246,16 +246,15 @@ def main():
     waiting, failures = queue.Queue(), []
     for scene in wanted:
         waiting.put(scene)
-    with tempfile.TemporaryDirectory(prefix="quiver-look-art-") as art:
-        pictures = serve_pictures(art)
-        jobs = [
-            threading.Thread(target=work, args=(waiting, pictures, asked.folder, failures))
-            for _ in range(min(asked.jobs, len(wanted)))
-        ]
-        for job in jobs:
-            job.start()
-        for job in jobs:
-            job.join()
+    pictures = serve_pictures()
+    jobs = [
+        threading.Thread(target=work, args=(waiting, pictures, asked.folder, failures))
+        for _ in range(min(asked.jobs, len(wanted)))
+    ]
+    for job in jobs:
+        job.start()
+    for job in jobs:
+        job.join()
     print("\n".join(failures), file=sys.stderr)
     return 1 if failures else 0
 
