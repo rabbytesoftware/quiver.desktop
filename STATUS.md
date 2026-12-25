@@ -1,11 +1,22 @@
-WORKING finishing d97dc782
-2026-12-25T22:33:26Z
+WORKING clippy, the xtask checks and pictures of 9642a9a7
+2026-12-25T22:51:39Z
 
-## Open question
-- **The reader of a line is a second Markdown parser by now.** crates/quiver-state/src/arrow_details/readme/inline/ has 445 lines without its tests in eight files (at d4654144: one reader of 280 lines and its types). It reads marks, links, addresses, escapes and code, and hands back what it isn't sure of. What I'd choose: keep it only for what most READMEs have, that is code between plain words, with `**`, `*` and plain links around or beside it, and hand every other line back (addresses, `_`, `~`, escapes, nested marks). That should leave well under half. The other way is the parser the Markdown element already brings (`markdown` 1.0.0, in Cargo.lock through gpui-component), but it would be a new direct dependency of quiver-state, so it isn't taken without a yes. Until there is an answer it stays as it is, with only the open mistakes mended.
+## The reader of a line, made small (9642a9a7)
+- **228 lines of source** without tests (445 before; 280 and its types at d4654144), in six files. It reads code between plain words, `*`, `**` and plain links; code may stand in any of them, a link in bold or italics. Every other line goes back whole.
+- Compared with the parser of the Markdown element on 16.5 million made-up lines: 379234 were read, **0 differ**.
+- What it costs in the README of the pictures: **nothing**. Its three lines with code (the first paragraph with `**`, `*` and code, and the two items `MOTD` and `MAX_PLAYERS`) are all still read.
+- What it costs elsewhere: a line with code that also has a bare address, `_`, `~`, a backslash, `<`, `&`, `@`, a picture, a lone `*` or `[` outside its code has its code in Inter 14 again, as the Markdown element draws it.
+- Struck text left the pieces of FlowingText with it: nothing else used it.
 
-## Going on with
-The wrong expectation, the two lines with a mark inside the brackets of a link, then the whole round and the pictures.
+## Second reader (wrote nothing), commits since d4654144
+Mended: double or trailing spaces could give an empty row (laid_text.rs, its test now has them); a number after a bullet went on counting over an empty line (list_item.rs); a bare "https://" became a link (gone with the addresses); sizes without a name (gone).
+Left: a press and a release on two sides of a letter's middle count as a marking, so the link under them doesn't open (flowing_words.rs, let_go_or_open). It was so before. A few pixels of tolerance would mend it; nobody asked for it.
+
+## Checks so far
+fmt clean; workspace tests 3370 passed, 0 failed, 48 ignored (the scenarios of the box).
+
+## The three small ones
+All in, with tests: a title never breaks inside a word (96 widths, page and Downloads), ListLevel has its own file, links have places of their own for the pointer.
 
 ---
 
