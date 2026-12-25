@@ -35,6 +35,8 @@ pub enum Error {
     Question(String),
     #[error("the window's place: {0}")]
     WindowPlace(String),
+    #[error("the window's menu: {0}")]
+    WindowMenu(String),
     #[error("no home directory could be determined for this user")]
     NoHome,
 }

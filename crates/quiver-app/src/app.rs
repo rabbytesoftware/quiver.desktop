@@ -14,7 +14,7 @@ use crate::services::native_alert::NativeAlert;
 use crate::services::system_menu::NativeMenu;
 use crate::services::AppServices;
 use crate::shell::PointerWatch;
-use crate::window::{backing, open_main_window, ScreenSpaces};
+use crate::window::{backing, open_main_window, open_the_window_menu_by_key, ScreenSpaces};
 
 pub fn run(
     services: Arc<AppServices>,
@@ -53,6 +53,7 @@ fn launch(
     ScreenSpaces::install(cx, space_of);
     if cfg!(windows) {
         PointerWatch::install(cx, Window::is_window_hovered);
+        open_the_window_menu_by_key(cx);
     }
     if model.read(cx).demo {
         model.update(cx, |model, _| wear_environment(model));

@@ -9,6 +9,7 @@ mod rights;
 mod space;
 mod task_dialog;
 mod user_of_process;
+mod window_menu;
 
 pub use menu_tone::wear_menus;
 pub use motion::MotionWatch;
@@ -19,3 +20,4 @@ pub use question_end::QuestionEnd;
 pub use rights::with_rights_for_this_user;
 pub use space::space_of;
 pub use task_dialog::ask_over;
+pub use window_menu::open_window_menu;
