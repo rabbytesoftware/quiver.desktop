@@ -77,7 +77,7 @@ def runs():
         for slug, shown in (("a-very-long-repository-name-for-one-arrow", "long-name"), ("caddy", "updating"), ("factorio", "run-failed"),
                             ("jellyfin", "uninstalling"), ("nats", "draining"), ("pixelmon-assets", "package"), ("postgres", "queued"),
                             ("redis", "installing"), ("syncthing", "lost-track"), ("terraria", "job-failed"), ("valheim", "ready")):
-            widths = wide("") if slug.startswith("a-very") else []
+            widths = wide("") if slug in ("redis", "caddy") or slug.startswith("a-very") else []
             yield run(f"arrow-{shown}", LIBRARY + slug, plain("") + widths)
         yield run("arrow-paused", LIBRARY + "caddy", plain(""), current="paused")
         yield run("arrow-missing", LIBRARY + "nothing-here", plain(""))
@@ -132,7 +132,7 @@ class Desktop:
 def app(desktop, env, served):
     with tempfile.TemporaryDirectory(prefix="quiver-pictures-") as home:
         whole = desktop.env | env | {
-            "HOME": home, "QUIVER_HOME": f"{home}/.quiver", "QUIVER_E2E_PORT": "0", "QUIVER_DEMO_PICTURES": served,
+            "HOME": home, "QUIVER_HOME": f"{home}/.quiver", "QUIVER_E2E_PORT": "0", "QUIVER_DEMO_PICTURES_BY_NAME": served,
             "TMPDIR": home, "ZED_ALLOW_EMULATED_GPU": "1", "VK_ICD_FILENAMES": "/usr/share/vulkan/icd.d/lvp_icd.json",
             "NO_PROXY": "127.0.0.1"}
         started = subprocess.Popen([APP, "--demo"], env=whole, cwd=home, text=True, stdout=subprocess.PIPE, stderr=open(f"{home}/stderr", "w"))
