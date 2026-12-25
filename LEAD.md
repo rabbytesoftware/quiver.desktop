@@ -191,3 +191,7 @@ claude/atlantis-look-shell 5b63ea81 has the moving placeholder (`Skeleton`), the
 Two more on the large card of Downloads, seen on Windows with real data; look whether your entries mend them, else mend them too:
 1. A title that wraps ("Try Download 2" at a window of 1280) lies over the line under it ("Install · v1"), though there is room to its right: the title takes the width there is, and a second line pushes what follows down.
 2. The left half of a drawn banner has the colour of the page's theme, the right half the arrow's own: green or blue beside red. Both halves are the arrow's own colour, on every page, as the boards have them.
+
+## 03:19Z
+The large card, stacked (window 1000, content 618 wide): it is 506 high, the design has 484.9 (picture 309, text 175.9). At 1002 and 898 wide it is right. The lists part's placeholder test (`large_card_fit.rs`) says 506 to fit the card as it is now; it follows when both are merged.
+Push what you have by now, even unfinished, with pictures of the arrow page (light, dark, 1384/1000/800) as soon as the banner is done, so that it can be looked at while you go on.
