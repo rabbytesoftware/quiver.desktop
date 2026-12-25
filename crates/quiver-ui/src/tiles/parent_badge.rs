@@ -4,6 +4,7 @@ use gpui::prelude::*;
 use gpui::{div, px, App, ClickEvent, ElementId, FontWeight, SharedString, Window};
 use quiver_theme::{FontFamily, Radius};
 
+use crate::inspect::{probe, Kind};
 use crate::pictures::arrow_icon::ArrowIcon;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
@@ -72,10 +73,12 @@ impl RenderOnce for ParentBadge {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let selector = self.id.to_string();
+        let reported = probe(selector.clone(), Kind::Button, self.name.clone(), true, "");
         let symbol = Icon::new(IconName::PuzzlePiece).size(SYMBOL);
         div()
             .id(self.id)
             .debug_selector(move || selector)
+            .relative()
             .flex()
             .min_w_0()
             .items_center()
@@ -93,7 +96,8 @@ impl RenderOnce for ParentBadge {
             .child(div().flex_none().opacity(SYMBOL_OPACITY).child(symbol))
             .child(self.icon)
             .child(div().min_w_0().child(CutText::new(self.name)))
-            .when_some(self.tip, |badge, tip| badge.relative().tip(tooltip(tip)))
+            .child(reported)
+            .when_some(self.tip, |badge, tip| badge.tip(tooltip(tip)))
             .when_some(self.on_click, |badge, act| {
                 badge.cursor_pointer().on_click(move |event, window, cx| {
                     cx.stop_propagation();

@@ -29,6 +29,7 @@ pub use asking::Asking;
 pub const REMOVAL_MODAL: &str = "removal";
 pub const CONFIRM: &str = "removal.confirm";
 const CANCEL: &str = "removal.cancel";
+const EXTENSIONS: &str = "removal.extensions";
 const NAMES: &str = ", ";
 const BETWEEN_LINES: f32 = 8.0;
 
@@ -170,13 +171,16 @@ impl Render for RemovalDialog {
         let named = Params::new().with("extensions", names);
         let extensions = tr.t_with(words.extensions, &named);
         let deletes = words.deletes.map(|line| tr.t(line));
+        let reported = probe(EXTENSIONS, Kind::Text, extensions.clone(), true, "");
         let said = div()
+            .relative()
             .flex()
             .flex_col()
             .gap(px(BETWEEN_LINES))
             .text_color(cx.quiver().palette.muted_foreground)
             .children(deletes)
-            .child(extensions);
+            .child(extensions)
+            .child(reported);
         let app = self.app.clone();
         Dialog::new(REMOVAL_MODAL)
             .open(true)
