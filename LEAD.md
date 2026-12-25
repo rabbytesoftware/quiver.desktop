@@ -314,3 +314,8 @@ Then the full round on one hash: fmt, clippy both ways, the three check scripts,
 
 ## 03:06Z
 J57: all four formats stay; Core checks nothing inside an SVG. The guards in embedded.rs (no file, no other SVG, a largest size) are right. J55: a page that has the keyboard keeps Alt+Space, that is fine; the shortcut is tried on a real Windows machine later.
+
+## 03:08Z
+From the Windows machine, two more. Do them on top of the four look branches when they are merged, so that nothing collides:
+J63. A button's tooltip stays over the panel or menu that the button opened (the info panel, More, a row's menu). A press on an element ends its tooltip, and none begins while something it opened is open.
+J64. With Core gone, Downloads goes on saying "Downloading 263 KB/s, 3 min left" with Pause, and arrows that aren't installed look installed in the sidebar. When the connection is `Disconnected`, every page that shows Core's data shows the disconnected page, as the arrow page does already (views/arrow_page/shown.rs), and the sidebar shows the notice and no rows; Settings stays usable. A short break that is still `Reconnecting` changes nothing. When Core is back, the page the person was on comes back as it was, scrolled where it was. One place decides it, not each page.
