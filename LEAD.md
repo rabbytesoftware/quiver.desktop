@@ -233,3 +233,6 @@ Right: move related files into a subfolder of `downloads/` (for example what bel
 
 ## 00:02Z
 - J44. Core drops the setting `arrows.auto_retry` (nothing reads it any more). The scenario core/core_settings.rs changes it (:86, :88), so take another number and another switch that Core keeps and really reads; the demo data and the tests of the developer page (demo/settings.rs, views/settings/developer/tests.rs, dto/config.rs) stop naming it too. The scenario must pass with a Core that has the old setting and with one that hasn't.
+
+## 00:40Z
+- J45. The theme code ported from Zen stays, under the Mozilla Public License 2.0. NOTICE.md and LICENSE in quiver-theme/src/gradient and quiver-ui/src/theme_picker are right as they are; look once more whether a file outside these two folders comes from the same port (tests, examples, the pictures of the textures) and has no notice near it. The README's section on the license names the two folders and their license in one sentence. The workspace says `license = "MIT"` though the repository is GPL-3.0: `GPL-3.0-only`, and quiver-theme and quiver-ui `GPL-3.0-only AND MPL-2.0`; deny.toml goes with it. No notice inside a source file: no comments in code.
