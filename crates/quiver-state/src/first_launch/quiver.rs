@@ -1,6 +1,7 @@
 use super::own_arrow::OwnArrow;
 use super::{FirstLaunch, INSTALL_STEPS, QUIVER_BANNER, QUIVER_ICON};
 use crate::arrow_details::banner::{Action, ActionRow, ProgressBlock};
+use crate::arrow_details::page::MetaRow;
 use crate::domain::{ArrowDetail, ArrowEntry, ArrowMedia, ArrowState, QUIVER_DESKTOP_NAMESPACE};
 use crate::downloads::JobStep;
 use crate::i18n::{
@@ -63,6 +64,17 @@ impl FirstLaunch {
             main: (self == Self::Waiting).then_some(Action::Install),
             block: self.progress(tr),
             ..ActionRow::default()
+        }
+    }
+
+    pub fn meta_row(
+        self,
+        whole: MetaRow,
+    ) -> MetaRow {
+        MetaRow {
+            has_settings: whole.has_settings && self != Self::Waiting,
+            can_inspect: false,
+            ..whole
         }
     }
 
@@ -134,6 +146,27 @@ mod tests {
             (FirstLaunch::Over, ActionRow::default()),
         ] {
             assert_eq!(now.action_row(&tr), expected, "{now:?}");
+        }
+    }
+
+    #[test]
+    fn settings_come_with_the_install_and_nothing_can_be_inspected() {
+        let whole = MetaRow {
+            tags: vec!["quiver".into()],
+            has_settings: true,
+            can_inspect: true,
+            ..MetaRow::default()
+        };
+        for (now, has_settings) in [
+            (FirstLaunch::Waiting, false),
+            (FirstLaunch::Installing { steps_done: 0 }, true),
+        ] {
+            let expected = MetaRow {
+                has_settings,
+                can_inspect: false,
+                ..whole.clone()
+            };
+            assert_eq!(now.meta_row(whole.clone()), expected, "{now:?}");
         }
     }
 
