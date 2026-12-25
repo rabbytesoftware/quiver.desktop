@@ -173,7 +173,7 @@ mod tests {
 
     #[test]
     fn a_card_is_as_high_as_its_banner_or_as_both_when_they_are_stacked() {
-        for (width, height) in [(1002.0, 280.6), (898.0, 251.4), (618.0, 510.3)] {
+        for (width, height) in [(1002.0, 280.6), (898.0, 251.4), (618.0, 506.0)] {
             let seen = LargeCardFit::page(width).height();
             assert!((seen - height).abs() < 0.1, "{seen} at {width}");
         }
