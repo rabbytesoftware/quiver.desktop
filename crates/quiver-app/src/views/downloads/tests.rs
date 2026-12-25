@@ -1,7 +1,9 @@
 use std::cell::Cell;
 use std::time::Duration;
 
-use gpui::{point, px, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext};
+use gpui::{
+    point, px, size, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext,
+};
 use quiver_state::core_api::{ApiError, FakeCoreApi, Method};
 use quiver_state::domain::{
     DownloadFailure, DownloadJob, DownloadQueue, DownloadStage, DownloadVerb, LOCAL_CONNECTION_ID,
@@ -432,5 +434,37 @@ async fn nothing_moves_when_a_job_waits_for_an_app_and_goes_on(cx: &mut TestAppC
         ]
         .map(|part| window.debug_bounds(part).expect(part));
         assert_eq!(*before.get_or_insert(places), places);
+    }
+}
+
+#[gpui::test]
+async fn a_wait_for_an_app_with_a_long_name_stays_in_the_bar(cx: &mut TestAppContext) {
+    let (app, _) = core_app(cx).await;
+    let long = "a-very-long-name".repeat(16);
+    let job = DownloadJob {
+        id: "now".into(),
+        namespace: GAME.into(),
+        stage: DownloadStage::Installing,
+        total: Some(1),
+        received: 1,
+        waiting_for: Some(format!("github.com/acme/{long}")),
+        ..DownloadJob::default()
+    };
+    let queue = DownloadQueue {
+        jobs: vec![job],
+        ..DownloadQueue::default()
+    };
+    app.read_with(cx, |app, _| {
+        let downloads = &app.services.downloads;
+        downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+    });
+    let (_, window) = open(cx, app);
+    for width in [1200.0, 800.0] {
+        window.simulate_resize(size(px(width), px(900.0)));
+        window.run_until_parked();
+        let [bar, sentence] = ["downloads.progress", "dot-bar-sentence"]
+            .map(|part| window.debug_bounds(part).expect(part));
+        assert!(sentence.size.width > px(0.0));
+        assert_eq!(sentence.right(), bar.right() - px(16.0), "{width}");
     }
 }

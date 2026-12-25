@@ -55,6 +55,7 @@ fn bar(width: f32) -> AnyElement {
     let numbers = BarNumbers {
         percent: Some("100%".into()),
         stage: "Downloading".into(),
+        kept_end: None,
         step: Some("2/4 - Unpacking the files".into()),
         speed: Some("3.4 MB/s".into()),
         time_left: Some("39 s left".into()),
@@ -89,6 +90,34 @@ fn a_verb_without_a_step_stands_alone_in_the_middle(cx: &mut TestAppContext) {
         (block.left() + px(16.0), verb.left())
     );
     assert_eq!(verb.bottom(), step.top());
+}
+
+fn beside_a_button(room: f32) -> AnyElement {
+    let sentence = ProgressBlock::new("Waiting for E2E Desktop to close", "", 0.0)
+        .keeping_end(Some(" to close".into()));
+    div()
+        .flex()
+        .w(px(room))
+        .child(sentence)
+        .child(
+            div()
+                .debug_selector(|| "button".into())
+                .flex_none()
+                .size(px(44.0)),
+        )
+        .into_any_element()
+}
+
+#[gpui::test]
+fn a_sentence_has_all_the_room_up_to_the_button_and_takes_what_it_needs(cx: &mut TestAppContext) {
+    let selectors = ["progress-block", "progress-verb", "button"];
+    let [block, verb, button] = bounds_of(cx, || beside_a_button(900.0), selectors);
+    assert!(block.size.width > px(180.0));
+    assert_eq!(block.size.width, verb.size.width + px(32.0));
+    assert_eq!(button.left(), block.right());
+    let [block, verb, button] = bounds_of(cx, || beside_a_button(240.0), selectors);
+    assert_eq!((block.size.width, verb.size.width), (px(196.0), px(164.0)));
+    assert_eq!(button.left(), block.right());
 }
 
 #[gpui::test]

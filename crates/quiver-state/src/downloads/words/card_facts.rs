@@ -3,6 +3,7 @@ const SEPARATOR: &str = " · ";
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CardFacts {
     pub stage: String,
+    pub kept_end: Option<String>,
     pub step: Option<String>,
     pub speed: Option<String>,
     pub time_left: Option<String>,
@@ -30,6 +31,7 @@ mod tests {
     fn it_says_everything_that_is_known_in_the_order_of_the_bar() {
         let downloading = CardFacts {
             stage: "Downloading".into(),
+            kept_end: None,
             step: None,
             speed: Some("3.2 MB/s".into()),
             time_left: Some("38 s left".into()),

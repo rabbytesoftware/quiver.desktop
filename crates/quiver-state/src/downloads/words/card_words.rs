@@ -32,6 +32,7 @@ impl DownloadCard {
         let amounts = amounts(&self.facts, translator);
         CardFacts {
             stage: self.job.text(translator),
+            kept_end: self.job.kept_end(translator),
             step: self.step.as_ref().map(|step| step.text(translator)),
             size: size_of(&amounts, translator),
             speed: amounts.rate,

@@ -48,6 +48,7 @@ pub fn job_block(
         return ProgressBlock {
             details: verb.clone(),
             verb,
+            kept_end: card_job.kept_end(tr),
             share: run.and_then(share_done),
             job_id: Some(job.id.clone()),
             ..ProgressBlock::default()
@@ -67,6 +68,7 @@ pub fn job_block(
     };
     ProgressBlock {
         verb,
+        kept_end: None,
         line,
         details,
         share,
@@ -130,6 +132,7 @@ mod tests {
             block(&front, &downloads, None),
             ProgressBlock {
                 verb: "Downloading".into(),
+                kept_end: None,
                 line: "25%".into(),
                 details: "44.0 MB / 176.0 MB · 3.0 MB/s · 44 s left".into(),
                 share: Some(0.25),
@@ -162,6 +165,7 @@ mod tests {
             block(&waiting, &HostDownloads::default(), None),
             ProgressBlock {
                 verb: "Waiting".into(),
+                kept_end: None,
                 line: "176.0 MB".into(),
                 details: "176.0 MB".into(),
                 share: None,
@@ -182,6 +186,7 @@ mod tests {
             block(&installing, &HostDownloads::default(), Some(&run)),
             ProgressBlock {
                 verb: "Updating".into(),
+                kept_end: None,
                 line: "2/2 - Step 2".into(),
                 details: "2/2 - Step 2".into(),
                 share: Some(0.75),
@@ -205,6 +210,7 @@ mod tests {
             block(&waiting, &HostDownloads::default(), Some(&run)),
             ProgressBlock {
                 verb: "Waiting for Game to close".into(),
+                kept_end: Some(" to close".into()),
                 line: String::new(),
                 details: "Waiting for Game to close".into(),
                 share: Some(0.75),

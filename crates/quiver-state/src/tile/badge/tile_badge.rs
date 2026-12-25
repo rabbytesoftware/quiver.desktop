@@ -29,4 +29,14 @@ impl TileBadge {
         };
         tr.t(label)
     }
+
+    pub fn kept_end(
+        &self,
+        tr: &Translator,
+    ) -> Option<String> {
+        match &self.kind {
+            TileBadgeKind::Job(job) => job.kept_end(tr),
+            _ => None,
+        }
+    }
 }

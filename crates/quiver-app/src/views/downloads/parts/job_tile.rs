@@ -9,7 +9,7 @@ use crate::views::tiles;
 pub(super) struct JobTile {
     pub(super) job_id: String,
     pub(super) card: TileInput,
-    pub(super) badge: String,
+    pub(super) badge: Badge,
     pub(super) line: String,
     pub(super) facts: String,
 }
@@ -32,7 +32,7 @@ impl JobTile {
         let named = SharedString::from(id.clone());
         let tile = Tile::new(named, card.namespace.clone(), width, tiles::art(&shown))
             .strip(tiles::strip(&id, &shown, app, cx))
-            .badge(Some(Badge::new(self.badge)))
+            .badge(Some(self.badge))
             .heading(Some(self.line.into()))
             .caption(self.facts)
             .probe(probe, card.name.clone());

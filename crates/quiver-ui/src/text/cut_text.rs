@@ -8,11 +8,62 @@ const ELLIPSIS: &str = "…";
 
 pub struct CutText {
     text: SharedString,
+    kept_end: Option<SharedString>,
 }
 
 impl CutText {
     pub fn new(text: impl Into<SharedString>) -> Self {
-        Self { text: text.into() }
+        Self {
+            text: text.into(),
+            kept_end: None,
+        }
+    }
+
+    pub fn keeping_end(
+        mut self,
+        end: Option<SharedString>,
+    ) -> Self {
+        self.kept_end = end;
+        self
+    }
+
+    pub(crate) fn whole_width(
+        &self,
+        style: &TextStyle,
+        window: &Window,
+    ) -> Pixels {
+        shaped(self.text.clone(), style, window).width.ceil()
+    }
+
+    fn cut_before_its_end(
+        &self,
+        room: Pixels,
+        style: &TextStyle,
+        window: &Window,
+        cx: &App,
+    ) -> Option<ShapedLine> {
+        let end = self.kept_end.clone()?;
+        let begun = self.text.strip_suffix(end.as_ref())?;
+        let left = room - shaped(end.clone(), style, window).width;
+        let begun = shaped(begun.to_owned().into(), style, window);
+        let begun = cut_to(left, begun, style, window, cx).text;
+        let line = shaped(format!("{begun}{end}").into(), style, window);
+        Some(line).filter(|line| line.width.ceil() <= room.ceil())
+    }
+
+    fn shown_in(
+        &self,
+        room: Pixels,
+        style: &TextStyle,
+        window: &Window,
+        cx: &App,
+    ) -> ShapedLine {
+        let whole = shaped(self.text.clone(), style, window);
+        if whole.width.ceil() <= room.ceil() {
+            return whole;
+        }
+        self.cut_before_its_end(room, style, window, cx)
+            .unwrap_or_else(|| cut_to(room, whole, style, window, cx))
     }
 }
 
@@ -86,7 +137,7 @@ impl Element for CutText {
         _: &mut App,
     ) -> (LayoutId, TextStyle) {
         let look = window.text_style();
-        let whole = shaped(self.text.clone(), &look, window).width.ceil();
+        let whole = self.whole_width(&look, window);
         let height = line_height(&look, window);
         let mut style = Style::default();
         style.min_size.width = px(0.0).into();
@@ -109,8 +160,7 @@ impl Element for CutText {
         window: &mut Window,
         cx: &mut App,
     ) -> ShapedLine {
-        let line = shaped(self.text.clone(), look, window);
-        cut_to(bounds.size.width, line, look, window, cx)
+        self.shown_in(bounds.size.width, look, window, cx)
     }
 
     fn paint(
@@ -156,6 +206,28 @@ mod tests {
         let begun = line.text.strip_suffix(ELLIPSIS).unwrap();
         assert!(NAME.starts_with(begun) && !begun.is_empty(), "{begun}");
         assert!(line.width <= px(100.0), "{:?}", line.width);
+    }
+
+    #[gpui::test]
+    fn the_end_that_is_kept_stays_when_the_words_before_it_are_cut(cx: &mut TestAppContext) {
+        const END: &str = " to close";
+        let cx = cx.add_empty_window();
+        let sentence = format!("Waiting for {NAME}{END}");
+        let mut shown = |width: f32| {
+            let space = size(px(width), px(100.0));
+            let space = space.map(AvailableSpace::Definite);
+            let draw = |_: &mut Window, _: &mut App| {
+                CutText::new(sentence.clone()).keeping_end(Some(END.into()))
+            };
+            cx.draw(point(px(0.0), px(0.0)), space, draw).1
+        };
+        assert_eq!(shown(1000.0).text, sentence);
+        let line = shown(250.0);
+        let begun = line.text.strip_suffix(&format!("{ELLIPSIS}{END}")).unwrap();
+        assert!(sentence.starts_with(begun) && begun.len() > "Waiting for ".len());
+        assert!(line.width <= px(250.0), "{:?}", line.width);
+        let tiny = shown(40.0);
+        assert!(tiny.width <= px(40.0), "{:?}", tiny.width);
     }
 
     #[gpui::test]

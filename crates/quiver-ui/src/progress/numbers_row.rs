@@ -3,6 +3,7 @@ use gpui::{div, px, App, Div, FontWeight, Hsla, SharedString, Window};
 use quiver_theme::FontFamily;
 
 use crate::progress::bar_numbers::BarNumbers;
+use crate::text::cut_text::CutText;
 use crate::text::tracked_text::TrackedText;
 
 const GAP: f32 = 20.0;
@@ -37,6 +38,24 @@ fn whole(text: TrackedText) -> Div {
     div().flex_none().child(text)
 }
 
+fn said(
+    stage: SharedString,
+    kept_end: Option<SharedString>,
+    ink: Hsla,
+) -> Div {
+    if kept_end.is_none() {
+        return whole(words(stage, ink));
+    }
+    div()
+        .debug_selector(|| "dot-bar-sentence".into())
+        .min_w_0()
+        .text_color(ink)
+        .text_size(px(TEXT))
+        .line_height(px(TEXT))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(CutText::new(stage).keeping_end(kept_end))
+}
+
 fn width_of(
     numbers: &BarNumbers,
     ink: Hsla,
@@ -45,6 +64,7 @@ fn width_of(
     let BarNumbers {
         percent,
         stage,
+        kept_end: _,
         step,
         speed,
         time_left,
@@ -72,6 +92,7 @@ impl RenderOnce for NumbersRow {
         let BarNumbers {
             percent,
             stage,
+            kept_end,
             step,
             speed,
             time_left,
@@ -87,7 +108,7 @@ impl RenderOnce for NumbersRow {
             .items_center()
             .gap(px(GAP))
             .children(percent)
-            .child(whole(words(stage, ink)))
+            .child(said(stage, kept_end, ink))
             .children(step.map(|step| words(step, ink)))
             .children(moving.map(|text| whole(words(text, ink))))
             .children(size.into_iter().flatten())

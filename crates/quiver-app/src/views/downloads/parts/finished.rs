@@ -4,7 +4,7 @@ use quiver_state::downloads::{Clock, FinishedDownload, FinishedResult};
 use quiver_state::i18n::en::app::CRASH_RETRY;
 use quiver_state::i18n::en::arrow_page::downloads as text;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{Button, ButtonSize, CardGrid, Tile, TileAction};
+use quiver_ui::{Badge, Button, ButtonSize, CardGrid, Tile, TileAction};
 
 use super::heading::heading;
 use super::job_tile::JobTile;
@@ -57,7 +57,7 @@ fn tile(
     let shown = JobTile {
         job_id: job.id.clone(),
         card: finished.tile.clone(),
-        badge: translator.t(finished.result.label()),
+        badge: Badge::new(translator.t(finished.result.label())),
         line: finished.line(&translator),
         facts: finished.outcome_text(clock, &translator),
     };

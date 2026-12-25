@@ -104,6 +104,7 @@ fn progress(
     let (verb, line) = (block.verb.clone(), block.line.clone());
     let reported = probe(PROGRESS, Kind::Other, verb.clone(), true, line.clone());
     let shown = ProgressBlock::new(verb, line, block.share.unwrap_or_default())
+        .keeping_end(block.kept_end.clone())
         .ink(controls.ink)
         .height(controls.height)
         .tooltip(PROGRESS, tooltip(block.details.clone()))
@@ -151,15 +152,18 @@ pub(super) fn actions(
         shown.push(more_menu(view, controls, cx).into_any_element());
     }
     if let Some(block) = &row.block {
-        let is_alone = row.main.is_none();
-        let job = div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap(px(JOB_GAP))
-            .child(progress(block, is_alone, controls))
-            .children(job_buttons(view, block, controls, cx));
-        shown.push(job.into_any_element());
+        let shown_progress = progress(block, row.main.is_none(), controls);
+        shown.push(match block.buttons.is_empty() {
+            true => shown_progress.into_any_element(),
+            false => div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(JOB_GAP))
+                .child(shown_progress)
+                .children(job_buttons(view, block, controls, cx))
+                .into_any_element(),
+        });
     }
     shown
 }

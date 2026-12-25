@@ -184,8 +184,10 @@ impl LargeCard {
         let (fit, ink) = (self.fit, Self::ink(self.surface.as_ref()));
         let title = self.title(ink);
         let id = self.id.clone();
-        let acting = acting(self.actions, self.details);
-        let acting = acting.keeps_place(child_id(&self.id, "actions"), window, cx);
+        let selector = format!("{id}.actions");
+        let acting = acting(self.actions, self.details)
+            .debug_selector(move || selector)
+            .keeps_place(child_id(&self.id, "actions"), window, cx);
         let description = match self.notice {
             Some(notice) => notice.into_any_element(),
             None => describing(self.description, fit.description, ink).into_any_element(),

@@ -17,6 +17,7 @@ const TEXT: f32 = 11.0;
 #[derive(IntoElement)]
 pub struct Badge {
     label: SharedString,
+    kept_end: Option<SharedString>,
     tone: BadgeTone,
     glyph: Option<(ElementId, GlyphKind)>,
     children: Vec<AnyElement>,
@@ -26,10 +27,19 @@ impl Badge {
     pub fn new(label: impl Into<SharedString>) -> Self {
         Self {
             label: label.into(),
+            kept_end: None,
             tone: BadgeTone::default(),
             glyph: None,
             children: Vec::new(),
         }
+    }
+
+    pub fn keeping_end(
+        mut self,
+        end: Option<String>,
+    ) -> Self {
+        self.kept_end = end.map(Into::into);
+        self
     }
 
     pub fn tone(
@@ -70,6 +80,7 @@ impl RenderOnce for Badge {
         let glyph = self
             .glyph
             .map(|(id, kind)| StatusGlyph::new(id, kind).color(text));
+        let label = CutText::new(self.label).keeping_end(self.kept_end);
         div()
             .relative()
             .flex()
@@ -86,7 +97,7 @@ impl RenderOnce for Badge {
             .font_weight(FontWeight::SEMIBOLD)
             .shadow(elevation::chip())
             .children(glyph)
-            .child(div().min_w_0().child(CutText::new(self.label)))
+            .child(div().min_w_0().child(label))
             .children(self.children)
     }
 }

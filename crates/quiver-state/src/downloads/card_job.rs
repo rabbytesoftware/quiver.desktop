@@ -3,6 +3,8 @@ use crate::domain::{DownloadJob, DownloadVerb};
 use crate::i18n::en::arrow_page::downloads;
 use crate::i18n::{Params, Translator};
 
+const NAME: &str = "{name}";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardJob {
     pub stage: CardStage,
@@ -33,6 +35,16 @@ impl CardJob {
             Some(name) => tr.t_with(downloads::WAITING_FOR, &Params::new().with("name", name)),
             None => tr.t(self.stage.label(self.verb)),
         }
+    }
+
+    pub fn kept_end(
+        &self,
+        tr: &Translator,
+    ) -> Option<String> {
+        self.waits_for.as_ref()?;
+        let sentence = tr.t(downloads::WAITING_FOR);
+        let (_, end) = sentence.split_once(NAME)?;
+        Some(end.to_owned())
     }
 
     pub fn has_started(&self) -> bool {
@@ -105,15 +117,25 @@ mod tests {
                 waiting_for: waiting_for.map(Into::into),
                 ..DownloadJob::default()
             };
-            CardJob::of(&job, false, |_| "Game".into()).text(&Translator::default())
+            let (job, tr) = (
+                CardJob::of(&job, false, |_| "Game".into()),
+                Translator::default(),
+            );
+            (job.text(&tr), job.kept_end(&tr))
         };
         let game = Some("github.com/a/b@v1");
-        for (stage, waiting_for, expected) in [
-            (DownloadStage::Installing, game, "Waiting for Game to close"),
-            (DownloadStage::Installing, None, "Switching"),
-            (DownloadStage::Downloading, game, "Downloading"),
+        for (stage, waiting_for, expected, end) in [
+            (
+                DownloadStage::Installing,
+                game,
+                "Waiting for Game to close",
+                Some(" to close"),
+            ),
+            (DownloadStage::Installing, None, "Switching", None),
+            (DownloadStage::Downloading, game, "Downloading", None),
         ] {
-            assert_eq!(text(stage, waiting_for), expected);
+            let said = (expected.to_owned(), end.map(Into::into));
+            assert_eq!(text(stage, waiting_for), said);
         }
     }
 }

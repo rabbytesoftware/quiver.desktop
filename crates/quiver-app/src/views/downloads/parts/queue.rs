@@ -3,7 +3,7 @@ use gpui::{div, px, App, Context, Div, ElementId, Entity, SharedString};
 use quiver_state::downloads::{share_of, DownloadCard, DropTarget, JobButton};
 use quiver_state::i18n::en::arrow_page::downloads as text;
 use quiver_state::namespace::bare_namespace;
-use quiver_ui::{ActiveQuiver, CardGrid, IconName, Tile, TileAction};
+use quiver_ui::{ActiveQuiver, Badge, CardGrid, IconName, Tile, TileAction};
 
 use super::heading::heading;
 use super::job_tile::JobTile;
@@ -114,7 +114,7 @@ fn tile(
     let shown = JobTile {
         job_id: card.job_id.clone(),
         card: card.tile.clone(),
-        badge: place,
+        badge: Badge::new(place).keeping_end(card.job.kept_end(&model.translator)),
         line: card.line(&model.translator),
         facts: card.waiting_text(&model.translator),
     };
