@@ -104,7 +104,8 @@ def scenes():
     for page, env, _ in pages():
         for theme in ("auto-light", "auto-dark"):
             lit = {"QUIVER_DEMO_ROUTE": page, **env, "QUIVER_DEMO_THEME": theme}
-            yield f"{page}.{theme}", lit, [("whole", WHOLE, [])]
+            narrow = [(f"{width}", (width, WHOLE[1]), []) for width in (1000, 800)]
+            yield f"{page}.{theme}", lit, [("whole", WHOLE, []), *narrow]
     staged = ["home", "library", "recommended", "collections", "collection", "search", "downloads"]
     routes = {page: env.get("QUIVER_DEMO_ROUTE", page) for page, env, _ in pages()}
     for page in staged:
