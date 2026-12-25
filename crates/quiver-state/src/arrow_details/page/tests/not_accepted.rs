@@ -20,7 +20,7 @@ fn library() -> Vec<ArrowEntry> {
 }
 
 fn detail() -> serde_json::Value {
-    json!({"namespaces": [THEME], "problems": ["themes: no folder"]})
+    json!({"namespaces": [THEME], "problems": [{"rule": "ports_not_allowed"}]})
 }
 
 fn refused() -> TryFailure {
@@ -79,17 +79,17 @@ fn a_refusal_names_the_extensions_of_a_parent_and_the_parent_of_an_extension() {
         (
             theme.clone(),
             Action::Start,
-            "Couldn't start Plain Theme: E2E Parent doesn't accept it: themes: no folder",
+            "Couldn't start Plain Theme: E2E Parent doesn't accept it: it has ports",
         ),
         (
             theme,
             backup,
-            "Couldn't run backup on Plain Theme: E2E Parent doesn't accept it: themes: no folder",
+            "Couldn't run backup on Plain Theme: E2E Parent doesn't accept it: it has ports",
         ),
         (
             not_installed,
             Action::Install,
-            "Couldn't install Plain Theme: E2E Parent doesn't accept it: themes: no folder",
+            "Couldn't install Plain Theme: E2E Parent doesn't accept it: it has ports",
         ),
     ] {
         let said = line_of(&arrow, &library(), tried, &HostDownloads::default());

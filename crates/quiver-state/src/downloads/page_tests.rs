@@ -427,14 +427,20 @@ fn a_finished_job_that_an_extension_stopped_names_it_or_its_parent() {
     };
     for (namespace, said) in [
         (PARENT, "Plain Theme would no longer fit"),
-        (THEME, "Parent doesn't accept it: no folder"),
+        (
+            THEME,
+            "Parent doesn't accept it: a path is outside its folder (../maps)",
+        ),
     ] {
         let failed = DownloadJob {
             namespace: namespace.into(),
             failure: Some(DownloadFailure {
                 code: "extension_not_accepted".into(),
                 message: "the arrow this extends does not accept it".into(),
-                detail: Some(json!({"namespaces": [THEME], "problems": ["no folder"]})),
+                detail: Some(json!({
+                    "namespaces": [THEME],
+                    "problems": [{"rule": "outside_folder", "text": "../maps"}],
+                })),
             }),
             ..job("1", DownloadStage::Failed, None)
         };

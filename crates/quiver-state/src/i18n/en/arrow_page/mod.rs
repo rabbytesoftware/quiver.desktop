@@ -6,6 +6,7 @@ pub mod console;
 pub mod downloads;
 pub mod failed_tries;
 pub mod inspect;
+pub mod misfits;
 pub mod page;
 pub mod settings;
 pub mod steps;

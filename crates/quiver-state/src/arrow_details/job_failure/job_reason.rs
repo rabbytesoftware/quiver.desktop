@@ -144,10 +144,14 @@ mod tests {
             failure.message = "the arrow this extends does not accept it".into();
             job
         };
-        let both = json!({"namespaces": [JAVA], "problems": ["no maps"]});
+        let both = json!({"namespaces": [JAVA], "problems": [{"rule": "ui_not_allowed"}]});
         for (detail, parent, expected) in [
             (both.clone(), None, "Java would no longer fit"),
-            (both, Some(JAVA), "Java doesn't accept it: no maps"),
+            (
+                both,
+                Some(JAVA),
+                "Java doesn't accept it: it has an interface",
+            ),
             (json!({}), None, "the arrow this extends does not accept it"),
         ] {
             let downloads = HostDownloads::default();

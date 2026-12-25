@@ -1,6 +1,7 @@
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::Reason;
+use super::{Problem, Reason};
 use crate::namespace::{is_row_of, name_in};
 
 const CODE: &str = "extension_not_accepted";
@@ -10,16 +11,21 @@ const PROBLEMS: &str = "problems";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refusal {
     pub extensions: Vec<String>,
-    pub problems: Vec<String>,
+    pub problems: Vec<Problem>,
 }
 
-fn texts_in(
+fn listed_in<T: DeserializeOwned>(
     detail: &Value,
     key: &str,
-) -> Vec<String> {
+) -> Vec<T> {
     let listed = detail.get(key).and_then(Value::as_array);
-    let texts = listed.into_iter().flatten().filter_map(Value::as_str);
-    texts.map(Into::into).collect()
+    let listed = listed.into_iter().flatten().cloned();
+    let read = |one| {
+        serde_json::from_value(one)
+            .inspect_err(|_| log::debug!("one of the {key} of a refusal is unknown here"))
+            .ok()
+    };
+    listed.filter_map(read).collect()
 }
 
 impl Refusal {
@@ -29,8 +35,8 @@ impl Refusal {
     ) -> Option<Self> {
         let detail = detail.filter(|_| code == CODE)?;
         Some(Self {
-            extensions: texts_in(detail, NAMESPACES),
-            problems: texts_in(detail, PROBLEMS),
+            extensions: listed_in(detail, NAMESPACES),
+            problems: listed_in(detail, PROBLEMS),
         })
     }
 
@@ -78,7 +84,11 @@ mod tests {
 
     #[test]
     fn it_names_the_extensions_or_the_parent_and_what_does_not_fit() {
-        let problems = ["themes: step 2 is missing", "themes: no folder"];
+        let problems = json!([
+            {"rule": "ports_not_allowed"},
+            {"rule": "a_rule_of_a_newer_core"},
+            {"rule": "step_not_allowed", "method": "_install", "step": 2, "text": "Copy it"},
+        ]);
         for (arrow, parent, detail, said) in [
             (
                 APP,
@@ -99,15 +109,23 @@ mod tests {
                 THEME,
                 Some(APP),
                 json!({"namespaces": [THEME], "problems": problems}),
-                Some("App doesn't accept it: themes: step 2 is missing, themes: no folder"),
+                Some(
+                    "App doesn't accept it: it has ports, a step isn't allowed (install: Copy it)",
+                ),
             ),
             (
                 THEME,
                 Some("github.com/acme/other"),
-                json!({"problems": ["no maps"]}),
-                Some("other doesn't accept it: no maps"),
+                json!({"problems": [{"rule": "other_parent"}]}),
+                Some("other doesn't accept it: it extends another arrow"),
             ),
             (THEME, Some(APP), json!({"namespaces": [THEME]}), None),
+            (
+                THEME,
+                Some(APP),
+                json!({"problems": [{"rule": "newer"}, "text"]}),
+                None,
+            ),
             (THEME, None, json!({"namespaces": [THEME]}), None),
         ] {
             let refusal = Refusal::of(CODE, Some(&detail)).unwrap();

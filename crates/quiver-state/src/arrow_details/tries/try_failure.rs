@@ -96,6 +96,7 @@ impl TryFailure {
 mod tests {
     use super::*;
     use crate::arrow_details::banner::Action;
+    use crate::arrow_details::not_accepted::{Problem, Rule};
     use crate::arrow_details::release_variables::ReleaseResolveErrorKind;
     use crate::consent::ConsentQuestion;
 
@@ -195,7 +196,11 @@ mod tests {
             TryFailure::NotAccepted {
                 refusal: Refusal {
                     extensions: vec![said()],
-                    problems: vec![said()],
+                    problems: vec![Problem {
+                        rule: Rule::StepNotAllowed,
+                        method: Some(said()),
+                        text: Some(said()),
+                    }],
                 },
                 message: said(),
             },
