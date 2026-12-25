@@ -1,8 +1,12 @@
-STOPPED f34af5ba
-2026-12-25 03:50Z
+WORKING merging look-lists and look-settings
+2026-12-25 22:33Z
 
+No open questions.
 
+## In work
 
+- look-lists 87abd8c1: joined without a conflict, not compiled yet.
+- look-settings 8c637cb0: three conflicts (caption.rs, scroll_thumb.rs, decision-log.md), settled, not compiled yet.
 
 ## STOPPED at f34af5ba
 
