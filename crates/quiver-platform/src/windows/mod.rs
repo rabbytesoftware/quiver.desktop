@@ -6,6 +6,7 @@ mod presence;
 mod question_end;
 mod question_stage;
 mod rights;
+mod space;
 mod task_dialog;
 mod user_of_process;
 
@@ -16,4 +17,5 @@ pub use pipe_server::PipeServer;
 pub use presence::{Presence, Returns};
 pub use question_end::QuestionEnd;
 pub use rights::with_rights_for_this_user;
+pub use space::space_of;
 pub use task_dialog::ask_over;

@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use gpui::{App, Application, Entity, Window};
+use quiver_platform::placement::space_of;
 use quiver_state::theme::ThemeMode;
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -13,7 +14,7 @@ use crate::services::native_alert::NativeAlert;
 use crate::services::system_menu::NativeMenu;
 use crate::services::AppServices;
 use crate::shell::PointerWatch;
-use crate::window::{backing, open_main_window};
+use crate::window::{backing, open_main_window, ScreenSpaces};
 
 pub fn run(
     services: Arc<AppServices>,
@@ -49,6 +50,7 @@ fn launch(
     crate::menu::install(cx);
     quiver_ui::install_menu(cx, NativeMenu);
     quiver_ui::install_alert(cx, NativeAlert);
+    ScreenSpaces::install(cx, space_of);
     if cfg!(windows) {
         PointerWatch::install(cx, Window::is_window_hovered);
     }

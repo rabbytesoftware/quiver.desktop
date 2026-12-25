@@ -4,6 +4,7 @@ mod input_focus;
 mod keeping_over;
 mod opened_window;
 mod presence;
+mod space;
 #[cfg(test)]
 mod testing;
 mod window_place;
@@ -17,5 +18,6 @@ pub use input_focus::InputFocus;
 pub use keeping_over::keep_over;
 pub use opened_window::opened_window;
 pub use presence::{Presence, Returns};
+pub use space::space_of;
 pub use window_place::WindowPlace;
 pub use window_shield::WindowShield;

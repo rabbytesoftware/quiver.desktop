@@ -1321,3 +1321,16 @@ is cut at the edge of its card. A Core that never sends the field changes nothin
 
 A lost process has a standing line that can't be closed. A stop that Core couldn't carry out goes before it, because it
 is news and the standing line isn't. Closed, the standing line is back. Any other failure waits behind it as before.
+
+## 2026-12-25 — A window opens in what the system leaves of the screen
+
+- A window is fitted and centred in the work area of its screen, less the frame the system draws around it. It is never
+  smaller than its least size. On a screen that is smaller than that its foot hangs out and its title bar doesn't.
+- A saved place counts as long as the title bar can be reached: a window whose top would lie above the work area comes
+  down to it, one that had to be made smaller moves inside, and one with less than a quarter in the work area is centred.
+- **Windows**: the work area of the monitor and `AdjustWindowRectExForDpi`. GPUI puts half of the frame's width and
+  height on each side of the bounds it is given, so `space_of` does the same.
+- **macOS**: the visible frame of the screen. Quiver's title bars lie in the content, so there is no frame.
+- **Linux**: `_NET_WORKAREA` of the desktop that is shown, if the window manager sets it. The frame isn't known before the
+  window is there, so the widest `_NET_FRAME_EXTENTS` of the open windows stands for it, and none when there are none.
+- Tests give no work area unless they install one (`ScreenSpaces`), so they don't depend on the computer they run on.

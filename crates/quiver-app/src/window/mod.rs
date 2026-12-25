@@ -19,7 +19,7 @@ pub use closing::{close_window, ClosedBy};
 pub use grip::{WindowGrip, WindowPull};
 pub use main_window::{bring_main_forward, open_main_window};
 pub use open::open_window;
-pub use placing::WindowMemory;
+pub use placing::{ScreenSpaces, WindowMemory};
 pub use presenting::prepare;
 pub use window_buttons::{buttons_of, centred_in, ARROW_HEADER, MAIN_HEADER};
 pub use window_plan::WindowPlan;

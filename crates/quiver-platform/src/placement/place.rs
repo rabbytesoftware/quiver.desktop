@@ -27,8 +27,9 @@ impl Place {
                 ..Self::centred(first, size, sizes)
             });
         };
-        let frame = saved.frame.resized(fitting(size, screen, sizes));
-        if frame.shared_area(&screen.frame) < frame.area() * VISIBLE_FRACTION {
+        let frame = reachable(saved.frame, screen, sizes);
+        let in_sight = frame.shared_with(&screen.room()).area();
+        if in_sight < frame.area() * VISIBLE_FRACTION {
             return Some(Self {
                 maximized: saved.maximized,
                 ..Self::centred(screen, size, sizes)
@@ -36,9 +37,9 @@ impl Place {
         }
         Some(Self {
             screen: Some(screen.name.clone()),
+            is_where_it_was: is_at(&frame, &saved.frame),
             frame,
             maximized: saved.maximized,
-            is_where_it_was: true,
         })
     }
 
@@ -47,29 +48,55 @@ impl Place {
         size: Size,
         sizes: Sizes,
     ) -> Self {
+        let room = screen.room();
         Self {
             screen: Some(screen.name.clone()),
-            frame: screen.frame.centred(fitting(size, screen, sizes)),
+            frame: room.centred(fitting(size, &room, sizes)),
             maximized: false,
             is_where_it_was: false,
         }
     }
 }
 
+fn is_at(
+    frame: &Frame,
+    other: &Frame,
+) -> bool {
+    (frame.x, frame.y) == (other.x, other.y)
+}
+
+fn reachable(
+    saved: Frame,
+    screen: &Screen,
+    sizes: Sizes,
+) -> Frame {
+    let room = screen.room();
+    let frame = saved.resized(fitting(saved.size(), &room, sizes));
+    let is_cut = frame.width < saved.width || frame.height < saved.height;
+    if is_cut {
+        return frame.moved_into(&room);
+    }
+    Frame {
+        y: frame.y.max(room.y),
+        ..frame
+    }
+}
+
 fn fitting(
     size: Size,
-    screen: &Screen,
+    room: &Frame,
     sizes: Sizes,
 ) -> Size {
     Size {
-        width: size.width.max(sizes.least.width).min(screen.frame.width),
-        height: size.height.max(sizes.least.height).min(screen.frame.height),
+        width: size.width.min(room.width).max(sizes.least.width),
+        height: size.height.min(room.height).max(sizes.least.height),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::placement::{Edges, Space};
 
     const SIZES: Sizes = Sizes {
         first: Size {
@@ -96,16 +123,23 @@ mod tests {
         }
     }
 
+    fn screen(
+        name: &str,
+        whole: Frame,
+        space: Space,
+    ) -> Screen {
+        Screen {
+            name: name.to_owned(),
+            whole,
+            space,
+        }
+    }
+
     fn screens() -> Vec<Screen> {
+        let desk = frame(1440.0, 0.0, 1920.0, 1080.0);
         vec![
-            Screen {
-                name: "laptop".to_owned(),
-                frame: frame(0.0, 0.0, 1440.0, 900.0),
-            },
-            Screen {
-                name: "desk".to_owned(),
-                frame: frame(1440.0, 0.0, 1920.0, 1080.0),
-            },
+            screen("laptop", frame(0.0, 0.0, 1440.0, 900.0), Space::default()),
+            screen("desk", desk, Space::default()),
         ]
     }
 
@@ -207,16 +241,130 @@ mod tests {
         }
     }
 
+    const WHOLE: Frame = frame(0.0, 0.0, 1280.0, 800.0);
+    const OF_WINDOWS: Edges = Edges {
+        left: 8.0,
+        top: 19.0,
+        right: 8.0,
+        bottom: 20.0,
+    };
+
+    fn without(
+        work_area: Frame,
+        around: Edges,
+    ) -> Space {
+        Space {
+            work_area: Some(work_area),
+            around,
+        }
+    }
+
     #[test]
-    fn a_screen_smaller_than_the_least_size_still_holds_the_window() {
-        let small = Screen {
-            name: "small".to_owned(),
-            frame: frame(0.0, 0.0, 640.0, 480.0),
-        };
-        assert_eq!(
-            Place::of(None, &[small], SIZES),
-            Some(placed("small", frame(0.0, 0.0, 640.0, 480.0), false))
-        );
+    fn the_first_window_is_centred_in_what_the_system_leaves_of_the_screen() {
+        let taskbar_below = frame(0.0, 0.0, 1280.0, 752.0);
+        let menu_and_dock = frame(0.0, 25.0, 1280.0, 705.0);
+        let small = frame(0.0, 0.0, 640.0, 480.0);
+        let far = frame(-2560.0, -200.0, 2560.0, 1440.0);
+        let cases = [
+            (
+                "a taskbar and a title bar",
+                WHOLE,
+                without(taskbar_below, OF_WINDOWS),
+                frame(40.0, 19.0, 1200.0, 713.0),
+            ),
+            (
+                "a menu bar and a dock",
+                WHOLE,
+                without(menu_and_dock, Edges::default()),
+                frame(40.0, 25.0, 1200.0, 705.0),
+            ),
+            (
+                "a taskbar at the left of a screen further left",
+                far,
+                without(frame(-2460.0, -200.0, 2460.0, 1440.0), OF_WINDOWS),
+                frame(-1830.0, 119.5, 1200.0, 800.0),
+            ),
+            (
+                "nothing known of the system",
+                WHOLE,
+                Space::default(),
+                frame(40.0, 0.0, 1200.0, 800.0),
+            ),
+            (
+                "a work area of another screen",
+                WHOLE,
+                without(frame(5000.0, 0.0, 800.0, 600.0), Edges::default()),
+                frame(40.0, 0.0, 1200.0, 800.0),
+            ),
+            (
+                "a work area of all screens together",
+                WHOLE,
+                without(frame(0.0, 30.0, 3200.0, 1050.0), Edges::default()),
+                frame(40.0, 30.0, 1200.0, 770.0),
+            ),
+            (
+                "smaller than the least size",
+                small,
+                without(frame(0.0, 0.0, 640.0, 432.0), OF_WINDOWS),
+                frame(8.0, 19.0, 800.0, 600.0),
+            ),
+        ];
+        for (name, whole, space, wanted) in cases {
+            assert_eq!(
+                Place::of(None, &[screen("one", whole, space)], SIZES),
+                Some(placed("one", wanted, false)),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_window_that_comes_back_can_be_reached_by_its_title_bar() {
+        let taskbar_below = without(frame(0.0, 0.0, 1280.0, 752.0), OF_WINDOWS);
+        let taskbar_above = without(frame(0.0, 48.0, 1280.0, 752.0), OF_WINDOWS);
+        let cases = [
+            (
+                "it still fits",
+                taskbar_below,
+                frame(100.0, 60.0, 900.0, 640.0),
+                kept("one", frame(100.0, 60.0, 900.0, 640.0), false),
+            ),
+            (
+                "the taskbar is above now",
+                taskbar_above,
+                frame(100.0, 19.0, 900.0, 640.0),
+                placed("one", frame(100.0, 67.0, 900.0, 640.0), false),
+            ),
+            (
+                "it was above the screen",
+                taskbar_below,
+                frame(100.0, -30.0, 900.0, 640.0),
+                placed("one", frame(100.0, 19.0, 900.0, 640.0), false),
+            ),
+            (
+                "the screen shows less than before",
+                taskbar_below,
+                frame(300.0, 200.0, 1200.0, 900.0),
+                placed("one", frame(72.0, 19.0, 1200.0, 713.0), false),
+            ),
+            (
+                "only its title bar is above the taskbar",
+                taskbar_below,
+                frame(100.0, 700.0, 900.0, 640.0),
+                placed("one", frame(190.0, 55.5, 900.0, 640.0), false),
+            ),
+        ];
+        for (name, space, lay, wanted) in cases {
+            assert_eq!(
+                Place::of(
+                    Some(&saved("one", lay, false)),
+                    &[screen("one", WHOLE, space)],
+                    SIZES
+                ),
+                Some(wanted),
+                "{name}"
+            );
+        }
     }
 
     #[test]

@@ -14,6 +14,7 @@ mod page_saving;
 mod page_ui;
 mod presence;
 mod quitting;
+mod space;
 mod tone;
 mod window_move;
 
@@ -30,5 +31,6 @@ pub use page_saving::{DownloadId, DownloadListener, PlaceAnswer};
 pub use page_ui::{end_every_dialog, PageUi, WatchingUi};
 pub use presence::{Presence, Returns};
 pub use quitting::end_dialogs_before_quitting;
+pub use space::space_of;
 pub use tone::wear_menu;
 pub use window_move::move_window;

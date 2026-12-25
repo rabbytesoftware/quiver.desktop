@@ -589,6 +589,7 @@ second one ends. Whatever touches the data folder at a start comes after the cla
 | `backing.rs` | See-through on macOS and Windows, opaque on Linux |
 | `blur.rs` | macOS: the blur view, in the app's light or dark |
 | `placing/` | Size, place, screen and maximized, under `quiver-window` and `quiver-window:<namespace>` |
+| `placing/screen_spaces.rs` | What the system leaves of a screen, from `placement::space_of`, which each system has once |
 | `closing/` | One way to close a window, by the person or by Quiver, and one way out of Quiver |
 | `window_care.rs` | What a window needs while it is open: its place and its blur. Tells the watch of Core at every report of its bounds or its focus |
 | `window_buttons.rs` | macOS: the traffic lights in the middle of a header, 44 px or 46 px high, and none in full screen |

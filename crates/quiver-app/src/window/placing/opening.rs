@@ -20,7 +20,10 @@ impl Opening {
     ) -> Self {
         let taken = corners(cx);
         let displays = displays(cx);
-        let screens: Vec<Screen> = displays.iter().map(screen_of).collect();
+        let screens: Vec<Screen> = displays
+            .iter()
+            .map(|display| screen_of(display, cx))
+            .collect();
         let Some(place) = Place::of(saved, &screens, sizes) else {
             let first = size(px(sizes.first.width as f32), px(sizes.first.height as f32));
             return Self {
@@ -70,8 +73,9 @@ fn beside(
 #[cfg(test)]
 mod tests {
     use gpui::TestAppContext;
-    use quiver_platform::placement::{Frame, Size};
+    use quiver_platform::placement::{Edges, Frame, Size, Space};
 
+    use super::super::ScreenSpaces;
     use super::*;
 
     const SIZES: Sizes = Sizes {
@@ -102,6 +106,10 @@ mod tests {
         }
     }
 
+    fn bounds_of_the_first(cx: &App) -> Bounds<Pixels> {
+        displays(cx)[0].bounds()
+    }
+
     fn at(
         x: f32,
         y: f32,
@@ -117,6 +125,30 @@ mod tests {
         let taken = [at(100.0, 80.0).origin, at(124.0, 104.0).origin];
         assert_eq!(beside(at(100.0, 80.0), &taken), at(148.0, 128.0));
         assert_eq!(beside(at(101.0, 80.0), &taken), at(101.0, 80.0));
+    }
+
+    #[gpui::test]
+    fn a_window_opens_in_what_the_system_leaves_of_its_screen(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            let whole = bounds_of_the_first(cx);
+            ScreenSpaces::install(cx, |_, whole| {
+                let work_area = Frame {
+                    y: whole.y + 40.0,
+                    height: 700.0,
+                    ..whole
+                };
+                Ok(Space {
+                    work_area: Some(work_area),
+                    around: Edges {
+                        top: 30.0,
+                        ..Edges::default()
+                    },
+                })
+            });
+            let opened = Opening::of(None, SIZES, cx).bounds.get_bounds();
+            assert_eq!(opened.top(), whole.top() + px(70.0));
+            assert_eq!(opened.size, size(px(1200.0), px(670.0)));
+        });
     }
 
     #[gpui::test]

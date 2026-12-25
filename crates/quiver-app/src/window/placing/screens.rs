@@ -3,6 +3,8 @@ use std::rc::Rc;
 use gpui::{point, px, size, App, Bounds, Pixels, PlatformDisplay, Point, Window, WindowBounds};
 use quiver_platform::placement::{Frame, SavedWindow, Screen, SeenWindow};
 
+use super::screen_spaces::ScreenSpaces;
+
 pub(in super::super) fn after(
     before: Option<SavedWindow>,
     origin: Option<Point<Pixels>>,
@@ -42,10 +44,15 @@ pub(super) fn displays(cx: &App) -> Vec<Rc<dyn PlatformDisplay>> {
     primary.clone().into_iter().chain(others).collect()
 }
 
-pub(super) fn screen_of(display: &Rc<dyn PlatformDisplay>) -> Screen {
+pub(super) fn screen_of(
+    display: &Rc<dyn PlatformDisplay>,
+    cx: &App,
+) -> Screen {
+    let whole = frame_of(display.bounds());
     Screen {
         name: name_of(display),
-        frame: frame_of(display.bounds()),
+        whole,
+        space: ScreenSpaces::of(u32::from(display.id()), whole, cx),
     }
 }
 
