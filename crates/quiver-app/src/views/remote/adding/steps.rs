@@ -20,7 +20,7 @@ const CONTINUE: &str = "remote.add.continue";
 const BACK: &str = "remote.add.back";
 const SUBMIT: &str = "remote.add.submit";
 const WIDTH: f32 = 384.0;
-const BETWEEN_FIELDS: f32 = 12.0;
+const BETWEEN_FIELDS: f32 = 8.0;
 const NOTE: f32 = 12.0;
 
 fn note(
