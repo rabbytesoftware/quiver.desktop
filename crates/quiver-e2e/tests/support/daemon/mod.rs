@@ -70,6 +70,13 @@ impl Daemon {
             .await
     }
 
+    pub async fn delete(
+        &self,
+        path: &str,
+    ) -> std::io::Result<Reply> {
+        self.request("DELETE", path, None).await
+    }
+
     pub async fn patch(
         &self,
         path: &str,

@@ -23,6 +23,8 @@ mod core_settings;
 mod dependency_job;
 #[path = "scenarios/extensions/extension_found.rs"]
 mod extension_found;
+#[path = "scenarios/extensions/extension_in_library.rs"]
+mod extension_in_library;
 #[path = "scenarios/extensions/extension_in_settings.rs"]
 mod extension_in_settings;
 #[path = "scenarios/extensions/extension_installed.rs"]
@@ -47,6 +49,8 @@ mod modals;
 mod needs_attention;
 #[path = "scenarios/apps/page_links.rs"]
 mod page_links;
+#[path = "scenarios/extensions/parent_removed_from_library.rs"]
+mod parent_removed_from_library;
 #[path = "scenarios/extensions/parent_uninstalled.rs"]
 mod parent_uninstalled;
 #[path = "scenarios/extensions/parent_update_refused.rs"]

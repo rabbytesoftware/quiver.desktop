@@ -3,9 +3,10 @@ use std::path::PathBuf;
 use serde_json::json;
 
 use super::app::App;
-use super::arrows::{arrow, check_now, wait_arrow};
+use super::arrows::{arrow, check_now, library, wait_arrow};
 use super::daemon::Daemon;
 use super::env::{required, Env};
+use super::events::wait::LONG;
 use super::home::Home;
 use super::lifecycle::install;
 use super::upstream::Upstream;
@@ -70,6 +71,18 @@ impl Family {
             arrow.state == "absent"
         })
         .await;
+    }
+
+    pub async fn wait_left(
+        &self,
+        arrow: &str,
+    ) {
+        let what = format!("{arrow} to leave the library");
+        let left = || async {
+            let kept = library(&self.core).await;
+            (!kept.iter().any(|(row, _)| row == arrow)).then_some(())
+        };
+        self.core.until(&what, LONG, left).await;
     }
 
     pub async fn find_by_address(
