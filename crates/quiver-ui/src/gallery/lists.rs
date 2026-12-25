@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, AnyElement, App};
+use gpui::{div, px, AnyElement, App, Window};
 
 use super::layout::{gid, row, section};
 use crate::{
@@ -14,7 +14,7 @@ const FILTERS_WIDTH: f32 = 190.0;
 const HUE_STEP: f32 = 50.0;
 
 pub(super) fn grid() -> AnyElement {
-    let height = |width| Tile::height(width, false);
+    let height = |_, width, _: &mut Window, _: &mut App| Tile::height(width);
     let grid = CardGrid::new(GRID_CARDS, GRID_COLUMNS, height, |index, width, _, _| {
         let id = gid(format!("g-grid-{index}"));
         if index + 1 == GRID_CARDS {

@@ -123,7 +123,7 @@ pub(crate) fn wrapping_box() -> Div {
     div().flex().flex_col().min_w_0()
 }
 
-fn rounded(width: Pixels) -> Pixels {
+pub(super) fn rounded(width: Pixels) -> Pixels {
     width + ROUNDING
 }
 

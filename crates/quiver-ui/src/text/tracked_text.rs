@@ -3,7 +3,7 @@ use gpui::{canvas, div, px, App, Bounds, FontWeight, Hsla, Pixels, SharedString,
 
 use crate::text::shaped_text::ShapedText;
 use crate::text::text_look::TextLook;
-use crate::text::wrapped_text::WrappedText;
+use crate::text::wrapped_text::{rounded, WrappedText};
 
 #[derive(IntoElement, Clone)]
 pub struct TrackedText {
@@ -131,6 +131,16 @@ impl TrackedText {
         let shaped = ShapedText::of(self.words(), &self.look(window), window);
         let rows = shaped.rows(Some(px(width))).len();
         self.most_rows(rows) < rows
+    }
+
+    pub(crate) fn rows_at(
+        &self,
+        width: f32,
+        window: &Window,
+    ) -> usize {
+        let shaped = ShapedText::of(self.words(), &self.look(window), window);
+        let rows = shaped.rows(Some(rounded(px(width)))).len();
+        self.most_rows(rows).max(1)
     }
 
     fn paint(

@@ -181,11 +181,22 @@ impl Tile {
         self
     }
 
-    pub fn height(
+    pub fn height(width: f32) -> f32 {
+        width / 2.0 + TileCaption::HEIGHT
+    }
+
+    pub fn height_with(
         width: f32,
-        has_heading: bool,
+        heading: Option<SharedString>,
+        caption: impl Into<SharedString>,
+        window: &Window,
     ) -> f32 {
-        width / 2.0 + TileCaption::height(has_heading)
+        let words = CaptionWords {
+            heading,
+            text: caption.into(),
+            ..CaptionWords::default()
+        };
+        width / 2.0 + TileCaption::measured(&words, width, window)
     }
 }
 

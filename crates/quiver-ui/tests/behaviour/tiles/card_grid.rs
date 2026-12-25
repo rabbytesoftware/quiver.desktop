@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    div, point, px, Context, ElementId, ScrollDelta, ScrollWheelEvent, SharedString,
+    div, point, px, App, Context, ElementId, ScrollDelta, ScrollWheelEvent, SharedString,
     TestAppContext, VisualTestContext, Window,
 };
 use quiver_ui::{is_the_holder, CardGrid, ScrollArea, Tile, TileArt, UnloadedTile};
@@ -45,7 +45,7 @@ impl Render for Host {
         let (built, cards) = (self.built.clone(), self.cards.clone());
         let own = cards.clone();
         built.borrow_mut().clear();
-        let height = |width| Tile::height(width, false);
+        let height = |_, width, _: &mut Window, _: &mut App| Tile::height(width);
         let grid = CardGrid::new(cards.len(), COLUMNS, height, move |index, width, _, _| {
             built.borrow_mut().insert(index);
             let id = card_id(cards[index]);
@@ -71,7 +71,7 @@ fn a_long_list_builds_only_the_cards_near_the_window(cx: &mut TestAppContext) {
     assert_eq!(built.first(), Some(&0));
     assert!(built.len() < COUNT / 10, "{} cards", built.len());
     let [first, second] = ["card-0", "card-4"].map(|card| cx.debug_bounds(card).unwrap());
-    let pitch = Tile::height(f32::from(first.size.width), false) + 22.0;
+    let pitch = Tile::height(f32::from(first.size.width)) + 22.0;
     assert_eq!(second.top() - first.top(), px(pitch));
     assert_eq!(second.left(), first.left());
 }

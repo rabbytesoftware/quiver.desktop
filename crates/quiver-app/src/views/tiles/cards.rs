@@ -1,10 +1,10 @@
 use std::rc::Rc;
 
-use gpui::{ElementId, Entity, IntoElement};
-use quiver_state::tile::TileInput;
+use gpui::{App, ElementId, Entity, IntoElement, Window};
+use quiver_state::tile::{heading, TileInput};
 use quiver_ui::{CardGrid, Tile};
 
-use super::{tile, tile_id};
+use super::{as_it_stands, tile, tile_id};
 use crate::model::AppModel;
 
 pub struct Cards {
@@ -21,8 +21,16 @@ impl Cards {
         card: impl Fn(usize) -> TileInput + 'static,
     ) -> CardGrid {
         let (screen, has_heading, app) = (self.screen, self.has_heading, app.clone());
-        let height = move |width| Tile::height(width, has_heading);
         let card = Rc::new(card);
+        let (measured, model) = (card.clone(), app.clone());
+        let height = move |index, width, window: &mut Window, cx: &mut App| {
+            if !has_heading {
+                return Tile::height(width);
+            }
+            let shown = as_it_stands(measured(index), &model, cx);
+            let heading = heading(&shown, &model.read(cx).translator);
+            Tile::height_with(width, heading.map(Into::into), shown.description, window)
+        };
         let (own, own_ids) = (card.clone(), tile_id(screen, ""));
         let grid = CardGrid::new(
             self.count,

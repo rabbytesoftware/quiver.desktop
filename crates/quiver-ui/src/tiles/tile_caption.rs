@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, App, ElementId, FontWeight, Hsla, SharedString, Window};
+use gpui::{black, div, px, App, ElementId, FontWeight, Hsla, SharedString, Window};
 
 use crate::style::active_quiver::ActiveQuiver;
 use crate::surfaces::tooltips::tip::tooltip;
@@ -24,12 +24,20 @@ pub(crate) struct TileCaption {
 }
 
 impl TileCaption {
-    pub(crate) fn height(has_heading: bool) -> f32 {
-        let text = LINE * LINES as f32;
-        match has_heading {
-            true => TOP + LINE + GAP + text,
-            false => TOP + text,
-        }
+    pub(crate) const HEIGHT: f32 = TOP + LINE * LINES as f32;
+
+    pub(crate) fn measured(
+        words: &CaptionWords,
+        width: f32,
+        window: &Window,
+    ) -> f32 {
+        let rows = lines(words.text.clone(), black()).rows_at(width, window);
+        let text = LINE * rows as f32;
+        let whole = match words.heading {
+            Some(_) => LINE + GAP + text,
+            None => text,
+        };
+        TOP + whole.max(HEIGHT)
     }
 }
 
@@ -98,7 +106,7 @@ impl RenderOnce for TileCaption {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{black, TestAppContext};
+    use gpui::TestAppContext;
 
     use super::*;
 
