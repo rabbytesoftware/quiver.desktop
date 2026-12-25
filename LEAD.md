@@ -221,3 +221,10 @@ Then code in a line, and `CHECKED <hash>`.
 At d4654144:
 - crates/quiver-state/src/arrow_details/readme/list_item.rs holds two types, `ListItem` and `Level` (line 31). One type a file.
 - crates/quiver-ui/src/text/flowing/flowing_words.rs: the pointer over a link is chosen in paint (line 218) from the mouse position, but no move listener is there unless the button is held (line 116), so moving on to or off a link redraws nothing and the cursor keeps its old shape. Notify when the pointer crosses a link's edge (or give the links their own hitboxes), with a test.
+
+## 03:45Z
+d4654144 is compared and right, and is being merged. Three small ones on top:
+1. A large card's title breaks inside a word ("Cadd" / "y") and lies over the subtitle; seen in Downloads at 1280. A title never breaks inside a word while it has another way: it wraps at spaces, else it is cut with an ellipsis; lines below move down with it. Test the bounds at every width of a large card.
+2. list_item.rs holds two types; one a file.
+3. The pointer over a link in a text changes only with the next repaint (flowing_words.rs:116, :218); it changes on the move.
+Then `CHECKED <hash>`.
