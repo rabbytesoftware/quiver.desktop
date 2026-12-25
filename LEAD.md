@@ -257,3 +257,7 @@ One condition: such an answer reaches the person as a failure of what they asked
 ## 01:20Z
 At 9184c683 the test in crates/quiver-ui/src/tiles/tile_caption.rs checks `cut_before` and the line measure only: it stays green if `.caption_keeping_end(self.kept_end)` (views/downloads/parts/job_tile.rs) or `kept_end` in parts/queue.rs is taken out.
 Right: a test of its own on the painted card of a waiting queued job in Downloads, with a long app name, at 1200 and 800, that fails without that wiring: the sentence ends with " to close" and fits its two lines. Test only; it need not hold up 9184c683 and can come with the state after it.
+
+## 01:33Z
+- 9184c683 is on the pull request, thank you.
+- J49. The app with `--features e2e-bridge` doesn't build on Windows with warnings as errors: `main_window` in crates/quiver-app/src/e2e_bridge/live/os_mouse.rs:37 is used on Linux only. Put it behind the same cfg as its callers (no allow), and take the Windows type check with `e2e-bridge` into the gate and into the CI job of Windows, so it stays that way. The bridge drives the app on a real Windows machine now: answer what it can't do there with a clear error, and say in docs/e2e.md which of its calls work on Windows.
