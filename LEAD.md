@@ -232,3 +232,8 @@ Then `CHECKED <hash>`.
 
 ## 03:34Z
 99f7732e is right. The row of tags: leave it as it is, the page moves by those few pixels when Settings appears, as designed. After the full check: `CHECKED <hash>`; then nothing is left here but to wait.
+
+## 03:49Z
+STOP. All work ends for tonight. This stands above every note before it.
+Start nothing new: no further point, no merge, no test round. End the runs that are going. Commit what is there and push it to your own branch as it is (unfinished work as a commit that says so in its subject), so that nothing is lost with the machine.
+Then write STATUS.md: line 1 `STOPPED <hash>`, below it what is done, what is half done and where, what is untested. Push it, stop waiting for notes, and end the session.
