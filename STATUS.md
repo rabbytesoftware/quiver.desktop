@@ -1,5 +1,5 @@
-WORKING the whole check of 0512fea4; pictures follow
-2026-12-25T03:21:13Z
+WORKING the findings of the reader of the rules; pictures of 0512fea4 are being taken
+2026-12-25T03:25:11Z
 
 ## Open questions
 
@@ -23,7 +23,9 @@ none
 
 Merged: `base cca4a071`.
 
-Checks at d7c04b67 and the one-line test fix after it: quiver-state 1373 + 3 passed, quiver-app 808 passed and 1 ignored, quiver-ui 261 + 113 passed and one failed: a height I had worked out wrongly in a new test, corrected to 506.0, which is also what the app lays out at 1000 wide. Clippy, the whole workspace, check-layout, check-deps and check-ids are running on 0512fea4 now. A reader of the rules is at work, the reader of the pictures comes after the next pictures.
+Checks on 0512fea4: fmt, clippy over the workspace, check-layout, check-deps and check-ids are clean. The whole workspace's tests were stopped on it, because the code changed again; they run on the last commit. Before that, at d7c04b67: quiver-state 1373 + 3, quiver-app 808, quiver-ui 261 + 113 passed, one failed (a wrong number in a new test, corrected since).
+
+The reader of the rules found, and it is mended but not tested yet: the pictures of collections weren't read again when the list came back the same; a caption was measured in another font than it is painted in; the heights were worked out twice a frame; four places nested too deep, sizes with two homes, two functions that changed and answered. Left as it is: arrows of a followed collection under "From the network", which is entry 8.
 
 | Entry | State | Measured |
 |---|---|---|
