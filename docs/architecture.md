@@ -9,7 +9,7 @@ enforces it (CI runs it) and `cargo xtask check-layout` enforces the file-size a
 quiver-theme      (tokens, contrast, the colours of art, what is painted behind the window; no internal deps)
 quiver-platform   (paths, settings files, keyring, fd limit, clock, menus, windows and where they open, the pages' native
                    views, the rule for links, names and places of downloads)
-quiver-core-client(transports, sidecar, remote, ConnectionManager, proxy, WS bridge, console exec, self-announce)
+quiver-core-client(transports, sidecar, remote, ConnectionManager, WS bridge, console exec, self-announce)
 quiver-arrow-host (arrow-app:// protocol, hosts, CSP, injection, sockets, a page's messages)  -> core-client
 quiver-release    (release resolution, build stamp)                                    -> core-client, platform
 quiver-state      (stores, queries, listeners, feature view-models, i18n)              -> core-client, release, arrow-host, platform, theme
@@ -57,7 +57,7 @@ recommended, remote, search, settings, shell, sidebar, theme.
 
 - A failure becomes an `ApiError` with the status, `code` and `detail`. `error` is for people and never decides
   anything. A status of 0 means no answer came. An older quiver.core sends no `code`.
-- Only a `GET` is retried, and only on a 502 or 504 that Desktop's own proxy marked.
+- Only a `GET` is retried, and only on a 502 or 504 that `TransportCoreApi` made itself because no answer came.
 - A body that isn't an envelope reads as no body. A 202 with an envelope keeps its data, such as a job's id.
 
 ### Contract examples
@@ -530,13 +530,13 @@ The test that counts open descriptors runs in a process of its own, so no other 
   away what was sent before it, and the dial would fail instead.
 - A test that waits for a stream to end has a time limit only so that a mistake fails and doesn't hang the run.
 
-### Answers through the local proxy
+### Requests to quiver.core
 
-- A failure of the proxy itself is marked with `x-quiver-proxy`. An error that quiver.core answered isn't marked.
-  `TransportCoreApi` goes without this proxy: it builds its own failures, tries only those again, and never takes the
-  header of an answer for one. Every answer exposes the header, because a page can't read it otherwise.
-- Every answer forbids being shown in a frame, so no web page can show quiver.core's answers inside itself.
-- `Host` isn't passed on, because it names the local proxy and not the remote host.
+- `TransportCoreApi` answers with a 502 when quiver.core can't be reached and with a 504 when it doesn't answer within
+  `ANSWER_LIMIT`. Only these two are tried again. A 502 or 504 that a server sent is an answer like any other, whatever
+  its headers say.
+- `Host` isn't passed on, because it names `quiver://localhost`, the address every request is built with, and not the
+  remote host.
 
 ### Quiver's own row
 

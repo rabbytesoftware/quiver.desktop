@@ -13,6 +13,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin + Send> AsyncReadWrite for T {}
 
 pub type WsStream = WebSocketStream<MaybeTlsStream<Box<dyn AsyncReadWrite>>>;
 
+pub const ANSWER_LIMIT: Duration = Duration::from_secs(300);
 pub(crate) const STREAM_BUFFER: usize = 16;
 
 pub struct StreamResponse {

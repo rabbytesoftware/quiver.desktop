@@ -11,7 +11,6 @@ use std::time::Duration;
 use async_trait::async_trait;
 use quiver_app::services::{CoreUpstream, NativeBackend, TransportCoreApi};
 use quiver_arrow_host::{ArrowRequest, ArrowUpstream};
-use quiver_core_client::proxy::PROXY_ERROR_HEADER;
 use quiver_state::connection::Backend;
 use quiver_state::core_api::{CoreApi, Method, StreamEvent};
 use quiver_state::transport::api::{RetryConfig, Sleeper};
@@ -129,7 +128,7 @@ async fn a_server_cannot_pass_its_answer_off_as_the_transport_s_own_words() {
     let setup = LocalSetup::new();
     let remote = remote_daemon().await;
     let answer = json!({"success": false, "error": "hunter2"});
-    let marked = ResponseTemplate::new(502).insert_header(PROXY_ERROR_HEADER, "error");
+    let marked = ResponseTemplate::new(502).insert_header("x-quiver-proxy", "error");
     Mock::given(path("/v0/marked"))
         .respond_with(marked.set_body_json(answer))
         .with_priority(1)

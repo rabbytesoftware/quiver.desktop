@@ -24,7 +24,6 @@ pub mod console;
 mod error;
 pub mod local;
 pub mod manager;
-pub mod proxy;
 pub mod remote;
 pub mod self_announce;
 pub mod stores;

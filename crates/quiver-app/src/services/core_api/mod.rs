@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use http::{header, Request};
+use quiver_core_client::transport::ANSWER_LIMIT;
 use quiver_core_client::ConnectionManager;
 use quiver_state::core_api::{ApiError, ApiResult, CoreApi, CoreStream, Method, PinnedApi};
 use quiver_state::transport::api::{
@@ -15,8 +16,6 @@ use serde_json::Value;
 
 use self::route::Route;
 use self::ws_core_stream::WsCoreStream;
-
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(300);
 
 pub struct TransportCoreApi {
     route: Route,
@@ -29,7 +28,7 @@ impl TransportCoreApi {
         Self {
             route: Route::Active(manager),
             retry: RetryConfig::default(),
-            timeout: REQUEST_TIMEOUT,
+            timeout: ANSWER_LIMIT,
         }
     }
 
