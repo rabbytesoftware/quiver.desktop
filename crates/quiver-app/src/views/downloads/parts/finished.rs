@@ -60,6 +60,7 @@ fn tile(
         badge: Badge::new(translator.t(finished.result.label())),
         line: finished.line(&translator),
         facts: finished.outcome_text(clock, &translator),
+        kept_end: None,
     };
     let request = finished.try_again(&model.services.host.id());
     let again = request.map(|request| {

@@ -117,6 +117,7 @@ fn tile(
         badge: Badge::new(place),
         line: card.line(&model.translator),
         facts: card.waiting_text(&model.translator),
+        kept_end: card.job.kept_end(&model.translator),
     };
     let share = share_of(card.facts.received, card.facts.total);
     let buttons = card.buttons.iter();

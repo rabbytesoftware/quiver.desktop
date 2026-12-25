@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, App, ElementId, FontWeight, Window};
+use gpui::{div, px, App, ElementId, FontWeight, Hsla, SharedString, Window};
 
 use crate::style::active_quiver::ActiveQuiver;
 use crate::surfaces::tooltips::tip::tooltip;
@@ -8,6 +8,7 @@ use crate::text::tabular::Tabular;
 use crate::text::tracked_text::TrackedText;
 use crate::tiles::caption_words::CaptionWords;
 
+const ELLIPSIS: &str = "…";
 const TOP: f32 = 9.0;
 const TEXT: f32 = 12.0;
 const LINE: f32 = 1.35 * TEXT;
@@ -32,6 +33,26 @@ impl TileCaption {
     }
 }
 
+fn lines(
+    text: SharedString,
+    ink: Hsla,
+) -> TrackedText {
+    TrackedText::new(text, TEXT, LINE, 0.0, ink).max_lines(LINES)
+}
+
+fn cut_before(
+    end: &str,
+    text: &str,
+    fits: impl Fn(&str) -> bool,
+) -> Option<SharedString> {
+    let begun = text.strip_suffix(end)?;
+    let cut_at = |(at, _): (usize, char)| format!("{}{ELLIPSIS}{end}", begun[..at].trim_end());
+    let cuts: Vec<String> = begun.char_indices().map(cut_at).collect();
+    let fitting = cuts.partition_point(|cut| fits(cut));
+    let longest = fitting.checked_sub(1)?;
+    cuts.into_iter().nth(longest).map(Into::into)
+}
+
 impl RenderOnce for TileCaption {
     fn render(
         self,
@@ -44,15 +65,15 @@ impl RenderOnce for TileCaption {
             TrackedText::new(heading, TEXT, LINE, 0.0, palette.foreground)
                 .weight(FontWeight::SEMIBOLD)
         });
-        let text = TrackedText::new(
-            words.text.clone(),
-            TEXT,
-            LINE,
-            0.0,
-            palette.muted_foreground,
-        )
-        .max_lines(LINES);
-        let has_more = words.is_whole_in_a_tooltip && text.is_cut_at(self.width, window);
+        let whole = lines(words.text.clone(), palette.muted_foreground);
+        let is_cut = |text: &TrackedText| text.is_cut_at(self.width, window);
+        let has_more = words.is_whole_in_a_tooltip && is_cut(&whole);
+        let shorter = words.kept_end.filter(|_| is_cut(&whole)).and_then(|end| {
+            cut_before(&end, &words.text, |text| {
+                !is_cut(&lines(text.to_owned().into(), palette.muted_foreground))
+            })
+        });
+        let text = shorter.map_or(whole, |text| lines(text, palette.muted_foreground));
         let selector = self.id.to_string();
         let text = div()
             .id(self.id)
@@ -69,5 +90,36 @@ impl RenderOnce for TileCaption {
             .tabular_numbers()
             .children(heading)
             .child(text)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{black, TestAppContext};
+
+    use super::*;
+
+    const END: &str = " to close";
+    const NARROW: f32 = 190.0;
+
+    #[gpui::test]
+    fn a_sentence_too_long_for_its_lines_is_cut_before_its_end(cx: &mut TestAppContext) {
+        let cx = cx.add_empty_window();
+        let name = "An App With Quite A Long Name ".repeat(6);
+        let sentence = format!("Waiting for {name}{END}");
+        cx.update(|window, _| {
+            let is_cut = |text: &str| {
+                let text = lines(text.to_owned().into(), black());
+                text.is_cut_at(NARROW, window)
+            };
+            assert!(is_cut(&sentence));
+            let shown = cut_before(END, &sentence, |text| !is_cut(text)).unwrap();
+            assert!(!is_cut(&shown), "{shown}");
+            let begun = shown.strip_suffix(&format!("{ELLIPSIS}{END}")).unwrap();
+            assert!(sentence.starts_with(begun), "{shown}");
+            let with_more = sentence.chars().take(begun.chars().count() + 3);
+            let with_more: String = with_more.collect();
+            assert!(is_cut(&format!("{with_more}{ELLIPSIS}{END}")), "{shown}");
+        });
     }
 }

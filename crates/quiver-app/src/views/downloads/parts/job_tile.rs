@@ -12,6 +12,7 @@ pub(super) struct JobTile {
     pub(super) badge: Badge,
     pub(super) line: String,
     pub(super) facts: String,
+    pub(super) kept_end: Option<String>,
 }
 
 impl JobTile {
@@ -35,6 +36,7 @@ impl JobTile {
             .badge(Some(self.badge))
             .heading(Some(self.line.into()))
             .caption(self.facts)
+            .caption_keeping_end(self.kept_end)
             .probe(probe, card.name.clone());
         tiles::opening(tile, card, id, app, cx)
     }

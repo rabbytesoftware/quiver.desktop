@@ -132,6 +132,14 @@ impl Tile {
         self
     }
 
+    pub fn caption_keeping_end(
+        mut self,
+        end: Option<String>,
+    ) -> Self {
+        self.caption.kept_end = end.map(Into::into);
+        self
+    }
+
     pub fn caption_whole_in_a_tooltip(
         mut self,
         is_whole: bool,
