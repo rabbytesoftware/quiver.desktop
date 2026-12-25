@@ -1,21 +1,43 @@
-WORKING the whole check of cfcfe2ea; base cca4a071
-2026-12-25 03:11 UTC
+CHECKED cfcfe2ea
+2026-12-25 03:15 UTC
 
-## For the other sessions
-- `base cca4a071` stands. `cfcfe2ea` comes after it and is being checked: tabular numbers for digits only, baselines as a browser places them, a pointer that left the window is over nothing.
+No open questions.
 
-## The points of 03:02
-1. Notice icon: light `oklch(.62 .16 75)`. Dark: I don't have the design's value and kept `oklch(.75 .15 80)`, what it was. Name it if it is another.
-2. "Quiver" on the first card: the line height of card titles, already 1 on "lists". Left to that merge; at cfcfe2ea it is still about 2 px high.
-3. Version lines: mended. The rule is Chrome's: ascent and descent rounded, half the leading floored. Compared with Chrome at scale 1 on the app's font files: 54 of 54 lines equal, before 34 of 54. At scale 1.5 and 2 the emulated browser snaps differently, so that isn't proven.
-4. "Back": done.
-5. Hyphens: Inter's `tnum` widens the hyphen from 46 to 65/100 em, and captions ask for tabular numbers. Digits only now; ink of "cross-platform" as in the browser.
-6. Scrollbar: it was a hover left over from a pointer that had gone from the window. Mended in the glide, for all that uses it.
+## Checks, all on cfcfe2ea
+- `cargo fmt --all --check`: clean. `cargo clippy --workspace --all-targets -- -D warnings` with the bridge: clean.
+- `cargo test --workspace --no-fail-fast`: 3351 passed, 0 failed, 48 ignored (the scenarios of the box and one more, which don't run here).
+- `check-layout`, `check-deps`, `check-ids`: ok.
+- Windows: quiver-app's library and quiver-platform with its tests type-check for x86_64-pc-windows-gnu. Nothing was run on Windows.
+- A second reader for the rules and a third for the pictures: their findings are mended, or were decided in the list (address on the disconnected page, dot in the rail).
 
-## Open
-- Pictures of a drag: the X server's synthetic press starts no drag in the app, before my changes neither. The marks will be shown from the kit's gallery instead.
-- Entry 22: the fade of an offline host is in the code, no picture shows it. Entry 15: no picture of the installing row.
+## Entries
+| Entry | State | Measured |
+|---|---|---|
+| 1, 2 | written, not run on Windows | solid when effects are off, high contrast, remote or software adapter; follows the system's events and each activation |
+| 3, 4 | 3 goes with 1; 4 looks right on Linux | dark tab `#383e49` on `#151b27` |
+| first picture of the window | Windows only, not run | hidden until its first picture; a single empty frame before that is possible. Linux and macOS: not changed, not measured |
+| 5 | done | one band, radius 3, still with less motion |
+| 6 | done | hero art (779,68) 561x281, facts y 362.5, columns y 425, side card x 1000 w 340; stacks at 800 and 1000 |
+| 8 | done | bars x 12, y 142, 20 high, gap 8, 203/135/180/135/162 |
+| 7, 9 to 12 | "lists" | |
+| 13 | done | art 326x163 at (676,320); the name waits for the line height of "lists", about 2 px high until then |
+| 14 | done | ground `#f1e5cf` (hue of the banner, as decided), page `#fdfaf5` |
+| 15 | done | first-launch-installing |
+| 16 | done | 1 px, dashes 3/3 |
+| 17 | done | (124,803) 162x34; a version of 67 letters stays inside from 250 to 640, both sides (test) |
+| 18 | done | icon 13, name 37, mark ends 13 from the edge |
+| 19 | done | words at x 44; on pages the hint at 90 % |
+| 20 | done for `CutText` and `TrackedText` | 54 of 54 lines as in Chrome at scale 1; not proven at 1.5 and 2 |
+| 21 | done | 38 high, icon 15, text 35 |
+| 22 | done | hosts at y 47 and 115, offline 55 % (hosts-offline) |
+| 23 | done | tree-renaming |
+| 24, 28, 29, 32 | other sessions | |
+| 25, 26 | done | sentence y 248, buttons y 285.6 |
+| 27 | done for the sidebar, the rail, the back link, the search field | 100 and 120 ms |
+| 30, 31 | done | curve in the code; not seen in still pictures |
 
-## Report
-- Pictures: after/cfcfe2ea (renaming a folder: tree-renaming).
-- Entry 2: looked at again whenever a window becomes active. Windows code is type-checked for Windows as of 463fe79d, never run there.
+## Pictures
+- after/cfcfe2ea at ea050fef. The marks of a drag are from the kit's gallery (marks-gallery): a synthetic press starts no drag of the app on this X server, before the changes neither.
+
+## Not certain
+- The pointer that leaves the window: tested with GPUI's own event, on Linux only.
