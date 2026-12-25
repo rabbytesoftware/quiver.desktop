@@ -1,13 +1,14 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gpui::{Bounds, Hitbox, HitboxBehavior, Pixels, Window};
+use gpui::{Bounds, DispatchPhase, Hitbox, HitboxBehavior, MouseMoveEvent, Pixels, Window};
 
 const KEPT: &str = "tip-place";
 
 #[derive(Clone, Default)]
 pub(crate) struct TipPlace {
     hitbox: Rc<RefCell<Option<Hitbox>>>,
+    has_ended: Rc<Cell<bool>>,
 }
 
 impl TipPlace {
@@ -31,6 +32,28 @@ impl TipPlace {
 
     pub(crate) fn bounds(&self) -> Option<Bounds<Pixels>> {
         self.hitbox.borrow().as_ref().map(|hitbox| hitbox.bounds)
+    }
+
+    pub(crate) fn end_until_the_pointer_left(&self) {
+        self.has_ended.set(true);
+    }
+
+    pub(crate) fn begin_again_once_the_pointer_left(
+        self,
+        window: &mut Window,
+    ) {
+        window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, _| {
+            if phase == DispatchPhase::Capture && !self.has_the_pointer(window) {
+                self.has_ended.set(false);
+            }
+        });
+    }
+
+    pub(crate) fn wants_its_tip(
+        &self,
+        window: &Window,
+    ) -> bool {
+        !self.has_ended.get() && self.has_the_pointer(window)
     }
 
     pub(crate) fn has_the_pointer(

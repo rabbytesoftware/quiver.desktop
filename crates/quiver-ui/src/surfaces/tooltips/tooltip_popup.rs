@@ -71,10 +71,9 @@ fn placed(
         Some(popup)
     };
     canvas(lay_out, move |_, popup, window, cx| {
-        let Some(mut popup) = popup.filter(|_| place.has_the_pointer(window)) else {
-            return;
-        };
-        popup.paint(window, cx);
+        if let Some(mut popup) = popup.filter(|_| place.wants_its_tip(window)) {
+            popup.paint(window, cx);
+        }
         window.on_mouse_event(move |_: &MouseMoveEvent, _, window, _| {
             end_without_the_pointer(&place, window);
         });

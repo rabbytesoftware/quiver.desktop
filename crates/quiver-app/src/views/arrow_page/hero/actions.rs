@@ -50,7 +50,8 @@ fn info_button(
 ) -> IconButton {
     let label = view.app.read(cx).t(text::PREVIEW);
     controls
-        .icon_only(INFO, IconName::Info, label)
+        .icon_only(INFO, IconName::Info, label.clone())
+        .tooltip(tooltip(label).not_while_open(view.preview.is_open()))
         .look(IconButtonLook::Banner(role_of(action), controls.ink))
         .attached()
         .on_click(cx.listener(|view, _, window, cx| view.toggle_preview(window, cx)))

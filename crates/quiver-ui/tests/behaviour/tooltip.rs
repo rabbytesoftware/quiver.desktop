@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
-    div, point, px, size, Bounds, Context, Modifiers, Pixels, Point, TestAppContext, WeakEntity,
-    Window,
+    div, point, px, size, Bounds, Context, Modifiers, MouseButton, Pixels, Point, TestAppContext,
+    VisualTestContext, WeakEntity, Window,
 };
 use quiver_ui::{tooltip, IconButton, IconName, TipExt, TooltipPopup};
 
@@ -151,4 +151,78 @@ fn a_tooltip_ends_when_the_pointer_leaves_an_element_without_a_look_of_its_own(
         cx.run_until_parked();
     }
     assert!(!is_open());
+}
+
+#[derive(Default)]
+struct Opener {
+    has_opened: bool,
+}
+
+impl Render for Opener {
+    fn render(
+        &mut self,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let tip = tooltip("More").not_while_open(self.has_opened);
+        let button = IconButton::new("more", IconName::Gear).tooltip(tip);
+        div().size_full().child(button)
+    }
+}
+
+fn hover(
+    at: Point<Pixels>,
+    cx: &mut VisualTestContext,
+) {
+    cx.simulate_mouse_move(at, None, Modifiers::none());
+    cx.executor().advance_clock(APPEARS_AFTER);
+    cx.run_until_parked();
+}
+
+type Press = fn(Point<Pixels>, &mut VisualTestContext);
+
+#[gpui::test]
+fn a_press_ends_the_tooltip_until_the_pointer_was_elsewhere(cx: &mut TestAppContext) {
+    let by_pointer = |at, cx: &mut VisualTestContext| cx.simulate_click(at, Modifiers::none());
+    let by_menu = |at, cx: &mut VisualTestContext| {
+        cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
+        cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::none());
+    };
+    let by_key = |_, cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.focus_next());
+        cx.simulate_keystrokes("enter");
+    };
+    let presses: [Press; 3] = [by_pointer, by_menu, by_key];
+    for press in presses {
+        let (_, cx) = open(cx, |_, _| Opener::default());
+        let at = centre(cx, "more");
+        cx.simulate_mouse_move(at, None, Modifiers::none());
+        press(at, cx);
+        hover(at + point(px(1.0), px(0.0)), cx);
+        assert_eq!(cx.debug_bounds("tooltip"), None);
+
+        hover(BESIDE_THEM, cx);
+        hover(at, cx);
+        assert!(cx.debug_bounds("tooltip").is_some());
+    }
+}
+
+#[gpui::test]
+fn no_tooltip_begins_while_what_the_button_opened_is_open(cx: &mut TestAppContext) {
+    let (opener, cx) = open(cx, |_, _| Opener { has_opened: true });
+    let at = centre(cx, "more");
+    hover(at, cx);
+    hover(BESIDE_THEM, cx);
+    hover(at, cx);
+    assert_eq!(cx.debug_bounds("tooltip"), None);
+
+    opener.update(cx, |opener, cx| {
+        opener.has_opened = false;
+        cx.notify();
+    });
+    hover(at + point(px(1.0), px(0.0)), cx);
+    assert_eq!(cx.debug_bounds("tooltip"), None);
+    hover(BESIDE_THEM, cx);
+    hover(at, cx);
+    assert!(cx.debug_bounds("tooltip").is_some());
 }
