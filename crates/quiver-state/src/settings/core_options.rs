@@ -35,7 +35,6 @@ pub struct CoreOption {
 }
 
 impl CoreOption {
-    /// The dotted key core uses in `rejected` and `restart_required` (`arrows.auto_retry.retries`).
     pub fn key(&self) -> String {
         self.path.join(".")
     }
@@ -60,29 +59,13 @@ pub const CORE_SECTIONS: &[CoreSection] = &[
     },
     CoreSection {
         title: keys::CORE_MANIFESTS_TITLE,
-        options: &[
-            CoreOption {
-                id: "fetch-timeout",
-                path: &["manifold", "fetch_timeout"],
-                label: keys::CORE_FETCH_TIMEOUT_LABEL,
-                description: keys::CORE_FETCH_TIMEOUT_DESCRIPTION,
-                kind: OptionKind::Duration { off: false },
-            },
-            CoreOption {
-                id: "auto-retry",
-                path: &["arrows", "auto_retry", "enabled"],
-                label: keys::CORE_AUTO_RETRY_LABEL,
-                description: keys::CORE_AUTO_RETRY_DESCRIPTION,
-                kind: OptionKind::Toggle,
-            },
-            CoreOption {
-                id: "retries",
-                path: &["arrows", "auto_retry", "retries"],
-                label: keys::CORE_RETRIES_LABEL,
-                description: keys::CORE_RETRIES_DESCRIPTION,
-                kind: OptionKind::Count { min: 0 },
-            },
-        ],
+        options: &[CoreOption {
+            id: "fetch-timeout",
+            path: &["manifold", "fetch_timeout"],
+            label: keys::CORE_FETCH_TIMEOUT_LABEL,
+            description: keys::CORE_FETCH_TIMEOUT_DESCRIPTION,
+            kind: OptionKind::Duration { off: false },
+        }],
     },
     CoreSection {
         title: keys::CORE_SEARCH_TITLE,
@@ -278,20 +261,20 @@ mod tests {
     #[test]
     fn every_reported_key_becomes_a_row_and_missing_ones_are_left_out() {
         let config = json!({
-            "arrows": {"version_check_interval": "6h", "auto_retry": {"enabled": true, "retries": 3}},
+            "arrows": {"version_check_interval": "6h"},
+            "search": {"per_provider_limit": 25},
             "netbridge": {"enabled": true},
         });
         let sections = core_option_rows(&state(config.clone(), config.clone(), config)).unwrap();
         assert_eq!(
-            row(&sections, "retries").map(|r| r.value.clone()),
-            Some(OptionValue::Text("3".into()))
+            row(&sections, "per-provider-limit").map(|r| r.value.clone()),
+            Some(OptionValue::Text("25".into()))
         );
         assert_eq!(
             row(&sections, "port-forwarding").map(|r| r.value.clone()),
             Some(OptionValue::Toggle(true))
         );
-        // No `search` or `recommendation` in this daemon's config: no rows, no empty sections.
-        assert!(row(&sections, "per-provider-limit").is_none());
+        assert!(row(&sections, "recommendations").is_none());
         assert!(sections.iter().all(|(_, rows)| !rows.is_empty()));
     }
 
@@ -326,8 +309,8 @@ mod tests {
     #[test]
     fn a_patch_nests_the_value_under_its_path() {
         assert_eq!(
-            option_patch(&["arrows", "auto_retry", "retries"], json!(5)),
-            json!({"arrows": {"auto_retry": {"retries": 5}}})
+            option_patch(&["search", "unmarked", "min_stars"], json!(5)),
+            json!({"search": {"unmarked": {"min_stars": 5}}})
         );
         assert_eq!(
             option_patch(&["netbridge", "enabled"], Value::Null),

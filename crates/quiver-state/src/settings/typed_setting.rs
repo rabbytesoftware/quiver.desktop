@@ -75,7 +75,7 @@ mod tests {
     fn typed() -> Vec<TypedValue> {
         let config = json!({
             "netbridge": {"ephemeral_port_start": 7000, "ephemeral_port_end": 7999, "enabled": true},
-            "arrows": {"auto_retry": {"retries": 3}},
+            "search": {"unmarked": {"min_stars": 3}},
         });
         let state = EngineState {
             view: Some(ConfigView {
@@ -106,7 +106,7 @@ mod tests {
             [
                 ("ephemeral_port_start", "7000".to_owned(), false),
                 ("ephemeral_port_end", "7999".to_owned(), true),
-                ("retries", "3".to_owned(), false),
+                ("unmarked-min-stars", "3".to_owned(), false),
             ]
         );
     }
@@ -126,7 +126,7 @@ mod tests {
                 ],
                 [Some(json!({"netbridge": {"ephemeral_port_end": 12}})), None],
                 [
-                    Some(json!({"arrows": {"auto_retry": {"retries": 12}}})),
+                    Some(json!({"search": {"unmarked": {"min_stars": 12}}})),
                     None
                 ],
             ]

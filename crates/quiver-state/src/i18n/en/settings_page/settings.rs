@@ -82,10 +82,6 @@ pub const CORE_VERSION_CHECK_DESCRIPTION: Key = Key::new("settings.core.versionC
 pub const CORE_MANIFESTS_TITLE: Key = Key::new("settings.core.manifests.title");
 pub const CORE_FETCH_TIMEOUT_LABEL: Key = Key::new("settings.core.fetchTimeout.label");
 pub const CORE_FETCH_TIMEOUT_DESCRIPTION: Key = Key::new("settings.core.fetchTimeout.description");
-pub const CORE_AUTO_RETRY_LABEL: Key = Key::new("settings.core.autoRetry.label");
-pub const CORE_AUTO_RETRY_DESCRIPTION: Key = Key::new("settings.core.autoRetry.description");
-pub const CORE_RETRIES_LABEL: Key = Key::new("settings.core.retries.label");
-pub const CORE_RETRIES_DESCRIPTION: Key = Key::new("settings.core.retries.description");
 pub const CORE_SEARCH_TITLE: Key = Key::new("settings.core.search.title");
 pub const CORE_PER_SOURCE_LABEL: Key = Key::new("settings.core.perSource.label");
 pub const CORE_PER_SOURCE_DESCRIPTION: Key = Key::new("settings.core.perSource.description");
@@ -294,16 +290,6 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
         CORE_FETCH_TIMEOUT_DESCRIPTION,
         Message::Text("For an ARROW.md or a release file"),
     ),
-    (
-        CORE_AUTO_RETRY_LABEL,
-        Message::Text("Retry manifests of followed collections"),
-    ),
-    (
-        CORE_AUTO_RETRY_DESCRIPTION,
-        Message::Text("Members whose manifest fails to load"),
-    ),
-    (CORE_RETRIES_LABEL, Message::Text("Retries")),
-    (CORE_RETRIES_DESCRIPTION, Message::Text("For each member")),
     (CORE_SEARCH_TITLE, Message::Text("Search")),
     (CORE_PER_SOURCE_LABEL, Message::Text("Results per source")),
     (
