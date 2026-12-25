@@ -189,3 +189,7 @@ Until those are in, two scenarios that are missing:
 1. parent_removed_from_library: a parent that isn't installed but in the library, with an extension beside it: Remove from Library, what the question says, and what is left in the library afterwards; and the case where the extension is installed.
 2. extension_in_library: an installed extension stands in the Library's list and in the sidebar where it belongs; the search field of the Library finds it; a click opens its own page with the way back to the parent.
 If you find that the app does something else than its docs say, write it in STATUS, don't bend the scenario. Ten runs each. Then keep listening: the last full run of every scenario on the joined Desktop and Core comes later today.
+
+## 03:01Z
+883c4d62 read. 1. parent_removed_from_library: a real fault, thank you. Being mended on both sides: with the last version of the parent, every row in the library that extends it goes along, only added ones too, and the question names each. Write the scenario for that rule, with one that was installed once and one that was only added; with two versions of the parent, removing one takes none along.
+2. extension_in_library: the Library page leaves extensions out on purpose, they stand in the sidebar under their parent. The scenario checks that: not on the page and not in its counts, in the sidebar, in the search, own page with the way back.
