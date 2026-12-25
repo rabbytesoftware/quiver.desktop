@@ -1,40 +1,25 @@
-WORKING CHECKED d4654144
-2026-12-25T03:43:55Z
+STOPPED d97dc782
+2026-12-25T03:55:15Z
 
-## Open questions
-None. The demo reads `QUIVER_DEMO_PICTURES` as in the shell branch again; the pictures by name come from `QUIVER_DEMO_PICTURES_BY_NAME`.
+## Last checked state
+d4654144: workspace tests 3365 passed, 0 failed, 48 ignored (the scenarios of the box, not run); clippy with -D warnings, fmt, check-layout, check-deps and check-ids clean. Pictures: after/d4654144 of the -pictures branch.
 
-## Pictures
-after/d4654144 of the -pictures branch (6ba21b06): 200 pictures with their trees, automatic theme, -light and -dark; plain names are 1384 wide, others end in their width. `tool/` has the script.
+## Done after it, not checked as a whole
+Up to 727cb510: a title wraps at spaces only and a word that is too wide ends in an ellipsis (tested at 96 widths from 330 to 1157, page and Downloads); `ListLevel` has its own file; links have hitboxes of their own, so the pointer turns as it moves. All tests of quiver-ui passed (381). The workspace's tests, clippy, the xtask checks and pictures have not been run on it.
 
-## Report
-| entry | state | measured |
-|---|---|---|
-| 1 gaps | done | 1002 wide: address 26, title 72.9, description 121.4, button 194 from the banner's top, all within 1 px; also 898, 760, 618, 600, collection, Downloads |
-| 2 outlines | from the base | seen at the panel and the preview |
-| 3 ground | done | threshold 0.7 |
-| 4 address | done | breaks after a slash, inside a piece only when it is wider than the line |
-| 5 headings | done | 22.5, 20, 17.5 high; 24 above, 10 below |
-| 6 lists, code, tables | done | text 18 from the left; block 12/19.2, 10/12; table 12.5; code in a line JetBrains Mono 12, 1/4 |
-| 7 one row | done | block 224x44, shrinks when four buttons stand beside it; Stop or Start, the menu, pause and cancel stay as icons |
-| 8 loading | from the base | looked at with and without a card |
-| 9 unresolved | done | 20 high, as wide as its words |
-| 10 to 18 | done | panel: Maintainers, Network, Requirements, Runs on 72.3, Links 94.6; whole panel 641.9 |
-| 19 | done, decimals stay solid | strip 94 |
-| 20, 21 | done | |
-| 22 | from the base | |
-| 23 | gone with entry 1 | |
-| 03:08 title that wraps, two colours | done | the title takes the whole width; both halves the arrow's own colour |
+## Half done: d97dc782 (wip)
+What a second reader found in the code of a line, all written:
+- quiver-ui/src/text/flowing/: the listeners read the state as it is and not as it was painted (a quick click could miss a link and leave the marking on); a mark goes when the text changes; no row that is empty or starts with a space.
+- quiver-state readme/: rules under a paragraph stay rules; numbers go on over an empty line; at most nine digits.
+- quiver-state readme/inline/: rewritten, a line it isn't sure of goes back to the Markdown element. Compared with the parser of that element on 3 million made-up lines: it read 548056 and differed in 2, both with a mark inside the brackets of a link.
 
-| 03:31 requirements once | done | large while absent, removed or first installing; beside while installed or updating |
-| 03:31 stop | done | 10x10, line 1 |
-| 03:31 seam | done | the art's width is a whole pixel; steps of 0 to 1 per channel across x 779 in five runs, light and dark |
+**One test fails:** `a_line_is_read_piece_by_piece` in readme/inline/tests.rs. It wants `x` *a **b* read as italic; the last change hands that line back. The line belongs in the test's other list (what is left to the Markdown element).
 
-Checks on d4654144: fmt clean; workspace tests 3365 passed, 0 failed, 48 ignored (the scenarios of the box, not run here); clippy with -D warnings clean; check-layout, check-deps, check-ids ok.
+Left to do: that expectation; the 2 lines (hand back when a bracket opens before a mark that closes); then fmt, all tests, clippy, the xtask checks and new pictures.
 
-Two reviewers who wrote nothing went over 94ed4dbc and the pictures of 8e0f34da. What was right in it is mended: a README that crashed the reading (wide spaces under an item), a fence right under a heading, rules and indented code read as lists, numbers, headings in HTML, tables and code blocks that shrank at some widths, the bar of a quote in dark, the count of "All N extensions". The code in a line came after that; its review runs.
-
-## Not done, not certain
-- A line of the README goes to the new element only when it has code and every mark in it is understood. Images, HTML, reference links, entities, mail addresses and table cells stay with the Markdown element: code there is still Inter 14.
-- Marking works within one block, as before, not across blocks.
-- Nobody has looked at it on Windows or macOS.
+## Untested
+- d97dc782 as a whole: only the tests of the README (12 of 13) and of the flowing text (7 of 7) ran on it or shortly before.
+- The race of a click within one frame: GPUI gives a test no way to send two events in one frame.
+- The shape of the pointer over a link: the test platform doesn't tell it; only the places of the links are tested.
+- Windows and macOS: nobody has looked.
+- Code in table cells, headings, and lines with images, HTML, reference links or mail addresses is still Inter 14.
