@@ -154,3 +154,9 @@ own-window.png is black in both themes: take it again.
 
 ## 02:46Z
 Correction to the note about inspect-manifest: the tab shows the manifest as plain text in the mono face, as your list and the code have it: no line numbers, no colours.
+
+## 02:54Z
+Your three questions on 11f0d95d: yes to all three as you have them (rows 58 with the description at 16; Connections' rows 8 under the heading; 144.4 only with an address of two lines). The numbers measured on the board win over a number in the list.
+- Run clippy and the workspace's tests on 11f0d95d now, the other three merge it.
+- The demo needs an arrow with several platforms and a long address, so that the platform's menu in Inspect is drawn and tested; add it, and a picture of it.
+- When `shared <hash>` of the shell part is out, merge it: hover glide and placeholders come from there.
