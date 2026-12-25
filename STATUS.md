@@ -1,5 +1,11 @@
-WORKING 082185ea is ready for the pull request, checks of 9184c683
-2026-12-25 01:19Z
+WORKING 9184c683 is ready for the pull request, checks of 0fe6048c
+2026-12-25 01:24Z
+
+## 9184c683 is checked, 0fe6048c adds a test
+
+- Full checks of 9184c683 with Rust 1.101.0: fmt, check-layout, check-deps, check-ids, clippy over all targets, clippy with `e2e-bridge` and the Windows type check green; 3297 tests passed, 0 failed, 48 ignored; `cargo deny check` ok; `cargo audit` passes with 27 allowed warnings.
+- 0fe6048c: `a_wait_under_a_queued_card_keeps_its_end_for_an_app_with_a_long_name` in views/downloads/tests.rs draws Downloads at 1200 and 800 and looks for the cut sentence with " to close" in the text that is painted under the card, as wide as the card and at most two lines high. With `.caption_keeping_end(self.kept_end)` taken out it fails ("1200: the end is lost"). For it the caption's text has a debug selector, which only test builds have. The tests of Downloads are green; the full checks of 0fe6048c are running.
+- Also running on 9184c683: the search for places read from an earlier frame, and the tests of Settings, remote, sidebar and starting with the gap in gpui's test executor held open for 5 ms (a copy of gpui outside the tree).
 
 ## Open questions
 None.
