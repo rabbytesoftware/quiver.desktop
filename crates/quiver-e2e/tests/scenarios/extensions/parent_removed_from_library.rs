@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 
-use crate::support::arrows::library;
+use crate::support::arrows::{arrow, library};
 use crate::support::daemon::{enc, Daemon};
 use crate::support::desktop::native_alert::agree;
 use crate::support::events::wait::LONG;
@@ -17,6 +17,11 @@ async fn versions_of(
     let library = library(core).await;
     let rows = library.iter().filter(|(row, _)| row == arrow);
     rows.map(|(_, versions)| versions.len()).sum()
+}
+
+async fn wait_one_version(core: &Daemon) {
+    let one_left = || async { (versions_of(core, PARENT).await == 1).then_some(()) };
+    core.until("one version to leave", LONG, one_left).await;
 }
 
 #[tokio::test]
@@ -69,13 +74,39 @@ async fn one_of_two_versions_of_a_parent_leaves_alone() {
     family.app.click("arrow.open-settings").await;
     family.app.click(REMOVE).await;
     agree(&mut family.app).await;
-    let one_left = || async { (versions_of(&family.core, PARENT).await == 1).then_some(()) };
-    family
-        .core
-        .until("one version to leave", LONG, one_left)
-        .await;
+    wait_one_version(&family.core).await;
     assert_eq!(versions_of(&family.core, THEME).await, 1, "it left as well");
     family.app.node(&format!("sidebar.row.{PARENT}")).await;
     family.app.node(&format!("sidebar.row.{THEME}")).await;
     family.app.shot("the-other-stays").await;
+}
+
+#[tokio::test]
+#[ignore = "runs only in the E2E box"]
+async fn an_extension_of_the_version_that_leaves_stays_while_another_version_does() {
+    let mut family = Family::launch("parent_linked_version_removed").await;
+    let parent = family.install(PARENT).await;
+    let theme = family.install(THEME).await;
+    family.open_parent().await;
+    register(&family.core, &format!("{PARENT}@develop")).await;
+    assert_eq!(versions_of(&family.core, PARENT).await, 2);
+    family.app.click("arrow.open-settings").await;
+    family.app.click("arrow.settings.uninstall").await;
+    family.app.click("removal.confirm").await;
+    for identity in [&theme, &parent] {
+        family.wait_gone(identity).await;
+    }
+    family.app.node("arrow.action.install").await;
+
+    family.app.click("arrow.open-settings").await;
+    family.app.click(REMOVE).await;
+    agree(&mut family.app).await;
+    wait_one_version(&family.core).await;
+    let (_, left) = arrow(&family.core, &parent).await;
+    assert!(
+        !left.is_some_and(|row| row.user_installed),
+        "the other left"
+    );
+    assert_eq!(versions_of(&family.core, THEME).await, 1, "it left as well");
+    family.app.node(&format!("sidebar.row.{THEME}")).await;
 }
