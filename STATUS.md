@@ -1,5 +1,5 @@
-WORKING fault found: a parent takes an extension along without a word
-2026-12-25T02:59:45Z
+WORKING the rule for a parent that leaves the library
+2026-12-25T03:17:17Z
 
 Core de393190 (claude/atlantis-ext-lifecycle), Desktop 9184c683 with the two ids of ccbb6712.
 
