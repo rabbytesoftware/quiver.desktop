@@ -1,0 +1,189 @@
+[
+ {
+  "id": "collection.back",
+  "kind": "button",
+  "label": "Back to Discover",
+  "enabled": true,
+  "state": "",
+  "x": 338.0,
+  "y": 30.0,
+  "w": 152.0,
+  "h": 24.0
+ },
+ {
+  "id": "collection.skeleton",
+  "kind": "other",
+  "label": "",
+  "enabled": true,
+  "state": "",
+  "x": 338.0,
+  "y": 68.0,
+  "w": 418.0,
+  "h": 307.0
+ },
+ {
+  "id": "mock.change",
+  "kind": "button",
+  "label": "Change",
+  "enabled": true,
+  "state": "",
+  "x": 657.0,
+  "y": 581.0,
+  "w": 41.0,
+  "h": 16.0
+ },
+ {
+  "id": "mock.indicator",
+  "kind": "text",
+  "label": "Mock",
+  "enabled": true,
+  "state": "Normal \u00b7 no daemon is being contacted",
+  "x": 294.0,
+  "y": 578.0,
+  "w": 506.0,
+  "h": 22.0
+ },
+ {
+  "id": "screen.collection",
+  "kind": "screen",
+  "label": "collection",
+  "enabled": true,
+  "state": "",
+  "x": 294.0,
+  "y": 0.0,
+  "w": 506.0,
+  "h": 578.0
+ },
+ {
+  "id": "sidebar.back",
+  "kind": "button",
+  "label": "Go back",
+  "enabled": true,
+  "state": "",
+  "x": 228.0,
+  "y": 8.0,
+  "w": 28.0,
+  "h": 28.0
+ },
+ {
+  "id": "sidebar.build",
+  "kind": "button",
+  "label": "Daemon console",
+  "enabled": true,
+  "state": "core nightly 10-11 09:30; app dev",
+  "x": 124.0,
+  "y": 559.0,
+  "w": 162.0,
+  "h": 34.0
+ },
+ {
+  "id": "sidebar.empty",
+  "kind": "text",
+  "label": "Your library",
+  "enabled": true,
+  "state": "",
+  "x": 7.0,
+  "y": 133.0,
+  "w": 280.0,
+  "h": 34.0
+ },
+ {
+  "id": "sidebar.forward",
+  "kind": "button",
+  "label": "Go forward",
+  "enabled": false,
+  "state": "",
+  "x": 258.0,
+  "y": 8.0,
+  "w": 28.0,
+  "h": 28.0
+ },
+ {
+  "id": "sidebar.list",
+  "kind": "other",
+  "label": "Arrows",
+  "enabled": true,
+  "state": "",
+  "x": 0.0,
+  "y": 130.0,
+  "w": 294.0,
+  "h": 422.0
+ },
+ {
+  "id": "sidebar.mode.discover",
+  "kind": "tab",
+  "label": "Discover",
+  "enabled": true,
+  "state": "",
+  "x": 10.0,
+  "y": 92.0,
+  "w": 90.0,
+  "h": 30.0
+ },
+ {
+  "id": "sidebar.mode.downloads",
+  "kind": "tab",
+  "label": "Downloads",
+  "enabled": true,
+  "state": "",
+  "x": 194.0,
+  "y": 92.0,
+  "w": 90.0,
+  "h": 30.0
+ },
+ {
+  "id": "sidebar.mode.library",
+  "kind": "tab",
+  "label": "Library",
+  "enabled": true,
+  "state": "",
+  "x": 102.0,
+  "y": 92.0,
+  "w": 90.0,
+  "h": 30.0
+ },
+ {
+  "id": "sidebar.resize",
+  "kind": "other",
+  "label": "Resize sidebar",
+  "enabled": true,
+  "state": "",
+  "x": 291.0,
+  "y": 0.0,
+  "w": 7.0,
+  "h": 600.0
+ },
+ {
+  "id": "sidebar.search",
+  "kind": "input",
+  "label": "Search",
+  "enabled": true,
+  "state": "",
+  "x": 8.0,
+  "y": 50.0,
+  "w": 278.0,
+  "h": 34.0
+ },
+ {
+  "id": "sidebar.settings",
+  "kind": "button",
+  "label": "Settings",
+  "enabled": true,
+  "state": "",
+  "x": 8.0,
+  "y": 562.0,
+  "w": 28.0,
+  "h": 28.0
+ },
+ {
+  "id": "sidebar.toggle",
+  "kind": "button",
+  "label": "Hide sidebar",
+  "enabled": true,
+  "state": "",
+  "x": 8.0,
+  "y": 8.0,
+  "w": 28.0,
+  "h": 28.0
+ }
+]
