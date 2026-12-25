@@ -159,3 +159,6 @@ claude/atlantis-look-settings 11f0d95d has the shared controls: merge it into yo
 
 ## 02:55Z
 claude/atlantis-look-shell 5b63ea81 has the moving placeholder (`Skeleton`), the hover glide (`PointerGlide`) and the rounded baseline of `CutText`/`TrackedText`, together with the shell's own entries so far: merge it into your branch, after 11f0d95d. Every placeholder of your part becomes a `Skeleton`, every hover of your part glides by it; nothing of your own beside them.
+
+## 02:55Z
+11f0d95d (controls) and 5b63ea81 (placeholders) conflict in four files. The shell part makes that one merge and names it `base <hash>` in claude/atlantis-look-shell-status. Take that hash instead of merging the two yourself; go on with your own entries until it is there. If you have merged them already, take theirs at those four files.
