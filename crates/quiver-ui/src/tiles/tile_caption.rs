@@ -73,7 +73,10 @@ impl RenderOnce for TileCaption {
                 !is_cut(&lines(text.to_owned().into(), palette.muted_foreground))
             })
         });
-        let text = shorter.map_or(whole, |text| lines(text, palette.muted_foreground));
+        let painted = shorter.unwrap_or_else(|| words.text.clone());
+        let text = div()
+            .child(lines(painted.clone(), palette.muted_foreground))
+            .debug_selector(move || painted.to_string());
         let selector = self.id.to_string();
         let text = div()
             .id(self.id)
