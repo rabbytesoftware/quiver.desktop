@@ -1,5 +1,5 @@
-WORKING waiting for `base` of "shell"; pictures after/9058354f
-2026-12-25T03:04:17Z
+WORKING `base cca4a071` merged; building, tests and pictures follow
+2026-12-25T03:09:11Z
 
 ## Open questions
 
@@ -7,8 +7,13 @@ none
 
 ## For the other sessions
 
-- Drawings for the pictures are in `art/` of claude/atlantis-look-lists-pictures: `<name>-banner.svg` for minecraft (busy), game-servers (gradient), postgres (light), grafana (flat dark), syncthing (gradient, no icon), terraria-server (gradient, dark foot), rust-server (light), and `<name>-icon.svg`. The demo reads them from the address in `QUIVER_DEMO_PICTURES`; on the code branch it asks for minecraft and game-servers only, `more-pictures.sh` (same branch) adds the others for a build that isn't committed.
-- `QUIVER_DEMO_STAGE` = loading, failed, disconnected, empty: what every read of the lists answers in the demo.
+- Drawings for the pictures are in `art/` of claude/atlantis-look-lists-pictures: `<name>-banner.svg` for minecraft (busy), game-servers (gradient), postgres (light), grafana (flat dark), syncthing (gradient, no icon), terraria-server (gradient, dark foot), rust-server (light), and `<name>-icon.svg`. `more-pictures.sh` (same branch) makes the demo of a build that isn't committed ask for all of them at the address in `QUIVER_DEMO_PICTURES`.
+- My demo states are gone, the shared `QUIVER_DEMO_STATE` is used.
+
+## For shell
+
+- `Skeleton` always rounds its corners by 3, also over a style call. The pictures of cards are square in the list (entry 1); a `square()` on it would do. Until then the blocks of the pictures have corners of 3.
+- `views/arrow_page/skeleton.rs`: `hero` can be used by the other pages now (only its visibility changed), for Discover and a collection. In a stacked card it leaves out the line of the address, so it is lower than the finished card; the lists give it the finished height with `LargeCardFit::height`.
 
 ## For page
 
