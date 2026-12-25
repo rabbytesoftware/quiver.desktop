@@ -1,12 +1,18 @@
-WORKING full check of 963693de
-2026-12-25 03:30 UTC
+WORKING full check of 99f7732e
+2026-12-25 03:34 UTC
 
-No open questions.
+## Open, blocks nothing
+- Before the install the row with the tag is 20 high, because Settings (28) isn't in it. When the install starts, everything below moves down by 8 px. I'd keep the row 28 high in both; say if the design does so.
+
+## Note of 03:31Z, in 99f7732e
+- Settings comes with the install, without a number. I read "there" as Quiver's own page, also after the install: it never says a number, every other arrow does (test).
+- Runs on: this computer's system is marked, from the app's own `platform_key()`. Seen on Linux.
+- Pictures: `after/99f7732e` (b989021a).
 
 ## Notes of 03:18Z and 03:26Z, in 6da6abc1 and 963693de
 - It was the second case: the app itself had no data. `FirstLaunch::detail()` filled only name, description, state and pictures, and nothing is read from Core during the first launch. ARROW.md is now built into the app and read from there (`first_launch/own_arrow.rs`).
 - No way back; the banner is at (338,44), 1002 wide, side card x 1000 w 340 (test). The rest moved up with it.
-- Tag "quiver", Settings, "About Quiver" with its two paragraphs, Requirements; side card: Version, Maintainers, Requirements, Runs on, Links. "Requirements" is in the side card too, as on every page of an arrow. Inspect is left out: there is nothing of Core to inspect yet.
+- Tag "quiver", "About Quiver" with its two paragraphs, Requirements; side card: Version, Maintainers, Requirements, Runs on, Links. "Requirements" is in the side card too, as on every page of an arrow. Inspect is left out: there is nothing of Core to inspect yet.
 - Address `...quiver.desktop@latest`; the block reads "2/4 - Verify checksum" with its bar. It is still 224 wide here, 180 comes with "page".
 - ARROW.md: as written in the note. A YAML parser compared old and new: apart from name, description, tags and the descriptions of the variables both are equal. The heading "# Quiver" and the line below the picture went, as part of the text.
 - The page during the first launch leaves the picture out. After the install the README comes from Core, with the picture.
@@ -14,7 +20,7 @@ No open questions.
 - Pictures: `after/963693de` on the pictures branch (4bb50d86): first-launch-page (also 800 to 1920), -settings, -installing, -done, light and dark.
 
 ## For settings
-- Settings of Quiver, Variables: the four fields stick out of the dialog on the right by about 170 px (first-launch-settings-light). Probable reason, not tried: the `ScrollArea` beside the navigation (`arrow_page/settings_dialog/mod.rs:310`) is a flex item without `min_w_0` (`quiver-ui/src/surfaces/scrolling/scroll_area.rs:91`), so a long default value makes it wider than its place. It was so at 9080eb84 too. Not changed here.
+- Settings of Quiver, Variables: the four fields stick out of the dialog on the right by about 170 px (first-launch-settings-light). Probable reason, not tried: the `ScrollArea` beside the navigation (`arrow_page/settings_dialog/mod.rs:310`) is a flex item without `min_w_0` (`quiver-ui/src/surfaces/scrolling/scroll_area.rs:91`), so a long default value makes it wider than its place. That code is the same at 9080eb84; I took no picture of it there. Not changed here.
 
 ## Checks before that, all on cfcfe2ea
 - `cargo fmt --all --check`: clean. `cargo clippy --workspace --all-targets -- -D warnings` with the bridge: clean.
