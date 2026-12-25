@@ -181,3 +181,10 @@ Pictures missing, take them in the automatic theme too, light and dark: the manu
 
 ## 03:07Z
 `base cca4a071` (claude/atlantis-look-shell) is out: controls and placeholders in one state. Merge it now; it is the only common ground, no other hash of the other parts. In it `PointerGlide::held`, `.share()` and `Pace::PRESS` are gone, nothing shrinks when pressed. After the merge: clippy, the workspace's tests, new pictures in the automatic theme, light and dark, at 1384, 1000 and 800 wide. Then `CHECKED <hash>`.
+
+## 03:19Z
+c1588d61 is taken but for these. Grey 118: keep it.
+1. Arrow settings > Variables: the mono text in the fields is not mended, it sits 3 px low (MAX_PLAYERS "20": box y 316 to 348, middle of the ink 335 instead of 332; MOTD too). It was 1.5 before. Engine's fields are right, so let both be the same field.
+2. The console's prompt starts at x 313.5, wanted 312.5.
+3. swatch_row.rs:132-139: yes, the shadow through elevation like the others, halved there.
+The flat dots of the first preset page and the solid page on Linux are right as they are. Mend what your two reviewers find, then `CHECKED <hash>`.
