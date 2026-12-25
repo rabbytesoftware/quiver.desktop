@@ -174,3 +174,8 @@ The script that takes the pictures is a tool for this work and doesn't go into t
 
 ## 02:36Z
 One more for Windows, belongs to the backing: the first picture of the window, about 0.3 s after it opens, is solid black. The window's first picture is the theme's ground (light or dark as it will be), on all systems; if the first frame can't be drawn in time, the window is shown after it.
+
+## 02:45Z
+At 463fe79d:
+- `crates/quiver-ui/src/motion/pointer_glide.rs` declares two types, `enum Sign` and `struct PointerGlide`. One type a file: `Sign` belongs in `motion/sign.rs`.
+- `capture_look.py` and its `bridge.py` are only on the pictures branch. The picture script belongs in the repository on the code branch, where the other capture scripts are (`crates/quiver-app/capture*.sh`).
