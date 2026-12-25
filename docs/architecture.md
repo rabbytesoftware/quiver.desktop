@@ -165,7 +165,8 @@ it.
 
 `FirstLaunch` has its stages, their times and what the library's place in the sidebar shows. `AppModel` turns it
 (`model/first_launch.rs`), `views/first_launch` draws the card and that place, and `sidebar/parts/first_launch.rs` the
-resting controls. Until it is over the page of an arrow reads nothing: `Shown::of` takes Quiver's own.
+resting controls. Until it is over the page of an arrow reads nothing from Core and has no way back: `Shown::of` takes
+Quiver's own, which `OwnArrow` reads from the `ARROW.md` that is built into the app.
 
 ## Notes for the views
 

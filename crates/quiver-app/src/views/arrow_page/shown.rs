@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use quiver_state::arrow_details::live::with_live;
-use quiver_state::arrow_details::page::{ArrowPage, PageInput};
+use quiver_state::arrow_details::page::{ArrowPage, MetaRow, PageInput};
 use quiver_state::arrow_details::reading::{ReadArrow, ReadFailure};
 use quiver_state::domain::{ArrowDetail, ConnectionStatus};
 
@@ -57,9 +57,14 @@ impl Shown {
     fn of_first_launch(model: &AppModel) -> Self {
         let (now, status) = (model.first_launch, ConnectionStatus::Ready);
         let detail = now.detail(&model.translator);
+        let read = page_of(&detail, status, model);
         let page = ArrowPage {
             row: now.action_row(&model.translator),
-            ..page_of(&detail, status, model)
+            meta: MetaRow {
+                can_inspect: false,
+                ..read.meta
+            },
+            ..read
         };
         Self {
             status,

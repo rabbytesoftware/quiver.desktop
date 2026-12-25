@@ -2,8 +2,12 @@ mod card_pointer;
 mod data_folder;
 mod install_from;
 mod library_slot;
+mod manifest_line;
+mod manifest_lines;
+mod own_arrow;
 mod quiver;
 mod quiver_art;
+mod unquoted;
 
 use std::time::Duration;
 

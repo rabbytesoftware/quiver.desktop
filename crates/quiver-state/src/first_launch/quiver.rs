@@ -1,6 +1,8 @@
+use super::own_arrow::OwnArrow;
 use super::{FirstLaunch, INSTALL_STEPS, QUIVER_BANNER, QUIVER_ICON};
 use crate::arrow_details::banner::{Action, ActionRow, ProgressBlock};
 use crate::domain::{ArrowDetail, ArrowEntry, ArrowMedia, ArrowState, QUIVER_DESKTOP_NAMESPACE};
+use crate::downloads::JobStep;
 use crate::i18n::{
     en::{design, home as text},
     Translator,
@@ -31,6 +33,7 @@ impl FirstLaunch {
         tr: &Translator,
     ) -> ArrowDetail {
         let entry = self.entry(tr);
+        let own = OwnArrow::shipped();
         ArrowDetail {
             namespace: entry.namespace,
             name: entry.name,
@@ -40,6 +43,13 @@ impl FirstLaunch {
                 icon: entry.icon,
                 banner: entry.banner,
             },
+            resolved_ref: tr.t(text::FIRST_LAUNCH_VERSION),
+            readme: Some(own.readme),
+            license: own.license,
+            url: own.url,
+            maintainers: own.maintainers,
+            variables: own.variables,
+            targets: own.targets,
             ..ArrowDetail::default()
         }
     }
@@ -62,12 +72,19 @@ impl FirstLaunch {
         let Self::Installing { steps_done } = self else {
             return None;
         };
-        let step = INSTALL_STEPS.get(steps_done).or(INSTALL_STEPS.last())?;
+        let total = INSTALL_STEPS.len();
+        let index = steps_done.min(total - 1);
+        let step = JobStep {
+            number: index + 1,
+            total,
+            title: tr.t(INSTALL_STEPS[index]),
+        };
+        let line = step.text(tr);
         Some(ProgressBlock {
             verb: tr.t(design::VERB_INSTALLING),
-            line: tr.t(*step),
-            details: tr.t(*step),
-            share: Some(steps_done as f32 / INSTALL_STEPS.len() as f32),
+            details: line.clone(),
+            line,
+            share: Some(steps_done as f32 / total as f32),
             ..ProgressBlock::default()
         })
     }
@@ -99,15 +116,19 @@ mod tests {
             (FirstLaunch::Waiting, install),
             (
                 FirstLaunch::Installing { steps_done: 0 },
-                step("Fetch release", 0.0),
+                step("1/4 - Fetch release", 0.0),
+            ),
+            (
+                FirstLaunch::Installing { steps_done: 1 },
+                step("2/4 - Verify checksum", 0.25),
             ),
             (
                 FirstLaunch::Installing { steps_done: 3 },
-                step("Register", 0.75),
+                step("4/4 - Register", 0.75),
             ),
             (
                 FirstLaunch::Installing { steps_done: 4 },
-                step("Register", 1.0),
+                step("4/4 - Register", 1.0),
             ),
             (FirstLaunch::Over, ActionRow::default()),
         ] {
