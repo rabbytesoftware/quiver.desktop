@@ -1,5 +1,5 @@
-WORKING the findings of the reader of the rules; pictures of 0512fea4 are being taken
-2026-12-25T03:25:11Z
+WORKING pictures of 9a443f39, then the reader of the pictures
+2026-12-25T03:28:58Z
 
 ## Open questions
 
@@ -23,9 +23,13 @@ none
 
 Merged: `base cca4a071`.
 
-Checks on 0512fea4: fmt, clippy over the workspace, check-layout, check-deps and check-ids are clean. The whole workspace's tests were stopped on it, because the code changed again; they run on the last commit. Before that, at d7c04b67: quiver-state 1373 + 3, quiver-app 808, quiver-ui 261 + 113 passed, one failed (a wrong number in a new test, corrected since).
+Checks, all on 9a443f39:
 
-The reader of the rules found, and it is mended but not tested yet: the pictures of collections weren't read again when the list came back the same; a caption was measured in another font than it is painted in; the heights were worked out twice a frame; four places nested too deep, sizes with two homes, two functions that changed and answered. Left as it is: arrows of a followed collection under "From the network", which is entry 8.
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `cargo test --workspace --no-fail-fast`: 3358 passed, 0 failed, 48 ignored.
+- `check-layout`, `check-deps`, `check-ids`: ok.
+
+The reader of the rules found, and it is mended: the pictures of collections weren't read again when the list came back the same (now with a test); a caption was measured in another font than it is painted in; the heights were worked out twice a frame; four places nested too deep, sizes with two homes, two functions that changed and answered. Left as it is: arrows of a followed collection under "From the network" (entry 8), and a test that asks for two frames by hand, because the test platform has none of its own.
 
 | Entry | State | Measured |
 |---|---|---|
