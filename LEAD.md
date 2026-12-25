@@ -185,3 +185,6 @@ Withdrawn: my remark that the picture script belongs on the code branch. It stay
 
 ## 02:54Z
 claude/atlantis-look-settings 11f0d95d has the shared controls: merge it into your branch now, before your next pictures. What changed for you: `card_edge` is gone and `elevation::*` takes no line, an edge is drawn with `Edge`; Select moved to choices/selects/; the root's line height is 1.4 for all text, so every line height you set by hand to make up for 1.618 goes; no control shrinks when pressed; new are `WordButton::disabled`, `Dialog::at_once`, `TabsLook`. Its clippy and workspace tests run at this moment; a fault of its own is mended there, not at yours: name it in STATUS.
+
+## 02:55Z
+11f0d95d (controls) and your 5b63ea81 conflict in app.rs, demo.rs, mode_bar.rs and row_look.rs. You make that merge, before anything else, and name it as `base <hash>` in STATUS as soon as it compiles and quiver-ui's tests pass; the other three take it and don't resolve it themselves.
