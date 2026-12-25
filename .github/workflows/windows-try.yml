@@ -27,7 +27,7 @@ jobs:
     - name: Build Core for Windows
       run: |
         VERSION=$(git describe --tags --always --exclude='nightly*' 2>/dev/null || echo dev)
-        LDFLAGS="-X main.version=${VERSION} -X main.commit=$(git rev-parse HEAD) -X main.channel=local -X main.builtAt=$(date -u +%Y-%m-%dT%H:%M:%SZ) -X main.buildID=1"
+        LDFLAGS="-X main.version=${VERSION} -X main.commit=$(git rev-parse HEAD) -X main.channel= -X main.builtAt=$(date -u +%Y-%m-%dT%H:%M:%SZ) -X main.buildID=1"
         GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags "$LDFLAGS" -o quiver.exe ./cmd/quiver
     - uses: actions/upload-artifact@v4
       with:
