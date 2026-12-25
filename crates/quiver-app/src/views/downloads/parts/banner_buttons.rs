@@ -16,7 +16,7 @@ pub(super) fn banner_button(
 ) -> AnyElement {
     let app = view.app.read(cx);
     let job = card.job_id.clone();
-    let of_the_job = div().id(SharedString::from(job.clone())).flex_none();
+    let of_the_job = div().id(SharedString::from(job.clone())).flex().min_w_0();
     let press = cx.listener(move |view: &mut DownloadsView, _, _, cx| {
         view.press(job.clone(), button, cx);
     });

@@ -44,6 +44,8 @@ const DESCRIPTION_OPACITY: f32 = 0.86;
 const ACTIONS_GAP: f32 = 10.0;
 const ACTIONS_ABOVE: f32 = 14.0;
 const DETAILS_BEFORE: f32 = 6.0;
+const NOTES_GAP: f32 = 8.0;
+const NOTES_ABOVE: f32 = 2.0;
 
 #[derive(IntoElement)]
 pub struct LargeCard {
@@ -185,7 +187,9 @@ impl LargeCard {
         let title = self.title(ink);
         let id = self.id.clone();
         let selector = format!("{id}.actions");
-        let acting = acting(self.actions, self.details)
+        let gap = px(fit.gap);
+        let notes = noting(self.notes).map(|notes| notes.mt(gap));
+        let acting = acting(self.actions, self.details, fit.gap)
             .debug_selector(move || selector)
             .keeps_place(child_id(&self.id, "actions"), window, cx);
         let description = match self.notice {
@@ -200,21 +204,21 @@ impl LargeCard {
             .when(fit.is_stacked, |words| words.w(px(fit.banner_width)))
             .px(px(fit.padding_x))
             .py(px(fit.padding_y))
-            .gap(px(fit.gap))
             .child(
                 marked(&id, "source")
                     .mb_auto()
                     .child(naming(self.source, ink)),
             )
-            .child(title)
+            .child(title.mt(gap))
             .child(
                 marked(&id, "description")
+                    .mt(gap)
                     .max_w(px(DESCRIPTION_WIDTH))
                     .child(description),
             )
-            .children(self.notes)
+            .children(notes)
             .child(acting)
-            .child(div().mt_auto())
+            .child(div().h(gap).mt_auto())
     }
 
     fn still(
@@ -328,6 +332,7 @@ pub(super) fn naming(
     let faded = ink.opacity(SOURCE_OPACITY);
     TrackedText::new(source, SOURCE, SOURCE_LINE, 0.0, faded)
         .family(FontFamily::Mono.family())
+        .breaking_after('/')
         .wrap()
 }
 
@@ -341,19 +346,38 @@ fn describing(
     TrackedText::new(description, size, line, 0.0, faded).max_lines(DESCRIPTION_LINES)
 }
 
+fn noting(notes: Vec<AnyElement>) -> Option<Div> {
+    if notes.is_empty() {
+        return None;
+    }
+    let row = div()
+        .flex()
+        .flex_wrap()
+        .gap(px(NOTES_GAP))
+        .pt(px(NOTES_ABOVE))
+        .children(notes);
+    Some(row)
+}
+
 fn acting(
     actions: Vec<AnyElement>,
     details: Option<RoundButton>,
+    gap: f32,
 ) -> Div {
+    let mut actions = actions.into_iter();
+    let first = actions
+        .next()
+        .map(|action| div().flex().min_w_0().child(action));
+    let others = actions.map(|action| div().flex_none().child(action));
     let details = details.map(|button| div().flex_none().ml(px(DETAILS_BEFORE)).child(button));
     div()
         .flex()
         .flex_none()
-        .flex_wrap()
         .items_center()
         .gap(px(ACTIONS_GAP))
         .mt_auto()
-        .pt(px(ACTIONS_ABOVE))
-        .children(actions)
+        .pt(px(ACTIONS_ABOVE + gap))
+        .children(first)
+        .children(others)
         .children(details)
 }

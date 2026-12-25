@@ -7,10 +7,10 @@ use quiver_state::i18n::Params;
 use quiver_state::tile::{build_tile, TileInput};
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    BannerRole, Button, ButtonSize, ButtonTone, Icon, IconName, LargeCard, LargeCardFit, Tag,
-    TagTone,
+    BannerRole, Button, ButtonSize, ButtonTone, IconName, LargeCard, LargeCardFit, Tag, TagTone,
 };
 
+use crate::views::banner_controls::BannerControls;
 use crate::views::collection::CollectionView;
 use crate::views::grid_page::content_width;
 use crate::views::tiles;
@@ -74,7 +74,7 @@ fn follow_button(
         .size(ButtonSize::Large)
         .height(height)
         .disabled(!is_free)
-        .child(Icon::new(icon))
+        .child(BannerControls::icon(icon))
         .label(label)
         .child(reported)
         .on_click(cx.listener(move |view, _, _, cx| view.set_followed(!is_followed, cx)))
