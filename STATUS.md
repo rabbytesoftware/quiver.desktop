@@ -1,5 +1,11 @@
-WORKING 9184c683 is ready for the pull request, checks of 0fe6048c
-2026-12-25 01:24Z
+WORKING 22e94491 is ready for the pull request, last repeats running
+2026-12-25 01:33Z
+
+## 22e94491 is checked
+
+- Full checks with Rust 1.101.0: fmt, check-layout, check-deps, check-ids, clippy over all targets, clippy with `e2e-bridge` and the Windows type check green; 3298 tests passed, 0 failed, 48 ignored. No dependency changed since 9184c683, where `cargo deny check` and `cargo audit` passed.
+- Take this one and not 0fe6048c: there views/downloads/tests.rs had 507 lines and check-layout failed. The tests of the jobs that wait for an app are in tests/waiting_jobs.rs now.
+- Still running on 9184c683: the search for places read from an earlier frame, and the tests with the gap held open.
 
 ## 9184c683 is checked, 0fe6048c adds a test
 
