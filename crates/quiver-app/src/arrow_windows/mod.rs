@@ -20,7 +20,7 @@ use crate::services::{Error, PagesGone, WindowEvent};
 use crate::window::{close_window, open_window, ClosedBy, WindowMemory, WindowPlan, ARROW_HEADER};
 use arrow_view::ArrowView;
 pub use deps::{FindParent, OwnWindowsDeps};
-pub use hosting::host_arrows;
+pub use hosting::{host_arrows, open_window_of};
 use own_window::OwnWindow;
 use unsaved_files::UnsavedFiles;
 

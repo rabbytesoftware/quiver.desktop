@@ -18,6 +18,7 @@ use crate::sidebar::hosts::host_rail::HostRail;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
 use crate::style::ids::child_id;
+use crate::surfaces::edge::Edge;
 
 const PAGE_LINE: f32 = 1.0;
 const CARD_RADIUS: f32 = 12.0;
@@ -149,8 +150,9 @@ impl RenderOnce for AppFrame {
             from_side(floating_card(inset), side, card_distance)
                 .w(px(width))
                 .bg(palette.ground)
-                .shadow(elevation::floating_sidebar(palette.line))
-                .child(sidebar)
+                .shadow(elevation::floating_sidebar())
+                .child(Edge::around(palette.line, CARD_RADIUS))
+                .child(inside_the_card(sidebar))
         });
         let opened = self.overview * HostRail::WIDTH;
         let shell = div()
@@ -190,8 +192,15 @@ fn floating_card(inset: f32) -> Div {
         .top(px(inset))
         .bottom(px(inset))
         .rounded(px(CARD_RADIUS))
-        .overflow_hidden()
         .occlude()
+}
+
+fn inside_the_card(sidebar: AnyElement) -> Div {
+    div()
+        .size_full()
+        .rounded(px(CARD_RADIUS))
+        .overflow_hidden()
+        .child(sidebar)
 }
 
 fn grip_strip(

@@ -25,6 +25,7 @@ pub use adding::open_adding;
 
 const CONTROL: &str = "remote.control";
 const ADD: &str = "remote.add";
+const ABOVE_THE_ROWS: f32 = 4.0;
 const ABOVE_THE_BUTTON: f32 = 16.0;
 
 pub struct RemoteView {
@@ -98,7 +99,8 @@ impl RemoteView {
         let add = action_button(ADD, IconName::Plus, model.t(keys::ADD_BUTTON), true, open);
         let add = div().mt(px(ABOVE_THE_BUTTON)).flex().child(add);
         let section = SettingSection::new(model.t(keys::CONNECTIONS));
-        Some(section.children(rows).child(add))
+        let rows = div().mt(px(ABOVE_THE_ROWS)).children(rows);
+        Some(section.child(rows).child(add))
     }
 }
 

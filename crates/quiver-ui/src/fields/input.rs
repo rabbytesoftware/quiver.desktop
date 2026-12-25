@@ -19,7 +19,6 @@ const TEXT: f32 = 13.0;
 const BORDER: f32 = 1.0;
 const SETTING_WIDTH: f32 = 96.0;
 const ROW_WIDTH: f32 = 220.0;
-const CARET_ROOM: f32 = 4.0;
 const EDITOR_ROOM: f32 = 10.0;
 
 #[derive(IntoElement)]
@@ -190,10 +189,9 @@ fn against_the_right(
         .text_system()
         .shape_line(value, px(TEXT), &[run], None);
     let focused = state.clone();
-    let past_the_padding = EDITOR_ROOM - CARET_ROOM;
     mono(field)
         .w(px(SETTING_WIDTH))
-        .pr(px(look.padding() - BORDER - past_the_padding))
+        .pr(px(look.padding() - BORDER - EDITOR_ROOM))
         .justify_end()
         .on_click(move |_, window, cx| focused.update(cx, |state, cx| state.focus(window, cx)))
         .child(

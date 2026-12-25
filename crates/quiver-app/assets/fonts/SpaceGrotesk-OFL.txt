@@ -1,4 +1,5 @@
 Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
+SpaceGrotesk-SemiBold.ttf was changed for Quiver: its STAT table names the weight 600, which it left out.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

@@ -8,9 +8,9 @@ use gpui::{
 use quiver_theme::Radius;
 
 use crate::buttons::face::Face;
-use crate::choices::select_look::SelectLook;
-use crate::choices::select_option::SelectOption;
-use crate::choices::select_shape::SelectShape;
+use crate::choices::selects::select_look::SelectLook;
+use crate::choices::selects::select_option::SelectOption;
+use crate::choices::selects::select_shape::SelectShape;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;

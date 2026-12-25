@@ -8,6 +8,7 @@ use quiver_theme::{FontFamily, Radius};
 use quiver_ui::ActiveQuiver;
 
 use crate::bridge::spawn_action;
+use crate::demo::arrow as demo;
 use crate::views::arrow_page::shown_arrow::ShownArrow;
 
 const MARGIN_X: f32 = 26.0;
@@ -37,6 +38,9 @@ impl ManifestText {
     ) -> Self {
         let arrow = arrow.read(cx);
         let model = arrow.app().read(cx);
+        if let Some(detail) = arrow.detail().filter(|_| model.demo) {
+            return Self::of(lines_of(&demo::manifest(detail)));
+        }
         let (api, handle) = (model.services.api.clone(), model.handle().clone());
         let namespace = arrow.detail().map(|detail| detail.namespace.clone());
         let namespace = namespace.unwrap_or_default();
@@ -45,13 +49,16 @@ impl ManifestText {
             lines_of(&read.unwrap_or_else(|err| err.to_string()))
         };
         spawn_action(cx, &handle, work, |manifest, lines, cx| {
-            manifest.list = list_of(lines.len());
-            manifest.lines = lines;
+            *manifest = Self::of(lines);
             cx.notify();
         });
+        Self::of(Vec::new())
+    }
+
+    fn of(lines: Vec<SharedString>) -> Self {
         Self {
-            lines: Vec::new(),
-            list: list_of(0),
+            list: list_of(lines.len()),
+            lines,
         }
     }
 

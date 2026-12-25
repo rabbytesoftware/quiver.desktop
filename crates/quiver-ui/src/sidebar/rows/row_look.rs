@@ -1,17 +1,18 @@
 use gpui::prelude::*;
-use gpui::{div, px, AnyElement, Div, Hsla, Stateful};
+use gpui::{AnyElement, Div, Hsla, Stateful};
 use quiver_theme::{Radius, Tokens};
 
 use crate::sidebar::rows::dashed_outline::dashed_outline;
 use crate::style::elevation;
 use crate::style::palette::Palette;
+use crate::surfaces::edge::Edge;
 
+pub(crate) const BORDER: f32 = 1.0;
 const NESTING_WASH: f32 = 0.16;
 const NESTING_LINE: f32 = 0.55;
 const SLOT_LINE: f32 = 0.24;
 const LIT_SLOT_LINE: f32 = 0.7;
 const CARRIED_OPACITY: f32 = 0.94;
-const EDGE: f32 = 1.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RowLook {
@@ -36,14 +37,16 @@ impl RowLook {
             Self::Open => row.bg(hover_wash(palette)),
             Self::Selected => row
                 .bg(palette.sidebar_selected)
-                .shadow(elevation::raised(palette.sidebar_line)),
+                .shadow(elevation::raised())
+                .child(Edge::hairline(palette.sidebar_line, Radius::ROW).outside_a_border(BORDER)),
             Self::Nesting => row
                 .bg(palette.tint.opacity(NESTING_WASH))
                 .border_color(palette.tint.opacity(NESTING_LINE)),
             Self::Editing => row.bg(palette.sidebar_selected),
             Self::Carried => row
                 .bg(palette.card)
-                .shadow(elevation::carried(palette.line))
+                .shadow(elevation::carried())
+                .child(Edge::around(palette.line, Radius::ROW).outside_a_border(BORDER))
                 .opacity(CARRIED_OPACITY),
             Self::Plain | Self::EmptySlot | Self::LitSlot => row,
         }
@@ -55,7 +58,11 @@ impl RowLook {
     ) -> Option<AnyElement> {
         let ink = palette.sidebar_foreground;
         match self {
-            Self::Editing => Some(edge(palette.tint).into_any_element()),
+            Self::Editing => Some(
+                Edge::around(palette.tint, Radius::ROW)
+                    .outside_a_border(BORDER)
+                    .into_any_element(),
+            ),
             Self::EmptySlot => Some(dashed_outline(ink.opacity(SLOT_LINE)).into_any_element()),
             Self::LitSlot => Some(dashed_outline(ink.opacity(LIT_SLOT_LINE)).into_any_element()),
             _ => None,
@@ -95,19 +102,6 @@ impl RowLook {
     pub(crate) fn washes_on_hover(self) -> bool {
         matches!(self, Self::Plain | Self::Open)
     }
-}
-
-fn edge(color: Hsla) -> Div {
-    let outside = px(-2.0 * EDGE);
-    div()
-        .absolute()
-        .top(outside)
-        .left(outside)
-        .right(outside)
-        .bottom(outside)
-        .rounded(px(Radius::ROW + EDGE))
-        .border(px(EDGE))
-        .border_color(color)
 }
 
 pub(crate) fn hover_wash(palette: &Palette) -> Hsla {

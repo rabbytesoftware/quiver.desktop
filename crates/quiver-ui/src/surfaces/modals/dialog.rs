@@ -9,10 +9,12 @@ use crate::style::elevation;
 use crate::style::ids::child_id;
 use crate::style::parts::part;
 use crate::style::style_merge;
+use crate::surfaces::edge::Edge;
 use crate::surfaces::layers::level_edge::LevelEdge;
 use crate::surfaces::modals::close_button::{close_button, in_the_corner};
 use crate::surfaces::modals::dismissal::Dismissal;
-use crate::surfaces::modals::modal_layer::{faded_in, popup_focus, ModalLayer};
+use crate::surfaces::modals::entrance::Entrance;
+use crate::surfaces::modals::modal_layer::{popup_focus, ModalLayer};
 use crate::surfaces::modals::placement::Placement;
 use crate::surfaces::modals::tab_keys::keep_tab_inside;
 
@@ -34,6 +36,7 @@ pub struct Dialog {
     is_open: bool,
     has_close: bool,
     width: f32,
+    entrance: Entrance,
     dismissal: Dismissal,
     first: Option<FocusHandle>,
     children: Vec<AnyElement>,
@@ -47,6 +50,7 @@ impl Dialog {
             is_open: false,
             has_close: true,
             width: WIDTH,
+            entrance: Entrance::default(),
             dismissal: Dismissal::default(),
             first: None,
             children: Vec::new(),
@@ -67,6 +71,11 @@ impl Dialog {
         width: f32,
     ) -> Self {
         self.width = width;
+        self
+    }
+
+    pub fn at_once(mut self) -> Self {
+        self.entrance = Entrance::AtOnce;
         self
     }
 
@@ -121,7 +130,6 @@ impl RenderOnce for Dialog {
         }
         let palette = cx.quiver().palette;
         let focus = popup_focus(&self.id, window, cx);
-        let shown = faded_in(&self.id, window, cx);
         let key = self.id.to_string();
         let room = f32::from(window.viewport_size().width) - 2.0 * INSET;
         let close = self.has_close.then(|| {
@@ -144,9 +152,9 @@ impl RenderOnce for Dialog {
             .bg(palette.solid)
             .text_size(px(TEXT))
             .text_color(palette.foreground)
-            .shadow(elevation::dialog(palette.line))
+            .shadow(elevation::dialog())
+            .child(Edge::around(palette.line, Radius::CONTROL))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .opacity(shown)
             .on_key_down(self.dismissal.on_escape())
             .children(LevelEdge::around(self.children))
             .children(close);
@@ -155,6 +163,7 @@ impl RenderOnce for Dialog {
             id: self.id,
             placement: Placement::Dialog,
             inset: INSET,
+            entrance: self.entrance,
             popup: popup.into_any_element(),
             dismissal: self.dismissal,
             first: self.first,

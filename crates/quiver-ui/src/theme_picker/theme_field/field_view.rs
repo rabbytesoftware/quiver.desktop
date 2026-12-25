@@ -2,13 +2,14 @@ use std::sync::Arc;
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    canvas, div, point, px, white, App, Bounds, BoxShadow, Context, Div, InteractiveElement,
-    IntoElement, MouseButton, MouseUpEvent, ParentElement, Pixels, RenderImage, Styled, Window,
+    canvas, div, px, white, App, Bounds, Context, Div, InteractiveElement, IntoElement,
+    MouseButton, MouseUpEvent, ParentElement, Pixels, RenderImage, Styled, Window,
 };
 use quiver_theme::gradient::{Harmony, Rgb};
 use quiver_theme::{Mode, Radius};
 
 use crate::motion::moment::Moment;
+use crate::surfaces::edge::Edge;
 use crate::theme_picker::controls::drag_probe::drag_probe;
 use crate::theme_picker::look::{color_of, Look, DOT_RING, FIELD_FILL, FIELD_SIDE};
 use crate::theme_picker::picker::ThemePicker;
@@ -112,12 +113,9 @@ fn dot(
     size: DotSize,
 ) -> Div {
     let ((color, [x, y]), [side, border]) = (shown, size);
-    let ring = BoxShadow {
-        color: look.tone(DOT_RING).into(),
-        offset: point(px(0.0), px(0.0)),
-        blur_radius: px(0.0),
-        spread_radius: px(RING),
-    };
+    let ring = Edge::around(look.tone(DOT_RING).into(), side / 2.0)
+        .width(RING)
+        .outside_a_border(border);
     div()
         .absolute()
         .left(px(x - side / 2.0))
@@ -127,7 +125,7 @@ fn dot(
         .border(px(border))
         .border_color(white())
         .bg(color_of(color))
-        .when(look.mode() == Mode::Dark, |dot| dot.shadow(vec![ring]))
+        .when(look.mode() == Mode::Dark, |dot| dot.child(ring))
 }
 
 fn grip(

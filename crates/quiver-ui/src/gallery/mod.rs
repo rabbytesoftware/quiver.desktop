@@ -20,8 +20,8 @@ use state::Gallery;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, size, App, AppContext, Application, Bounds, Context, FontWeight, Window, WindowBounds,
-    WindowOptions,
+    div, px, relative, size, App, AppContext, Application, Bounds, Context, FontWeight, Window,
+    WindowBounds, WindowOptions,
 };
 use quiver_theme::gradient::Backing;
 use quiver_theme::{FontFamily, Mode, Tokens, TypeScale};
@@ -73,6 +73,7 @@ impl Render for Gallery {
             .text_color(p.foreground)
             .font_family(FontFamily::Sans.family())
             .text_size(px(TypeScale::BODY))
+            .line_height(relative(TypeScale::LINE))
             .child(
                 div()
                     .flex()

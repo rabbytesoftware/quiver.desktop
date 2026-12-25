@@ -7,14 +7,17 @@ use crate::choices::slider_drag::SliderDrag;
 use crate::choices::slider_scale::{travel, SliderScale, THUMB_WIDTH};
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
-use crate::style::focus::{keyed_focus, ring, FocusableExt};
+use crate::style::focus::{keyed_focus, FocusableExt};
 use crate::style::ids::child_id;
 use crate::style::palette::Palette;
 use crate::style::style_merge;
+use crate::surfaces::edge::Edge;
 
 const HEIGHT: f32 = 16.0;
 const TRACK_HEIGHT: f32 = 6.0;
 const TRACK_OPACITY: f32 = 0.3;
+const THUMB: &str = "thumb";
+const BORDER: f32 = 1.0;
 const RING_WIDTH: f32 = 4.0;
 const RING_OPACITY: f32 = 0.5;
 const DISABLED_OPACITY: f32 = 0.5;
@@ -124,16 +127,22 @@ impl RenderOnce for Slider {
             return slider.opacity(DISABLED_OPACITY).child(thumb);
         }
         let report_key = report.clone();
-        let thumb =
-            reachable(thumb, &palette)
-                .track_focus(&focus)
-                .on_key_down(move |event, window, cx| {
-                    let Some(next) = scale.after_key(&event.keystroke.key, value) else {
-                        return;
-                    };
-                    report_key(next, window, cx);
-                    cx.stop_propagation();
-                });
+        let ring = match focus.is_focused(window) {
+            true => ring(&palette).into_any_element(),
+            false => on_hover(ring(&palette)).into_any_element(),
+        };
+        let thumb = thumb
+            .group(THUMB)
+            .tab_stop(true)
+            .track_focus(&focus)
+            .on_key_down(move |event, window, cx| {
+                let Some(next) = scale.after_key(&event.keystroke.key, value) else {
+                    return;
+                };
+                report_key(next, window, cx);
+                cx.stop_propagation();
+            })
+            .child(ring);
         slider
             .cursor_pointer()
             .no_pointer_focus()
@@ -159,26 +168,31 @@ fn thumb(
     palette: &Palette,
 ) -> Stateful<Div> {
     div()
-        .id("thumb")
+        .id(THUMB)
         .absolute()
         .top_0()
         .left(left)
         .w(px(THUMB_WIDTH))
         .h(px(HEIGHT))
-        .border_1()
+        .border(px(BORDER))
         .border_color(palette.foreground)
         .bg(palette.foreground)
         .shadow(elevation::knob())
 }
 
-fn reachable(
-    thumb: Stateful<Div>,
-    palette: &Palette,
-) -> Stateful<Div> {
-    let ring = vec![ring(palette.foreground.opacity(RING_OPACITY), RING_WIDTH)];
-    let focused = ring.clone();
-    thumb
-        .tab_stop(true)
-        .hover(move |style| style.shadow(ring))
-        .focus(move |style| style.shadow(focused))
+fn ring(palette: &Palette) -> Edge {
+    Edge::around(palette.foreground.opacity(RING_OPACITY), 0.0)
+        .width(RING_WIDTH)
+        .outside_a_border(BORDER)
+}
+
+fn on_hover(ring: Edge) -> Div {
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .invisible()
+        .group_hover(THUMB, Styled::visible)
+        .child(ring)
 }

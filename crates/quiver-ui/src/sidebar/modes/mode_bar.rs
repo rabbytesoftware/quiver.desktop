@@ -20,6 +20,7 @@ use crate::style::ids::child_id;
 use crate::style::palette::Palette;
 use crate::style::pressable::Pressable;
 use crate::style::quiver_theme::QuiverTheme;
+use crate::surfaces::edge::Edge;
 use crate::text::cut_text::CutText;
 
 const HEIGHT: f32 = 34.0;
@@ -107,7 +108,8 @@ impl ModeBar {
             .rounded(px(Radius::ROW))
             .bg(quiver.palette.sidebar_tab)
             .when(!quiver.is_dark(), |pill| {
-                pill.shadow(elevation::pill(quiver.palette.sidebar_line))
+                pill.shadow(elevation::pill())
+                    .child(Edge::hairline(quiver.palette.sidebar_line, Radius::ROW))
             })
     }
 }

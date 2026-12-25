@@ -8,6 +8,7 @@ use quiver_theme::{FontFamily, Radius};
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
 use crate::style::palette::Palette;
+use crate::surfaces::edge::Edge;
 use crate::surfaces::tooltips::tooltip_origin::tooltip_origin;
 
 const MAX_WIDTH: f32 = 260.0;
@@ -41,13 +42,15 @@ fn popup(
 ) -> Div {
     div()
         .debug_selector(|| "tooltip".into())
+        .relative()
         .flex_none()
         .max_w(px(MAX_WIDTH))
         .px(px(PADDING_X))
         .py(px(PADDING_Y))
         .rounded(px(Radius::POPOVER))
         .bg(palette.card)
-        .shadow(elevation::popover(palette.line))
+        .shadow(elevation::popover())
+        .child(Edge::around(palette.line, Radius::POPOVER))
         .text_color(palette.foreground)
         .font_family(FontFamily::Sans.family())
         .font_weight(FontWeight::MEDIUM)
