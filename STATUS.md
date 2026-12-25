@@ -1,5 +1,17 @@
-WORKING d8d87164 is ready for CI, next is Settings 4a5ba4cf
-2026-12-24 23:53Z
+WORKING joined shell fa2df0f5 and e2e 5029e48b
+2026-12-25 00:12Z
+
+## Settings 4a5ba4cf (fa2df0f5) and end-to-end ec5c99fc (5029e48b)
+
+Checked together on 5029e48b with Rust 1.101.0: fmt, check-layout, check-deps, check-ids, clippy over all targets, clippy with `e2e-bridge`, the type check for x86_64-pc-windows-msvc: all green. Tests: 3289 passed, 0 failed, 48 ignored. Tests with "settings" in their name: 100 of 100 runs, four processes at a time; remote, sidebar and starting are running.
+
+Decided in the conflicts and with them:
+- `downloads/host_downloads.rs` and `store.rs`: the hearing of jobs is Settings', `waiting_for` and the page's texts stay.
+- `heard_jobs.rs` keeps the jobs of the queue and the newest one of each row; it forgets nothing while the queue is empty. Tests for both.
+- The decision log says where `is_same_as` differs from Core for two releases of one commit, and why. The sentence about repeating a run that stands still is replaced by what `TestWaker` does; every waiting test goes through it.
+- Nothing of the trial line of 1e0977c4 is in the joined tree.
+
+Next: the answer 404 to a switch, J43, J44, the 16th file in `quiver-state/src/downloads`, the vendor folder. libc 0.2.189 still has `ENOATTR` as well (0.2.190 is the first without), so the hold is on 0.2.189; no crate in Cargo.lock asks for a newer one.
 
 ## J39, J40, the end-to-end scenarios (13b77cbe), Rust 1.101.0 and the two of Windows
 
