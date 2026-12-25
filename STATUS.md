@@ -1,6 +1,19 @@
-WORKING waiting for the look branches; CHECKED 4b361fbf
-2026-12-25 03:18Z
+WORKING joined look-shell 368ba157; f34af5ba is ready to be read
+2026-12-25 03:50Z
 
+
+
+## look-shell 99f7732e joined (368ba157), J63 and J64 (f34af5ba)
+
+- Merge: two conflicts, both in import lines (`quiver-app/src/app.rs`, `tooltip_popup.rs`); both sides stay, and the edge of the tooltip is the look's. Read against both parents.
+- Decided in the merge: `quiver-app/src/window` had 17 files, so Alt+Space and the handle of a window went into `window/window_menu/`. `first_picture.rs` had its own way to that handle and now uses the same one.
+- 368ba157: 3383 passed, 0 failed, 48 ignored; fmt, clippy with and without the bridge, layout, deps, ids, machete, Windows with stand-ins, macOS quiver-platform: green.
+- J63 (6e868e89): a press ends the tooltip of an element, by either button of the pointer or by Enter and Space, and the pointer has to leave the element before one begins again. That covers "Hide sidebar", More and the menus of rows, which are the system's. The info panel is our own: its button has none while the panel is open. Tests for each way to press and for an open panel.
+- J64 (f34af5ba): `AppModel::is_core_missing_on_the_page` decides: `Disconnected`, and any page but Settings and the first launch. The shell draws the disconnected page in the place of the page, which stays alive and keeps its scroll position. Its "Try again" connects again; before, it only read the page again, which couldn't work without Core. The way back is on it where the page has one. The sidebar has the notice and no rows, and the library on the disk isn't touched.
+- Went with J64, because nothing can show it any more: the arrow page's own notice that Core is away.
+- Not kept over a break: the scroll position of the sidebar's list. Dialogs that were open stay open.
+- f34af5ba: 3385 passed, 0 failed, 48 ignored; fmt, clippy, layout, deps, ids and Windows green; the new tests of the shell 100 of 100.
+- Not run here: `core/bootstrap.rs` with the new ARROW.md, because the E2E box needs the source of Core. It has to run where Core is.
 
 ## CHECKED 4b361fbf (J52 to J62)
 
