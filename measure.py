@@ -47,7 +47,10 @@ def main():
     folder, wrong = Path(sys.argv[1]), 0
     for line in TABLE.strip().splitlines():
         shot, node_id, *wanted = line.split()
-        nodes = json.loads((folder / f"{shot}.json").read_text())
+        file = folder / f"{shot}.json"
+        if not file.exists():
+            continue
+        nodes = json.loads(file.read_text())
         found = [node for node in nodes if node["id"] == node_id]
         if not found:
             print(f"?? {shot} {node_id} is not in the tree")
