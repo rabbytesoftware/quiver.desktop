@@ -1,8 +1,20 @@
-WORKING points after the join, checks of 2bdf0156
-2026-12-25 00:58Z
+WORKING checks of 082185ea, with J43 to J48
+2026-12-25 01:14Z
 
 ## Open questions
-- crates/quiver-state/src/settings/core_options.rs:73-86: the rows "Retry manifests of followed collections" and "Retries" are still in the table of Core's options. They only show on a Core that reports `arrows.auto_retry`, so on a newer one they are gone by themselves. J44 names only the demo data and tests, so they stay for now. I'd take them out with their four texts, since nothing reads the setting any more.
+- crates/quiver-core-client/src/transport/http.rs:137, since d8d87164: the body that marks the connection can't be copied by reqwest. So a request with a body isn't sent on after a 307 or 308 (PUT, PATCH and DELETE after a 301 or 302 neither), and reqwest's own second try after an HTTP/2 refusal is off. Before d8d87164 it was sent on when the answer came from the same server. It matters only for a host behind a proxy that moves its paths. I'd leave it unless such hosts are meant to work; then the transport sends the request again itself, about 30 lines and a test.
+
+## J46, J47, J48 and the review (082185ea; its full checks are running)
+
+- J46 (7e867bda): the two rows for `arrows.auto_retry` and their four texts are gone. Nothing in the tree names the setting any more.
+- J47 (0c68d842): at 1200 and at 800 the test measures the sentence with the short name on its own and compares it with what stands on the arrow's page, so it is painted whole, " to close" with it.
+- J47, the other sentences of that place, seen in a picture of the page at 1200:
+  - In the block: "Waiting", "Downloading", "Paused", "Installing", "Updating", "Switching" and the verbs of a run (starting, stopping, uninstalling). None has a name in it, all fit. The second line has a percentage, a size or the title of a step; the title comes from Core, is cut after about 24 letters and is whole in the tooltip.
+  - A job waits for its turn with the word "Waiting" and its size. The only reason with a name is the app that has to close.
+  - A job that failed or was stopped says so in the line above the buttons, not in the block: "Couldn't update: The checksum of terraria-se...". The start of it has no name and fits. The reason is a sentence of Core's, so at 1200 a long one is cut at the end, and the whole line with the arrow's name is in the tooltip.
+- J48 (082185ea): on a card such a job says "Waiting". A badge begins after the icon at the earliest, 6 px beside it, whatever its words are. In the queue of Downloads the whole sentence stands under the card, on up to two lines, and in the bar of the current job as before. Test: 15 cards, one for each state and each kind of job, a method that runs, and a count; each badge is beside the icon at 190 px, the narrowest a card gets, and whole at 202 px, its width in a window of 800. In GPUI's tests each letter is 0.6 em wide, wider than Inter, and there "Needs attention" is 5 px too wide at 190; in the app it is 123 px wide and has 132. Looked at pictures: the library at 1200 and 800, Downloads at 1200.
+- The separate review read the merges and own commits since the arrow's page. Right and mended: the arrow's page and Settings named the app a job waits for only by the exact spelling of its row, the cards by the row that is shown; now by the same rule (2dac7b86). The leftovers of `auto_retry` are J46. Its count of 16 files in `quiver-state/src/downloads` has page_tests.rs in it; without tests it is 15. It found nothing lost in the conflicts; it did not compare the bodies of the tests in the large merges. Its first finding is the open question.
+- Settings', remote's, sidebar's and starting's tests on 5029e48b: 100 of 100 runs each.
 
 ## The points after the join (2bdf0156; its full checks are running)
 
