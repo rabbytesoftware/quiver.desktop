@@ -149,3 +149,8 @@ A new rule of the owner, for everybody: never bring external libraries into Quiv
 ## 23:25Z
 At c6b745f0:
 - crates/quiver-e2e/tests/scenarios/downloads/switch_waits.rs: it looks at the waiting line in Downloads only. The note of 23:23Z also asks for the line on the arrow's page, and that it is still said after Core and Desktop were started again. Add both before the 10 runs.
+
+## 00:53Z
+The Core for the whole set is there: 42d87223 of quiver.core, also `feature/atlantis` (output, downloads and switching joined, fully checked). Run all 47 scenarios with it and the newest checked Desktop of claude/atlantis-join (5029e48b, or what its STATUS names as checked by now), each at least three times, the ones that wait for something ten times. On GitHub the run before this (Core d0752e75) had 45 of 47; switch_waits and version_picker failed because that Core had no switching.
+For each failure say whether it is the scenario, Desktop or Core, with the log. A scenario is mended by you; a fault of Desktop or Core goes into STATUS with the place in the code.
+Coming later, so don't build on it: the setting `arrows.auto_retry` goes from Core (core_settings.rs changes with J44), Core's own update is a job like every other (done when its steps are, before the new Core answers): look whether the scenarios of update_core would notice, and say so. When the extensions are in Core a last run follows; list which scenarios for extensions the set has, and which of these are missing: add one from the page of its parent, the parent uninstalled with its extensions, a parent's update that no longer fits an extension.
