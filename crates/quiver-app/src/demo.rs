@@ -19,6 +19,7 @@ use std::sync::Arc;
 use quiver_core_client::stores::MemorySecretStore;
 use quiver_core_client::LocalConfig;
 use quiver_state::domain::{ArrowState, RuntimeUpdate, LOCAL_CONNECTION_ID};
+use quiver_state::first_launch::DataFolder;
 use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
 use quiver_state::library::placement::{Dragged, Landing};
 use quiver_state::library::tree::TreeNode;
@@ -38,6 +39,7 @@ pub fn services(
     std::fs::create_dir_all(folder).map_err(|e| crate::services::Error::Runtime(e.to_string()))?;
     let config = ServicesConfig {
         data_dir: folder.to_owned(),
+        data_folder: DataFolder::InUse,
         local: LocalConfig::new(folder.to_str(), None),
         secrets: Arc::new(MemorySecretStore::default()),
         arrow_secrets: Arc::new(KeyringSecrets::new(Arc::new(

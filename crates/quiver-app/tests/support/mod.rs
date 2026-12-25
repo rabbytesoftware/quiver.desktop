@@ -12,6 +12,7 @@ use quiver_app::services::{ChannelEvents, KeyringSecrets, NativeReleaseSource, S
 use quiver_core_client::bridge::WsBridgeManager;
 use quiver_core_client::stores::{MemorySecretStore, MemorySettingsStore};
 use quiver_core_client::{ConnectionManager, LocalConfig, LocalHost, ManagerDeps};
+use quiver_state::first_launch::DataFolder;
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{UnixListener, UnixStream};
@@ -273,6 +274,7 @@ impl LocalSetup {
     pub fn config(&self) -> ServicesConfig {
         ServicesConfig {
             data_dir: self.data.path().to_path_buf(),
+            data_folder: DataFolder::InUse,
             local: local_config(&self.checkout),
             secrets: Arc::new(KeyringSecrets::new(Arc::new(
                 quiver_platform::MemorySecretStore::new(),

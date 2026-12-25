@@ -1,4 +1,3 @@
-mod data_folder;
 mod no_pages;
 mod services_config;
 
@@ -78,7 +77,7 @@ pub struct AppServices {
 }
 
 impl AppServices {
-    pub fn start() -> Result<Self> {
+    pub fn start(data_folder: DataFolder) -> Result<Self> {
         let outcome = fdlimit::raise();
         let level = match outcome {
             fdlimit::Outcome::Failed(_) => log::Level::Warn,
@@ -90,7 +89,8 @@ impl AppServices {
             .thread_name("quiver-runtime")
             .build()
             .map_err(|e| Error::Runtime(e.to_string()))?;
-        let services = runtime.block_on(Self::build(ServicesConfig::from_environment()?));
+        let services =
+            runtime.block_on(Self::build(ServicesConfig::from_environment(data_folder)?));
         *services
             .runtime
             .lock()
@@ -99,7 +99,6 @@ impl AppServices {
     }
 
     pub async fn build(config: ServicesConfig) -> Self {
-        let data_folder = data_folder::look_into(&config.data_dir);
         let events = Arc::new(ChannelEvents::new());
         let settings = Arc::new(FileSettings::new(&config.data_dir));
         let key_value: Arc<dyn KeyValueStore> =
@@ -209,7 +208,7 @@ impl AppServices {
             queries,
             cache,
             key_value,
-            data_folder,
+            data_folder: config.data_folder,
             arrow_windows,
             pages: config.pages,
             release: config.release,
@@ -291,10 +290,46 @@ impl Drop for AppServices {
 mod tests {
     use quiver_core_client::stores::MemorySecretStore;
     use quiver_core_client::LocalConfig;
+    use std::path::Path;
+
+    use quiver_state::first_launch::FirstLaunch;
     use quiver_state::saved_settings::MemorySecrets;
 
     use super::*;
+    use crate::instance::{claim_folder, Claim, Start};
     use crate::services::NativeReleaseSource;
+
+    async fn built_in(
+        folder: &Path,
+        data_folder: DataFolder,
+    ) -> AppServices {
+        AppServices::build(ServicesConfig {
+            data_dir: folder.into(),
+            data_folder,
+            local: LocalConfig::new(folder.to_str(), None),
+            secrets: Arc::new(MemorySecretStore::default()),
+            arrow_secrets: Arc::new(MemorySecrets::default()),
+            pages: None,
+            release: Arc::new(NativeReleaseSource::new()),
+            platform: quiver_platform::platform_key(),
+            start_local: false,
+        })
+        .await
+    }
+
+    #[tokio::test]
+    async fn the_first_start_in_a_new_folder_shows_its_card_and_a_later_one_does_not() {
+        let home = tempfile::tempdir().unwrap();
+        let folder = home.path().join("quiver");
+        for wanted in [FirstLaunch::Waiting, FirstLaunch::Over] {
+            let Claim { data_folder, start } = claim_folder(&folder);
+            assert!(matches!(start, Start::First(Ok(_))), "{start:?}");
+            let services = built_in(&folder, data_folder).await;
+            let shown = FirstLaunch::load(services.key_value.as_ref(), services.data_folder);
+            assert_eq!(shown, wanted);
+            services.shutdown_async().await;
+        }
+    }
 
     #[tokio::test]
     async fn the_saved_settings_and_the_library_know_when_their_file_was_damaged() {
@@ -303,17 +338,7 @@ mod tests {
             for name in [ARROW_SETTINGS_FILE, LIBRARY_FILE] {
                 std::fs::write(dir.path().join(name), text).unwrap();
             }
-            let services = AppServices::build(ServicesConfig {
-                data_dir: dir.path().into(),
-                local: LocalConfig::new(dir.path().to_str(), None),
-                secrets: Arc::new(MemorySecretStore::default()),
-                arrow_secrets: Arc::new(MemorySecrets::default()),
-                pages: None,
-                release: Arc::new(NativeReleaseSource::new()),
-                platform: quiver_platform::platform_key(),
-                start_local: false,
-            })
-            .await;
+            let services = built_in(dir.path(), DataFolder::InUse).await;
             assert_eq!(services.saved.unreadable().snapshot(), is_damaged);
             assert_eq!(services.library.unreadable().snapshot(), is_damaged);
             services.shutdown_async().await;
