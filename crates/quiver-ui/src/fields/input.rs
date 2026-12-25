@@ -82,6 +82,8 @@ impl Input {
 }
 
 impl Input {
+    pub const HINT_OPACITY: f32 = 0.8;
+
     fn line(
         &self,
         palette: &Palette,
@@ -97,12 +99,18 @@ impl Input {
         self.look.line(palette)
     }
 
-    fn editor(&self) -> Editor {
+    fn editor(
+        &self,
+        cx: &App,
+    ) -> Editor {
+        let is_empty = self.state.read(cx).value().is_empty();
         Editor::new(&self.state)
+            .when(is_empty, |editor| editor.opacity(Self::HINT_OPACITY))
             .appearance(false)
             .bordered(false)
             .focus_bordered(false)
             .disabled(self.is_disabled)
+            .text_size(px(TEXT))
             .px_0()
             .h_full()
     }
@@ -121,7 +129,7 @@ impl RenderOnce for Input {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let (line, editor) = (self.line(&palette, window, cx), self.editor());
+        let (line, editor) = (self.line(&palette, window, cx), self.editor(cx));
         let selector = self.id.to_string();
         let shown = shown_in_focus(&self.id, &self.state, BORDER, window, cx);
         let field = one_line(div().id(self.id))

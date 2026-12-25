@@ -10,7 +10,7 @@ use quiver_ui::ActiveQuiver;
 use super::ConsoleDock;
 
 const HEIGHT: f32 = 42.0;
-const PADDING_LEFT: f32 = 16.0;
+const PADDING_LEFT: f32 = 18.5;
 const PADDING_RIGHT: f32 = 12.0;
 const GAP: f32 = 10.0;
 const TEXT: f32 = 12.5;
@@ -60,12 +60,16 @@ impl ConsoleDock {
             false => "",
         };
         let has_console = self.controller.state.support != Support::Unsupported;
+        let is_empty = self.input.read(cx).value().is_empty();
         let input = Input::new(&self.input)
             .appearance(false)
             .bordered(false)
             .focus_bordered(false)
             .px_0()
-            .text_size(px(TEXT));
+            .text_size(px(TEXT))
+            .when(is_empty, |input| {
+                input.opacity(quiver_ui::Input::HINT_OPACITY)
+            });
         let probe = probe("console.input", Kind::Input, "command", has_console, state);
         div()
             .debug_selector(|| "console.input".into())
