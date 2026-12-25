@@ -178,3 +178,6 @@ after/05e73dff is very close; what is left:
 6. Inspect: no scrollbar at rest. The same rule everywhere: only while scrolling or hovered.
 7. The strength wave shows a thin seam at every crest: one path, not pieces that touch.
 Pictures missing, take them in the automatic theme too, light and dark: the manual theme with chosen colours, the step with the code when a host is added, removing a host, Engine > Updates with "Installed version" and "Available version" (the demo needs Quiver's own two arrows for that, once up to date and once with an update).
+
+## 03:07Z
+`base cca4a071` (claude/atlantis-look-shell) is out: controls and placeholders in one state. Merge it now; it is the only common ground, no other hash of the other parts. In it `PointerGlide::held`, `.share()` and `Pace::PRESS` are gone, nothing shrinks when pressed. After the merge: clippy, the workspace's tests, new pictures in the automatic theme, light and dark, at 1384, 1000 and 800 wide. Then `CHECKED <hash>`.
