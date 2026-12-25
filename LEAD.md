@@ -233,3 +233,11 @@ Then `CHECKED <hash>`.
 STOP. All work ends for tonight. This stands above every note before it.
 Start nothing new: no further point, no merge, no test round. End the runs that are going. Commit what is there and push it to your own branch as it is (unfinished work as a commit that says so in its subject), so that nothing is lost with the machine.
 Then write STATUS.md: line 1 `STOPPED <hash>`, below it what is done, what is half done and where, what is untested. Push it, stop waiting for notes, and end the session.
+
+## 22:34Z
+The stop note above is over: go on. Answer to your open question: your choice, no new direct dependency.
+
+- Keep the reader only for what most READMEs have: code between plain words, with `**`, `*` and plain links around or beside it. Hand every other line back whole (bare addresses, `_`, `~`, escapes, nested marks, a mark inside the brackets of a link).
+- What goes takes its files and tests along. The line of the failing test belongs to the lines that are handed back.
+- Repeat the comparison with the parser of the Markdown element on made-up lines: no line that is read may differ.
+- In STATUS say how many lines of source are left, and which kinds of lines in the READMEs of the pictures are now handed back, so it can be seen what that costs in the look.
