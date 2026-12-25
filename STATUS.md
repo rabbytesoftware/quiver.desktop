@@ -1,5 +1,5 @@
 WORKING point 3
-2026-12-25T22:50:16Z
+2026-12-25T23:11:26Z
 
 # Report of this session
 
@@ -12,7 +12,10 @@ WORKING point 3
   - `xtask/src/sidecar.rs`: a `core-version.local` that can't be read is an error now, where it was passed over. Left, since the rules forbid dropping it.
   - `transport/http.rs`: a TLS client that can't be built is an error of each request instead of a panic. Left.
   - `quiver-e2e/src/client.rs`: an empty answer to `wait.node` is an error instead of a made-up node. Left.
-- Point 3 (full round): the build of the tests is running, nothing is passed yet.
+- Point 3 (full round), on 4b7c4c04:
+  - passed: `cargo fmt --all --check`, `cargo deny check`, `cargo audit` (27 allowed warnings), `cargo machete`, `check-deps`, `check-ids`.
+  - passed: type check of the whole workspace for x86_64-pc-windows-msvc, of `quiver-app` there also with all targets and `e2e-bridge`, no warning of ours; the crates without GPUI for aarch64-apple-darwin with all targets. Stand-ins took the place of the C compiler, so nothing was linked. `quiver-app` for macOS is not checked.
+  - running: the tests and clippy. Not passed yet.
 - `check-layout` fails, as expected before the merge, only on `demo/collections.rs:1-2`, `quiver-ui/src/lib.rs:1`, `quiver-theme/src/lib.rs:1`.
 
 # Report of the first session (up to e511168a)
