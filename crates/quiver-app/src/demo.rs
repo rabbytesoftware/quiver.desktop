@@ -6,6 +6,7 @@ pub mod downloads;
 mod extensions;
 mod library;
 mod opening;
+pub mod own_parts;
 mod popular;
 pub mod route;
 mod scenario;
@@ -107,7 +108,8 @@ fn show_library(model: &AppModel) {
     let count = generated_count();
     let boards = DemoLibrary::of_the_boards();
     if count == 0 {
-        return show(model, &boards);
+        let own = own_parts::records(CoreAnswer::from_environment());
+        return show(model, &boards.and(DemoLibrary::at_rest(own)));
     }
     let generated = DemoLibrary::generated(count);
     show(model, &boards.without_spinners().and(generated));

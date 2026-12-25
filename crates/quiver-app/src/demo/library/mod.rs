@@ -71,9 +71,13 @@ impl DemoLibrary {
     }
 
     pub fn generated(count: usize) -> Self {
+        Self::at_rest((0..count).map(generated_record).collect())
+    }
+
+    pub fn at_rest(records: Vec<ArrowCatalogRecord>) -> Self {
         Self {
-            records: (0..count).map(generated_record).collect(),
-            states: vec![ArrowState::Ready; count],
+            states: vec![ArrowState::Ready; records.len()],
+            records,
         }
     }
 

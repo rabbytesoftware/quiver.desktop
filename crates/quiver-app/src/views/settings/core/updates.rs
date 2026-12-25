@@ -11,6 +11,7 @@ use quiver_state::Result;
 use quiver_ui::ToastKind;
 
 use super::CoreSettings;
+use crate::demo::{own_parts, CoreAnswer};
 
 impl CoreSettings {
     pub(super) fn read_parts(
@@ -52,6 +53,10 @@ impl CoreSettings {
             return self.tell_nothing_found(part, cx);
         };
         let (namespace, number) = (entry.namespace.clone(), card.reads.begin());
+        let of_the_demo = own_parts::read(entry, CoreAnswer::from_environment());
+        if let Some(detail) = of_the_demo.filter(|_| self.app.read(cx).demo) {
+            return self.row_answered(part, number, Ok(detail), cx);
+        }
         let api = self.app.read(cx).services.api.clone();
         self.ask(
             async move { fetch_arrow_detail(api.as_ref(), &namespace).await },

@@ -9,6 +9,8 @@ const NO_ANSWER: &str = "Quiver Core didn't answer in time";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CoreAnswer {
     Usual,
+    Current,
+    Outdated,
     Changed,
     Failed,
     Waiting,
@@ -21,6 +23,8 @@ impl CoreAnswer {
 
     fn named(name: &str) -> Self {
         match name {
+            "current" => Self::Current,
+            "outdated" => Self::Outdated,
             "changed" => Self::Changed,
             "failed" => Self::Failed,
             "waiting" => Self::Waiting,
@@ -31,7 +35,7 @@ impl CoreAnswer {
     pub fn engine(self) -> EngineState {
         let mut engine = EngineState::default();
         match self {
-            Self::Usual => engine.loaded(Ok(config())),
+            Self::Usual | Self::Current | Self::Outdated => engine.loaded(Ok(config())),
             Self::Changed => engine.loaded(Ok(changed())),
             Self::Failed => engine.loaded(Err(NO_ANSWER.into())),
             Self::Waiting => engine.begin_load(),
@@ -65,9 +69,10 @@ mod tests {
                 engine.error.is_some(),
             )
         };
-        let told = ["", "changed", "failed", "waiting"].map(is_told);
+        let told = ["", "current", "outdated", "changed", "failed", "waiting"].map(is_told);
         let answered = (false, true, false);
         let (failed, waiting) = ((false, false, true), (true, false, false));
-        assert_eq!(told, [answered, answered, failed, waiting]);
+        let wanted = [answered, answered, answered, answered, failed, waiting];
+        assert_eq!(told, wanted);
     }
 }
