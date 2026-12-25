@@ -9,7 +9,10 @@ use quiver_state::domain::{
 };
 use quiver_state::namespace::bare_namespace;
 
+mod absent;
 mod arrows;
+
+pub use absent::detail as absent_detail;
 mod manifest;
 
 pub use manifest::manifest;
@@ -332,14 +335,14 @@ fn credit(name: &str) -> ArrowCredit {
     }
 }
 
-pub(super) fn media(
+fn media(
     icon: Option<String>,
     banner: Option<String>,
 ) -> ArrowMedia {
     ArrowMedia { icon, banner }
 }
 
-pub(super) fn never_installed(
+fn never_installed(
     name: &str,
     description: &str,
     tags: &[String],

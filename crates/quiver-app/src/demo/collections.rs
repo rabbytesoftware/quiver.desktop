@@ -109,8 +109,8 @@ pub fn seed_detail(
         url: Some(format!("https://{}", item.namespace)),
         maintainers: vec!["rabbyte".into()],
         media: CollectionMedia {
-            icon: pictures::icon_of(PICTURED),
-            banner: Some(pictures::banner_or_a_missing_one(PICTURED)),
+            icon: pictures::own_icon(PICTURED),
+            banner: Some(pictures::worn_banner(PICTURED)),
         },
         arrows,
         item,

@@ -3,7 +3,8 @@ use quiver_state::domain::{
 };
 use quiver_state::namespace::{at_version, bare_namespace};
 
-use super::{arrow, extensions, popular};
+use super::{media, never_installed};
+use crate::demo::{extensions, popular};
 
 const WARNINGS: [&str; 2] = ["assumed_arch", "unpinned_rolling_tag"];
 const AUTO_MADE: &str = "github.com/sparkdev/mise";
@@ -20,8 +21,8 @@ fn detail_of(found: &SearchEntry) -> ArrowDetail {
     let mut detail = ArrowDetail {
         namespace: at_version(&found.namespace, version),
         extends: found.extends.clone(),
-        media: arrow::media(found.icon.clone(), found.banner.clone()),
-        ..arrow::never_installed(&found.name, &found.description, &found.tags)
+        media: media(found.icon.clone(), found.banner.clone()),
+        ..never_installed(&found.name, &found.description, &found.tags)
     };
     detail.resolved_ref = version.into();
     detail.state = ArrowState::Absent;

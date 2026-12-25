@@ -1,4 +1,3 @@
-mod absent;
 pub mod arrow;
 pub mod collections;
 mod condition;
@@ -163,7 +162,7 @@ pub fn arrow_read(
     let entry = services.arrows.entry(identity);
     let detail = match entry {
         Some(entry) => Some(arrow::detail(&entry)),
-        None => absent::detail(identity),
+        None => arrow::absent_detail(identity),
     };
     let failure = detail.is_none().then_some(ReadFailure::NotFound);
     (detail, failure)

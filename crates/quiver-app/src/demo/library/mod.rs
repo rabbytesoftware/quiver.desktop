@@ -21,10 +21,13 @@ fn record_of(row: &Row) -> ArrowCatalogRecord {
         name: row.name.into(),
         description: row.description.into(),
         tags: row.tags.iter().map(|tag| (*tag).into()).collect(),
-        icon: pictures::icon_of(row.slug),
+        icon: match row.banner {
+            true => pictures::worn_icon(row.slug),
+            false => pictures::own_icon(row.slug),
+        },
         banner: match row.banner {
-            true => Some(pictures::banner_or_a_missing_one(row.slug)),
-            false => pictures::banner_of(row.slug),
+            true => Some(pictures::worn_banner(row.slug)),
+            false => pictures::own_banner(row.slug),
         },
         version: row.version.into(),
         last_used_at: row.used.map(Into::into),

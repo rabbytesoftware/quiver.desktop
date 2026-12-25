@@ -13,14 +13,15 @@ fn entry(
     held: bool,
     stars: u64,
 ) -> SearchEntry {
+    let slug = name_in(namespace);
     let is_pictured = namespace == extensions::APP;
     SearchEntry {
         namespace: namespace.into(),
         name: name.into(),
         description: description.into(),
         tags: tags.iter().map(|t| (*t).into()).collect(),
-        icon: pictures::icon_of(name_in(namespace)),
-        banner: is_pictured.then(|| pictures::banner_or_a_missing_one(name_in(namespace))),
+        icon: is_pictured.then(|| pictures::worn_icon(slug)).flatten(),
+        banner: is_pictured.then(|| pictures::worn_banner(slug)),
         versions: vec!["v1".into()],
         compatible_os: vec![],
         provenance: None,
