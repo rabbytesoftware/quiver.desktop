@@ -1,5 +1,16 @@
-WORKING 7143718d is ready for the pull request, last repeats running
-2026-12-25 01:39Z
+WORKING J50, checks of d2f60803; 7143718d is checked
+2026-12-25 01:56Z
+
+## J50, the first window on a real screen (d2f60803; its full checks are running)
+
+- A window is fitted and centred in the work area of its screen less the frame the system draws, never smaller than its least size; on a smaller screen its foot hangs out and its title bar doesn't. For the screen of your report (1280 x 800, taskbar 48): 1200 x 713 of content, with the frame exactly from 0 to 752.
+- A saved place: a top above the work area comes down to it, a window that had to be made smaller moves inside, one with less than a quarter in the work area is centred. Otherwise it stays where it was, also partly beside the screen.
+- The decision is in quiver-platform/src/placement (`Screen::room`, `Place::of`) with tables of screen, work area, frame and wanted size: 7 first starts, 5 returns, the 9 older cases. Each system's calls are in one file, `windows/space.rs`, `macos/space.rs`, `linux/space.rs`, behind `placement::space_of`.
+- Windows: work area of the monitor, frame from `AdjustWindowRectExForDpi`. GPUI puts half of the frame on each side of the bounds, and the edges follow that. Linux: `_NET_WORKAREA` of the shown desktop; the frame is not known before the window is there, so the widest one of the open windows stands for it, none when there is none. Then the foot can lie under a panel by the height of the title bar, and the window manager places the title bar itself. macOS: the visible frame; the title bars lie in the content.
+- Tried on Linux in the running app: openbox, screen 1280 x 800, 48 px kept at the foot. The window ends at 752 and its title bar starts at 0. Windows and macOS are type-checked only; on Windows CI a test asks a real monitor.
+- Changed: cargo features of `windows` and `objc2-app-kit`/`objc2-foundation` in quiver-platform. No new crate.
+
+The repeats on 9184c683: no test reads a place that was drawn only in an earlier frame. With the gap of gpui's test executor held open for 5 ms: Settings 100 of 100, remote 100 of 100; sidebar and starting are running.
 
 ## 7143718d is checked
 
