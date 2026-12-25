@@ -80,8 +80,11 @@ SCENES = {
         ("first-launch-hover", [("size", *BOARD), ("hover", "first-launch.slot")]),
     ]),
     "first-launch-page": scene("first-launch:arrow", [
-        ("first-launch-page", []),
-        ("first-launch-installing", [("click", "arrow.action.install")]),
+        *sizes("first-launch-page"),
+        ("first-launch-page", [("size", *BOARD)]),
+        ("first-launch-settings", [("click", "arrow.open-settings"), ("away",)]),
+        ("first-launch-installing", [("key", "escape"), ("click", "arrow.action.install"), ("until", "2/4")]),
+        ("first-launch-done", [("until", '"home"'), ("away",)]),
     ]),
     "unreachable": scene(state="unreachable", shots=[("unreachable", []), *sizes("unreachable")]),
     "offline": scene(state="unreachable", hosts="1", shots=[("hosts-offline", [("click", "sidebar.hosts"), ("away",)])]),
@@ -184,6 +187,8 @@ class App:
         elif kind == "point":
             self.point(rest[0] + 60, rest[1])
             self.point(*rest)
+        elif kind == "until":
+            until(rest[0], lambda: rest[0] in json.dumps(self.bridge.call("ui.tree")))
         elif kind == "key":
             self.bridge.call("ui.key", {"keys": rest[0]})
         else:
@@ -227,7 +232,8 @@ def take(app, shot, steps, path):
     try:
         for step in steps:
             app.do(step)
-        app.settle()
+        if not steps or steps[-1][0] != "until":
+            app.settle()
         picture, tree = app.picture(), app.bridge.call("ui.tree")
     except Exception as error:
         return [f"{shot}: {error}"]
