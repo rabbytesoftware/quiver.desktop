@@ -36,6 +36,7 @@ pub(in crate::views::search) fn top(
     let said = div()
         .debug_selector(|| "search.count".into())
         .flex()
+        .flex_grow()
         .items_center()
         .gap(px(GAP))
         .child(shown)
@@ -50,7 +51,7 @@ pub(in crate::views::search) fn top(
         .flex()
         .flex_wrap()
         .items_center()
-        .justify_between()
+        .justify_end()
         .gap_x(px(GAP))
         .min_h(px(HEIGHT))
         .child(said)
@@ -115,7 +116,7 @@ mod tests {
     }
 
     #[gpui::test]
-    async fn the_sorts_stay_together_and_inside_a_narrow_page(cx: &mut TestAppContext) {
+    async fn the_sorts_stay_together_at_the_right_of_a_narrow_page_too(cx: &mut TestAppContext) {
         const SORTS: [&str; 3] = [
             "search.sort.relevance",
             "search.sort.name",
@@ -127,6 +128,10 @@ mod tests {
             window.simulate_resize(size(px(width), px(600.0)));
             window.run_until_parked();
             let sorts = SORTS.map(|id| window.debug_bounds(id).expect(id));
+            let shelf = window
+                .debug_bounds("search.shelf.vault")
+                .expect("the shelf");
+            assert_eq!(sorts[2].right(), shelf.right(), "{width}");
             for (sort, id) in sorts.iter().zip(SORTS) {
                 assert!(sort.right() <= px(width), "{width} {id}");
                 assert_eq!(sort.top(), sorts[0].top(), "{width} {id}");
