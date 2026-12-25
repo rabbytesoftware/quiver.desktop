@@ -17,7 +17,11 @@ const GAP: f32 = 10.0;
 const TITLE: f32 = 44.0;
 const TITLE_TRACKING: f32 = -0.04 * TITLE;
 const TITLE_WIDTH: f32 = 340.0;
-const ADDRESS: f32 = 14.0;
+const LABEL_LINE: f32 = 12.0;
+const REASON: f32 = 14.0;
+const REASON_LINE: f32 = 19.6;
+const REASON_ABOVE: f32 = 8.0;
+const REASON_WIDTH: f32 = 420.0;
 const BUTTONS_ABOVE: f32 = 8.0;
 
 pub fn failed_read(
@@ -68,12 +72,14 @@ fn disconnected(
     .family(FontFamily::Display.family())
     .weight(FontWeight::SEMIBOLD)
     .wrap();
-    let connection = model.services.connections.store().snapshot();
-    let address = connection.active().and_then(|host| host.url.clone());
-    let address = address.map(|url| {
-        let quiet = palette.muted_foreground;
-        div().text_size(px(ADDRESS)).text_color(quiet).child(url)
-    });
+    let reason = TrackedText::new(
+        model.t(design::PAGE_DISCONNECTED),
+        REASON,
+        REASON_LINE,
+        0.0,
+        palette.muted_foreground,
+    )
+    .wrap();
     let opens = app.clone();
     let engine = button(
         format!("{screen}.error.engine"),
@@ -90,9 +96,28 @@ fn disconnected(
         .items_start()
         .gap(px(GAP))
         .py(px(AROUND))
-        .child(caption(&model.t(remote::STATUS_DISCONNECTED), cx))
-        .child(div().max_w(px(TITLE_WIDTH)).child(title))
-        .children(address)
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .h(px(LABEL_LINE))
+                .w_full()
+                .debug_selector(|| "page.disconnected.label".into())
+                .child(caption(&model.t(remote::STATUS_DISCONNECTED), cx)),
+        )
+        .child(
+            div()
+                .debug_selector(|| "page.disconnected.title".into())
+                .max_w(px(TITLE_WIDTH))
+                .child(title),
+        )
+        .child(
+            div()
+                .mt(px(REASON_ABOVE))
+                .debug_selector(|| "page.disconnected.reason".into())
+                .max_w(px(REASON_WIDTH))
+                .child(reason),
+        )
         .child(
             div()
                 .flex()
