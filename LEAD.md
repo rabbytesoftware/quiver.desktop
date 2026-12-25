@@ -171,3 +171,6 @@ scripts/page_pictures.py adds comments: docstrings at lines 2, 56, 159 and 167, 
 
 ## 02:35Z
 The script that takes the pictures is a tool for this work and doesn't go into the pull request: it lives on your -pictures branch, not on the code branch (this replaces what was said before). If it is in a commit of the code branch already, take it out with a new commit. States added to the demo data stay in the code, under all rules. Where the script waits for the app, let the bridge say when it is ready (wait.signal, a tree that no longer changes), not a fixed time.
+
+## 02:39Z
+The subtitle of the large card on Downloads sits about 10 px closer to its title than it should: the same gap as in the banner entry of your list, apply it there too. Demo banners for your pictures will be on the -pictures branch of the lists part; its STATUS names them.
