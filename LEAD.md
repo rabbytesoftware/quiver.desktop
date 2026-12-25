@@ -136,3 +136,8 @@ Fonts: SG = Space Grotesk, IN = Inter, JB = JetBrains Mono. "-" = does not apply
 
 ## 02:35Z
 The script that takes the pictures is a tool for this work and doesn't go into the pull request: it lives on your -pictures branch, not on the code branch (this replaces what was said before). If it is in a commit of the code branch already, take it out with a new commit. States added to the demo data stay in the code, under all rules. Where the script waits for the app, let the bridge say when it is ready (wait.signal, a tree that no longer changes), not a fixed time.
+
+## 02:36Z
+From a clean start on Windows, belongs to your placeholders and shelves on Discover:
+a) Seen once: Core had 8 and 6 arrows in its two shelves, and the open window still showed Discover without them 15 s later. Find why the page doesn't hear of it (the event of a refreshed home, a lost event while the connection was coming up, a read that answered 503 in the first seconds) and mend it with a test: a shelf that is filled later always appears by itself.
+b) A clean home answers /v0/home with 503 for the first seconds, then with shelves that have no `refreshed_at`: placeholders are right until each shelf is stamped, each shelf by itself. A shelf that comes back empty goes, without a jump of what is below it while someone looks at it.
