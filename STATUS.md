@@ -1,5 +1,18 @@
-WORKING J50, checks of d2f60803; 7143718d is checked
-2026-12-25 01:56Z
+WORKING J51, checks of f2ccd201; 9080eb84 is checked
+2026-12-25 02:07Z
+
+## Open questions
+- crates/quiver-state/src/arrow_details/not_accepted/refusal.rs:29 (`texts_in`): is `detail.problems` a list of sentences, `["...", "..."]`? It is read that way. If each problem is an object, they are left out and an extension gets Core's sentence; then name the fields and I read them.
+
+## J51, a refusal that an extension stands behind (f2ccd201; its full checks are running)
+
+- An arrow whose update or switch would strand extensions: "Couldn't update E2E Parent: Plain Theme would no longer fit", with the names of the library, in the short line of the banner too. A name the library hasn't is the last part of the address.
+- An arrow that is itself the extension (install, update, start, its own method): "Couldn't start Plain Theme: E2E Parent doesn't accept it: themes: no folder". The parent is the recorded one, or the one it extends when it isn't installed. The words after the colon are `detail.problems`.
+- Which of the two it is, is told by the arrow: one that has a parent is the extension, any other names its extensions. Core's sentence stays when the detail has nothing to name: no namespaces for a parent, no problems for an extension.
+- One place reads the detail, `quiver-state/src/arrow_details/not_accepted`, with a table of nine cases. The banner, the row in Settings, a job that fails with that code on the page and in Downloads take their words from it. A test for each but the row in Settings, which uses the same function as the page. When a failure is told by a toast, because its row isn't shown, it says only "Couldn't update ..." as before.
+- The shape of `detail.problems` stands nowhere in this repository. See the question.
+
+J50 with its mended test, 9080eb84: full checks green, 3303 passed, 0 failed, 48 ignored. The test writes only to windows of its own; the properties of the root window are the same before and after the tests of quiver-platform. d2f60803 shouldn't be taken.
 
 ## J50, the first window on a real screen (d2f60803; its full checks are running)
 
@@ -37,9 +50,6 @@ The repeats on 9184c683: no test reads a place that was drawn only in an earlier
 - Full checks of 9184c683 with Rust 1.101.0: fmt, check-layout, check-deps, check-ids, clippy over all targets, clippy with `e2e-bridge` and the Windows type check green; 3297 tests passed, 0 failed, 48 ignored; `cargo deny check` ok; `cargo audit` passes with 27 allowed warnings.
 - 0fe6048c: `a_wait_under_a_queued_card_keeps_its_end_for_an_app_with_a_long_name` in views/downloads/tests.rs draws Downloads at 1200 and 800 and looks for the cut sentence with " to close" in the text that is painted under the card, as wide as the card and at most two lines high. With `.caption_keeping_end(self.kept_end)` taken out it fails ("1200: the end is lost"). For it the caption's text has a debug selector, which only test builds have. The tests of Downloads are green; the full checks of 0fe6048c are running.
 - Also running on 9184c683: the search for places read from an earlier frame, and the tests of Settings, remote, sidebar and starting with the gap in gpui's test executor held open for 5 ms (a copy of gpui outside the tree).
-
-## Open questions
-None.
 
 ## 082185ea is ready, 9184c683 on top of it is being checked
 
