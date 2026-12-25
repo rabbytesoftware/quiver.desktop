@@ -148,3 +148,6 @@ Two faults your own pictures show, to mend with your part:
 1. remote-adding-problem: the dialog's title is one letter wide and runs down over the fields and out of the dialog. Without the problem line it is right (remote-adding): something in the header's row gets no width when the text below is there or the dialog was built again. A dialog's title takes the room there is, one line, cut with an ellipsis if it must be. Look at every dialog that uses that header, in every state (problem, waiting, long name, 800 wide), not only this one.
 2. inspect-manifest: the box is empty. If it is the placeholder, it must be the moving one with lines and the picture is to be taken after the text is there; if the text never comes in the demo, find out why and mend it: the tab shows the manifest with its line numbers and colours.
 own-window.png is black in both themes: take it again.
+
+## 02:46Z
+- Space Grotesk SemiBold (`1f2cc67c`): the report says the releases of the font project were not looked at, only `master`. Look at the static TTFs of its releases too before the patched file stays. If a SemiBold with a STAT weight of 600 is there, take that file unchanged (with Medium and Bold of the same release if the version differs); if not, say so in the status.
