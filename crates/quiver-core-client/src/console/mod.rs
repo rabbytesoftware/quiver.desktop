@@ -24,6 +24,7 @@
 //! anything the user ran.
 
 mod exec;
+mod frame_sink;
 mod runs;
 mod splitter;
 
@@ -32,6 +33,7 @@ use std::time::Duration;
 use crate::{Error, Result};
 
 pub use exec::run_exec;
+pub use frame_sink::FrameSink;
 pub use runs::ConsoleExecManager;
 pub use splitter::NdjsonSplitter;
 

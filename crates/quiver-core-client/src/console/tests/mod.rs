@@ -1,7 +1,7 @@
 use super::exec::MAX_ERROR_BODY_BYTES;
 use super::splitter::MAX_FRAME_BYTES;
 use super::*;
-use crate::bridge::FrameSink;
+use crate::console::FrameSink;
 use crate::transport::{StreamResponse, WsStream};
 use crate::Error;
 use crate::Transport;

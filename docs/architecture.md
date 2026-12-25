@@ -9,7 +9,7 @@ enforces it (CI runs it) and `cargo xtask check-layout` enforces the file-size a
 quiver-theme      (tokens, contrast, the colours of art, what is painted behind the window; no internal deps)
 quiver-platform   (paths, settings files, keyring, fd limit, clock, menus, windows and where they open, the pages' native
                    views, the rule for links, names and places of downloads)
-quiver-core-client(transports, sidecar, remote, ConnectionManager, WS bridge, console exec, self-announce)
+quiver-core-client(transports, sidecar, remote, ConnectionManager, console exec, self-announce)
 quiver-arrow-host (arrow-app:// protocol, hosts, CSP, injection, sockets, a page's messages)  -> core-client
 quiver-release    (release resolution, build stamp)                                    -> core-client, platform
 quiver-state      (stores, queries, listeners, feature view-models, i18n)              -> core-client, release, arrow-host, platform, theme
@@ -33,7 +33,7 @@ The no-GPUI crates (`theme`, `platform`, `core-client`, `arrow-host`, `release`,
 
 | Subject | Place |
 | --- | --- |
-| Connections: local, remote, their transports and the bridge for sockets | `quiver-core-client` |
+| Connections: local, remote, their transports | `quiver-core-client` |
 | The console of quiver.core | `quiver-core-client::console`, `quiver-state::console` |
 | Pages of arrows | `quiver-arrow-host`, `quiver-app/src/services/arrow_windows`, `quiver-app/src/arrow_windows` |
 | Quiver's own release and build stamp | `quiver-release` |
@@ -525,11 +525,7 @@ connection, and the part isn't shown. A 404 with a `code` is about the arrow or 
 ### Socket tests in quiver-core-client
 
 Tests that open a socket take `SOCKET_TESTS` and run one at a time, because the deadlines they use are real and short.
-The test that counts open descriptors runs in a process of its own, so no other test changes the count.
-
-- A test that resets a connection does so after the upgrade has finished on both sides. On Windows a reset also throws
-  away what was sent before it, and the dial would fail instead.
-- A test that waits for a stream to end has a time limit only so that a mistake fails and doesn't hang the run.
+A test that waits for a stream to end has a time limit only so that a mistake fails and doesn't hang the run.
 
 ### Requests to quiver.core
 

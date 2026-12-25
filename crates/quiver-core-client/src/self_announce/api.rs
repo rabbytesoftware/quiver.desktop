@@ -111,7 +111,7 @@ mod tests {
             &self,
             path: &str,
         ) -> Result<WsStream> {
-            Err(Error::WsClosed(path.into()))
+            Err(Error::Protocol(path.into()))
         }
     }
 

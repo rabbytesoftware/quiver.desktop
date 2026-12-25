@@ -1,14 +1,12 @@
 use super::device_id::device_id;
 use super::testing::{hand_ticks, Announcing, Hand, RecordingEvents};
 use super::*;
-use crate::bridge::FrameSink;
 use crate::local::LocalConfig;
 use crate::stores::{MemorySecretStore, MemorySettingsStore, SecretStore as _};
 use crate::transport::http::HttpTransport;
 use crate::types::{ConnectionConfig, ConnectionKind};
 use crate::Error;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
 
 mod announce;
 mod crud;
@@ -125,7 +123,6 @@ fn harness_on(
         settings: settings.clone(),
         secrets: secrets.clone(),
         events: events.clone(),
-        bridge: Arc::new(WsBridgeManager::new()),
         self_announce,
         is_seen: Arc::new(|| true),
     };
@@ -157,15 +154,4 @@ fn knows(
 
 async fn active_id(m: &ConnectionManager) -> String {
     m.active.read().await.config().id.clone()
-}
-
-struct Recorder(Arc<Mutex<Vec<String>>>);
-
-impl FrameSink for Recorder {
-    fn send(
-        &self,
-        frame: String,
-    ) {
-        self.0.lock().unwrap().push(frame)
-    }
 }

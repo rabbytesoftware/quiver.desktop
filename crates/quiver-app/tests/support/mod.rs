@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use quiver_app::services::{ChannelEvents, KeyringSecrets, NativeReleaseSource, ServicesConfig};
-use quiver_core_client::bridge::WsBridgeManager;
 use quiver_core_client::stores::{MemorySecretStore, MemorySettingsStore};
 use quiver_core_client::{ConnectionManager, LocalConfig, LocalHost, ManagerDeps};
 use quiver_state::first_launch::DataFolder;
@@ -264,7 +263,6 @@ impl LocalSetup {
             settings: Arc::new(MemorySettingsStore::new()),
             secrets: Arc::new(MemorySecretStore::new()),
             events: events.clone(),
-            bridge: Arc::new(WsBridgeManager::new()),
             self_announce: None,
             is_seen: Arc::new(|| true),
         });

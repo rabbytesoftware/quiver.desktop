@@ -1,67 +1,8 @@
 use super::*;
-use crate::bridge::open_bridge;
 use crate::manager::testing::{Scripted, Tick};
 use http::Request;
 use std::time::Duration;
-use tokio::net::TcpListener;
 use tokio::sync::mpsc;
-
-#[tokio::test]
-async fn a_switch_retires_the_outgoing_connections_streams() {
-    let _serialised = crate::SOCKET_TESTS.lock().await;
-
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let addr = listener.local_addr().expect("addr");
-    tokio::spawn(async move {
-        if let Ok((stream, _)) = listener.accept().await {
-            if let Ok(_ws) = tokio_tungstenite::accept_async(stream).await {
-                std::future::pending::<()>().await;
-            }
-        }
-    });
-    let transport = HttpTransport::new(format!("http://{addr}"), None);
-
-    let torn_down = Arc::new(AtomicBool::new(false));
-    let manager = manager_with(StubConnection::boxed("local", Arc::clone(&torn_down)));
-    knows(&manager, "a");
-    let announced = Arc::new(Mutex::new(Vec::new()));
-    let reader = open_bridge(
-        &transport,
-        "c1".to_string(),
-        "/v0/x".to_string(),
-        Recorder(Arc::clone(&announced)),
-        manager.bridge(),
-    )
-    .await
-    .expect("the stream must open");
-
-    let next = StubConnection::boxed_of_kind("a", ConnectionKind::Remote);
-    manager
-        .switch_to("a", async { Ok(next) })
-        .await
-        .expect("the switch must succeed");
-
-    tokio::time::timeout(Duration::from_secs(5), reader)
-        .await
-        .expect(
-            "a switch must end the outgoing connection's readers: a stream left open \
-				 holds a socket to a peer the app has switched away from, for the life of \
-				 the process",
-        )
-        .expect("the reader task must not panic");
-
-    assert!(
-        torn_down.load(Ordering::Relaxed),
-        "the outgoing connection must still be torn down"
-    );
-    let announced = announced.lock().unwrap().clone();
-    assert!(
-        announced.is_empty(),
-        "a switch must retire streams silently: whoever hears a close opens the \
-			 stream again, and reconnecting mid-switch dials the peer being left. \
-			 Got {announced:?}"
-    );
-}
 
 #[tokio::test]
 async fn a_switch_that_never_finishes_preparing_still_leaves_the_app_readable() {
@@ -96,30 +37,8 @@ async fn a_switch_that_never_finishes_preparing_still_leaves_the_app_readable() 
 
 #[tokio::test]
 async fn a_switch_whose_preparation_fails_changes_nothing() {
-    let _serialised = crate::SOCKET_TESTS.lock().await;
-
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let addr = listener.local_addr().expect("addr");
-    tokio::spawn(async move {
-        if let Ok((stream, _)) = listener.accept().await {
-            if let Ok(_ws) = tokio_tungstenite::accept_async(stream).await {
-                std::future::pending::<()>().await;
-            }
-        }
-    });
-
     let torn_down = Arc::new(AtomicBool::new(false));
     let manager = manager_with(StubConnection::boxed("local", Arc::clone(&torn_down)));
-    let bridge = Arc::clone(manager.bridge());
-    let reader = open_bridge(
-        &HttpTransport::new(format!("http://{addr}"), None),
-        "c1".to_string(),
-        "/v0/x".to_string(),
-        Recorder(Arc::new(Mutex::new(Vec::new()))),
-        &bridge,
-    )
-    .await
-    .expect("the stream must open");
 
     let err = manager
         .switch_to("nope", async {
@@ -138,14 +57,6 @@ async fn a_switch_whose_preparation_fails_changes_nothing() {
         !torn_down.load(Ordering::Relaxed),
         "a failed switch must not tear down the connection it failed to replace"
     );
-    assert!(
-        !reader.is_finished(),
-        "a failed switch must leave the previous connection's streams open: the \
-			 app is still talking to that peer"
-    );
-
-    bridge.close_all();
-    let _ = tokio::time::timeout(Duration::from_secs(5), reader).await;
 }
 
 #[tokio::test]

@@ -7,7 +7,7 @@ use std::time::Duration;
 use tokio::task::AbortHandle;
 
 use super::exec::run_exec;
-use crate::bridge::FrameSink;
+use crate::console::FrameSink;
 use crate::transport::Transport;
 
 /// Tracks the runs in flight so each can be cancelled by id, and so a page

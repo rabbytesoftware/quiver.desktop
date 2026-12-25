@@ -575,12 +575,7 @@ From the RFC of the look:
 - `Ready` is said after the streams were opened, so it can be late. `streams.rs` counts the statuses that came since, and
   a late `Ready` is dropped. That is a count of its own. The generation of the streams doesn't change on `Disconnected`,
   because the list of arrows reports a failed read by it, and would stay on loading.
-- A WebSocket's entry is made before its reader starts. The reader takes the entry out when the stream ends. Core can end
-  it at once, and a reader that came first would find nothing to take out, so a dead entry would stay.
-- What the comments of the changed functions said, and still holds. `open_bridge` waits for its writer before it says
-  that a stream ended: only then is the descriptor back, and a reconnect can't overtake it. Its reader ends without the
-  peer, because a Core that hangs never closes its end. An entry is taken out only if its generation is still its own,
-  because an id can be used again. A WebSocket over https goes through the TLS of the system, with its trust store.
+- A WebSocket over https goes through the TLS of the system, with its trust store.
 
 ## 2026-12-24 — One Quiver for each data folder
 

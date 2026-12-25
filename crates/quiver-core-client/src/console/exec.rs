@@ -6,7 +6,7 @@ use ::http::Request;
 
 use super::check_line;
 use super::splitter::NdjsonSplitter;
-use crate::bridge::FrameSink;
+use crate::console::FrameSink;
 use crate::transport::Transport;
 
 /// The exec route.
