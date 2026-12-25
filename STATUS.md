@@ -1,3 +1,14 @@
+WORKING finishing d97dc782
+2026-12-25T22:33:26Z
+
+## Open question
+- **The reader of a line is a second Markdown parser by now.** crates/quiver-state/src/arrow_details/readme/inline/ has 445 lines without its tests in eight files (at d4654144: one reader of 280 lines and its types). It reads marks, links, addresses, escapes and code, and hands back what it isn't sure of. What I'd choose: keep it only for what most READMEs have, that is code between plain words, with `**`, `*` and plain links around or beside it, and hand every other line back (addresses, `_`, `~`, escapes, nested marks). That should leave well under half. The other way is the parser the Markdown element already brings (`markdown` 1.0.0, in Cargo.lock through gpui-component), but it would be a new direct dependency of quiver-state, so it isn't taken without a yes. Until there is an answer it stays as it is, with only the open mistakes mended.
+
+## Going on with
+The wrong expectation, the two lines with a mark inside the brackets of a link, then the whole round and the pictures.
+
+---
+
 STOPPED d97dc782
 2026-12-25T03:55:15Z
 
