@@ -1,5 +1,5 @@
-CHECKED c1588d61
-2026-12-25T03:18:07Z
+WORKING the findings of the two reviewers and the notes of 03:19Z and 03:34Z, checks on f58f685f
+2026-12-25T03:41:51Z
 controls 11f0d95d; base cca4a071 is merged in
 
 On c1588d61: the workspace's tests 3341 passed, 0 failed, 48 ignored (the scenarios of the box and one measurement); clippy -D warnings
