@@ -14,7 +14,7 @@ No open questions.
 - Pictures: `after/963693de` on the pictures branch (4bb50d86): first-launch-page (also 800 to 1920), -settings, -installing, -done, light and dark.
 
 ## For settings
-- Settings of Quiver, Variables: the four fields stick out of the dialog on the right by about 170 px (first-launch-settings-light). The content column of the dialog has `flex_1` without `min_w_0` (`arrow_page/settings_dialog/mod.rs:307`), which is probably the reason: a long default value makes it as wide as its text. Not changed here.
+- Settings of Quiver, Variables: the four fields stick out of the dialog on the right by about 170 px (first-launch-settings-light). Probable reason, not tried: the `ScrollArea` beside the navigation (`arrow_page/settings_dialog/mod.rs:310`) is a flex item without `min_w_0` (`quiver-ui/src/surfaces/scrolling/scroll_area.rs:91`), so a long default value makes it wider than its place. It was so at 9080eb84 too. Not changed here.
 
 ## Checks before that, all on cfcfe2ea
 - `cargo fmt --all --check`: clean. `cargo clippy --workspace --all-targets -- -D warnings` with the bridge: clean.
