@@ -1,5 +1,5 @@
-WORKING point 3 done on 4b7c4c04 without check-layout, waiting for point 4
-2026-12-25T23:20:40Z
+STOPPED 4b7c4c04cc00a3a9d4408004fbde26dc48f16732
+2026-12-25T23:21:54Z
 
 # Report of this session
 
@@ -18,7 +18,8 @@ WORKING point 3 done on 4b7c4c04 without check-layout, waiting for point 4
   - passed: the tests, 3301 passed, 0 failed, 48 ignored (they run in the E2E box only); before this session 3297.
   - passed: clippy for the workspace with all targets, and for `quiver-app` with `e2e-bridge`, warnings as errors.
   - not run: the scenarios of the E2E box, the packaging and signing for macOS.
-- Point 4 waits for a hash of `claude/atlantis-join` in LEAD.md. A trial merge of f34af5ba, thrown away, had two conflicts in the text: `quiver-platform/src/lib.rs` and `quiver-ui/tests/behaviour/tooltip/mod.rs`.
+- Point 4 not begun: no merge was made and nothing is half done in the tree. C3 to C5 are open in the four lines `check-layout` names. A trial merge of f34af5ba, thrown away, had two conflicts in the text: `quiver-platform/src/lib.rs` and `quiver-ui/tests/behaviour/tooltip/mod.rs`; the join has moved to 02e130c1 since.
+- Stopped by the note of 23:21Z. No program runs on and nobody watches LEAD.md; a new session has to take it up.
 - `check-layout` fails, as expected before the merge, only on `demo/collections.rs:1-2`, `quiver-ui/src/lib.rs:1`, `quiver-theme/src/lib.rs:1`.
 
 # Report of the first session (up to e511168a)
