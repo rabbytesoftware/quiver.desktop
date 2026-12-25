@@ -1,31 +1,34 @@
-WORKING entry 6 and the baseline of plain text, waiting for `base` of "shell"
-2026-12-25T02:59:49Z
-controls 11f0d95d
+CHECKED c1588d61
+2026-12-25T03:18:07Z
+controls 11f0d95d; base cca4a071 is merged in
 
-On `05e73dff` (controls and three small commits): the whole workspace 3313 passed, 0 failed, 48 ignored; clippy -D warnings, fmt, check-layout, check-deps and
-check-ids clean. Pictures: after/05e73dff at 33222e1c, light and dark.
-What it means for the others: `Edge` draws a line outside a box (`card_edge` is gone, shadows take no line any more), text
-without a line height is 1.4, tracked text has no ligatures, a press shrinks nothing, `WordButton::disabled`.
+On c1588d61: the workspace's tests 3341 passed, 0 failed, 48 ignored (the scenarios of the box and one measurement); clippy -D warnings
+over all targets, fmt, check-layout, check-deps and check-ids clean. Clippy with the bridge was clean one commit earlier.
+Pictures: after/c1588d61 at a19366fc, automatic theme, light and dark, 1384 and 800, 1000, 1280, 1920 wide.
+Two readers who wrote nothing are at it now (rules; list against pictures). What they find comes on top.
+
+## Open questions
+1. Placeholder grey: 118 in the light flat theme with 0.8 of the muted ink, the list says 117. No round opacity gives 117.
+2. swatch_row.rs: the hairline of a swatch is a shadow with blur 1, written by hand; it doesn't go through the halved blur. Left as it is.
 
 ## Report
-- Boxes: tables at 1384x844 are tests (Settings, all pages; an arrow's Settings; Inspect), within half a pixel: gpui puts every box
-  on whole device pixels.
-- 1 edges, 2 shadows, 3 line height, 4 letters apart ("Settings", "ft" of Minecraft), 5 dialogs: done, seen in pictures (light).
-- 6: press done, hover waits.
-- 7, 8, 10, 12, 13, 14, 15, 16, 17, 20: done, the bounds are in the tests or seen; enlarged comparison and dark still to come.
-- 9 is of "shell", 11, 18, 19: nothing to change.
-- Seen enlarged against the list: "Settings" has its ink at x 339 to 500 (list: 339 to 500), the name in an arrow's Settings at 138 to 165 of
-  the window (list: 139 to 165), steps of Inspect 57 apart, connections at 240 and 298, a toast 37.5 high.
-- Platform of Inspect: 144.4 with an address of two lines, drawn by the demo (three systems) and tested.
-- A long name pushed the rows of an arrow's Settings out of the dialog, before this work too: mended and tested. The X of a toast is in its middle again.
-- Title of a dialog: one line, cut with an ellipsis; tested with three titles at 1384, 800 and 420.
-- inspect-manifest: the demo never got an answer; it has a manifest now. While the real app waits the box is empty, as before.
-- own-window: taken again.
-- Bold titles on Windows: second way. Neither the font's repository (master 03507d02) nor its newest release 2.0.0
-  (zip sha256 53b41557...cabffd) has a static SemiBold; their statics are Light, Regular, Medium, Bold, without a STAT table. Our file has one more
-  STAT value (wght 600, under its own name "SemiBold"); only STAT and head (checksum) differ. sha256 71cf826c...a0f3f38. Not seen on Windows.
+- 1 to 5: done. A line outside the box is `Edge`, a quad (dialogs, popovers, tooltips, toasts, cards, rows, pills, the ring of Downloads, the
+  editor's dots); the blur is halved in one place; 1.4 at the roots; no ligatures where text is tracked ("Settings": ink x 339 to 500, list 339 to 500).
+- 6: done. Background, line and ink of buttons, icon buttons, word buttons, chips, selects, rows and the editor's buttons blend over 0.12 s, the
+  track of a switch over 0.2 s. Nothing shrinks when pressed.
+- 7, 8, 10, 12 to 17, 20: done; the table is in tests, within half a pixel (gpui puts boxes on whole device pixels).
+  12: 144.4 with an address of two lines. 16: the text of every field was drawn at 14 instead of 13, that moved and cut numbers.
+- 9 is of "shell". 11, 18, 19: nothing to change.
+- 03:03: 1 see question 1. 2 done (300 in whole pixels for 299.5). 3 done: "7000" ends at x 1307, 12 px and the letter's own margin before the edge.
+  4 done. 5 done, with its key and function. 6 done: the thumb came from a pointer that had left the window. 7 done: one filled shape.
+- Baseline of plain text: one element, `words(..)` in quiver-ui, used by all controls and by every page and dialog of this part. Measured on
+  tabs, labels, chips, section rows: at 1x all on the designed pixel, at 2x at most one device pixel off (0.5). Left: later lines of a text that
+  wraps keep gpui's own rounding; the console's lines weren't measured.
+- Titles of dialogs are one line. Manifest, several platforms, the code, removing a host, Quiver's versions: shown by the demo or the tool.
+- Bold titles on Windows: second way (no SemiBold in master 03507d02 nor in release 2.0.0, zip sha256 53b41557...cabffd). Our file with one STAT
+  value, sha256 71cf826c...a0f3f38. Not seen on Windows.
+- Nothing of this was seen on Windows or macOS.
 
-## for lists
-- views/search/parts/top.rs:38 has an auto margin beside a gap (the cause of entry 12).
-## for page
-- quiver-ui/src/tiles/large/large_card.rs:206,217 has the same pair.
+## for the others
+- Plain strings beside icons: `quiver_ui::words` keeps wrapping, unlike CutText.
+- lists: views/search/parts/top.rs:38 has an auto margin beside a gap. page: quiver-ui/src/tiles/large/large_card.rs:206,217 too.
