@@ -9,10 +9,10 @@ Short, dated entries for choices made during the Tauri -> GPUI migration.
   captured with `import -window root`. Evidence: `docker/native/evidence/gpui-spike-amd64.png`.
 - Needs a window manager (openbox) or the capture is black; needs
   `ZED_ALLOW_EMULATED_GPU=1`, `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json`, no `WAYLAND_DISPLAY`.
-- **`xattr 0.2.3` fails to compile on amd64 glibc too** (`ENOATTR` missing from libc). Fix: vendor the
-  crate under `vendor/xattr`, replace `::libc::ENOATTR` with `::libc::ENODATA`, and
-  `[patch.crates-io] xattr = { path = "vendor/xattr" }`. To re-check on each gpui bump whether a newer
-  `xattr` makes the patch unnecessary.
+- **`libc` is held at `=0.2.189`.** gpui 0.2.2 brings `xattr 0.2.3` (by way of `gpui_http_client` and
+  `zed-async-tar`), which names `libc::ENOATTR` on Linux, and libc 0.2.190 took that name away. 0.2.189 is the
+  newest version that still has it, and no crate in `Cargo.lock` asks for a newer one. Nothing is patched or
+  copied. The hold goes as soon as gpui no longer needs that `xattr`; look at each gpui bump.
 - Cold GPUI release build: ~4.5 min on 4 cores. `target/` and the cargo registry live in Docker volumes.
 - Not yet verified: input events via xdotool, Wayland, macOS, Windows.
 

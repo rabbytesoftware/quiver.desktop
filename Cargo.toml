@@ -45,7 +45,7 @@ indexmap = "2"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["client", "client-legacy", "http1", "tokio"] }
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
-libc = "0.2"
+libc = "=0.2.189"
 log = "0.4"
 resvg = { version = "0.45", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
 raw-window-handle = "0.6"
@@ -78,10 +78,6 @@ quiver-arrow-host = { path = "crates/quiver-arrow-host" }
 quiver-platform = { path = "crates/quiver-platform" }
 quiver-ui = { path = "crates/quiver-ui" }
 quiver-e2e = { path = "crates/quiver-e2e" }
-
-[patch.crates-io]
-# gpui 0.2.2 pulls xattr 0.2.3, which fails on current libc (ENOATTR). See docs/decision-log.md.
-xattr = { path = "vendor/xattr" }
 
 [profile.release]
 codegen-units = 1
