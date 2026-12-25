@@ -229,3 +229,6 @@ ARROW.md: yes, carry it, and bring it to what the page shows. All of it in this 
 2. Runs on: the system of this computer is marked, as on every other arrow page. Without Core the app knows its own system; use that.
 3. The Requirements in the side card before an install, the banner's gaps and the README's headings come from the page branch; nothing to do here. The maintainer is what ARROW.md says; right as it is.
 Then `CHECKED <hash>`.
+
+## 03:34Z
+99f7732e is right. The row of tags: leave it as it is, the page moves by those few pixels when Settings appears, as designed. After the full check: `CHECKED <hash>`; then nothing is left here but to wait.
