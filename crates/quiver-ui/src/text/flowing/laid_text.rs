@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use gpui::{px, Pixels, Point, SharedString};
+use gpui::{point, px, size, Bounds, Pixels, Point, SharedString};
 
 use crate::text::flowing::fragment::Fragment;
 use crate::text::flowing::shaping::Shaping;
@@ -70,6 +70,19 @@ impl LaidText {
         let row = self.rows.get((place.y / self.line_height) as usize)?;
         let is_there = |fragment: &&Fragment| (fragment.left..fragment.right()).contains(&place.x);
         row.iter().find(is_there)?.link.clone()
+    }
+
+    pub fn places_of_links(&self) -> Vec<Bounds<Pixels>> {
+        let rows = self.rows.iter().enumerate();
+        let fragments =
+            rows.flat_map(|(row, fragments)| fragments.iter().map(move |part| (row, part)));
+        fragments
+            .filter(|(_, fragment)| fragment.link.is_some())
+            .map(|(row, fragment)| Bounds {
+                origin: point(fragment.left, self.top_of(row)),
+                size: size(fragment.width(), self.line_height),
+            })
+            .collect()
     }
 
     pub fn marked_in(
@@ -158,6 +171,65 @@ fn cut_into(
         fitting = end;
         if let Some(row) = rows.last_mut() {
             row.end = end;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{black, FontStyle, FontWeight, TestAppContext};
+
+    use super::*;
+    use crate::text::flowing::flowing_look::FlowingLook;
+    use crate::text::flowing::flowing_piece::FlowingPiece;
+
+    fn piece(
+        text: &str,
+        link: Option<&str>,
+    ) -> FlowingPiece {
+        FlowingPiece {
+            text: text.to_owned().into(),
+            weight: FontWeight::NORMAL,
+            style: FontStyle::Normal,
+            is_struck: false,
+            is_code: false,
+            link: link.map(|link| link.to_owned().into()),
+        }
+    }
+
+    #[gpui::test]
+    fn a_link_has_a_place_on_every_row_it_is_written_on(cx: &mut TestAppContext) {
+        let window = cx.add_empty_window();
+        let look = FlowingLook {
+            size: px(14.0),
+            line_height: px(22.0),
+            ink: black(),
+            code_family: "JetBrains Mono".into(),
+            code_size: px(12.0),
+            code_ground: black(),
+        };
+        let pieces = [
+            piece("See ", None),
+            piece("the long guide", Some("a")),
+            piece(" first", None),
+        ];
+        for (room, rows) in [(600.0, 1), (60.0, 3)] {
+            let text = window.update(|window, _| {
+                let shaping = Shaping {
+                    pieces: &pieces,
+                    look: &look,
+                    style: window.text_style(),
+                    window,
+                };
+                LaidText::of(&shaping, Some(px(room)))
+            });
+            let places = text.places_of_links();
+            assert_eq!(places.len(), rows, "{room}");
+            for place in places {
+                assert_eq!(text.link_at(place.center()), Some("a".into()));
+                let beside = point(place.right() + px(1.0), place.center().y);
+                assert_eq!(text.link_at(beside), None);
+            }
         }
     }
 }

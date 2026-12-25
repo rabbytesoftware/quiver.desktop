@@ -5,4 +5,5 @@ mod flowing_words;
 mod fragment;
 mod laid_text;
 mod marked_span;
+mod prepared;
 mod shaping;

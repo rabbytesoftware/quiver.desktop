@@ -12,6 +12,7 @@ use crate::text::flowing::flowing_piece::FlowingPiece;
 use crate::text::flowing::fragment::Fragment;
 use crate::text::flowing::laid_text::LaidText;
 use crate::text::flowing::marked_span::MarkedSpan;
+use crate::text::flowing::prepared::Prepared;
 use crate::text::flowing::shaping::Shaping;
 
 const ROUNDING: Pixels = px(0.5);
@@ -151,7 +152,7 @@ impl IntoElement for FlowingWords {
 
 impl Element for FlowingWords {
     type RequestLayoutState = TextStyle;
-    type PrepaintState = (Rc<LaidText>, Hitbox);
+    type PrepaintState = Prepared;
 
     fn id(&self) -> Option<ElementId> {
         None
@@ -191,11 +192,19 @@ impl Element for FlowingWords {
         style: &mut TextStyle,
         window: &mut Window,
         _: &mut App,
-    ) -> (Rc<LaidText>, Hitbox) {
+    ) -> Prepared {
         let room = Some(bounds.size.width);
         let text = laid(&self.pieces, &self.look, style.clone(), room, window);
-        let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
-        (Rc::new(text), hitbox)
+        let whole = window.insert_hitbox(bounds, HitboxBehavior::Normal);
+        let places = text.places_of_links().into_iter();
+        let links = places
+            .map(|place| window.insert_hitbox(place + bounds.origin, HitboxBehavior::Normal))
+            .collect();
+        Prepared {
+            text: Rc::new(text),
+            whole,
+            links,
+        }
     }
 
     fn paint(
@@ -204,10 +213,11 @@ impl Element for FlowingWords {
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         _: &mut TextStyle,
-        (text, hitbox): &mut (Rc<LaidText>, Hitbox),
+        prepared: &mut Prepared,
         window: &mut Window,
         cx: &mut App,
     ) {
+        let Prepared { text, whole, links } = prepared;
         for (row, fragments) in text.rows.iter().enumerate() {
             let corner = bounds.origin + point(px(0.0), text.top_of(row));
             for fragment in fragments {
@@ -215,12 +225,10 @@ impl Element for FlowingWords {
             }
         }
         self.paint_marked(text, bounds, window, cx);
-        let link = text.link_at(window.mouse_position() - bounds.origin);
-        let cursor = match link {
-            Some(_) => CursorStyle::PointingHand,
-            None => CursorStyle::IBeam,
-        };
-        window.set_cursor_style(cursor, hitbox);
-        self.listen(text.clone(), bounds, hitbox, window, cx);
+        window.set_cursor_style(CursorStyle::IBeam, whole);
+        for link in links {
+            window.set_cursor_style(CursorStyle::PointingHand, link);
+        }
+        self.listen(text.clone(), bounds, whole, window, cx);
     }
 }
