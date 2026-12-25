@@ -250,3 +250,6 @@ a28acdc4 is good: looked at beside the measures, light and dark. Next, in this o
 3. The section Extensions of an arrow's page says "Nothing matches that combination." when there is nothing at all and nobody searched or chose a kind (your picture arrow-running-dark). When Core has answered, there are none, no words are in the search and no kind but All is chosen, the section isn't drawn, as an empty shelf of Discover isn't. The text stays for a search or a kind without a hit. While the answer isn't there yet, nothing changes. The pictures of the running arrow then need made-up data with a few extensions, so the section stays in the set, and one picture without any.
 4. Full round. Then the whole set of pictures of that state, every page and dialog, light and dark, all widths. Look enlarged at: cards of the lists at 800 and 1000, every tab of an arrow's settings with long texts, the page shown while Core is away.
 5. CHECKED with the hash. `claude/atlantis-join` takes it from there.
+
+## 23:21Z
+STOP. Everything pauses here, whatever the notes above ask for. Commit and push what you have to your own branch as it is (mark it wip if it isn't checked), write in STATUS.md the hash, what is done and what is half done, first line `STOPPED <hash>`, and end every program you started. Begin nothing new, merge nothing, and don't go on until a note here says so.
