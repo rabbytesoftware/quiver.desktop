@@ -235,6 +235,8 @@ mod tests {
         let numbers = [1, 2, 3].map(ItemMark::Number);
         assert_eq!(marks("1. a\n\n1. b\n\n1. c"), numbers);
         assert_eq!(marks("1. a\n2. b\n\n3. c"), numbers);
+        let after_a_bullet = [ItemMark::Number(1), ItemMark::Bullet, ItemMark::Number(1)];
+        assert_eq!(marks("1. a\n\n- b\n1. c"), after_a_bullet);
         assert_eq!(marks("1. a\n\ntext\n\n1. b"), [1, 1].map(ItemMark::Number));
     }
 

@@ -72,7 +72,7 @@ impl ListItem {
         last: usize,
     ) {
         let numbered = items.iter_mut().filter(|item| item.depth == 0);
-        let numbers = numbered.filter_map(|item| match &mut item.mark {
+        let numbers = numbered.map_while(|item| match &mut item.mark {
             ItemMark::Number(number) => Some(number),
             ItemMark::Bullet | ItemMark::Box => None,
         });
