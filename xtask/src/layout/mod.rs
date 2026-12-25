@@ -2,6 +2,7 @@ mod blanked;
 mod comments;
 mod folders;
 mod language;
+mod markup_comments;
 mod piece;
 mod rust_code;
 mod script_comments;
