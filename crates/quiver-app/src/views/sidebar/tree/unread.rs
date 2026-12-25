@@ -1,7 +1,7 @@
 use gpui::prelude::*;
 use gpui::{div, px, relative, Div};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::Skeleton;
+use quiver_ui::{Skeleton, TreeRow};
 
 const LOADING: &str = "sidebar.skeleton";
 const SHARES: [f32; 5] = [0.75, 0.5, 2.0 / 3.0, 0.5, 0.6];
@@ -23,6 +23,7 @@ pub(super) fn unread() -> Div {
         .flex_col()
         .gap(px(GAP))
         .p(px(PADDING))
+        .h(px(ROWS as f32 * TreeRow::PITCH))
         .children(bars)
         .child(probe(LOADING, Kind::Other, "", true, ""))
 }

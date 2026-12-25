@@ -7,7 +7,9 @@ use super::Behind;
 pub fn follow_the_glass(cx: &App) {
     let (told, mut changes) = unbounded_channel();
     let watch = GlassWatch::told_to(move |glass| {
-        told.send(glass).ok();
+        if told.send(glass).is_err() {
+            log::debug!("nobody asks any more what is behind the windows");
+        }
     });
     let watch = watch.inspect_err(|error| log::warn!("{error}")).ok();
     cx.spawn(async move |cx| {

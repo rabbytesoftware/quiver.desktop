@@ -13,6 +13,7 @@ use crate::style::active_quiver::ActiveQuiver;
 const HIGHLIGHT_ON_LIGHT: f32 = 0.64;
 const HIGHLIGHT_ON_DARK: f32 = 0.04;
 const STRIP: Pixels = px(8.0);
+const TOUCHING: Pixels = px(0.01);
 
 #[derive(IntoElement)]
 pub struct Skeleton {
@@ -121,7 +122,7 @@ fn corners_in(
     seen: Bounds<Pixels>,
     block: Bounds<Pixels>,
 ) -> Corners<Pixels> {
-    let near = |one: Pixels, other: Pixels| (one - other).abs() < px(0.01);
+    let near = |one: Pixels, other: Pixels| (one - other).abs() < TOUCHING;
     let (left, right) = (
         near(seen.left(), block.left()),
         near(seen.right(), block.right()),

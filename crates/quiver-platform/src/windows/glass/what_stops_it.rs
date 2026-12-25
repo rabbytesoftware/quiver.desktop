@@ -14,10 +14,11 @@ const CHANGES_NOTHING: SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS = SYSTEM_PARAMETERS_I
 const NOT_REMOTE: i32 = 0;
 
 pub(super) fn seen_by(settings: &UISettings) -> Result<Glass> {
-    let has_effects = settings.AdvancedEffectsEnabled()?;
-    Ok(Glass::drawn_when(
-        has_effects && !is_high_contrast()? && !is_remote(),
-    ))
+    let is_stopped = !settings.AdvancedEffectsEnabled()? || is_high_contrast()? || is_remote();
+    match is_stopped {
+        true => Ok(Glass::Missing),
+        false => Ok(Glass::Drawn),
+    }
 }
 
 fn is_high_contrast() -> Result<bool> {

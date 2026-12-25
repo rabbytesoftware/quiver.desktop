@@ -21,10 +21,12 @@ fn take_off_once_drawn(
     window: &Window,
 ) {
     window.on_next_frame(move |window, _| {
-        window.on_next_frame(move |_, _| {
-            if let Err(error) = cloak.take_off() {
-                log::error!("the window stays unseen: {error}");
-            }
-        });
+        window.on_next_frame(move |_, _| take_off(cloak));
     });
+}
+
+fn take_off(cloak: Cloak) {
+    if let Err(error) = cloak.take_off() {
+        log::error!("the window stays unseen: {error}");
+    }
 }
