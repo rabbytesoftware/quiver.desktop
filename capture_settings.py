@@ -33,6 +33,7 @@ TOOLTIP_AFTER = 1
 MC = "github.com/rabbyte/minecraft"
 LONG = "github.com/rabbyte/a-very-long-repository-name-for-one-arrow"
 FACTORIO = "github.com/rabbyte/factorio"
+VALHEIM = "github.com/rabbyte/valheim"
 LAB = "remote.row.mock-home-lab"
 
 
@@ -168,6 +169,20 @@ SESSIONS = [
         ("inspect", [there("arrow.inspect.what-it-does")]),
         ("inspect-tab-hovered", [hover("arrow.inspect.manifest")]),
         ("inspect-manifest", [click("arrow.inspect.manifest")]),
+    ]),
+    ({"QUIVER_DEMO_ROUTE": f"arrow:{VALHEIM}:settings"}, [
+        ("arrow-settings-version-pickers", [click("arrow.settings.version"), there("arrow.settings.version.channel")]),
+        ("arrow-settings-version-picked", [click("arrow.settings.version.channel"), ("menu", {}), native("Down"), native("Down"),
+                                           native("Return"), there("arrow.settings.apply")]),
+        ("arrow-settings-version-picked-800", [("window.resize", {"width": 800, "height": 600})]),
+    ]),
+    ({"QUIVER_DEMO_ROUTE": f"arrow:{LONG}:settings"}, [
+        ("arrow-settings-long-general", [there("arrow.settings.general")]),
+        ("arrow-settings-long-version", [click("arrow.settings.version")]),
+        ("arrow-settings-long-dependencies", [click("arrow.settings.dependencies")]),
+        ("arrow-settings-long-dependencies-800", [("window.resize", {"width": 800, "height": 600})]),
+        ("arrow-settings-long-version-800", [click("arrow.settings.version")]),
+        ("arrow-settings-long-general-800", [click("arrow.settings.general")]),
     ]),
     ({"QUIVER_DEMO_ROUTE": f"arrow:{LONG}:variables"}, [("arrow-settings-long-variables", [there("arrow.settings.value.release_channel")])] + widths("arrow-settings-long-variables")),
     ({"QUIVER_DEMO_ROUTE": f"arrow:{LONG}:inspect"}, [("inspect-long", [there("arrow.inspect.what-it-does")])]),
