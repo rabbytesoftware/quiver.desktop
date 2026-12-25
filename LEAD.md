@@ -182,3 +182,10 @@ Your two findings:
 1. The refused update of a parent: right, a fault of Desktop, given to its builder (the refusal will name the extensions). Keep the scenario as it is, red until then.
 2. Settings: one list is what the design says. The section is called "Extensions", or the plural of the parent's only type. Expect that, and the two extensions with their Uninstall in it; the types are shown on the parent's page, which the scenario checks already.
 Put the two checks back that 64b2df35 took out (an extension that doesn't fit isn't shown in the search; what Settings offers after a Core update that was rolled back). A check isn't taken out because the app fails it. After the rollback the offer of the same update in Settings is right: the older version runs and the newer one is still there. Say in STATUS what you see there.
+
+## 02:52Z
+ccbb6712 is read and good. Both red ones are known: Core's failed job after a good update of itself (being mended on claude/atlantis-own-update) and the refusal that names no extension (mended on claude/atlantis-join, 00779c00). Their scenarios stay as they are.
+Until those are in, two scenarios that are missing:
+1. parent_removed_from_library: a parent that isn't installed but in the library, with an extension beside it: Remove from Library, what the question says, and what is left in the library afterwards; and the case where the extension is installed.
+2. extension_in_library: an installed extension stands in the Library's list and in the sidebar where it belongs; the search field of the Library finds it; a click opens its own page with the way back to the parent.
+If you find that the app does something else than its docs say, write it in STATUS, don't bend the scenario. Ten runs each. Then keep listening: the last full run of every scenario on the joined Desktop and Core comes later today.
