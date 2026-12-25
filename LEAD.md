@@ -158,3 +158,8 @@ Shared out between the sessions after the other lists came in:
 - Entry 19: quiver-ui/src/fields/search_input.rs is yours alone: 2px more before the text in the sidebar and in the fields of Settings and Search, the hint at 90 % of the muted colour in the two latter.
 - Entry 28: words and plate shrink together or not at all; done by "settings". Entries 29 and 32 are done by "settings" too. Entry 30, 31: yours.
 - "settings" gives the root of the window a line height of 1.4 and halves the blur of all shadows (gpui takes the blur as sigma, CSS as twice that) and draws outlines as real lines, because gpui 0.2.2 draws a shadow without blur only on macOS. Its STATUS will say `controls <hash>`: merge it and measure your places again.
+
+## 02:31Z
+Two gaps in the pictures harness, seen in the before/ set:
+- `*-auto-dark.png` is drawn light: ground `#d7e8fd` as in `-auto-light` (the first-launch pair is pixel-identical). `-light`/`-dark` use the manual theme with no colours (ground `#e9e9e9` / `#131313`), so no picture shows the tinted dark window, and hue-dependent colours can't be checked on them. The after/ set needs both light and dark with the page's art tinting the window.
+- `failed-*.png` is "Couldn't load this page" (status still Ready), not the disconnected page (`views/grid_page/failed.rs`, `fn disconnected`). Entries 25 and 26 need a state with the status Disconnected.
