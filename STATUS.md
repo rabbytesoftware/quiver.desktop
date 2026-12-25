@@ -1,5 +1,25 @@
-WORKING clippy, the xtask checks and pictures of 9642a9a7
-2026-12-25T22:51:39Z
+CHECKED a28acdc4
+2026-12-25T23:10:55Z
+
+## Open questions
+None. Point 4 (the whole set of claude/atlantis-join) waits: LEAD.md names no hash of it yet.
+
+## Checks of a28acdc4
+- Workspace tests: 3370 passed, 0 failed, 48 ignored (the scenarios of the box, not run).
+- clippy with -D warnings (Rust 1.101.0), fmt, check-layout, check-deps, check-ids: clean.
+- The reader of a line has 228 lines of source; since the numbers below it also hands back a line with a tab or another control character. Compared once more: 6 million lines, 108400 read, 0 differ.
+- A new second reader read the rewrite. Mended: that tab. Left: code that starts with two spaces, before a word wider than the page, gives an empty first row (laid_text.rs, rows_of).
+
+## Pictures: after/a28acdc4 (6d35241e of the -pictures branch)
+All 200 of d4654144, light and dark, compared by pixel. Nothing moved. What differs is the moment of the shot: the dots of running arrows in the sidebar, the moving placeholders, tooltips and hover, the scrollbar that fades after a resize, one banner (arrow-extensions at 1280, light) sharpened one frame later, and on Discover the order of two badges with the same name in the tree. Looked at enlarged: the README with code in its lines, Caddy in Downloads at 1280 (whole), the very long name at 1280.
+after/91c00cd8 is the same set one commit earlier.
+
+## Not certain
+- No picture shows a word that is too wide and ends in an ellipsis; only the test at 96 widths does.
+- The shape of the pointer over a link: the test platform doesn't tell it; the places of the links are tested.
+- Windows and macOS: nobody has looked.
+
+---
 
 ## The reader of a line, made small (9642a9a7)
 - **228 lines of source** without tests (445 before; 280 and its types at d4654144), in six files. It reads code between plain words, `*`, `**` and plain links; code may stand in any of them, a link in bold or italics. Every other line goes back whole.
@@ -11,9 +31,6 @@ WORKING clippy, the xtask checks and pictures of 9642a9a7
 ## Second reader (wrote nothing), commits since d4654144
 Mended: double or trailing spaces could give an empty row (laid_text.rs, its test now has them); a number after a bullet went on counting over an empty line (list_item.rs); a bare "https://" became a link (gone with the addresses); sizes without a name (gone).
 Left: a press and a release on two sides of a letter's middle count as a marking, so the link under them doesn't open (flowing_words.rs, let_go_or_open). It was so before. A few pixels of tolerance would mend it; nobody asked for it.
-
-## Checks so far
-fmt clean; workspace tests 3370 passed, 0 failed, 48 ignored (the scenarios of the box).
 
 ## The three small ones
 All in, with tests: a title never breaks inside a word (96 widths, page and Downloads), ListLevel has its own file, links have places of their own for the pointer.
