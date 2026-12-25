@@ -123,7 +123,7 @@ async fn every_list_stands_where_the_design_has_it(cx: &mut TestAppContext) {
             &[
                 ("collection.hero", [338.0, 68.0, 1002.0, 280.5]),
                 (
-                    "collection.tile.github.com/rabbyte/minecraft@v1.21.4",
+                    "collection.tile.github.com/rabbyte/minecraft",
                     [338.0, 443.7, 240.0, 161.4],
                 ),
             ],

@@ -54,6 +54,10 @@ fn point_at_the_tile(cx: &mut VisualTestContext) {
 #[gpui::test]
 fn a_banner_that_cannot_be_loaded_shows_the_drawn_art_two_by_one(cx: &mut TestAppContext) {
     let (_host, cx) = open(cx, |_, _| Host::new());
+    for _ in 0..2 {
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+    }
     let drawn = cx.debug_bounds("tile-drawn").expect("the drawn art");
     assert_eq!(drawn.size, gpui::size(px(WIDTH), px(WIDTH / 2.0)));
 }
