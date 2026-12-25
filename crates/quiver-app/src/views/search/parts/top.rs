@@ -28,6 +28,7 @@ pub(in crate::views::search) fn top(
             .child(app.t(text::RESULTS_PASS_FAILED))
     });
     let said = div()
+        .debug_selector(|| "search.count".into())
         .flex()
         .items_center()
         .gap(px(GAP))

@@ -48,11 +48,16 @@ impl RenderOnce for PageHeader {
             .justify_between()
             .gap(px(GAP))
             .child(
-                div().flex().flex_col().min_w_0().child(
-                    TrackedText::new(self.title, TITLE, TITLE, TITLE_TRACKING, p.foreground)
-                        .family(FontFamily::Display.family())
-                        .weight(FontWeight::SEMIBOLD),
-                ),
+                div()
+                    .debug_selector(|| "page-title".into())
+                    .flex()
+                    .flex_col()
+                    .min_w_0()
+                    .child(
+                        TrackedText::new(self.title, TITLE, TITLE, TITLE_TRACKING, p.foreground)
+                            .family(FontFamily::Display.family())
+                            .weight(FontWeight::SEMIBOLD),
+                    ),
             )
             .child(
                 div()

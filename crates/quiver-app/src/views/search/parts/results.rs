@@ -80,6 +80,7 @@ fn labelled(
     let reported = probe(id, Kind::Other, title.clone(), true, "");
     div().child(
         div()
+            .debug_selector(|| id.into())
             .relative()
             .mt(px(LABEL_ABOVE))
             .mb(px(LABEL_BELOW))
@@ -119,6 +120,7 @@ fn words(
     let said = view.app.read(cx).t(key);
     let reported = probe(id, Kind::Other, said.clone(), true, "");
     div()
+        .debug_selector(|| id.into())
         .relative()
         .mt(px(NOTHING_ABOVE))
         .text_size(px(NOTHING_TEXT))

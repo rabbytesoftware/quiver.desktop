@@ -45,15 +45,14 @@ fn group(
     view: &SearchView,
     cx: &Context<SearchView>,
 ) -> Div {
+    let selector = title.id();
     let title = view.app.read(cx).t(title);
-    div()
-        .flex()
-        .flex_col()
-        .child(
-            div()
-                .mb(px(ROWS_ABOVE))
-                .child(caption_in_line(&title, CAPTION_LINE, cx)),
-        )
+    div().flex().flex_col().child(
+        div()
+            .debug_selector(|| selector.into())
+            .mb(px(ROWS_ABOVE))
+            .child(caption_in_line(&title, CAPTION_LINE, cx)),
+    )
 }
 
 fn facet_group(

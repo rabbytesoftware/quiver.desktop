@@ -5,16 +5,11 @@ use tokio::time::sleep;
 
 use super::home::{fetch_home, refetch_interval};
 use super::keys::home_key;
+use super::read_moment::ReadMoment;
 use super::{Query, QueryClient};
 use crate::core_api::CoreApi;
 use crate::domain::{ConnectionStatus, Home};
 use crate::observable::Store;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct Moment {
-    status: u64,
-    epoch: usize,
-}
 
 pub struct HomeFeed {
     pub api: Arc<dyn CoreApi>,
@@ -42,8 +37,8 @@ impl HomeFeed {
         }
     }
 
-    fn now(&self) -> Option<Moment> {
-        let moment = Moment {
+    fn now(&self) -> Option<ReadMoment> {
+        let moment = ReadMoment {
             status: self.status.revision(),
             epoch: self.queries.epoch(&home_key()),
         };
@@ -57,7 +52,7 @@ impl HomeFeed {
 
     async fn until_the_next_read(
         &self,
-        now: Option<Moment>,
+        now: Option<ReadMoment>,
     ) {
         let wait = refetch_interval(&self.home.snapshot());
         match wait.filter(|_| now.is_some()) {
