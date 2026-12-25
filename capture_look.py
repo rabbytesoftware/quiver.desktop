@@ -65,10 +65,6 @@ SCENES = {
         ("tree-selected", [("click", f"sidebar.row.{MINECRAFT}"), ("away",)]),
         ("tree-renaming", [("double", "sidebar.folder.folder-1"), ("away",)]),
     ]),
-    "drag": scene(folder="Weekend servers", extensions="1", shots=[
-        ("drag-between", [("drag", "sidebar.row.github.com/rabbyte/jellyfin", "sidebar.row.github.com/rabbyte/grafana", -14)]),
-        ("drag-into", [("carry", "sidebar.folder.folder-1", 0)]),
-    ]),
     "right": scene(sidebar="right", shots=[("sidebar-right", [])]),
     "w250": scene(sidebar="left:250", shots=[("sidebar-250", [])]),
     "w340": scene(sidebar="left:340", shots=[("sidebar-340", [])]),
@@ -83,8 +79,12 @@ SCENES = {
         *sizes("first-launch"),
         ("first-launch-hover", [("size", *BOARD), ("hover", "first-launch.slot")]),
     ]),
-    "first-launch-page": scene("first-launch:arrow", [("first-launch-page", [])]),
+    "first-launch-page": scene("first-launch:arrow", [
+        ("first-launch-page", []),
+        ("first-launch-installing", [("click", "arrow.action.install")]),
+    ]),
     "unreachable": scene(state="unreachable", shots=[("unreachable", []), *sizes("unreachable")]),
+    "offline": scene(state="unreachable", hosts="1", shots=[("hosts-offline", [("click", "sidebar.hosts"), ("away",)])]),
     "failed": scene(state="failed", shots=[("failed", [])]),
     "empty": scene(state="empty", shots=[("empty", [])]),
     "library": scene("library", [("library", [])]),
@@ -184,20 +184,6 @@ class App:
         elif kind == "point":
             self.point(rest[0] + 60, rest[1])
             self.point(*rest)
-        elif kind == "drag":
-            x, y = self.middle(rest[0])
-            self.point(x, y)
-            self.settle()
-            self.desktop.run("xdotool", "mousedown", "1")
-            for step in range(1, 5):
-                time.sleep(BETWEEN)
-                self.point(x + 4 * step, y + step)
-            self.do(("carry", *rest[1:]))
-        elif kind == "carry":
-            x, y = self.middle(rest[0])
-            for beside in (6, 3, 0):
-                self.point(x + beside, y + rest[1])
-                time.sleep(BETWEEN)
         elif kind == "key":
             self.bridge.call("ui.key", {"keys": rest[0]})
         else:
@@ -209,12 +195,7 @@ class App:
         place = dict(line.split("=") for line in shown.splitlines() if "=" in line)
         self.desktop.point(int(place["X"]) + int(x), int(place["Y"]) + int(y))
 
-    def middle(self, id_):
-        node = self.bridge.node(id_, 10000)
-        return node["x"] + node["w"] / 2, node["y"] + node["h"] / 2
-
     def close(self):
-        self.desktop.run("xdotool", "mouseup", "1")
         self.process.terminate()
         self.process.wait(10)
         self.log.close()
