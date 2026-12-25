@@ -12,6 +12,7 @@ use quiver_ui::{tooltip, IconButton, IconName, TipExt, TooltipPopup};
 use crate::{centre, open};
 
 const APPEARS_AFTER: Duration = Duration::from_millis(500);
+const FRAMES_KEPT: usize = 2;
 const HEIGHT: f32 = 400.0;
 const OVER_THE_WORDS: Point<Pixels> = point(px(10.0), px(10.0));
 const BESIDE_THEM: Point<Pixels> = point(px(100.0), px(100.0));
@@ -67,6 +68,7 @@ struct Moving {
     is_away: bool,
     is_covered: bool,
     is_gone: bool,
+    frames: usize,
 }
 
 impl Render for Moving {
@@ -75,6 +77,7 @@ impl Render for Moving {
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> impl IntoElement {
+        self.frames += 1;
         let words = div()
             .id("words")
             .size(px(30.0))
@@ -127,7 +130,7 @@ fn a_tooltip_ends_when_the_pointer_leaves_an_element_without_a_look_of_its_own(
         cx.observe_new::<TooltipPopup>(move |_, _, cx| seen.borrow_mut().push(cx.weak_entity()))
             .detach();
     });
-    let (_, cx) = open(cx, |_, _| Moving::default());
+    let (view, cx) = open(cx, |_, _| Moving::default());
     cx.simulate_mouse_move(OVER_THE_WORDS, None, Modifiers::none());
     cx.executor().advance_clock(APPEARS_AFTER);
     cx.run_until_parked();
@@ -135,12 +138,17 @@ fn a_tooltip_ends_when_the_pointer_leaves_an_element_without_a_look_of_its_own(
         popups
             .borrow()
             .iter()
-            .map(|popup| popup.upgrade().is_some())
-            .collect::<Vec<_>>()
+            .any(|popup| popup.upgrade().is_some())
     };
-    assert_eq!(is_open(), [true]);
+    let frames = view.read_with(cx, |view, _| view.frames);
+    assert!(is_open());
 
     cx.simulate_mouse_move(BESIDE_THEM, None, Modifiers::none());
     cx.run_until_parked();
-    assert_eq!(is_open(), [false]);
+    assert_eq!(view.read_with(cx, |view, _| view.frames), frames + 1);
+    for _ in 0..FRAMES_KEPT {
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+    }
+    assert!(!is_open());
 }
