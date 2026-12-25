@@ -5,6 +5,8 @@ use gpui::{div, px, AnyElement, App, ClickEvent, ElementId, FontWeight, SharedSt
 use quiver_theme::{FontFamily, Radius};
 
 use crate::inspect::{probe, Kind};
+use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
@@ -57,6 +59,8 @@ impl RenderOnce for BackLink {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
+        let over = PointerGlide::over(&self.id, Pace::CONTROL_HOVER, window, cx);
+        let ink = over.color(palette.muted_foreground, palette.foreground);
         let spoken = format!("{} {}", self.words, self.name);
         let reported = probe(self.id.to_string(), Kind::Button, spoken, true, "");
         let pressable = Pressable {
@@ -73,8 +77,8 @@ impl RenderOnce for BackLink {
             .items_center()
             .gap(px(GAP))
             .h(px(HEIGHT))
-            .text_color(palette.muted_foreground)
-            .hover(move |style| style.text_color(palette.foreground))
+            .text_color(ink)
+            .child(over.watcher())
             .child(Icon::new(IconName::ArrowLeft).size(px(ARROW)))
             .child(div().flex_none().opacity(WORDS_OPACITY).child(words))
             .child(self.picture)
