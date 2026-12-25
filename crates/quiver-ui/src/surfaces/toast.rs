@@ -12,6 +12,7 @@ use crate::motion::pace::Pace;
 use crate::pictures::icon::Icon;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
+use crate::surfaces::edge::Edge;
 use close::Close;
 
 pub use toast_kind::ToastKind;
@@ -88,7 +89,8 @@ impl RenderOnce for Toast {
             .py(px(PADDING_Y))
             .rounded(px(RADIUS))
             .bg(palette.card)
-            .shadow(elevation::toast(palette.line))
+            .shadow(elevation::toast())
+            .child(Edge::around(palette.line, RADIUS))
             .text_color(palette.foreground)
             .text_size(px(TEXT))
             .child(Icon::new(icon).size(ICON).color(colour))

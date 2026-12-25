@@ -66,20 +66,15 @@ fn label() -> gpui::Div {
 }
 
 #[gpui::test]
-fn a_button_held_down_shrinks_its_plate_and_nothing_else(cx: &mut TestAppContext) {
+fn a_button_held_down_keeps_its_plate_and_its_label_where_they_are(cx: &mut TestAppContext) {
     let (_, cx) = open(cx, |_, _| Host::default());
     let parts = ["button", "label", "plate"];
-    let [button, label, plate] = parts.map(|part| cx.debug_bounds(part).unwrap());
-    assert_eq!(plate, button, "at rest");
-    let at = button.center();
-    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    let at_rest = parts.map(|part| cx.debug_bounds(part).unwrap());
+    let [button, _, plate] = at_rest;
+    assert_eq!(plate, button);
+    cx.simulate_mouse_down(button.center(), MouseButton::Left, Modifiers::none());
     let held = parts.map(|part| cx.debug_bounds(part).unwrap());
-    assert_eq!([held[0], held[1]], [button, label]);
-    let share = held[2].size.width / button.size.width;
-    assert!((share - 0.97).abs() < 0.01, "{share}");
-    assert_eq!(held[2].center(), at);
-    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
-    assert_eq!(cx.debug_bounds("plate"), Some(plate), "let go");
+    assert_eq!(held, at_rest);
 }
 
 #[gpui::test]

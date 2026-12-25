@@ -3,7 +3,7 @@ use quiver_theme::FontFamily;
 use quiver_ui::{ActiveQuiver, TrackedText};
 
 const TEXT: f32 = 10.0;
-const LINE: f32 = 14.0;
+const LINE: f32 = 13.0;
 const TRACKING: f32 = 0.09 * TEXT;
 
 pub fn caption(

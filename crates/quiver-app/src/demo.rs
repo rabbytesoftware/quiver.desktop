@@ -1,9 +1,11 @@
 pub mod arrow;
 pub mod collections;
 pub mod console;
+mod core_answer;
 pub mod downloads;
 mod extensions;
 mod library;
+mod opening;
 mod pictures;
 mod popular;
 pub mod route;
@@ -27,7 +29,9 @@ use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
 use quiver_state::library::placement::{Dragged, Landing};
 use quiver_state::library::tree::TreeNode;
 
+pub use self::core_answer::CoreAnswer;
 use self::library::{generated_count, DemoLibrary};
+pub use self::opening::Opening;
 pub use self::scenario::Scenario;
 use self::stage::Stage;
 use crate::model::AppModel;

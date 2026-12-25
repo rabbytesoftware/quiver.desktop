@@ -69,7 +69,9 @@ fn sort_button(
     let choose = cx.listener(move |view: &mut SearchView, _, _, cx| {
         view.sort_by(key, cx);
     });
-    WordButton::new(id, view.app.read(cx).t(key.label()), choose).selected(view.sort == key)
+    WordButton::new(id, view.app.read(cx).t(key.label()), choose)
+        .selected(view.sort == key)
+        .disabled(!view.results.sortable)
 }
 
 pub(in crate::views::search) fn sources(

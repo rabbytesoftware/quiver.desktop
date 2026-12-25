@@ -6,6 +6,7 @@ use quiver_theme::Radius;
 
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
+use crate::surfaces::edge::Edge;
 use crate::surfaces::layers::layer::layer;
 
 const PADDING: f32 = 16.0;
@@ -71,7 +72,8 @@ impl RenderOnce for Popover {
             .rounded(px(Radius::POPOVER))
             .bg(palette.card)
             .text_color(palette.foreground)
-            .shadow(elevation::popover(palette.line))
+            .shadow(elevation::popover())
+            .child(Edge::around(palette.line, Radius::POPOVER))
             .on_mouse_down_out(move |_, window, cx| pressed_outside(window, cx))
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" {

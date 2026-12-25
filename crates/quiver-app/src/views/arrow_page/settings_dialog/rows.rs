@@ -5,7 +5,7 @@ use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ArrowIcon, CutText, Palette, TrackedText};
 
 const HEADING: f32 = 20.0;
-const HEADING_LINE: f32 = 1.2 * HEADING;
+const HEADING_LINE: f32 = 1.1 * HEADING;
 const HEADING_TRACKING: f32 = -0.03 * HEADING;
 const HEADING_BELOW: f32 = 6.0;
 const FIRST_HEADING_ABOVE: f32 = 10.0;
@@ -21,6 +21,7 @@ const DESCRIPTION: f32 = 13.0;
 const DESCRIPTION_LINE: f32 = 1.45 * DESCRIPTION;
 const DESCRIPTION_ABOVE: f32 = 2.0;
 const ADDRESS: f32 = 11.5;
+const ADDRESS_LINE: f32 = 1.45 * ADDRESS;
 const VALUE: f32 = 13.0;
 const ICON_GAP: f32 = 12.0;
 const FAILED: f32 = 11.5;
@@ -78,6 +79,7 @@ impl SettingRow {
             _ => LABEL,
         };
         let is_described = self.description.is_some();
+        let selector = format!("{}.row", self.label);
         let label = div()
             .font_family(self.family.family())
             .text_size(px(size))
@@ -86,7 +88,9 @@ impl SettingRow {
             .child(self.label);
         let description = self.description.map(|text| described(text, palette));
         let texts = div().flex_1().min_w_0().child(label).children(description);
-        framed(texts, self.controls).when(is_described, |row| row.py(px(DESCRIBED_PADDING)))
+        framed(texts, self.controls)
+            .debug_selector(move || selector)
+            .when(is_described, |row| row.py(px(DESCRIBED_PADDING)))
     }
 }
 
@@ -139,6 +143,7 @@ pub fn arrow_row(
         .mt(px(DESCRIPTION_ABOVE))
         .font_family(FontFamily::Mono.family())
         .text_size(px(ADDRESS))
+        .line_height(px(ADDRESS_LINE))
         .text_color(palette.muted_foreground)
         .child(CutText::new(address));
     let texts = div()
@@ -199,6 +204,7 @@ fn heading(
     title: SharedString,
     palette: &Palette,
 ) -> Div {
+    let selector = format!("{title}.heading");
     let title = TrackedText::new(
         title,
         HEADING,
@@ -208,7 +214,10 @@ fn heading(
     )
     .family(FontFamily::Display.family())
     .weight(FontWeight::SEMIBOLD);
-    div().mb(px(HEADING_BELOW)).child(title)
+    div()
+        .debug_selector(move || selector)
+        .mb(px(HEADING_BELOW))
+        .child(title)
 }
 
 pub fn first_heading(

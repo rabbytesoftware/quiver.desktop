@@ -15,7 +15,7 @@ const HEIGHT: f32 = 28.0;
 const PADDING: f32 = 12.0;
 const GAP: f32 = 6.0;
 const TEXT: f32 = 12.0;
-const ICON: f32 = 14.0;
+const ICON: f32 = 12.0;
 const COUNT_TEXT: f32 = 10.0;
 const COUNT_OPACITY: f32 = 0.7;
 

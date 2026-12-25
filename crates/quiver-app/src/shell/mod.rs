@@ -15,7 +15,7 @@ mod window_look;
 mod worn;
 
 use gpui::prelude::*;
-use gpui::{div, px, AnyView, Context, Entity, FocusHandle, MouseButton, Render, Window};
+use gpui::{div, px, relative, AnyView, Context, Entity, FocusHandle, MouseButton, Render, Window};
 use quiver_platform::window::MAIN_WINDOW;
 use quiver_state::shell::KeyboardPlace;
 use quiver_state::sidebar::ResizeDrag;
@@ -206,6 +206,7 @@ impl Render for AppShell {
             .text_color(cx.quiver().palette.foreground)
             .font_family(FontFamily::Sans.family())
             .text_size(px(TypeScale::BODY))
+            .line_height(relative(TypeScale::LINE))
             .children(self.look.read(cx).paint())
             .child(Self::exit_listener(cx))
             .child(frame)
