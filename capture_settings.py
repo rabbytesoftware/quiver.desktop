@@ -26,6 +26,7 @@ WIDTHS = [(800, 600), (1000, 844), (1280, 844), (1920, 1080)]
 TRIES = 60
 FRAMES = 4
 PAINTED_IN = 0.03
+TOOLTIP_AFTER = 1
 MC = "github.com/rabbyte/minecraft"
 LONG = "github.com/rabbyte/a-very-long-repository-name-for-one-arrow"
 FACTORIO = "github.com/rabbyte/factorio"
@@ -98,6 +99,7 @@ SESSIONS = [
     ({"QUIVER_DEMO_ROUTE": "settings:engine", "QUIVER_DEMO_CORE": "changed"}, [
         ("engine-changed", [there("settings.engine.port-start.reset")]),
         ("engine-reset-hovered", [hover("settings.engine.port-start.reset")]),
+        ("engine-reset-tooltip", [("tooltip", {}), hover("settings.engine.port-start.reset")]),
     ]),
     ({"QUIVER_DEMO_ROUTE": "settings:engine", "QUIVER_DEMO_CORE": "failed"}, [
         ("engine-failed", [there("settings.engine.retry")]),
@@ -131,7 +133,7 @@ SESSIONS = [
         ("arrow-settings-row-hovered", [hover("arrow.settings.variables")]),
         ("arrow-settings-close-hovered", [hover("arrow.settings.close")]),
         ("arrow-settings-variables", [click("arrow.settings.variables")]),
-        ("arrow-settings-variables-changed", [typed("arrow.settings.value.motd", " and more")]),
+        ("arrow-settings-variables-changed", [click("arrow.settings.value.motd"), ("ui.type", {"text": " and more"}), there("arrow.settings.apply")]),
         ("arrow-settings-apply-hovered", [hover("arrow.settings.apply")]),
         ("arrow-settings-version", [click("arrow.settings.version")]),
         ("arrow-settings-dependencies", [click("arrow.settings.dependencies")]),
@@ -213,6 +215,9 @@ class Picture:
         self.desktop, self.bridge = desktop, bridge
 
     def act(self, method, params):
+        if method == "tooltip":
+            time.sleep(TOOLTIP_AFTER)
+            return
         if method == "menu":
             self.until_the_menu_is_open()
             return
