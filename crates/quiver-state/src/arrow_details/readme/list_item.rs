@@ -1,5 +1,6 @@
 use super::fence::Fence;
 use super::inline::pieces_with_code;
+use super::list_level::ListLevel;
 use super::readme_block::is_a_paragraph;
 use super::{InlinePiece, ItemMark};
 
@@ -16,32 +17,15 @@ pub(super) fn indent_of(line: &str) -> usize {
 }
 
 fn enter(
-    outer: &mut Vec<Level>,
+    outer: &mut Vec<ListLevel>,
     indent: usize,
 ) {
     outer.retain(|level| level.indent <= indent);
     if outer.last().is_none_or(|level| level.indent < indent) {
-        outer.push(Level {
+        outer.push(ListLevel {
             indent,
             last_number: None,
         });
-    }
-}
-
-struct Level {
-    indent: usize,
-    last_number: Option<usize>,
-}
-
-impl Level {
-    fn count(
-        &mut self,
-        mark: &ItemMark,
-    ) {
-        self.last_number = match mark {
-            ItemMark::Number(written) => Some(self.last_number.map_or(*written, |last| last + 1)),
-            ItemMark::Bullet | ItemMark::Box => None,
-        };
     }
 }
 
@@ -84,7 +68,7 @@ impl ListItem {
 fn go_on(
     items: &mut [ListItem],
     line: &str,
-    level: Option<&Level>,
+    level: Option<&ListLevel>,
 ) {
     const UNDER_THE_WORDS: usize = 2;
     let (Some(item), Some(level)) = (items.last_mut(), level) else {

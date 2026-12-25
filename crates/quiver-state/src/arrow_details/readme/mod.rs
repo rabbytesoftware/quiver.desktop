@@ -3,6 +3,7 @@ mod fence;
 mod inline;
 mod item_mark;
 mod list_item;
+mod list_level;
 mod readme_block;
 
 pub use block_kind::BlockKind;
