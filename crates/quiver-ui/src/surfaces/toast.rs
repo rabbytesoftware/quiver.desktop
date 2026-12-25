@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{div, px, App, ClickEvent, FocusHandle, SharedString, Window};
+use quiver_theme::TypeScale;
 
 use crate::motion::glide::entered;
 use crate::motion::pace::Pace;
@@ -21,6 +22,7 @@ const GAP: f32 = 10.0;
 const PADDING_X: f32 = 14.0;
 const PADDING_Y: f32 = 10.0;
 const TEXT: f32 = 12.5;
+const LINE: f32 = TypeScale::LINE * TEXT;
 const ICON: f32 = 14.0;
 const RADIUS: f32 = 4.0;
 const RISE: f32 = 10.0;
@@ -60,6 +62,7 @@ impl Toast {
             label.into(),
             focus.clone(),
             Rc::new(act),
+            PADDING_Y + (LINE - Close::SIDE) / 2.0,
         ));
         self
     }
@@ -93,6 +96,7 @@ impl RenderOnce for Toast {
             .child(Edge::around(palette.line, RADIUS))
             .text_color(palette.foreground)
             .text_size(px(TEXT))
+            .line_height(px(LINE))
             .child(Icon::new(icon).size(ICON).color(colour))
             .child(
                 div()
@@ -107,9 +111,7 @@ impl RenderOnce for Toast {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{
-        point, size, Bounds, Context, Modifiers, Pixels, TestAppContext, VisualTestContext,
-    };
+    use gpui::{size, Bounds, Context, Modifiers, Pixels, TestAppContext, VisualTestContext};
     use quiver_theme::gradient::Backing;
     use quiver_theme::{Mode, Tokens};
 
@@ -214,8 +216,9 @@ mod tests {
         assert_eq!(pinned.size, wider);
         let x = cx.debug_bounds("close").unwrap();
         assert_eq!(x.size, size(px(18.0), px(18.0)));
-        let corner = point(pinned.right() - px(12.0), pinned.top() + px(12.0));
-        assert_eq!(point(x.right(), x.top()), corner);
+        assert_eq!(x.right(), pinned.right() - px(12.0));
+        let off_the_middle = f32::from(x.center().y - pinned.center().y);
+        assert!(off_the_middle.abs() <= 0.5, "{off_the_middle}");
         cx.simulate_click(x.center(), Modifiers::none());
         cx.simulate_click(pinned.center(), Modifiers::none());
         let pressed = host.read_with(cx, |host, _| (host.closed, host.pressed_below));
