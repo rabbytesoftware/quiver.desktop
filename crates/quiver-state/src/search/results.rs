@@ -26,14 +26,13 @@ pub fn build_results(input: &ResultsInput<'_>) -> ResultsModel {
     let shown = sort_entries(&narrowed, input.sort);
     let count = shown.len();
     let Shelves { vault, network } = Shelves::of(input, shown, &extensions);
-    let discovering = input.phase == SearchPhase::Discovering;
     ResultsModel {
         count,
         count_label: count_label(input),
         vault,
         vault_title: vault_title(input),
         network,
-        discovering,
+        is_asking: input.is_asking(),
         narrowed_to_nothing: count == 0 && !answer.is_empty(),
         pass_failed: input.pass_failed,
         sortable: is_settled(input),
@@ -98,7 +97,7 @@ mod tests {
             vault: vec![],
             vault_title: text::SHELF_VAULT,
             network: vec![],
-            discovering: false,
+            is_asking: false,
             narrowed_to_nothing: false,
             pass_failed: false,
             sortable: true,
@@ -187,22 +186,24 @@ mod tests {
 
     #[test]
     fn sorting_waits_for_the_answer_to_stop_moving() {
-        for (phase, sortable, discovering) in [
-            (SearchPhase::Local, true, false),
-            (SearchPhase::Discovering, false, true),
-            (SearchPhase::Settling, false, false),
+        for (phase, pass_failed, sortable, is_asking) in [
+            (SearchPhase::Idle, false, false, true),
+            (SearchPhase::Local, false, true, true),
+            (SearchPhase::Discovering, false, false, true),
+            (SearchPhase::Discovering, true, false, false),
+            (SearchPhase::Settling, true, false, false),
         ] {
             let input = ResultsInput {
                 phase,
-                pass_failed: true,
+                pass_failed,
                 ..settled("rust")
             };
             assert_eq!(
                 build_results(&input),
                 ResultsModel {
                     sortable,
-                    discovering,
-                    pass_failed: true,
+                    is_asking,
+                    pass_failed,
                     ..nothing_found()
                 },
                 "{phase:?}"

@@ -38,9 +38,9 @@ pub(in crate::views::search) fn results(
             |results| &results.vault,
         ))
     });
-    let has_network = !model.network.is_empty() || model.discovering;
+    let has_network = !model.network.is_empty() || model.is_asking;
     let network = has_network.then(|| {
-        let waiting = model.discovering.then(|| match model.network.is_empty() {
+        let waiting = model.is_asking.then(|| match model.network.is_empty() {
             true => placeholders(SCREEN, PLACEHOLDERS, COLUMNS),
             false => placeholders(SCREEN, COLUMNS, COLUMNS).mt(px(CardGrid::ROW_GAP)),
         });
