@@ -23,6 +23,7 @@ const NAME_GAP: f32 = 8.0;
 const ICON: f32 = 18.0;
 const NAME: f32 = 13.0;
 const ADDRESS: f32 = 12.0;
+const ADDRESS_LINE: f32 = 16.0;
 const UNREACHABLE: f32 = 0.6;
 
 impl RemoteView {
@@ -109,6 +110,7 @@ impl RemoteView {
         let address = div()
             .font_family(FontFamily::Mono.family())
             .text_size(px(ADDRESS))
+            .line_height(px(ADDRESS_LINE))
             .text_color(palette.muted_foreground)
             .child(CutText::new(address));
         let problem = host.problem.as_ref().map(|problem| {
