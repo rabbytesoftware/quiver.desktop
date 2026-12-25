@@ -1,5 +1,5 @@
-WORKING `base cca4a071` merged; building, tests and pictures follow
-2026-12-25T03:09:11Z
+WORKING the whole check of 0512fea4; pictures follow
+2026-12-25T03:21:13Z
 
 ## Open questions
 
@@ -12,8 +12,8 @@ none
 
 ## For shell
 
-- `Skeleton` always rounds its corners by 3, also over a style call. The pictures of cards are square in the list (entry 1); a `square()` on it would do. Until then the blocks of the pictures have corners of 3.
-- `views/arrow_page/skeleton.rs`: `hero` can be used by the other pages now (only its visibility changed), for Discover and a collection. In a stacked card it leaves out the line of the address, so it is lower than the finished card; the lists give it the finished height with `LargeCardFit::height`.
+- `Skeleton::square()` is added here, as asked at 03:18Z; the arrow page's banner uses it.
+- `views/arrow_page/skeleton.rs`: `hero` can be used by the other pages now, for Discover and a collection. In a stacked card it leaves out the line of the address, so it is lower than the finished card; the lists give it the finished height with `LargeCardFit::height`.
 
 ## For page
 
@@ -21,17 +21,15 @@ none
 
 ## Report
 
-Merged: `controls 11f0d95d`. Next: `base`, then every placeholder becomes a `Skeleton`, and the demo states of "shell" (`QUIVER_DEMO_STATE`, `demo/art.rs`) take the place of mine.
+Merged: `base cca4a071`.
 
-Checks at 9058354f and the two small commits after it, only these three crates: quiver-state 1372 passed (before the merge); quiver-ui 247 + 113 passed; quiver-app 796 passed and one failed (a wrong id in my own table, mended; the three table tests pass now, the whole crate hasn't run again). Not run yet: whole workspace, clippy, check-layout, check-deps, check-ids, the two readers.
-
-Seen in the pictures (main pages, light) and measured at 1384x844:
+Checks at d7c04b67 and the one-line test fix after it: quiver-state 1373 + 3 passed, quiver-app 808 passed and 1 ignored, quiver-ui 261 + 113 passed and one failed: a height I had worked out wrongly in a new test, corrected to 506.0, which is also what the app lays out at 1000 wide. Clippy, the whole workspace, check-layout, check-deps and check-ids are running on 0512fea4 now. A reader of the rules is at work, the reader of the pictures comes after the next pictures.
 
 | Entry | State | Measured |
 |---|---|---|
-| 1 | waits for `base` | blocks are still |
-| 2 | done, still without the sheen | bars 12 in lines of 16.2, 100 and 70 % |
-| 3, 4 | done, still without the sheen | title, large card at 98, chips, 6 cards; placeholders until the first answer or a failure |
+| 1 | done | `Skeleton` everywhere, one sheen across the window; pictures square, bars and chips 3 |
+| 2 | done | bars 12 in lines of 16.2, 100 and 70 % |
+| 3, 4 | done | title, large card at 98, chips, 6 cards; placeholders until the first answer or a failure |
 | 5 | done | badge 78 x 22 at 575 (wanted 77.9 at 574.8) |
 | 6 | done | queue rows 228.7 apart; Finished at 964 |
 | 7 | done | Game Servers with its banner, a test for the feed |
@@ -43,7 +41,9 @@ Seen in the pictures (main pages, light) and measured at 1384x844:
 | 13, 14 | done | labels 12, captions 13, cards at 140 |
 | 15 to 17, 20 | from `controls` | "No downloads" and "nothing found" 18.2 high; link 17 at 724 (wanted 16.8 at 725.4) |
 | 18 | done | |
-| 19 | waits for `base` | |
+| 03:04Z 1 to 3 | done | Search says nothing it doesn't know yet; one grey; words 16.8 come from `controls` (the tree rounds them to 16) |
+| 03:18Z | done | three chip blocks in Library |
+| 19 | from `base` | chips, rows and links glide; not seen in motion, only in tests of the shared part |
 
 More than a pixel away: "Relevance" 2.4 to the left, because GPUI rounds the width of each of the three words up; the chips of Popular 1.2 and "View all" 1.4 too high, measured again after `base`, which changes the baselines. The probe of "Clear all" reports the inside of the button; the button itself is 73 x 28.
 
