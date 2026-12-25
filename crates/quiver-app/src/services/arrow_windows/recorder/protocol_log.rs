@@ -4,20 +4,10 @@ use std::sync::{Mutex, PoisonError};
 use quiver_arrow_host::{ProtocolRequest, ProtocolResponse};
 use serde_json::{json, Value};
 
+use super::Exchange;
 use crate::e2e_bridge::state_changed;
 
 const KEEP: usize = 256;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Exchange {
-    namespace: String,
-    method: String,
-    path: String,
-    status: u16,
-    csp: Option<String>,
-    content_type: Option<String>,
-    request_headers: Vec<String>,
-}
 
 fn path_of(uri: &str) -> String {
     let rest = uri.split_once("://").map_or(uri, |(_, rest)| rest);
@@ -26,12 +16,12 @@ fn path_of(uri: &str) -> String {
 }
 
 #[derive(Default)]
-pub(super) struct ProtocolLog {
+pub struct ProtocolLog {
     entries: Mutex<VecDeque<Exchange>>,
 }
 
 impl ProtocolLog {
-    pub(super) fn record(
+    pub fn record(
         &self,
         namespace: &str,
         request: &ProtocolRequest,
@@ -61,7 +51,7 @@ impl ProtocolLog {
         state_changed();
     }
 
-    pub(super) fn snapshot(&self) -> Value {
+    pub fn snapshot(&self) -> Value {
         let entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
         Value::Array(
             entries

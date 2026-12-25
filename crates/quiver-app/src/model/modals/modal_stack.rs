@@ -1,10 +1,6 @@
 use gpui::{AnyView, SharedString};
 
-struct OpenModal {
-    id: SharedString,
-    view: AnyView,
-    host: Option<String>,
-}
+use super::OpenModal;
 
 #[derive(Default)]
 pub struct ModalStack {

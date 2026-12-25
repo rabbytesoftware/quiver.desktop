@@ -1,14 +1,12 @@
 use std::sync::Arc;
 
-use async_trait::async_trait;
 use quiver_core_client::AnnouncedRows;
-use quiver_state::listeners::SelfAnnounceHook;
 use quiver_state::persistence::KeyValueStore;
 
-pub(super) struct StoredRows(quiver_state::listeners::AnnouncedRows);
+pub struct StoredRows(quiver_state::listeners::AnnouncedRows);
 
 impl StoredRows {
-    pub(super) fn local(store: Arc<dyn KeyValueStore>) -> Self {
+    pub fn local(store: Arc<dyn KeyValueStore>) -> Self {
         Self(quiver_state::listeners::AnnouncedRows::open(
             store,
             quiver_state::domain::LOCAL_CONNECTION_ID,
@@ -36,13 +34,6 @@ impl AnnouncedRows for StoredRows {
     }
 }
 
-pub(super) struct NoAnnounce;
-
-#[async_trait]
-impl SelfAnnounceHook for NoAnnounce {
-    async fn announce_self(&self) {}
-}
-
 #[cfg(test)]
 mod tests {
     use quiver_state::persistence::InMemoryKeyValueStore;
@@ -57,10 +48,5 @@ mod tests {
         rows.add("ns@beta");
         rows.drop_identity("ns@beta");
         assert_eq!(StoredRows::local(kv).list(), vec!["ns@stable"]);
-    }
-
-    #[tokio::test]
-    async fn the_state_hook_announces_nothing() {
-        NoAnnounce.announce_self().await;
     }
 }

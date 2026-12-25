@@ -1,76 +1,14 @@
-use async_trait::async_trait;
-use quiver_release::build_info::{build_stamp, release_tag, BuildStamp};
-use quiver_release::ResolvedAsset;
+mod build_info;
+mod native_release_source;
+mod release_source;
+
 use quiver_state::arrow_details::release_variables::{
     release_variables, ReleaseFailure, ReleaseResolveErrorKind,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BuildInfo {
-    pub tag: Option<String>,
-    pub stamp: BuildStamp,
-    pub channel: String,
-}
-
-impl BuildInfo {
-    pub fn baked() -> Self {
-        let stamp = build_stamp();
-        let channel = option_env!("QUIVER_DESKTOP_BUILD_CHANNEL")
-            .map(str::to_owned)
-            .or_else(|| {
-                let label = stamp.label.as_deref()?;
-                Some(label.split_once('-')?.0.to_owned())
-            })
-            .unwrap_or_default();
-        Self {
-            tag: release_tag().map(str::to_owned),
-            stamp,
-            channel,
-        }
-    }
-}
-
-#[async_trait]
-pub trait ReleaseSource: Send + Sync {
-    async fn resolve_release_asset(
-        &self,
-        tag: Option<&str>,
-    ) -> Result<ResolvedAsset, quiver_release::Error>;
-
-    fn build_info(&self) -> BuildInfo;
-}
-
-pub struct NativeReleaseSource {
-    info: BuildInfo,
-}
-
-impl NativeReleaseSource {
-    pub fn new() -> Self {
-        Self {
-            info: BuildInfo::baked(),
-        }
-    }
-}
-
-impl Default for NativeReleaseSource {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-#[async_trait]
-impl ReleaseSource for NativeReleaseSource {
-    async fn resolve_release_asset(
-        &self,
-        tag: Option<&str>,
-    ) -> Result<ResolvedAsset, quiver_release::Error> {
-        quiver_release::resolve_own_release(tag).await
-    }
-
-    fn build_info(&self) -> BuildInfo {
-        self.info.clone()
-    }
-}
+pub use build_info::BuildInfo;
+pub use native_release_source::NativeReleaseSource;
+pub use release_source::ReleaseSource;
 
 pub async fn asset_variables(
     source: &dyn ReleaseSource,
@@ -94,6 +32,9 @@ pub async fn asset_variables(
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
+
+    use async_trait::async_trait;
+    use quiver_release::ResolvedAsset;
 
     use super::*;
 

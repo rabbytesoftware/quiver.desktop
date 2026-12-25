@@ -1,34 +1,9 @@
-use std::sync::{Mutex, PoisonError};
-
 use quiver_core_client::{ConnectionsState, CoreStatus, EventSink};
 use quiver_state::connection::ConnectionsSnapshot;
 use quiver_state::domain::{ConnectionConfig, ConnectionKind, ConnectionStatus};
-use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
+use tokio::sync::mpsc::UnboundedReceiver;
 
-struct Subscribers<T>(Mutex<Vec<UnboundedSender<T>>>);
-
-impl<T: Clone> Subscribers<T> {
-    fn new() -> Self {
-        Self(Mutex::new(Vec::new()))
-    }
-
-    fn subscribe(&self) -> UnboundedReceiver<T> {
-        let (tx, rx) = unbounded_channel();
-        self.lock().push(tx);
-        rx
-    }
-
-    fn publish(
-        &self,
-        value: &T,
-    ) {
-        self.lock().retain(|tx| tx.send(value.clone()).is_ok());
-    }
-
-    fn lock(&self) -> std::sync::MutexGuard<'_, Vec<UnboundedSender<T>>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
+use super::Subscribers;
 
 pub struct ChannelEvents {
     status: Subscribers<ConnectionStatus>,
@@ -66,7 +41,7 @@ pub(super) fn status_of(status: CoreStatus) -> ConnectionStatus {
     }
 }
 
-pub(super) fn config_of(config: quiver_core_client::ConnectionConfig) -> ConnectionConfig {
+pub fn config_of(config: quiver_core_client::ConnectionConfig) -> ConnectionConfig {
     ConnectionConfig {
         id: config.id,
         name: config.name,
@@ -79,7 +54,7 @@ pub(super) fn config_of(config: quiver_core_client::ConnectionConfig) -> Connect
     }
 }
 
-pub(super) fn snapshot_of(state: &ConnectionsState) -> ConnectionsSnapshot {
+pub fn snapshot_of(state: &ConnectionsState) -> ConnectionsSnapshot {
     ConnectionsSnapshot {
         connections: state.connections.iter().cloned().map(config_of).collect(),
         active_id: state.active_id.clone(),
