@@ -69,11 +69,12 @@ def runs():
         yield run("arrow-absent-drawn", "arrow:github.com/loomlabs/factorio-headless", plain("") + wide(""))
         yield run("arrow-auto-made", "arrow:github.com/sparkdev/mise", plain(""))
         yield run("arrow-extension", "arrow:github.com/blockworks/better-biomes", plain(""))
-        yield run("arrow-running", MINE, plain("") + wide("") + [("size", SIZE)] + scrolled("-scrolled"))
+        yield run("arrow-running", MINE, plain("") + wide("") + [("size", SIZE)] + scrolled("-scrolled"), extensions="1")
+        yield run("arrow-running-without-extensions", MINE, plain("") + wide("") + [("size", SIZE)] + scrolled("-scrolled"))
         yield run("arrow-stoppable", LIBRARY + "grafana", plain("") + wide(""))
-        yield run("arrow-running-hover", MINE, plain("") + hovered("", ["arrow.action.stop", "arrow.more"]))
+        yield run("arrow-running-hover", MINE, plain("") + hovered("", ["arrow.action.stop", "arrow.more"]), extensions="1")
         yield run("arrow-extensions", MINE, plain("") + wide(""), extensions="1")
-        yield run("arrow-running-menu", MINE, [("size", SIZE), ("click", "arrow.more"), ("shot", "")])
+        yield run("arrow-running-menu", MINE, [("size", SIZE), ("click", "arrow.more"), ("shot", "")], extensions="1")
         for slug, shown in (("a-very-long-repository-name-for-one-arrow", "long-name"), ("caddy", "updating"), ("factorio", "run-failed"),
                             ("jellyfin", "uninstalling"), ("nats", "draining"), ("pixelmon-assets", "package"), ("postgres", "queued"),
                             ("redis", "installing"), ("syncthing", "lost-track"), ("terraria", "job-failed"), ("valheim", "ready")):

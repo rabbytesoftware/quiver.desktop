@@ -1,0 +1,222 @@
+[
+ {
+  "id": "home.error",
+  "kind": "other",
+  "label": "Can\u2019t reach quiver.core",
+  "enabled": true,
+  "state": "",
+  "x": 448.0,
+  "y": 30.0,
+  "w": 1002.0,
+  "h": 382.0
+ },
+ {
+  "id": "home.error.engine",
+  "kind": "button",
+  "label": "Check Engine settings",
+  "enabled": true,
+  "state": "",
+  "x": 565.0,
+  "y": 295.0,
+  "w": 140.0,
+  "h": 18.0
+ },
+ {
+  "id": "home.error.retry",
+  "kind": "button",
+  "label": "Try again",
+  "enabled": true,
+  "state": "",
+  "x": 464.0,
+  "y": 295.0,
+  "w": 59.0,
+  "h": 18.0
+ },
+ {
+  "id": "hosts.add",
+  "kind": "button",
+  "label": "Add host",
+  "enabled": true,
+  "state": "",
+  "x": 8.0,
+  "y": 183.0,
+  "w": 94.0,
+  "h": 65.0
+ },
+ {
+  "id": "hosts.rail-back",
+  "kind": "button",
+  "label": "Back",
+  "enabled": true,
+  "state": "",
+  "x": 8.0,
+  "y": 802.0,
+  "w": 94.0,
+  "h": 36.0
+ },
+ {
+  "id": "hosts.tab.local",
+  "kind": "tab",
+  "label": "Mock \u00b7 Normal",
+  "enabled": true,
+  "state": "disconnected",
+  "x": 8.0,
+  "y": 47.0,
+  "w": 94.0,
+  "h": 65.0
+ },
+ {
+  "id": "hosts.tab.mock-home-lab",
+  "kind": "tab",
+  "label": "Mock \u00b7 Home Lab",
+  "enabled": true,
+  "state": "",
+  "x": 8.0,
+  "y": 115.0,
+  "w": 94.0,
+  "h": 65.0
+ },
+ {
+  "id": "screen.home",
+  "kind": "screen",
+  "label": "home",
+  "enabled": true,
+  "state": "",
+  "x": 404.0,
+  "y": 0.0,
+  "w": 1090.0,
+  "h": 844.0
+ },
+ {
+  "id": "sidebar.back",
+  "kind": "button",
+  "label": "Go back",
+  "enabled": false,
+  "state": "",
+  "x": 338.0,
+  "y": 8.0,
+  "w": 28.0,
+  "h": 28.0
+ },
+ {
+  "id": "sidebar.forward",
+  "kind": "button",
+  "label": "Go forward",
+  "enabled": false,
+  "state": "",
+  "x": 368.0,
+  "y": 8.0,
+  "w": 28.0,
+  "h": 28.0
+ },
+ {
+  "id": "sidebar.list",
+  "kind": "other",
+  "label": "Arrows",
+  "enabled": true,
+  "state": "",
+  "x": 110.0,
+  "y": 130.0,
+  "w": 294.0,
+  "h": 666.0
+ },
+ {
+  "id": "sidebar.mode.discover",
+  "kind": "tab",
+  "label": "Discover",
+  "enabled": true,
+  "state": "selected",
+  "x": 120.0,
+  "y": 92.0,
+  "w": 90.0,
+  "h": 30.0
+ },
+ {
+  "id": "sidebar.mode.downloads",
+  "kind": "tab",
+  "label": "Downloads",
+  "enabled": true,
+  "state": "",
+  "x": 304.0,
+  "y": 92.0,
+  "w": 90.0,
+  "h": 30.0
+ },
+ {
+  "id": "sidebar.mode.library",
+  "kind": "tab",
+  "label": "Library",
+  "enabled": true,
+  "state": "",
+  "x": 212.0,
+  "y": 92.0,
+  "w": 90.0,
+  "h": 30.0
+ },
+ {
+  "id": "sidebar.newFolder",
+  "kind": "button",
+  "label": "New folder",
+  "enabled": true,
+  "state": "",
+  "x": 118.0,
+  "y": 802.0,
+  "w": 278.0,
+  "h": 36.0
+ },
+ {
+  "id": "sidebar.notice",
+  "kind": "text",
+  "label": "Can't reach quiver.core.",
+  "enabled": true,
+  "state": "",
+  "x": 110.0,
+  "y": 130.0,
+  "w": 294.0,
+  "h": 42.0
+ },
+ {
+  "id": "sidebar.notice.retry",
+  "kind": "button",
+  "label": "Retry",
+  "enabled": true,
+  "state": "",
+  "x": 343.0,
+  "y": 139.0,
+  "w": 46.0,
+  "h": 24.0
+ },
+ {
+  "id": "sidebar.resize",
+  "kind": "other",
+  "label": "Resize sidebar",
+  "enabled": true,
+  "state": "",
+  "x": 401.0,
+  "y": 0.0,
+  "w": 7.0,
+  "h": 844.0
+ },
+ {
+  "id": "sidebar.search",
+  "kind": "input",
+  "label": "Search",
+  "enabled": true,
+  "state": " [focused]",
+  "x": 118.0,
+  "y": 50.0,
+  "w": 278.0,
+  "h": 34.0
+ },
+ {
+  "id": "sidebar.toggle",
+  "kind": "button",
+  "label": "Hide sidebar",
+  "enabled": true,
+  "state": "",
+  "x": 118.0,
+  "y": 8.0,
+  "w": 28.0,
+  "h": 28.0
+ }
+]

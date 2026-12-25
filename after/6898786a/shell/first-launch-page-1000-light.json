@@ -1,0 +1,222 @@
+[
+ {
+  "id": "arrow.action.install",
+  "kind": "button",
+  "label": "Install",
+  "enabled": true,
+  "state": "",
+  "x": 417.0,
+  "y": 496.0,
+  "w": 67.0,
+  "h": 20.0
+ },
+ {
+  "id": "arrow.hero.banner",
+  "kind": "other",
+  "label": "Quiver",
+  "enabled": true,
+  "state": "",
+  "x": 338.0,
+  "y": 44.0,
+  "w": 618.0,
+  "h": 309.0
+ },
+ {
+  "id": "arrow.link.0",
+  "kind": "button",
+  "label": "github.com/rabbytesoftware/quiver.desktop",
+  "enabled": true,
+  "state": "",
+  "x": 358.0,
+  "y": 1273.0,
+  "w": 258.0,
+  "h": 17.0
+ },
+ {
+  "id": "arrow.link.1",
+  "kind": "button",
+  "label": "github.com/rabbytesoftware/quiver.core",
+  "enabled": true,
+  "state": "",
+  "x": 358.0,
+  "y": 1296.0,
+  "w": 237.0,
+  "h": 17.0
+ },
+ {
+  "id": "arrow.maintainers",
+  "kind": "text",
+  "label": "Maintainers",
+  "enabled": true,
+  "state": "Rabbyte Software",
+  "x": 338.0,
+  "y": 1086.0,
+  "w": 618.0,
+  "h": 76.0
+ },
+ {
+  "id": "arrow.own-versions",
+  "kind": "text",
+  "label": "Version",
+  "enabled": true,
+  "state": "core nightly 10-11 09:30; app dev",
+  "x": 338.0,
+  "y": 979.0,
+  "w": 618.0,
+  "h": 106.0
+ },
+ {
+  "id": "arrow.readme",
+  "kind": "text",
+  "label": "README",
+  "enabled": true,
+  "state": "",
+  "x": 338.0,
+  "y": 618.0,
+  "w": 618.0,
+  "h": 172.0
+ },
+ {
+  "id": "arrow.runs-on",
+  "kind": "text",
+  "label": "Runs on",
+  "enabled": true,
+  "state": "Linux, macOS, Windows",
+  "x": 338.0,
+  "y": 1163.0,
+  "w": 618.0,
+  "h": 71.0
+ },
+ {
+  "id": "first-launch.slot",
+  "kind": "text",
+  "label": "Your library",
+  "enabled": true,
+  "state": "outline",
+  "x": 7.0,
+  "y": 133.0,
+  "w": 280.0,
+  "h": 34.0
+ },
+ {
+  "id": "screen.arrow",
+  "kind": "screen",
+  "label": "arrow",
+  "enabled": true,
+  "state": "",
+  "x": 294.0,
+  "y": 0.0,
+  "w": 706.0,
+  "h": 844.0
+ },
+ {
+  "id": "sidebar.back",
+  "kind": "button",
+  "label": "Go back",
+  "enabled": false,
+  "state": "",
+  "x": 228.0,
+  "y": 8.0,
+  "w": 28.0,
+  "h": 28.0
+ },
+ {
+  "id": "sidebar.build",
+  "kind": "button",
+  "label": "Daemon console",
+  "enabled": true,
+  "state": "core nightly 10-11 09:30; app dev",
+  "x": 124.0,
+  "y": 803.0,
+  "w": 162.0,
+  "h": 34.0
+ },
+ {
+  "id": "sidebar.forward",
+  "kind": "button",
+  "label": "Go forward",
+  "enabled": false,
+  "state": "",
+  "x": 258.0,
+  "y": 8.0,
+  "w": 28.0,
+  "h": 28.0
+ },
+ {
+  "id": "sidebar.mode.discover",
+  "kind": "tab",
+  "label": "Discover",
+  "enabled": true,
+  "state": "",
+  "x": 10.0,
+  "y": 92.0,
+  "w": 90.0,
+  "h": 30.0
+ },
+ {
+  "id": "sidebar.mode.downloads",
+  "kind": "tab",
+  "label": "Downloads",
+  "enabled": true,
+  "state": "",
+  "x": 194.0,
+  "y": 92.0,
+  "w": 90.0,
+  "h": 30.0
+ },
+ {
+  "id": "sidebar.mode.library",
+  "kind": "tab",
+  "label": "Library",
+  "enabled": true,
+  "state": "",
+  "x": 102.0,
+  "y": 92.0,
+  "w": 90.0,
+  "h": 30.0
+ },
+ {
+  "id": "sidebar.resize",
+  "kind": "other",
+  "label": "Resize sidebar",
+  "enabled": false,
+  "state": "",
+  "x": 291.0,
+  "y": 0.0,
+  "w": 7.0,
+  "h": 844.0
+ },
+ {
+  "id": "sidebar.search",
+  "kind": "input",
+  "label": "Search",
+  "enabled": true,
+  "state": "",
+  "x": 8.0,
+  "y": 50.0,
+  "w": 278.0,
+  "h": 34.0
+ },
+ {
+  "id": "sidebar.settings",
+  "kind": "button",
+  "label": "Settings",
+  "enabled": false,
+  "state": "",
+  "x": 8.0,
+  "y": 806.0,
+  "w": 28.0,
+  "h": 28.0
+ },
+ {
+  "id": "sidebar.toggle",
+  "kind": "button",
+  "label": "Hide sidebar",
+  "enabled": false,
+  "state": "",
+  "x": 8.0,
+  "y": 8.0,
+  "w": 28.0,
+  "h": 28.0
+ }
+]
