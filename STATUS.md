@@ -1,9 +1,12 @@
-WORKING pictures 26674b14ff6b45fa8baf0e36aba5653deeb82e72
-2026-12-25 02:30 UTC
+WORKING entries 1, 2, 5, 6, 8, 13 to 23, 25 to 27, 30, 31 written, tests running
+2026-12-25 02:43 UTC
+
+## For the other sessions
+- The script for the pictures is `capture_look.py` on claude/atlantis-look-shell-pictures: `python3 capture_look.py --repo <checkout> --out <folder> --only home,loading`. Auto theme in light and dark with the colour of the page. It needs the demo data of this code branch.
+- `shared <hash>` follows as soon as the tests of quiver-ui have run.
 
 ## Open questions
-- Entry 22: `crates/quiver-state/src/sidebar/overview.rs` (`host_tabs`). The app knows the state of the host in use and of no other, so no other host is ever "known to be offline". I'd take the dot away and fade the host in use when it is offline. Fading others needs a check of every host in the background, which is new behaviour.
+- Entry 14: with Quiver's own banner as the page's art the ground is `#f1e5cf`, the list says `#f2e4cd` (hue 80 at full strength; the banner's yellow measures a little beside it). I keep the measured one: a fixed hue would be a colour by hand.
 
 ## Report
-- The baseline is under before/: 142 pictures with their trees. The strip "MOCK" takes 22 px from the page in them.
-- Written and being checked: entries 5, 20 and 27 (shared), then 1, 2, 6, 8, 13 to 19, 21 to 23, 25, 26, 30, 31.
+- Pictures of today: before/ (its `-auto-dark` pairs are light, mended for after/).
