@@ -205,7 +205,7 @@ def serve_pictures():
         def log_message(self, *_):
             pass
 
-    handler = functools.partial(Quiet, directory=ROOT / "docs")
+    handler = functools.partial(Quiet, directory=Path(__file__).resolve().parent / "art")
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return f"http://127.0.0.1:{server.server_port}"
