@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use gpui::{point, px, FontFeatures, FontId, Pixels, Point, ShapedGlyph, SharedString, Window};
 
+use crate::text::baseline::{baseline_of, down_to_the_nearest_pixel};
 use crate::text::text_look::TextLook;
 use crate::text::text_row::TextRow;
 
@@ -55,13 +56,12 @@ impl ShapedText {
             |glyph: &ShapedGlyph| look.breaks_after.is_some_and(|mark| shows(glyph, mark));
         let spaces = glyphs.iter().map(|(_, glyph)| shows(glyph, ' ')).collect();
         let word_ends = glyphs.iter().map(|(_, glyph)| ends_a_word(glyph)).collect();
-        let above = (look.line_height - line.ascent - line.descent) / 2.0;
         Self {
             glyphs,
             advance,
             spaces,
             word_ends,
-            baseline: above + line.ascent,
+            baseline: baseline_of(&line, look.line_height),
         }
     }
 
@@ -130,12 +130,14 @@ impl ShapedText {
         window: &mut Window,
     ) {
         let start = corner.x - self.advance[span.start];
+        let baseline = corner.y + self.baseline;
+        let baseline = baseline + down_to_the_nearest_pixel(baseline, window);
         for index in span {
             let (font, glyph) = &self.glyphs[index];
             if glyph.is_emoji {
                 continue;
             }
-            let place = point(start + self.advance[index], corner.y + self.baseline);
+            let place = point(start + self.advance[index], baseline);
             window
                 .paint_glyph(place, *font, glyph.id, look.size, look.style.color)
                 .ok();

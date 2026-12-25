@@ -74,6 +74,14 @@ impl DemoLibrary {
         }
     }
 
+    pub fn of_extensions() -> Self {
+        let records = extensions::installed();
+        Self {
+            states: vec![ArrowState::Ready; records.len()],
+            records,
+        }
+    }
+
     pub fn generated(count: usize) -> Self {
         Self {
             records: (0..count).map(generated_record).collect(),

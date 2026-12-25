@@ -1,9 +1,9 @@
-use quiver_state::arrow_details::reading::ReadFailure;
 use quiver_state::domain::QUIVER_DESKTOP_NAMESPACE;
 use quiver_state::namespace::name_in;
 use quiver_state::search::AppInField;
 use quiver_state::settings::SettingsTab;
 use quiver_state::theme::Scheme;
+use quiver_theme::Mode;
 
 use crate::model::{ArrowDialog, Route};
 
@@ -62,16 +62,8 @@ pub fn dialog_from_environment() -> Option<ArrowDialog> {
     arrow_and_dialog(spec.strip_prefix("arrow:")?).1
 }
 
-pub fn unread_from_environment() -> Option<Option<ReadFailure>> {
-    match std::env::var("QUIVER_DEMO_READ").ok()?.as_str() {
-        "loading" => Some(None),
-        "refused" => Some(Some(ReadFailure::Refused)),
-        _ => None,
-    }
-}
-
-pub fn is_without_the_strip() -> bool {
-    std::env::var_os("QUIVER_DEMO_NO_STRIP").is_some()
+pub fn never_answers() -> bool {
+    std::env::var_os("QUIVER_DEMO_NO_ANSWER").is_some()
 }
 
 pub fn scheme_from_environment() -> Option<Scheme> {
@@ -82,12 +74,28 @@ pub fn scheme_from_environment() -> Option<Scheme> {
     }
 }
 
+pub fn system_from_environment() -> Option<Mode> {
+    match std::env::var("QUIVER_DEMO_THEME").ok()?.as_str() {
+        "auto-dark" => Some(Mode::Dark),
+        "auto-light" => Some(Mode::Light),
+        _ => None,
+    }
+}
+
 pub fn sidebar_from_environment() -> Option<(quiver_state::shell::SidebarSide, Option<f64>)> {
     parse_sidebar(&std::env::var("QUIVER_DEMO_SIDEBAR").ok()?)
 }
 
 pub fn asks_for_first_launch() -> bool {
     std::env::var("QUIVER_DEMO_ROUTE").is_ok_and(|spec| spec.starts_with(FIRST_LAUNCH))
+}
+
+pub fn hides_the_strip() -> bool {
+    std::env::var("QUIVER_DEMO_STRIP").is_ok_and(|strip| strip == "none")
+}
+
+pub fn asks_for_hosts() -> bool {
+    std::env::var_os("QUIVER_DEMO_HOSTS").is_some()
 }
 
 pub fn folder_from_environment() -> Option<String> {

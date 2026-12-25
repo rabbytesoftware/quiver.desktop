@@ -5,6 +5,8 @@ use gpui::{div, px, App, ClickEvent, ElementId, FontWeight, SharedString, Window
 use quiver_theme::Radius;
 
 use crate::inspect::{probe, Kind};
+use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::sidebar::rows::row_look::hover_wash;
@@ -74,6 +76,7 @@ impl RenderOnce for FootButton {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let wash = hover_wash(&palette);
+        let over = PointerGlide::over(&self.id, Pace::ROW_HOVER, window, cx);
         let said = self.id.to_string();
         let button = Pressable {
             id: self.id,
@@ -94,7 +97,7 @@ impl RenderOnce for FootButton {
             .text_size(px(TEXT))
             .font_weight(FontWeight::MEDIUM)
             .when(self.is_enabled, |button| {
-                button.hover(move |style| style.bg(wash))
+                button.bg(over.wash(wash)).child(over.watcher())
             })
             .when(!self.is_enabled, |button| button.opacity(DISABLED_OPACITY))
             .child(Icon::new(self.icon).size(self.icon_size))

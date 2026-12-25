@@ -1,58 +1,19 @@
-use quiver_state::domain::{AcceptedType, ArrowState, Extends, SearchEntry};
+use quiver_state::domain::{AcceptedType, Extends, SearchEntry, LOCAL_CONNECTION_ID};
 use quiver_state::persistence::ArrowCatalogRecord;
-
-use super::library::DemoLibrary;
 
 pub const APP: &str = "github.com/rabbyte/minecraft";
 const MOD: &str = "mod";
 const WORLD: &str = "world";
 
 const INSTALLED: &str = "QUIVER_DEMO_EXTENSIONS";
-const MORE: [(&str, &str, &str); 5] = [
-    (
-        "chunky",
-        "Chunky",
-        "Generates a world before anyone walks through it.",
-    ),
+const MORE: [(&str, &str, &str); 2] = [
     ("spark", "spark", "Finds what makes the server slow."),
     (
         "simple-voice-chat",
         "Simple Voice Chat",
         "Talk to whoever stands near you.",
     ),
-    (
-        "world-edit",
-        "WorldEdit",
-        "Changes whole regions of a world at once.",
-    ),
-    (
-        "lithium",
-        "Lithium",
-        "A faster server without changing how the game plays.",
-    ),
 ];
-
-pub fn installed() -> DemoLibrary {
-    if std::env::var_os(INSTALLED).is_none() {
-        return DemoLibrary::empty();
-    }
-    let records = MORE.map(|(slug, name, description)| ArrowCatalogRecord {
-        connection_id: "local".into(),
-        namespace: format!("github.com/blockworks/{slug}"),
-        name: name.into(),
-        description: description.into(),
-        version: "v1.2.0".into(),
-        extends: Some(Extends {
-            namespace: APP.into(),
-            extension_type: MOD.into(),
-        }),
-        ..ArrowCatalogRecord::default()
-    });
-    DemoLibrary {
-        states: vec![ArrowState::Ready; records.len()],
-        records: records.to_vec(),
-    }
-}
 
 pub fn accepts() -> Vec<AcceptedType> {
     let accepted = |key: &str, label: &str| AcceptedType {
@@ -107,4 +68,25 @@ pub fn pool() -> Vec<SearchEntry> {
     ];
     pool.extend(more);
     pool
+}
+
+pub fn installed() -> Vec<ArrowCatalogRecord> {
+    if std::env::var_os(INSTALLED).is_none() {
+        return Vec::new();
+    }
+    let found = pool().into_iter();
+    found.map(record_of).collect()
+}
+
+fn record_of(found: SearchEntry) -> ArrowCatalogRecord {
+    ArrowCatalogRecord {
+        connection_id: LOCAL_CONNECTION_ID.into(),
+        namespace: found.namespace,
+        name: found.name,
+        description: found.description,
+        version: found.versions.last().cloned().unwrap_or_default(),
+        extends: found.extends,
+        parent: Some(APP.into()),
+        ..ArrowCatalogRecord::default()
+    }
 }

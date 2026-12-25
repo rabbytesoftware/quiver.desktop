@@ -11,7 +11,7 @@ use quiver_ui::{install, QuiverTheme};
 
 use super::closing::quitting::LONGEST_WAIT_FOR_PAGES;
 use super::closing::{close_all_but, forget_closed, quitting, remember_all};
-use super::{open_window, page_look, quit_soon, WindowMemory, WindowPlan, MAIN_HEADER};
+use super::{open_window, page_look, quit_soon, Behind, WindowMemory, WindowPlan, MAIN_HEADER};
 use crate::model::app_model;
 use crate::services::{termination, AppServices, EmbeddedPages};
 use crate::shell::{system_mode, AppShell};
@@ -25,7 +25,7 @@ pub fn open_main_window(
     backing: Backing,
 ) -> Option<AnyWindowHandle> {
     let app = app_model(cx);
-    let system = system_mode(cx.window_appearance());
+    let system = system_mode(app.read(cx), cx.window_appearance());
     let mode = app.read(cx).theme.choice.light_or_dark(system);
     install(cx, mode, backing, &Tokens::neutral(mode, backing));
     let services = app.read(cx).services.clone();
@@ -59,8 +59,19 @@ pub fn open_main_window(
         }
     };
     cx.set_global(MainWindow(main));
+    look_behind(main, cx);
     end_with(main, services, cx);
     Some(main)
+}
+
+fn look_behind(
+    main: AnyWindowHandle,
+    cx: &mut App,
+) {
+    let looked = main.update(cx, |_, window, cx| Behind::look_at(window, cx));
+    if let Err(error) = looked {
+        log::warn!("what paints the main window is not known: {error}");
+    }
 }
 
 pub fn bring_main_forward(cx: &mut App) -> bool {

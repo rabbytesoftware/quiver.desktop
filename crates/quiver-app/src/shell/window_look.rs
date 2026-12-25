@@ -2,12 +2,14 @@ use gpui::prelude::*;
 use gpui::{App, Context, Entity, Window, WindowAppearance};
 use quiver_theme::gradient::Conditions;
 use quiver_theme::{conditions, Mode};
-use quiver_ui::{ActiveQuiver, Moment, TintGlide, WindowPaint};
+use quiver_ui::{Moment, TintGlide, WindowPaint};
 
 use super::painted_side::painted;
 use super::worn::Worn;
+use crate::demo::route::system_from_environment;
 use crate::model::AppModel;
 use crate::services::ArtReader;
+use crate::window::Behind;
 
 pub struct WindowLook {
     app: Entity<AppModel>,
@@ -20,7 +22,15 @@ pub struct WindowLook {
     is_stepping: bool,
 }
 
-pub fn system_mode(appearance: WindowAppearance) -> Mode {
+pub fn system_mode(
+    app: &AppModel,
+    appearance: WindowAppearance,
+) -> Mode {
+    let asked = app.demo.then(system_from_environment).flatten();
+    asked.unwrap_or_else(|| mode_of(appearance))
+}
+
+fn mode_of(appearance: WindowAppearance) -> Mode {
     match appearance {
         WindowAppearance::Dark | WindowAppearance::VibrantDark => Mode::Dark,
         WindowAppearance::Light | WindowAppearance::VibrantLight => Mode::Light,
@@ -43,7 +53,7 @@ impl WindowLook {
         cx.observe_in(&art, window, |look, _, window, cx| look.dress(window, cx))
             .detach();
         cx.observe_window_appearance(window, |look, window, cx| {
-            look.system = system_mode(window.appearance());
+            look.system = system_mode(look.app.read(cx), window.appearance());
             look.dress(window, cx);
         })
         .detach();
@@ -52,14 +62,17 @@ impl WindowLook {
             look.dress(window, cx);
         })
         .detach();
+        cx.observe_global_in::<Behind>(window, |look, window, cx| look.dress(window, cx))
+            .detach();
         let model = app.read(cx);
         let page = model.route().path();
         let glide = TintGlide::resting(model.theme.tint());
+        let system = system_mode(model, window.appearance());
         let mut look = Self {
             app,
             art,
             page,
-            system: system_mode(window.appearance()),
+            system,
             window_width: width_of(window),
             glide,
             worn: None,
@@ -86,7 +99,7 @@ impl WindowLook {
         cx: &App,
     ) -> Conditions {
         let shell = self.app.read(cx).shell;
-        conditions(self.mode(cx), cx.quiver().backing)
+        conditions(self.mode(cx), Behind::wanted(cx))
             .with_sidebar(painted(shell.sidebar_side))
             .with_sidebar_width(shell.shown_width(self.window_width) as f32)
     }
@@ -159,7 +172,7 @@ impl WindowLook {
         cx: &mut App,
     ) {
         if let Some(worn) = &self.worn {
-            quiver_ui::install(cx, worn.mode, cx.quiver().backing, &worn.tokens);
+            quiver_ui::install(cx, worn.mode, Behind::wanted(cx), &worn.tokens);
             window.refresh();
         }
     }
@@ -187,6 +200,7 @@ mod tests {
     use quiver_state::tile::hue_for;
     use quiver_theme::gradient::{pages, Backing};
     use quiver_theme::{painted_tokens, Color, Tint, Tokens, WindowCoat};
+    use quiver_ui::ActiveQuiver as _;
 
     use super::*;
     use crate::demo::testing::demo_app;

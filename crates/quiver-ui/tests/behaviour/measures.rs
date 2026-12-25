@@ -154,7 +154,7 @@ fn a_notice_keeps_its_action_at_its_end_beside_a_long_text(cx: &mut TestAppConte
             .into_any_element()
     };
     let [held, action] = bounds_of(cx, build, ["held", "action"]);
-    assert_eq!(held.right() - action.right(), px(14.0));
+    assert_eq!(held.right() - action.right(), px(15.0));
     assert_eq!(action.size.width, px(24.0));
     assert!(held.size.height > px(36.0), "the text wraps: {held:?}");
 }

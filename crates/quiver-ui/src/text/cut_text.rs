@@ -1,8 +1,10 @@
 use gpui::prelude::*;
 use gpui::{
-    px, size, App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId, InspectorElementId,
-    LayoutId, Pixels, ShapedLine, SharedString, Style, TextStyle, Window,
+    point, px, size, App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId,
+    InspectorElementId, LayoutId, Pixels, ShapedLine, SharedString, Style, TextStyle, Window,
 };
+
+use crate::text::baseline::{baseline_of, down_to_the_nearest_pixel};
 
 const ELLIPSIS: &str = "…";
 
@@ -174,7 +176,9 @@ impl Element for CutText {
         cx: &mut App,
     ) {
         let height = line_height(look, window);
-        if let Err(error) = line.paint(bounds.origin, height, window, cx) {
+        let baseline = bounds.top() + baseline_of(line, height);
+        let down = point(px(0.0), down_to_the_nearest_pixel(baseline, window));
+        if let Err(error) = line.paint(bounds.origin + down, height, window, cx) {
             log::warn!("a line of text could not be drawn: {error}");
         }
     }

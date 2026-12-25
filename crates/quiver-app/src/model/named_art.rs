@@ -1,4 +1,5 @@
 use gpui::Context;
+use quiver_state::first_launch::quiver_art;
 use quiver_state::theme::NamedArt;
 
 use super::{AppModel, Route};
@@ -28,6 +29,7 @@ impl AppModel {
                 NamedArt::of_arrow(namespace, &self.services.arrows.entries())
             }
             Route::Collection { .. } => None,
+            Route::FirstLaunch => Some(quiver_art()),
             _ => Some(NamedArt::Nothing),
         }
     }

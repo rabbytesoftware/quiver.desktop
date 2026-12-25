@@ -152,6 +152,7 @@ mod tests {
                 SidebarRow::Arrow(Box::new(folded)),
             ],
             is_unreachable: false,
+            is_unread: false,
         }
     }
 

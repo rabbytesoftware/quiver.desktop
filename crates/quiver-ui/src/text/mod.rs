@@ -1,4 +1,5 @@
 pub(crate) mod back_link;
+mod baseline;
 pub(crate) mod cut_text;
 pub(crate) mod page_header;
 pub(crate) mod ruled_label;

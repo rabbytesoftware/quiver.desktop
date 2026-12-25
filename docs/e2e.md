@@ -253,13 +253,15 @@ home. On Linux without a display run it under `xvfb-run -a` with `ZED_ALLOW_EMUL
 | Variable | Values |
 | --- | --- |
 | `QUIVER_DEMO_ROUTE` | `first-launch` (its card), `first-launch:arrow` (the page of that card), `recommended`, `library`, `downloads`, `collections`, `collection:<namespace>`, `search:<query>`, `extensions:<namespace>` (an app's extensions), `settings[:appearance\|engine\|developer]`, `remote`, `arrow:<namespace>[:settings\|variables\|inspect]` (`settings` opens Settings at General, `variables` at its variables, `inspect` opens Inspect; an unknown namespace is the 404 state) |
-| `QUIVER_DEMO_THEME` | `light`, `dark`: the Manual theme in that scheme |
+| `QUIVER_DEMO_THEME` | `light`, `dark`: the Manual theme in that scheme. `auto-light`, `auto-dark`: the Auto theme on a system in that mode |
 | `QUIVER_DEMO_SIDEBAR` | `left\|right[:<width>]` |
 | `QUIVER_DEMO_FOLDER` | The name of a folder of the library, which gets its first three arrows |
+| `QUIVER_DEMO_STATE` | `empty`, `loading`, `failed`, `unreachable`: what every page and the sidebar have read |
+| `QUIVER_DEMO_STRIP` | `none`: the strip that says it is a demo is left out |
+| `QUIVER_DEMO_HOSTS` | any value: remote control is on, with a second host |
+| `QUIVER_DEMO_EXTENSIONS` | any value: the library has the extensions of Minecraft Server |
 | `QUIVER_DEMO_CONSOLE` | any value: the console is open |
 | `QUIVER_DEMO_PICTURES` | An address under which `<slug>-icon.svg` and `<slug>-banner.svg` are served for the arrows that have pictures |
 | `QUIVER_DEMO_FEATURED` | The slug of an arrow of the library that Discover's large card shows |
 | `QUIVER_DEMO_CURRENT` | `paused`, `installing`: how the large card of Downloads stands |
-| `QUIVER_DEMO_EXTENSIONS` | any value: five extensions of Minecraft Server are installed |
-| `QUIVER_DEMO_READ` | `loading`, `refused`: the page of an arrow or a collection never gets its answer, or a refusal |
-| `QUIVER_DEMO_NO_STRIP` | any value: without the demo's own strip over the window |
+| `QUIVER_DEMO_NO_ANSWER` | any value: the page of an arrow never gets its answer |

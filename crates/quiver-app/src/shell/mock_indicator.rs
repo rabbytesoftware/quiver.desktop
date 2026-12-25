@@ -6,7 +6,8 @@ use quiver_state::settings::SettingsTab;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, TrackedText};
 
-use crate::demo::{route, Scenario};
+use crate::demo::route::hides_the_strip;
+use crate::demo::Scenario;
 use crate::model::{navigate, AppModel, Route};
 
 const HEIGHT: f32 = 22.0;
@@ -23,7 +24,7 @@ pub(super) fn mock_indicator(
     app: &AppModel,
     cx: &App,
 ) -> Option<Div> {
-    if !app.demo || route::is_without_the_strip() {
+    if !app.demo || hides_the_strip() {
         return None;
     }
     let palette = cx.quiver().palette;
