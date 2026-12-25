@@ -241,3 +241,12 @@ The stop note above is over: go on. Answer to your open question: your choice, n
 - What goes takes its files and tests along. The line of the failing test belongs to the lines that are handed back.
 - Repeat the comparison with the parser of the Markdown element on made-up lines: no line that is read may differ.
 - In STATUS say how many lines of source are left, and which kinds of lines in the READMEs of the pictures are now handed back, so it can be seen what that costs in the look.
+
+## 23:13Z
+a28acdc4 is good: looked at beside the measures, light and dark. Next, in this order:
+
+1. Merge `claude/atlantis-join` 4036b3e2 into your branch. Your page meets the corrections of the lists and the settings there; you know the page best, so the merge is yours. No test of either parent may go without its code going.
+2. The two things you left are to be mended: code that starts with two spaces before a word wider than the page gives no empty first row (`laid_text.rs`, `rows_of`); a press and a release within a few pixels open the link under them, also across the middle of a letter (`let_go_or_open`), while a real marking still doesn't.
+3. The section Extensions of an arrow's page says "Nothing matches that combination." when there is nothing at all and nobody searched or chose a kind (your picture arrow-running-dark). When Core has answered, there are none, no words are in the search and no kind but All is chosen, the section isn't drawn, as an empty shelf of Discover isn't. The text stays for a search or a kind without a hit. While the answer isn't there yet, nothing changes. The pictures of the running arrow then need made-up data with a few extensions, so the section stays in the set, and one picture without any.
+4. Full round. Then the whole set of pictures of that state, every page and dialog, light and dark, all widths. Look enlarged at: cards of the lists at 800 and 1000, every tab of an arrow's settings with long texts, the page shown while Core is away.
+5. CHECKED with the hash. `claude/atlantis-join` takes it from there.
