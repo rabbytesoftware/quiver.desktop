@@ -169,6 +169,7 @@ SESSIONS = [
         ("inspect-tab-hovered", [hover("arrow.inspect.manifest")]),
         ("inspect-manifest", [click("arrow.inspect.manifest")]),
     ]),
+    ({"QUIVER_DEMO_ROUTE": f"arrow:{LONG}:variables"}, [("arrow-settings-long-variables", [there("arrow.settings.value.release_channel")])] + widths("arrow-settings-long-variables")),
     ({"QUIVER_DEMO_ROUTE": f"arrow:{LONG}:inspect"}, [("inspect-long", [there("arrow.inspect.what-it-does")])]),
     ({"QUIVER_DEMO_ROUTE": f"arrow:{MC}:inspect"}, widths("inspect")),
     ({"QUIVER_DEMO_ROUTE": f"arrow:{MC}", "QUIVER_DEMO_OPEN": f"consent:{MC}"}, [
