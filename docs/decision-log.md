@@ -1355,3 +1355,20 @@ The app adds an arrow for itself, and its selector follows the channel of the bu
 add a second row. Now a row of the same repository is kept, whatever its selector, and none is added beside it. Of
 several rows a row the person added wins, and only rows that Quiver recorded as its own are removed. When the list
 can't be read, nothing is added. The price: a kept row stays on its channel until the person switches it.
+
+## 2026-12-25 — Which extensions leave the library with their app
+
+When the last version of an app leaves the library, every row that extends it goes along, and the question names them.
+When another version stays, an extension that isn't installed stays too and isn't named. This is Core's own rule. The
+question reads the rows with `extensions_of`, the function the sidebar draws them with.
+
+## 2026-12-25 — Pictures inside an SVG
+
+An icon can be an SVG with a photo in it. `resvg` draws those with its `raster-images` feature, which brings `gif` and
+`zune-jpeg` in the versions it asks for. PNG, JPEG, GIF and WebP are read, only from inside the SVG and up to 16 million
+pixels. An SVG that names a file or holds another SVG gets nothing for it, so an icon can't read the person's disk.
+
+## 2026-12-25 — Keys while a dialog is open
+
+Back, forward, Settings and the console act on the page, so they do nothing while a dialog is in front of it. Closing the
+window and quitting act on the window with everything in it and stay. Behind a question of the system no key acts at all.
