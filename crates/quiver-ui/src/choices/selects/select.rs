@@ -184,7 +184,8 @@ impl RenderOnce for Select {
         let (label, face, open) = (self.shown(), self.face(&palette), self.opener());
         let hovered = self.hovered(&palette);
         let (caret, bounds) = (caret(shape.caret), OpenerBounds::default());
-        let over = PointerGlide::over(&self.id, Pace::CONTROL_HOVER, window, cx);
+        let over = (!self.is_disabled)
+            .then(|| PointerGlide::over(&self.id, Pace::CONTROL_HOVER, window, cx));
         let pressable = Pressable {
             id: self.id,
             enabled: !self.is_disabled,
@@ -198,9 +199,9 @@ impl RenderOnce for Select {
             .child(div().flex_1().min_w_0().child(CutText::new(label)))
             .child(caret)
             .child(bounds.follow());
-        if self.is_disabled {
+        let Some(over) = over else {
             return trigger.opacity(DISABLED_OPACITY);
-        }
+        };
         trigger
             .bg(over.color(face.background, hovered))
             .child(over.watcher())

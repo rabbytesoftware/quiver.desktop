@@ -93,7 +93,7 @@ impl RenderOnce for PickerButton {
         let look = Look::of(cx);
         let is_ready = self.state == ButtonState::Ready;
         let id = self.selector.into();
-        let over = PointerGlide::over(&id, Pace::CONTROL_HOVER, window, cx);
+        let over = is_ready.then(|| PointerGlide::over(&id, Pace::CONTROL_HOVER, window, cx));
         let pressable = Pressable {
             id,
             enabled: is_ready,
@@ -102,9 +102,9 @@ impl RenderOnce for PickerButton {
         };
         let button = pressable.element(window, cx).occlude();
         let button = self.dressed(button, &look);
-        if !is_ready {
+        let Some(over) = over else {
             return button.opacity(DISABLED_OPACITY).cursor_not_allowed();
-        }
+        };
         let wash = over.wash(look.tone(HOVER_FILL).into());
         button.bg(wash).child(over.watcher())
     }

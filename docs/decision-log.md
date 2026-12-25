@@ -1334,3 +1334,9 @@ is news and the standing line isn't. Closed, the standing line is back. Any othe
 - **Linux**: `_NET_WORKAREA` of the desktop that is shown, if the window manager sets it. The frame isn't known before the
   window is there, so the widest `_NET_FRAME_EXTENTS` of the open windows stands for it, and none when there are none.
 - Tests give no work area unless they install one (`ScreenSpaces`), so they don't depend on the computer they run on.
+
+## 2026-12-25 — A button held down no longer moves
+
+This takes back the entry of 2026-12-23. The board shrinks a pressed button together with its label. GPUI 0.2.2 can only
+move the plate behind the label, which looks like a different effect, so nothing shrinks. Hover glides in and out
+(`motion/pointer_glide.rs`), and a control that is disabled forgets where the pointer was.
