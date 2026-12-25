@@ -335,3 +335,8 @@ J70. The reason of a failed job is cut off on the arrow's page and in Downloads:
 ## 03:45Z
 J65: two more are ready. Merge now, in this order: claude/atlantis-look-lists effbe1f2, claude/atlantis-look-page d4654144. Small commits follow on both (a title over the icon on narrow cards, a word broken in a large card's title, the pointer over a link); I name them later, don't wait. look-settings comes next.
 Where both changed the same card, bounds measured by the tests decide; no test goes.
+
+## 03:49Z
+STOP. All work ends for tonight. This stands above every note before it.
+Start nothing new: no further point, no merge, no test round. End the runs that are going. Commit what is there and push it to your own branch as it is (unfinished work as a commit that says so in its subject), so that nothing is lost with the machine.
+Then write STATUS.md: line 1 `STOPPED <hash>`, below it what is done, what is half done and where, what is untested. Push it, stop waiting for notes, and end the session.
