@@ -1,5 +1,5 @@
-WORKING narrow cards (03:44Z), written; the round follows
-2026-12-25T03:47:43Z
+WORKING the round on 87abd8c1: narrow cards and Downloads before its queue
+2026-12-25T03:49:10Z
 
 ## Open questions
 
