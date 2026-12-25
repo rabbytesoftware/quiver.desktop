@@ -1,9 +1,9 @@
-WORKING pictures 549d6e1c
-2026-12-25T02:38:12Z
+WORKING first build of the changes
+2026-12-25T02:40:48Z
 
 ## Open questions
 
-none
+- 02:36Z b), a shelf of Discover that comes back empty: taking its placeholders away moves what is below. The list names no motion for it. I'd take it away at once when nothing below is in view, and otherwise keep its room until the page is opened again.
 
 ## for settings
 
@@ -11,4 +11,6 @@ none
 
 ## Report
 
-Pictures of today are in `before/` of claude/atlantis-look-lists-pictures. Entries 2 to 8, 10 to 14 and 18 are written and are being tested. The demo has two more variables, `QUIVER_DEMO_STAGE` and `QUIVER_DEMO_PICTURES`, and `scripts/look-lists.py` takes the pictures.
+Pictures of today are in `before/` of claude/atlantis-look-lists-pictures. Entries 2 to 8, 10 to 14 and 18 are written and pushed, but not yet compiled as a whole, tested or looked at. The demo has two more variables, `QUIVER_DEMO_STAGE` and `QUIVER_DEMO_PICTURES`; the script of the pictures is on the pictures branch.
+
+02:36Z a): Discover read once when Core became ready. After a 503 or another failure, or with an unstamped shelf while `refreshing` was false, nothing asked again. The feed now asks again every 3 s until every shelf is stamped, and after a failure. Its tests have not run yet.
