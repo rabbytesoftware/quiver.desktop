@@ -7,11 +7,11 @@ const LINE_ENDS: [char; 7] = [
     '\n', '\r', '\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}',
 ];
 
-pub(super) fn body_of(text: &str) -> String {
+pub(crate) fn body_of(text: &str) -> String {
     cut(text, MOST_LINES, MOST_CHARACTERS)
 }
 
-pub(super) fn headline_of(name: &str) -> String {
+pub(crate) fn headline_of(name: &str) -> String {
     cut(name, 1, MOST_IN_A_NAME)
 }
 

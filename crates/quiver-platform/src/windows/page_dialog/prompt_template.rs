@@ -1,4 +1,4 @@
-use windows::Win32::System::SystemServices::SS_NOPREFIX;
+use windows::Win32::System::SystemServices::{SS_EDITCONTROL, SS_NOPREFIX};
 use windows::Win32::UI::WindowsAndMessaging::{
     BS_DEFPUSHBUTTON, DLGTEMPLATE, DS_MODALFRAME, DS_SETFONT, ES_AUTOHSCROLL, IDCANCEL, IDOK,
     WINDOW_STYLE, WS_BORDER, WS_CAPTION, WS_CHILD, WS_POPUP, WS_SYSMENU, WS_TABSTOP, WS_VISIBLE,
@@ -9,7 +9,24 @@ pub(super) const FIELD: i32 = 101;
 
 const FONT: &str = "Segoe UI";
 const FONT_SIZE: u16 = 9;
-const SIZE: [i16; 2] = [230, 66];
+const WIDTH: i16 = 230;
+const MARGIN: i16 = 7;
+const INSIDE: i16 = WIDTH - 2 * MARGIN;
+const LINE: i16 = 8;
+const BELOW_THE_TEXT: i16 = 6;
+const BELOW_THE_FIELD: i16 = 10;
+const CONTROL_HEIGHT: i16 = 14;
+const BUTTON_WIDTH: i16 = 50;
+const BETWEEN_BUTTONS: i16 = 4;
+const FIELD_TOP: i16 = MARGIN + LINE + BELOW_THE_TEXT;
+const BUTTONS_TOP: i16 = FIELD_TOP + CONTROL_HEIGHT + BELOW_THE_FIELD;
+const CANCEL_LEFT: i16 = WIDTH - MARGIN - BUTTON_WIDTH;
+const AGREE_LEFT: i16 = CANCEL_LEFT - BETWEEN_BUTTONS - BUTTON_WIDTH;
+const SIZE: [i16; 2] = [WIDTH, BUTTONS_TOP + CONTROL_HEIGHT + MARGIN];
+const TEXT_PLACE: [i16; 4] = [MARGIN, MARGIN, INSIDE, LINE];
+const FIELD_PLACE: [i16; 4] = [MARGIN, FIELD_TOP, INSIDE, CONTROL_HEIGHT];
+const AGREE_PLACE: [i16; 4] = [AGREE_LEFT, BUTTONS_TOP, BUTTON_WIDTH, CONTROL_HEIGHT];
+const CANCEL_PLACE: [i16; 4] = [CANCEL_LEFT, BUTTONS_TOP, BUTTON_WIDTH, CONTROL_HEIGHT];
 const CONTROLS: u16 = 4;
 const NO_MENU: u16 = 0;
 const USUAL_CLASS: u16 = 0;
@@ -25,19 +42,13 @@ pub(super) struct PromptTemplate(Vec<u32>);
 impl PromptTemplate {
     pub fn new() -> Self {
         let mut words = opening();
-        let text = WINDOW_STYLE(SS_NOPREFIX.0);
+        let text = WINDOW_STYLE(SS_NOPREFIX.0 | SS_EDITCONTROL.0);
         let field = WS_BORDER | WS_TABSTOP | WINDOW_STYLE(ES_AUTOHSCROLL as u32);
         let agree = WS_TABSTOP | WINDOW_STYLE(BS_DEFPUSHBUTTON as u32);
-        add_control(&mut words, STATIC, TEXT, text, [7, 7, 216, 8]);
-        add_control(&mut words, EDIT, FIELD, field, [7, 21, 216, 14]);
-        add_control(&mut words, BUTTON, IDOK.0, agree, [119, 45, 50, 14]);
-        add_control(
-            &mut words,
-            BUTTON,
-            IDCANCEL.0,
-            WS_TABSTOP,
-            [173, 45, 50, 14],
-        );
+        add_control(&mut words, STATIC, TEXT, text, TEXT_PLACE);
+        add_control(&mut words, EDIT, FIELD, field, FIELD_PLACE);
+        add_control(&mut words, BUTTON, IDOK.0, agree, AGREE_PLACE);
+        add_control(&mut words, BUTTON, IDCANCEL.0, WS_TABSTOP, CANCEL_PLACE);
         fill_a_double_word(&mut words);
         let (pairs, _) = words.as_chunks::<2>();
         Self(

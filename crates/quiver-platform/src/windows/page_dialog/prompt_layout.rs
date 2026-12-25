@@ -1,8 +1,8 @@
 use windows::core::Result;
 use windows::Win32::Foundation::{HWND, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    DrawTextW, GetDC, MapWindowPoints, ReleaseDC, SelectObject, DT_CALCRECT, DT_NOPREFIX,
-    DT_WORDBREAK, HGDIOBJ,
+    DrawTextW, GetDC, MapWindowPoints, ReleaseDC, SelectObject, DT_CALCRECT, DT_EDITCONTROL,
+    DT_NOPREFIX, DT_WORDBREAK, HGDIOBJ,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetDlgItem, GetWindow, GetWindowRect, SendMessageW, SetWindowPos, DM_REPOSITION, GW_OWNER,
@@ -45,7 +45,7 @@ fn height_of_the_words(
         let screen = GetDC(Some(text));
         let font = SendMessageW(text, WM_GETFONT, Some(WPARAM(0)), None);
         let before = SelectObject(screen, HGDIOBJ(font.0 as *mut _));
-        let how = DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX;
+        let how = DT_CALCRECT | DT_WORDBREAK | DT_EDITCONTROL | DT_NOPREFIX;
         DrawTextW(screen, &mut words, &raw mut needed, how);
         SelectObject(screen, before);
         ReleaseDC(Some(text), screen);

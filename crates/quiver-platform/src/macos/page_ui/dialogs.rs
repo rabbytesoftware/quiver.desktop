@@ -72,6 +72,7 @@ impl Dialogs {
         });
     }
 
+    #[cfg(test)]
     pub fn may_ask(&self) -> bool {
         self.turns.may_ask()
     }
