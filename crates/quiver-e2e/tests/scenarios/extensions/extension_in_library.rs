@@ -8,8 +8,8 @@ const ANOTHER: &str = "github.com/rabbytesoftware/e2e-live";
 #[ignore = "runs only in the E2E box"]
 async fn an_extension_stands_under_its_parent_and_leads_back_to_it() {
     let mut family = Family::launch("extension_in_library").await;
-    family.install(ANOTHER).await;
     family.install(PARENT).await;
+    family.install(ANOTHER).await;
     family.install(THEME).await;
     let app = &mut family.app;
     let theme = app.node(&format!("sidebar.row.{THEME}")).await;
