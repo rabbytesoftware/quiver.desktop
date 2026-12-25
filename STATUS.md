@@ -1,5 +1,13 @@
-WORKING 22e94491 is ready for the pull request, last repeats running
-2026-12-25 01:33Z
+WORKING J49, checks of 7143718d; 22e94491 is checked
+2026-12-25 01:36Z
+
+## J49, the bridge on Windows (7143718d; its full checks are running)
+
+- `os_mouse.rs`, all of it xdotool, is compiled on Linux only, and `main_window` with it, as its only caller is there. Elsewhere `no_os_mouse.rs` stands in its place and refuses at once: `no click at 12, 7 of "Quiver": the bridge has the mouse and the keys of the system on Linux only`. Before, such a call waited five seconds and then said that xdotool is required. No allow.
+- docs/e2e.md says it call by call. Work on Windows: ping, tree, find, the waits, state, logs, resize, typing without an id, keys but Return, and a screenshot, which is the whole primary screen. Refused: click, double click, right click, hover, scroll, typing with an id, `ui.key enter`, `os.key`. The same holds on macOS.
+- ci.yml: the Windows job checks quiver-app with `e2e-bridge`, all targets, warnings as errors. My own checks have clippy with `e2e-bridge` for x86_64-pc-windows-msvc from now on: green.
+- `make gate` is unchanged. It leaves out the other systems on purpose (the head of xtask/src/gate.rs), and on a Mac or Linux the Windows check needs stand-ins for the C compiler, which the repository doesn't have. If it should be there too, say so.
+- Only type-checked here; no Windows machine has run it.
 
 ## 22e94491 is checked
 
