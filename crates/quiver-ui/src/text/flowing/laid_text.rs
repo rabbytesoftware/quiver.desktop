@@ -104,12 +104,22 @@ impl LaidText {
     }
 }
 
+fn is_blank(
+    text: &str,
+    span: &Range<usize>,
+) -> bool {
+    text[span.clone()].trim_matches(' ').is_empty()
+}
+
 fn words_of(text: &str) -> Vec<Range<usize>> {
     let mut words: Vec<Range<usize>> = Vec::new();
     for word in text.split_inclusive(' ') {
         let start = words.last().map_or(0, |word| word.end);
         let end = start + word.len();
-        match words.last_mut().filter(|_| word == " ") {
+        match words
+            .last_mut()
+            .filter(|last| word == " " || is_blank(text, last))
+        {
             Some(last) => last.end = end,
             None => words.push(start..end),
         }
@@ -169,7 +179,7 @@ fn cut_into(
     let mut fitting = from;
     for end in ends {
         let fits = shaping.width_of(&(from..end)) <= room;
-        if !fits && fitting > from {
+        if !fits && !is_blank(text, &(from..fitting)) {
             rows.push(fitting..fitting);
             from = fitting;
         }
@@ -244,11 +254,16 @@ mod tests {
     #[gpui::test]
     fn no_letter_is_lost_and_no_row_is_empty_at_any_width(cx: &mut TestAppContext) {
         let window = cx.add_empty_window();
-        let (look, pieces) = (
-            look(),
-            [piece("see  aaaaaaaaaaaaaaaaaaaa   the end  ", None)],
-        );
-        for room in 8..240 {
+        let look = look();
+        let ends = [
+            "see  aaaaaaaaaaaaaaaaaaaa   the end  ",
+            "  aaaaaaaaaaaaaaaaaaaa",
+        ];
+        for (text, room) in ends
+            .iter()
+            .flat_map(|text| (8..240).map(move |room| (*text, room)))
+        {
+            let pieces = [piece(text, None)];
             let rows = window.update(|window, _| {
                 let shaping = Shaping {
                     pieces: &pieces,
@@ -256,14 +271,19 @@ mod tests {
                     style: window.text_style(),
                     window,
                 };
-                rows_of(&shaping.text(), &shaping, Some(px(room as f32)))
+                rows_of(text, &shaping, Some(px(room as f32)))
             });
-            let text = pieces[0].text.as_ref();
             let written: String = rows.iter().map(|row| &text[row.clone()]).collect();
             assert_eq!(written.replace(' ', ""), text.replace(' ', ""), "{room}");
-            let is_clean =
-                |row: &Range<usize>| !row.is_empty() && !text[row.clone()].starts_with(' ');
-            assert!(rows.iter().all(is_clean), "{room}: {rows:?}");
+            assert!(
+                rows.iter().all(|row| !is_blank(text, row)),
+                "{room}: {rows:?}"
+            );
+            let later = rows.iter().skip(1).map(|row| &text[row.clone()]);
+            assert!(
+                later.into_iter().all(|row| !row.starts_with(' ')),
+                "{room}: {rows:?}"
+            );
         }
     }
 }
