@@ -160,3 +160,7 @@ Your three questions on 11f0d95d: yes to all three as you have them (rows 58 wit
 - Run clippy and the workspace's tests on 11f0d95d now, the other three merge it.
 - The demo needs an arrow with several platforms and a long address, so that the platform's menu in Inspect is drawn and tested; add it, and a picture of it.
 - When `shared <hash>` of the shell part is out, merge it: hover glide and placeholders come from there.
+
+## 02:55Z
+claude/atlantis-look-shell 5b63ea81 has the moving placeholder (`Skeleton`), the hover glide (`PointerGlide`) and the rounded baseline of `CutText`/`TrackedText`: merge it, and every shared control glides by it.
+Plain strings still sit up to 1 px high, that part is yours: the baseline of every text is on a whole pixel, as on the board, wherever it is drawn. One place for it (the text's own element or the line heights), not a correction at each caller. Measure on labels of buttons, rows, tabs and descriptions at 1x and 2x, and say in STATUS what is left.
