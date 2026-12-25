@@ -1,9 +1,3 @@
-use std::path::{Path, PathBuf};
-
-use crate::{Error, Result};
-
-pub const APP_IDENTIFIER: &str = "com.rabbytesoftware.quiver";
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Os {
     Linux,
@@ -23,103 +17,24 @@ impl Os {
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct PathEnv {
-    pub os: Os,
-    pub home: Option<PathBuf>,
-    pub xdg_data_home: Option<PathBuf>,
-    pub xdg_state_home: Option<PathBuf>,
-    pub appdata: Option<PathBuf>,
-    pub local_appdata: Option<PathBuf>,
-}
-
-fn var_path(name: &str) -> Option<PathBuf> {
-    std::env::var_os(name)
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-}
-
-impl PathEnv {
-    pub fn from_process() -> Self {
-        Self {
-            os: Os::current(),
-            home: var_path("HOME").or_else(|| var_path("USERPROFILE")),
-            xdg_data_home: var_path("XDG_DATA_HOME"),
-            xdg_state_home: var_path("XDG_STATE_HOME"),
-            appdata: var_path("APPDATA"),
-            local_appdata: var_path("LOCALAPPDATA"),
-        }
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct AppPaths {
-    data: PathBuf,
-    log: PathBuf,
-}
-
-impl AppPaths {
-    pub fn resolve() -> Result<Self> {
-        Self::from_env(&PathEnv::from_process())
-    }
-
-    pub fn from_env(env: &PathEnv) -> Result<Self> {
-        let home = env.home.as_deref();
-        let need_home = || home.ok_or(Error::NoHome);
-        let (data, log) = match env.os {
-            Os::Linux => {
-                let share = match &env.xdg_data_home {
-                    Some(p) => p.clone(),
-                    None => need_home()?.join(".local/share"),
-                };
-                let state = match &env.xdg_state_home {
-                    Some(p) if p.has_root() => p.clone(),
-                    _ => need_home()?.join(".local/state"),
-                };
-                (share.join(APP_IDENTIFIER), state.join(APP_IDENTIFIER))
-            }
-            Os::MacOs => {
-                let lib = need_home()?.join("Library");
-                (
-                    lib.join("Application Support").join(APP_IDENTIFIER),
-                    lib.join("Logs").join(APP_IDENTIFIER),
-                )
-            }
-            Os::Windows => {
-                let roaming = env.appdata.clone().ok_or(Error::NoHome)?;
-                let local = env.local_appdata.clone().ok_or(Error::NoHome)?;
-                (
-                    roaming.join(APP_IDENTIFIER),
-                    local.join(APP_IDENTIFIER).join("logs"),
-                )
-            }
-        };
-        Ok(Self { data, log })
-    }
-
-    pub fn data_dir(&self) -> &Path {
-        &self.data
-    }
-
-    pub fn log_dir(&self) -> &Path {
-        &self.log
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
+    use super::super::{AppPaths, PathEnv, APP_IDENTIFIER};
     use super::*;
+    use crate::Error;
 
     #[test]
     fn the_linux_desktop_entry_and_icons_are_named_by_the_app_identifier() {
-        let entry = include_str!("../../../installer/linux/com.rabbytesoftware.quiver.desktop");
+        let entry = include_str!("../../../../installer/linux/com.rabbytesoftware.quiver.desktop");
         assert_eq!(APP_IDENTIFIER, "com.rabbytesoftware.quiver");
         assert!(entry.lines().any(|l| l == format!("Icon={APP_IDENTIFIER}")));
         assert!(entry
             .lines()
             .any(|l| l == format!("StartupWMClass={APP_IDENTIFIER}")));
         let largest = include_bytes!(
-            "../../../installer/icons/hicolor/512x512/apps/com.rabbytesoftware.quiver.png"
+            "../../../../installer/icons/hicolor/512x512/apps/com.rabbytesoftware.quiver.png"
         );
         assert!(largest.starts_with(b"\x89PNG"));
     }

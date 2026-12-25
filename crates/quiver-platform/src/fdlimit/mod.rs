@@ -1,11 +1,10 @@
+mod limits;
+mod outcome;
 #[cfg(unix)]
 mod sys;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Limits {
-    pub soft: u64,
-    pub hard: u64,
-}
+pub use limits::Limits;
+pub use outcome::Outcome;
 
 pub fn target_soft_limit(
     soft: u64,
@@ -14,32 +13,6 @@ pub fn target_soft_limit(
 ) -> Option<u64> {
     let target = hard.min(max_per_proc);
     (target > soft).then_some(target)
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Outcome {
-    Raised { from: u64, to: u64 },
-    AlreadyGenerous(u64),
-    Failed(String),
-}
-
-impl std::fmt::Display for Outcome {
-    fn fmt(
-        &self,
-        f: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
-        match self {
-            Self::Raised { from, to } => {
-                write!(f, "raised the open-file soft limit from {from} to {to}")
-            }
-            Self::AlreadyGenerous(soft) => {
-                write!(f, "open-file soft limit is already {soft}")
-            }
-            Self::Failed(why) => {
-                write!(f, "could not raise the open-file limit: {why}")
-            }
-        }
-    }
 }
 
 pub fn raise_with<G, S>(

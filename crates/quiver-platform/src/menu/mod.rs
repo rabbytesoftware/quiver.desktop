@@ -1,41 +1,12 @@
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MenuAction {
-    About,
-    Services,
-    Hide,
-    HideOthers,
-    ShowAll,
-    Quit,
-    Cut,
-    Copy,
-    Paste,
-    SelectAll,
-    Minimize,
-    CloseWindow,
-}
+mod menu_action;
+mod menu_item_spec;
+mod menu_spec;
+mod submenu_spec;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum MenuItemSpec {
-    Action {
-        action: MenuAction,
-        label: &'static str,
-        shortcut: Option<&'static str>,
-    },
-    Separator,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SubmenuSpec {
-    pub title: &'static str,
-    pub items: Vec<MenuItemSpec>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MenuSpec {
-    pub submenus: Vec<SubmenuSpec>,
-}
-
-impl MenuSpec {}
+pub use menu_action::MenuAction;
+pub use menu_item_spec::MenuItemSpec;
+pub use menu_spec::MenuSpec;
+pub use submenu_spec::SubmenuSpec;
 
 fn item(
     action: MenuAction,
