@@ -26,40 +26,27 @@ impl NdjsonSplitter {
     ) -> Vec<String> {
         let mut lines = Vec::new();
         let mut rest = chunk;
-        while !rest.is_empty() {
-            match rest.iter().position(|b| *b == b'\n') {
-                Some(i) => {
-                    let (head, tail) = rest.split_at(i);
-                    rest = &tail[1..];
-                    if self.discarding {
-                        self.discarding = false;
-                        self.tail.clear();
-                        lines.push(oversize_marker());
-                        continue;
-                    }
-                    self.tail.extend_from_slice(head);
-                    if self.tail.len() > MAX_FRAME_BYTES {
-                        self.tail.clear();
-                        lines.push(oversize_marker());
-                        continue;
-                    }
-                    if let Some(line) = Self::take(&mut self.tail) {
-                        lines.push(line);
-                    }
-                }
-                None => {
-                    if !self.discarding {
-                        self.tail.extend_from_slice(rest);
-                        if self.tail.len() > MAX_FRAME_BYTES {
-                            self.tail.clear();
-                            self.discarding = true;
-                        }
-                    }
-                    break;
-                }
-            }
+        while let Some(end) = rest.iter().position(|byte| *byte == b'\n') {
+            self.keep(&rest[..end]);
+            lines.extend(self.finish());
+            rest = &rest[end + 1..];
         }
+        self.keep(rest);
         lines
+    }
+
+    fn keep(
+        &mut self,
+        part: &[u8],
+    ) {
+        if self.discarding {
+            return;
+        }
+        self.tail.extend_from_slice(part);
+        if self.tail.len() > MAX_FRAME_BYTES {
+            self.tail.clear();
+            self.discarding = true;
+        }
     }
 
     pub fn finish(&mut self) -> Option<String> {

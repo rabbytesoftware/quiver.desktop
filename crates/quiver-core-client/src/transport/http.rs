@@ -30,6 +30,9 @@ pub(crate) use web_client::web_client;
 
 use super::{AsyncReadWrite, Error, StreamResponse, Transport, WsStream, STREAM_BUFFER};
 
+const HTTP_PORT: u16 = 80;
+const HTTPS_PORT: u16 = 443;
+
 fn ws_target(uri: &http::Uri) -> Result<(String, u16), Error> {
     let host = uri
         .host()
@@ -39,8 +42,8 @@ fn ws_target(uri: &http::Uri) -> Result<(String, u16), Error> {
         .and_then(|h| h.strip_suffix(']'))
         .unwrap_or(host);
     let port = uri.port_u16().unwrap_or(match uri.scheme_str() {
-        Some("wss") | Some("https") => 443,
-        _ => 80,
+        Some("wss") | Some("https") => HTTPS_PORT,
+        _ => HTTP_PORT,
     });
     Ok((host.to_string(), port))
 }

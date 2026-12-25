@@ -1,5 +1,7 @@
 use crate::asset::ReleaseAsset;
 
+pub(crate) const SHA256_DIGITS: usize = 64;
+
 pub fn checksum_manifest_url(assets: &[ReleaseAsset]) -> Option<&str> {
     assets
         .iter()
@@ -14,7 +16,7 @@ pub fn checksum_manifest_url(assets: &[ReleaseAsset]) -> Option<&str> {
 
 pub fn digest_hex(digest: &str) -> Option<String> {
     let hex = digest.strip_prefix("sha256:")?;
-    if hex.len() != 64 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if hex.len() != SHA256_DIGITS || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
     Some(hex.to_ascii_lowercase())

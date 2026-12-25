@@ -5,9 +5,11 @@ use ::http::Request;
 use super::check_line;
 use super::splitter::NdjsonSplitter;
 use crate::console::FrameSink;
-use crate::transport::Transport;
+use crate::transport::{StreamResponse, Transport};
 
 const EXEC_PATH: &str = "/v0/console/exec";
+const ENDED_EARLY: &str = "the connection ended before the command finished";
+const OK: u16 = 200;
 
 pub(super) const MAX_ERROR_BODY_BYTES: usize = 64 * 1024;
 
@@ -58,50 +60,39 @@ pub async fn run_exec<S: FrameSink>(
     }
     let request = exec_request(line);
     let mut response = match transport.request_stream(request, deadline).await {
-        Ok(r) => r,
-        Err(e) => return sink.send(error_frame(0, &e.to_string())),
+        Ok(response) => response,
+        Err(error) => return sink.send(error_frame(0, &error.to_string())),
     };
-
-    if response.status != 200 {
-        let mut body = Vec::new();
-        while let Some(Ok(chunk)) = response.chunks.recv().await {
-            body.extend_from_slice(&chunk);
-            if body.len() > MAX_ERROR_BODY_BYTES {
-                break;
-            }
-        }
-        return sink.send(error_frame(
-            response.status,
-            &error_message(response.status, &body),
-        ));
+    if response.status != OK {
+        return sink.send(refusal(response).await);
     }
 
+    let mut has_exited = false;
+    let mut hand_on = |frame: String| {
+        has_exited |= is_exit_frame(&frame);
+        sink.send(frame);
+    };
     let mut splitter = NdjsonSplitter::new();
-    let mut exited = false;
-    let mut failure: Option<String> = None;
+    let mut why = ENDED_EARLY.to_owned();
     while let Some(chunk) = response.chunks.recv().await {
-        match chunk {
-            Ok(bytes) => {
-                for frame in splitter.push(&bytes) {
-                    exited |= is_exit_frame(&frame);
-                    sink.send(frame);
-                }
-            }
-            Err(e) => {
-                failure = Some(e.to_string());
-                break;
-            }
-        }
-    }
-    if let Some(last) = splitter.finish() {
-        exited |= is_exit_frame(&last);
-        sink.send(last);
-    }
-    if !exited {
-        let why = match failure {
-            Some(why) => why,
-            None => "the connection ended before the command finished".into(),
+        let Ok(bytes) = chunk.map_err(|error| why = error.to_string()) else {
+            break;
         };
+        splitter.push(&bytes).into_iter().for_each(&mut hand_on);
+    }
+    splitter.finish().into_iter().for_each(&mut hand_on);
+    if !has_exited {
         sink.send(error_frame(0, &why));
     }
+}
+
+async fn refusal(mut response: StreamResponse) -> String {
+    let mut body = Vec::new();
+    while body.len() <= MAX_ERROR_BODY_BYTES {
+        let Some(Ok(chunk)) = response.chunks.recv().await else {
+            break;
+        };
+        body.extend_from_slice(&chunk);
+    }
+    error_frame(response.status, &error_message(response.status, &body))
 }

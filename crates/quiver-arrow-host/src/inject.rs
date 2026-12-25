@@ -1,4 +1,5 @@
 const TAG: &[u8] = br#"<script src="/__arrow/shim.js"></script>"#;
+const ENDS_A_NAME: &[u8] = b">/ \t\n\r";
 
 pub fn inject_shim(html: &[u8]) -> Vec<u8> {
     let lower: Vec<u8> = html.iter().map(u8::to_ascii_lowercase).collect();
@@ -19,16 +20,16 @@ fn open_tag_end(
     name: &[u8],
 ) -> Option<usize> {
     let mut from = 0;
-    while let Some(rel) = find(&lower[from..], name) {
-        let start = from + rel;
-        let after = start + name.len();
-        match lower.get(after) {
-            Some(b'>') | Some(b'/') | Some(b' ') | Some(b'\t') | Some(b'\n') | Some(b'\r') => {
-                let close = lower[after..].iter().position(|&b| b == b'>')?;
-                return Some(after + close + 1);
-            }
-            _ => from = after,
+    while let Some(start) = find(&lower[from..], name) {
+        let after = from + start + name.len();
+        if lower
+            .get(after)
+            .is_some_and(|next| ENDS_A_NAME.contains(next))
+        {
+            let close = lower[after..].iter().position(|&b| b == b'>')?;
+            return Some(after + close + 1);
         }
+        from = after;
     }
     None
 }

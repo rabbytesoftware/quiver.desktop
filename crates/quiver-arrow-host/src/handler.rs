@@ -2,7 +2,7 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use http::Uri;
+use http::{StatusCode, Uri};
 
 use crate::csp::harden;
 use crate::hosts::ArrowHosts;
@@ -53,7 +53,7 @@ fn shim_response(method: &str) -> ArrowResponse {
     } else {
         SHIM_JS.as_bytes().to_vec()
     };
-    let mut resp = ArrowResponse::new(200, body);
+    let mut resp = ArrowResponse::new(StatusCode::OK.as_u16(), body);
     resp.headers.set("content-type", "text/javascript");
     resp.headers.set("cache-control", "no-store");
     harden(&mut resp);

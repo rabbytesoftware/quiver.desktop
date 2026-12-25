@@ -11,40 +11,42 @@ pub struct BuildStamp {
     pub label: Option<String>,
 }
 
+const COMMIT_DIGITS: usize = 40;
+
 fn valid_commit(candidate: &str) -> Option<&str> {
-    let c = candidate.trim();
-    (c.len() == 40
-        && c.bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
-    .then_some(c)
+    let commit = candidate.trim();
+    let is_lower_hex = |b: u8| matches!(b, b'0'..=b'9' | b'a'..=b'f');
+    let is_whole = commit.len() == COMMIT_DIGITS && commit.bytes().all(is_lower_hex);
+    is_whole.then_some(commit)
 }
 
 fn valid_label(candidate: &str) -> Option<&str> {
     let label = candidate.trim();
     let (channel, rest) = label.split_once('-')?;
-    if !matches!(channel, "stable" | "beta" | "hotfix") || rest.is_empty() {
-        return None;
-    }
-    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    let dotted = |s: &str| s.split('.').all(digits);
-    let ok = if channel == "stable" {
-        let parts = rest.split('.').count();
-        (2..=3).contains(&parts) && dotted(rest)
-    } else {
-        let date = |s: &str| {
-            let p: Vec<&str> = s.split('-').collect();
-            p.len() == 3 && p.iter().all(|x| digits(x))
-        };
-        let parts: Vec<&str> = rest.split('-').collect();
-        match parts.len() {
-            1 => dotted(parts[0]),
-            2 => dotted(parts[0]) && digits(parts[1]),
-            3 => date(rest),
-            4 => date(&parts[..3].join("-")) && digits(parts[3]),
-            _ => false,
-        }
+    let is_valid = match channel {
+        "stable" => is_dotted(rest) && matches!(rest.split('.').count(), 2 | 3),
+        "beta" | "hotfix" => is_numbered_series(rest),
+        _ => false,
     };
-    ok.then_some(label)
+    is_valid.then_some(label)
+}
+
+fn is_numbered_series(rest: &str) -> bool {
+    let parts: Vec<&str> = rest.split('-').collect();
+    match parts.as_slice() {
+        [series] => is_dotted(series),
+        [series, count] => is_dotted(series) && is_digits(count),
+        [_year, _month, _day] | [_year, _month, _day, _] => parts.iter().all(|p| is_digits(p)),
+        _ => false,
+    }
+}
+
+fn is_dotted(text: &str) -> bool {
+    text.split('.').all(is_digits)
+}
+
+fn is_digits(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
 }
 
 fn resolve_stamp(

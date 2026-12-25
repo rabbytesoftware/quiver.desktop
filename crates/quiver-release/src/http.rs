@@ -1,9 +1,12 @@
+use reqwest::StatusCode;
+
 use crate::page::percent_decode;
 use crate::{Error, Result};
 
 const USER_AGENT: &str = concat!("quiver.desktop/", env!("CARGO_PKG_VERSION"));
 
 const REQUEST_TIMEOUT_SECS: u64 = 15;
+const EXCERPT_CHARS: usize = 200;
 
 pub(crate) fn client() -> Result<reqwest::Client> {
     reqwest::Client::builder()
@@ -15,13 +18,13 @@ pub(crate) fn client() -> Result<reqwest::Client> {
 }
 
 fn status_error(
-    status: reqwest::StatusCode,
+    status: StatusCode,
     body: &str,
 ) -> Error {
     let detail = format!("GitHub answered {status}: {body}");
-    match status.as_u16() {
-        403 | 429 => Error::RateLimited(detail),
-        404 => Error::NoRelease(detail),
+    match status {
+        StatusCode::FORBIDDEN | StatusCode::TOO_MANY_REQUESTS => Error::RateLimited(detail),
+        StatusCode::NOT_FOUND => Error::NoRelease(detail),
         _ => Error::Http(detail),
     }
 }
@@ -43,7 +46,7 @@ pub(crate) async fn page_body(response: reqwest::Response) -> Result<String> {
         .await
         .map_err(|err| Error::Offline(err.to_string()))?;
     if !status.is_success() {
-        let excerpt: String = body.chars().take(200).collect();
+        let excerpt: String = body.chars().take(EXCERPT_CHARS).collect();
         return Err(status_error(status, &excerpt));
     }
     Ok(body)

@@ -15,37 +15,43 @@ impl AppPaths {
     }
 
     pub fn from_env(env: &PathEnv) -> Result<Self> {
-        let home = env.home.as_deref();
-        let need_home = || home.ok_or(Error::NoHome);
-        let (data, log) = match env.os {
-            Os::Linux => {
-                let share = match &env.xdg_data_home {
-                    Some(p) => p.clone(),
-                    None => need_home()?.join(".local/share"),
-                };
-                let state = match &env.xdg_state_home {
-                    Some(p) if p.has_root() => p.clone(),
-                    _ => need_home()?.join(".local/state"),
-                };
-                (share.join(APP_IDENTIFIER), state.join(APP_IDENTIFIER))
-            }
-            Os::MacOs => {
-                let lib = need_home()?.join("Library");
-                (
-                    lib.join("Application Support").join(APP_IDENTIFIER),
-                    lib.join("Logs").join(APP_IDENTIFIER),
-                )
-            }
-            Os::Windows => {
-                let roaming = env.appdata.clone().ok_or(Error::NoHome)?;
-                let local = env.local_appdata.clone().ok_or(Error::NoHome)?;
-                (
-                    roaming.join(APP_IDENTIFIER),
-                    local.join(APP_IDENTIFIER).join("logs"),
-                )
-            }
+        match env.os {
+            Os::Linux => Self::on_linux(env),
+            Os::MacOs => Self::on_macos(env),
+            Os::Windows => Self::on_windows(env),
+        }
+    }
+
+    fn on_linux(env: &PathEnv) -> Result<Self> {
+        let share = match &env.xdg_data_home {
+            Some(share) => share.clone(),
+            None => home_of(env)?.join(".local/share"),
         };
-        Ok(Self { data, log })
+        let state = match &env.xdg_state_home {
+            Some(state) if state.has_root() => state.clone(),
+            _ => home_of(env)?.join(".local/state"),
+        };
+        Ok(Self {
+            data: share.join(APP_IDENTIFIER),
+            log: state.join(APP_IDENTIFIER),
+        })
+    }
+
+    fn on_macos(env: &PathEnv) -> Result<Self> {
+        let library = home_of(env)?.join("Library");
+        Ok(Self {
+            data: library.join("Application Support").join(APP_IDENTIFIER),
+            log: library.join("Logs").join(APP_IDENTIFIER),
+        })
+    }
+
+    fn on_windows(env: &PathEnv) -> Result<Self> {
+        let roaming = env.appdata.as_deref().ok_or(Error::NoHome)?;
+        let local = env.local_appdata.as_deref().ok_or(Error::NoHome)?;
+        Ok(Self {
+            data: roaming.join(APP_IDENTIFIER),
+            log: local.join(APP_IDENTIFIER).join("logs"),
+        })
     }
 
     pub fn data_dir(&self) -> &Path {
@@ -55,4 +61,8 @@ impl AppPaths {
     pub fn log_dir(&self) -> &Path {
         &self.log
     }
+}
+
+fn home_of(env: &PathEnv) -> Result<&Path> {
+    env.home.as_deref().ok_or(Error::NoHome)
 }

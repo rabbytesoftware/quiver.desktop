@@ -1,44 +1,42 @@
 use crate::asset::ReleaseAsset;
+use crate::checksum::SHA256_DIGITS;
 use crate::{Error, Result};
 
+const ITEM: &str = "<li";
+const DIGEST_KIND: &str = "sha256:";
+
 pub(crate) fn percent_decode(segment: &str) -> String {
-    let bytes = segment.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        let escaped = (bytes[i] == b'%' && i + 2 < bytes.len())
-            .then(|| {
-                segment
-                    .get(i + 1..i + 3)
-                    .and_then(|hex| u8::from_str_radix(hex, 16).ok())
-            })
-            .flatten();
-        match escaped {
-            Some(byte) => {
-                out.push(byte);
-                i += 3;
-            }
-            None => {
-                out.push(bytes[i]);
-                i += 1;
-            }
-        }
+    let mut out = Vec::with_capacity(segment.len());
+    let mut rest = segment.as_bytes();
+    while let [first, after @ ..] = rest {
+        let (byte, left) = escaped_byte(rest).unwrap_or((*first, after));
+        out.push(byte);
+        rest = left;
     }
     String::from_utf8_lossy(&out).into_owned()
 }
 
+fn escaped_byte(text: &[u8]) -> Option<(u8, &[u8])> {
+    let [b'%', high, low, rest @ ..] = text else {
+        return None;
+    };
+    let digits = [*high, *low];
+    let hex = std::str::from_utf8(&digits).ok()?;
+    let byte = u8::from_str_radix(hex, 16).ok()?;
+    Some((byte, rest))
+}
+
 fn last_digest(text: &str) -> Option<String> {
-    let mut found = None;
-    let mut from = 0;
-    while let Some(at) = text[from..].find("sha256:") {
-        let start = from + at;
-        let hex = text.get(start + 7..start + 71);
-        if hex.is_some_and(|h| h.bytes().all(|b| b.is_ascii_hexdigit())) {
-            found = Some(text[start..start + 71].to_string());
-        }
-        from = start + 7;
-    }
-    found
+    let after_kinds = text.split(DIGEST_KIND).skip(1);
+    let digest = after_kinds
+        .filter(|after| starts_with_a_digest(after))
+        .last()?;
+    Some(format!("{DIGEST_KIND}{}", &digest[..SHA256_DIGITS]))
+}
+
+fn starts_with_a_digest(text: &str) -> bool {
+    let hex = text.get(..SHA256_DIGITS);
+    hex.is_some_and(|hex| hex.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 pub(crate) fn parse_assets(
@@ -48,42 +46,30 @@ pub(crate) fn parse_assets(
     if !page.contains("<ul") {
         return Err(Error::Malformed("not a release assets page".into()));
     }
-    let mut items: Vec<&str> = Vec::new();
-    let mut rest = page;
-    while let Some(at) = rest.find("<li") {
-        rest = &rest[at + 3..];
-        let opens = rest.starts_with('>') || rest.starts_with(char::is_whitespace);
-        let end = rest.find("<li").unwrap_or(rest.len());
-        if opens {
-            items.push(&rest[..end]);
-        }
-    }
+    let after_items = page.split(ITEM).skip(1);
+    let items =
+        after_items.filter(|item| item.starts_with(|c: char| c == '>' || c.is_whitespace()));
+    Ok(items.filter_map(|item| asset_of(item, origin)).collect())
+}
 
-    let mut assets = Vec::new();
-    for item in items {
-        let Some(href) = item
-            .split_once("href=\"")
-            .and_then(|(_, after)| after.split_once('"'))
-            .map(|(href, _)| href)
-        else {
-            continue;
-        };
-        if href.contains("/archive/") {
-            continue;
-        }
-        let name = percent_decode(href.rsplit('/').next().unwrap_or(href));
-        let url = if href.starts_with('/') {
-            format!("{origin}{href}")
-        } else {
-            href.to_string()
-        };
-        assets.push(ReleaseAsset {
-            name,
-            browser_download_url: url,
-            digest: last_digest(item),
-        });
+fn asset_of(
+    item: &str,
+    origin: &str,
+) -> Option<ReleaseAsset> {
+    let (_, after) = item.split_once("href=\"")?;
+    let (href, _) = after.split_once('"')?;
+    if href.contains("/archive/") {
+        return None;
     }
-    Ok(assets)
+    let browser_download_url = match href.starts_with('/') {
+        true => format!("{origin}{href}"),
+        false => href.to_string(),
+    };
+    Some(ReleaseAsset {
+        name: percent_decode(href.rsplit('/').next().unwrap_or(href)),
+        browser_download_url,
+        digest: last_digest(item),
+    })
 }
 
 #[cfg(test)]

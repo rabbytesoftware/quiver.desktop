@@ -21,6 +21,8 @@ use channel_list::ChannelList;
 pub use announce_outcome::AnnounceOutcome;
 
 const STABLE_CHANNEL: &str = "stable";
+const BAD_REQUEST: u16 = 400;
+const NOT_FOUND: u16 = 404;
 
 pub async fn announce_self(
     transport: &dyn Transport,
@@ -107,13 +109,11 @@ async fn selector_for(
         return STABLE_CHANNEL.to_string();
     }
     let listed = listed_channels(transport).await;
+    let is_published = |listed: &Vec<String>| listed.iter().any(|name| name == channel);
+    if !channel.is_empty() && listed.as_ref().is_none_or(is_published) {
+        return channel.to_string();
+    }
     if !channel.is_empty() {
-        if listed
-            .as_ref()
-            .is_none_or(|l| l.iter().any(|c| c == channel))
-        {
-            return channel.to_string();
-        }
         log::debug!(
             "core-store: quiver.desktop publishes no {channel} channel yet; announcing its default"
         );
@@ -121,9 +121,8 @@ async fn selector_for(
     if tag.is_some() {
         return STABLE_CHANNEL.to_string();
     }
-    listed
-        .and_then(|l| l.into_iter().next())
-        .unwrap_or_default()
+    let first = listed.and_then(|listed| listed.into_iter().next());
+    first.unwrap_or_default()
 }
 
 async fn listed_channels(transport: &dyn Transport) -> Option<Vec<String>> {
@@ -151,7 +150,7 @@ async fn adopt(
     match call(transport, "POST", &path, Some(body)).await {
         Ok(_) => true,
         Err(Error::Api {
-            status: status @ (400 | 404),
+            status: status @ (BAD_REQUEST | NOT_FOUND),
             ..
         }) => {
             let reason = answered(status);
@@ -167,33 +166,26 @@ async fn adopt(
 }
 
 async fn known_rows(transport: &dyn Transport) -> Option<HashMap<String, String>> {
-    match fetch::<Option<Vec<ArrowItem>>>(transport, "/v0/arrow?user_installed=true").await {
-        Ok(items) => {
-            let rows = items
-                .unwrap_or_default()
-                .into_iter()
-                .find(|item| item.namespace == QUIVER_DESKTOP_NAMESPACE)
-                .map(|item| item.versions)
-                .unwrap_or_default();
-            Some(
-                rows.into_iter()
-                    .map(|v| {
-                        (
-                            with_selector(QUIVER_DESKTOP_NAMESPACE, &v.reference),
-                            v.resolved_ref.unwrap_or_default(),
-                        )
-                    })
-                    .collect(),
-            )
-        }
+    let listed = fetch::<Option<Vec<ArrowItem>>>(transport, "/v0/arrow?user_installed=true").await;
+    let items = match listed {
+        Ok(items) => items.unwrap_or_default(),
         Err(err) => {
             let reason = err.without_what_core_said();
             log::error!(
                 "core-store: the catalog could not be listed, nothing is announced: {reason}"
             );
-            None
+            return None;
         }
-    }
+    };
+    let own = |item: &ArrowItem| item.namespace == QUIVER_DESKTOP_NAMESPACE;
+    let versions = items.into_iter().find(own).map(|item| item.versions);
+    let rows = versions.unwrap_or_default().into_iter().map(row_of);
+    Some(rows.collect())
+}
+
+fn row_of(version: ArrowVersion) -> (String, String) {
+    let identity = with_selector(QUIVER_DESKTOP_NAMESPACE, &version.reference);
+    (identity, version.resolved_ref.unwrap_or_default())
 }
 
 async fn forget_earlier_announces(
@@ -202,26 +194,32 @@ async fn forget_earlier_announces(
     known: &HashMap<String, String>,
     current: &str,
 ) {
-    let stale: Vec<String> = record
-        .list()
-        .into_iter()
-        .filter(|identity| identity != current)
-        .collect();
-    join_all(stale.iter().map(|identity| async move {
-        if !known.contains_key(identity) {
-            record.drop_identity(identity);
-            return;
+    let recorded = record.list();
+    let (listed, gone): (Vec<_>, Vec<_>) = recorded
+        .iter()
+        .filter(|identity| *identity != current)
+        .partition(|identity| known.contains_key(*identity));
+    gone.into_iter().for_each(|row| record.drop_identity(row));
+    let forgetting = listed.into_iter().map(|row| forget(transport, record, row));
+    join_all(forgetting).await;
+}
+
+async fn forget(
+    transport: &dyn Transport,
+    record: &dyn AnnouncedRows,
+    identity: &str,
+) {
+    let path = format!("/v0/arrow/{}", namespace_segment(identity));
+    match call(transport, "DELETE", &path, None).await {
+        Ok(_)
+        | Err(Error::Api {
+            status: NOT_FOUND, ..
+        }) => record.drop_identity(identity),
+        Err(err) => {
+            let reason = err.without_what_core_said();
+            log::error!(
+                "core-store: the stale row {identity} stays until the next announce: {reason}"
+            );
         }
-        let path = format!("/v0/arrow/{}", namespace_segment(identity));
-        match call(transport, "DELETE", &path, None).await {
-            Ok(_) | Err(Error::Api { status: 404, .. }) => record.drop_identity(identity),
-            Err(err) => {
-                let reason = err.without_what_core_said();
-                log::error!(
-                    "core-store: the stale row {identity} stays until the next announce: {reason}"
-                );
-            }
-        }
-    }))
-    .await;
+    }
 }
