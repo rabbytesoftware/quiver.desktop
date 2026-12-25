@@ -1,14 +1,17 @@
 use std::ops::Range;
 use std::rc::Rc;
 
-use gpui::{Context, FocusHandle};
+use gpui::{px, Context, FocusHandle, Pixels, Point};
 
 use crate::text::flowing::flowing_piece::FlowingPiece;
+
+const STILL_A_CLICK: Pixels = px(4.0);
 
 pub(super) struct MarkedSpan {
     pub focus: FocusHandle,
     pub is_held: bool,
     pieces: Rc<[FlowingPiece]>,
+    pressed_at: Point<Pixels>,
     from: usize,
     to: usize,
 }
@@ -19,6 +22,7 @@ impl MarkedSpan {
             focus: cx.focus_handle(),
             is_held: false,
             pieces: Rc::default(),
+            pressed_at: Point::default(),
             from: 0,
             to: 0,
         }
@@ -50,10 +54,20 @@ impl MarkedSpan {
         self.to == at
     }
 
+    pub fn clicked_at(
+        &self,
+        place: Point<Pixels>,
+    ) -> Option<Point<Pixels>> {
+        let way = (place - self.pressed_at).magnitude();
+        (way <= f64::from(STILL_A_CLICK)).then_some(self.pressed_at)
+    }
+
     pub fn begin(
         &mut self,
         at: usize,
+        place: Point<Pixels>,
     ) {
+        self.pressed_at = place;
         (self.from, self.to, self.is_held) = (at, at, true);
     }
 

@@ -99,8 +99,8 @@ impl FlowingWords {
                 return;
             }
             if whole.is_hovered(window) {
-                let at = text.index_at(event.position - bounds.origin);
-                marked.update(cx, |marked, _| marked.begin(at));
+                let place = event.position - bounds.origin;
+                marked.update(cx, |marked, _| marked.begin(text.index_at(place), place));
                 return cx.notify(view);
             }
             if !marked.read(cx).is_idle() {
@@ -145,8 +145,9 @@ impl FlowingWords {
             }
             marked.update(cx, |marked, _| marked.let_go());
             cx.notify(view);
-            let link = text.link_at(event.position - bounds.origin);
-            if let Some(link) = link.filter(|_| marked.read(cx).is_idle()) {
+            let clicked = marked.read(cx).clicked_at(event.position - bounds.origin);
+            if let Some(link) = clicked.and_then(|place| text.link_at(place)) {
+                marked.update(cx, |marked, _| marked.clear());
                 cx.stop_propagation();
                 cx.open_url(&link);
             }

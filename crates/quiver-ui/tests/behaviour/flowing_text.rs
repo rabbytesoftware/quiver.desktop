@@ -154,6 +154,24 @@ fn a_link_opens_on_a_click_and_not_after_a_drag(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_link_opens_although_the_hand_shook(cx: &mut TestAppContext) {
+    for (way, opens) in [(14.0, false), (3.0, true)] {
+        for from in 4..24 {
+            let address = format!("{ADDRESS}/{from}");
+            let shown = FlowingPiece {
+                link: Some(address.clone().into()),
+                ..plain("the guide of it")
+            };
+            let (bounds, window) = page(&[shown], 600.0, cx);
+            let start = bounds.origin + point(px(from as f32), px(LINE / 2.0));
+            drag(start, start + point(px(way), px(0.0)), window);
+            let opened = window.opened_url();
+            assert_eq!(opened, opens.then_some(address), "{from} {way}");
+        }
+    }
+}
+
+#[gpui::test]
 fn only_a_held_button_marks(cx: &mut TestAppContext) {
     let (bounds, window) = page(&[plain("Set "), code("MOTD")], 600.0, cx);
     let start = bounds.origin + point(px(0.0), px(LINE / 2.0));
