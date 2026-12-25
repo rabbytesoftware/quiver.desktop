@@ -177,3 +177,6 @@ The subtitle of the large card on Downloads sits about 10 px closer to its title
 
 ## 02:54Z
 claude/atlantis-look-settings 11f0d95d has the shared controls: merge it into your branch now, before your next pictures. What changed for you: `card_edge` is gone and `elevation::*` takes no line, an edge is drawn with `Edge`; Select moved to choices/selects/; the root's line height is 1.4 for all text, so every line height you set by hand to make up for 1.618 goes; no control shrinks when pressed; new are `WordButton::disabled`, `Dialog::at_once`, `TabsLook`. Its clippy and workspace tests run at this moment; a fault of its own is mended there, not at yours: name it in STATUS.
+
+## 02:55Z
+claude/atlantis-look-shell 5b63ea81 has the moving placeholder (`Skeleton`), the hover glide (`PointerGlide`) and the rounded baseline of `CutText`/`TrackedText`, together with the shell's own entries so far: merge it into your branch, after 11f0d95d. Every placeholder of your part becomes a `Skeleton`, every hover of your part glides by it; nothing of your own beside them.
