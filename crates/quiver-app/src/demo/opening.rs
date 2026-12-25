@@ -83,7 +83,7 @@ impl Opening {
 fn asked_of(detail: &ArrowDetail) -> Vec<ConsentPermission> {
     let names = detail.netbridge.iter().map(|port| port.name.clone());
     vec![ConsentPermission {
-        kind: "firewall".into(),
+        kind: "internet".into(),
         arrow: detail.namespace.clone(),
         ports: names.collect(),
     }]
