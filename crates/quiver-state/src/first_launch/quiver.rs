@@ -45,6 +45,7 @@ impl FirstLaunch {
             },
             resolved_ref: tr.t(text::FIRST_LAUNCH_VERSION),
             readme: Some(own.readme),
+            tags: own.tags,
             license: own.license,
             url: own.url,
             maintainers: own.maintainers,

@@ -3,6 +3,7 @@ use crate::domain::{ArrowCredit, ArrowRequirement, ArrowTarget, ArrowVariable, V
 use crate::tile::PlatformFamily;
 
 const SOURCE: &str = include_str!("../../../../ARROW.md");
+const PICTURE_ENDS: &str = "</p>";
 const MANIFEST_BEGINS: &str = "```arrow";
 const MANIFEST_ENDS: &str = "```";
 const EVERY_PLATFORM: &str = "*";
@@ -10,6 +11,7 @@ const EVERY_PLATFORM: &str = "*";
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(super) struct OwnArrow {
     pub(super) readme: String,
+    pub(super) tags: Vec<String>,
     pub(super) license: String,
     pub(super) url: String,
     pub(super) maintainers: Vec<ArrowCredit>,
@@ -60,7 +62,8 @@ impl OwnArrow {
     }
 
     fn of(source: &str) -> Self {
-        let (readme, rest) = source.split_once(MANIFEST_BEGINS).unwrap_or((source, ""));
+        let (prose, rest) = source.split_once(MANIFEST_BEGINS).unwrap_or((source, ""));
+        let (_, readme) = prose.split_once(PICTURE_ENDS).unwrap_or(("", prose));
         let manifest = rest.split(MANIFEST_ENDS).next().unwrap_or_default();
         let lines = ManifestLines::of(manifest);
         let metadata = lines.under("metadata");
@@ -68,6 +71,7 @@ impl OwnArrow {
         let variables = lines.under("variables").items();
         Self {
             readme: readme.trim().into(),
+            tags: metadata.list("tags"),
             license: metadata.text("license").unwrap_or_default(),
             url: metadata.text("url").unwrap_or_default(),
             maintainers: maintainers.iter().filter_map(maintainer).collect(),
@@ -84,8 +88,9 @@ mod tests {
     #[test]
     fn the_shipped_file_says_everything_the_page_shows() {
         let arrow = OwnArrow::shipped();
-        assert!(arrow.readme.starts_with("# Quiver\n"));
-        assert!(!arrow.readme.contains("```"));
+        assert!(arrow.readme.starts_with("## About Quiver\n"));
+        assert!(arrow.readme.ends_with("from a single desktop interface."));
+        assert_eq!(arrow.tags, ["quiver"]);
         assert_eq!(
             (arrow.license.as_str(), arrow.url.as_str()),
             (

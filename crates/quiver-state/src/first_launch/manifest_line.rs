@@ -1,6 +1,5 @@
 use super::unquoted::unquoted;
 
-const COMMENT: char = '#';
 const ITEM: &str = "- ";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,12 +17,8 @@ impl<'a> ManifestLine<'a> {
         }
     }
 
-    pub(super) fn is_blank(self) -> bool {
-        self.text.is_empty()
-    }
-
-    pub(super) fn is_comment(self) -> bool {
-        self.text.starts_with(COMMENT)
+    pub(super) fn is_filled(self) -> bool {
+        !self.text.is_empty()
     }
 
     pub(super) fn value_of(

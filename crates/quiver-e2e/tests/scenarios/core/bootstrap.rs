@@ -78,7 +78,7 @@ async fn a_clean_home_comes_up_self_installed() {
         .map(|(_, v)| v);
     assert_eq!(versions, Some(vec![channel.clone()]));
 
-    for (ns, name) in [(NS_CORE, "Quiver Core"), (NS_DESKTOP, "Quiver Desktop")] {
+    for (ns, name) in [(NS_CORE, "Quiver Core"), (NS_DESKTOP, "Quiver")] {
         let row = app.node(&format!("sidebar.row.{ns}")).await;
         assert_eq!(row.label, name);
     }

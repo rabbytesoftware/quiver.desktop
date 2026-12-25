@@ -1,8 +1,7 @@
 use super::manifest_line::ManifestLine;
 use super::unquoted::unquoted;
 
-const FOLDED: &str = ">-";
-const PARAGRAPH: &str = "\n";
+const LIST: [char; 2] = ['[', ']'];
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct ManifestLines<'a>(Vec<ManifestLine<'a>>);
@@ -10,14 +9,13 @@ pub(super) struct ManifestLines<'a>(Vec<ManifestLine<'a>>);
 impl<'a> ManifestLines<'a> {
     pub(super) fn of(source: &'a str) -> Self {
         let lines = source.lines().map(ManifestLine::of);
-        Self(lines.filter(|line| !line.is_comment()).collect())
+        Self(lines.filter(|line| line.is_filled()).collect())
     }
 
     fn outer(&self) -> impl Iterator<Item = (usize, ManifestLine<'a>)> + '_ {
-        let mut filled = self.0.iter().filter(|line| !line.is_blank());
-        let indent = filled.next().map(|line| line.indent);
+        let indent = self.0.first().map(|line| line.indent);
         let lines = self.0.iter().copied().enumerate();
-        lines.filter(move |(_, line)| !line.is_blank() && Some(line.indent) == indent)
+        lines.filter(move |(_, line)| Some(line.indent) == indent)
     }
 
     fn find(
@@ -37,21 +35,27 @@ impl<'a> ManifestLines<'a> {
         };
         let indent = self.0[index].indent;
         let below = self.0[index + 1..].iter().copied();
-        Self(
-            below
-                .take_while(|line| line.is_blank() || line.indent > indent)
-                .collect(),
-        )
+        Self(below.take_while(|line| line.indent > indent).collect())
     }
 
     pub(super) fn text(
         &self,
         key: &str,
     ) -> Option<String> {
-        match self.find(key)?.1 {
-            FOLDED => Some(self.under(key).folded()),
-            value => Some(unquoted(value).to_owned()),
-        }
+        let (_, value) = self.find(key)?;
+        Some(unquoted(value).to_owned())
+    }
+
+    pub(super) fn list(
+        &self,
+        key: &str,
+    ) -> Vec<String> {
+        let Some((_, value)) = self.find(key) else {
+            return Vec::new();
+        };
+        let items = value.trim_matches(LIST).split(',').map(str::trim);
+        let items = items.filter(|item| !item.is_empty());
+        items.map(|item| unquoted(item).to_owned()).collect()
     }
 
     pub(super) fn items(&self) -> Vec<Self> {
@@ -66,15 +70,6 @@ impl<'a> ManifestLines<'a> {
             })
             .collect()
     }
-
-    fn folded(&self) -> String {
-        let paragraphs = self.0.split(|line| line.is_blank());
-        let paragraphs = paragraphs.filter(|lines| !lines.is_empty()).map(|lines| {
-            let words: Vec<&str> = lines.iter().map(|line| line.text).collect();
-            words.join(" ")
-        });
-        paragraphs.collect::<Vec<_>>().join(PARAGRAPH)
-    }
 }
 
 #[cfg(test)]
@@ -85,19 +80,15 @@ mod tests {
 schema: "arrow@v0"
 
 metadata:
-  # name: "Not this"
   name: "One"
+  tags: ["one", "two"]
+  none: []
   url: "https://example.test/a"
 
 variables:
   - name: "FIRST"
-    description: >-
-      Two lines
-      of one: "text".
-
-      And another.
     default: 'say "hello"'
-  # Between two.
+
   - name: "SECOND"
 
 targets:
@@ -114,6 +105,9 @@ targets:
             metadata.text("url").as_deref(),
             Some("https://example.test/a")
         );
+        assert_eq!(metadata.list("tags"), ["one", "two"]);
+        assert_eq!(metadata.list("none"), Vec::<String>::new());
+        assert_eq!(metadata.list("nothing"), Vec::<String>::new());
         assert_eq!(metadata.text("schema"), None);
         assert_eq!(lines.text("name"), None);
         assert_eq!(lines.under("nothing"), ManifestLines::default());
@@ -122,20 +116,17 @@ targets:
     }
 
     #[test]
-    fn a_list_gives_its_items_with_quotes_and_folds_undone() {
+    fn a_list_gives_its_items_without_their_quotes() {
         let items = ManifestLines::of(MANIFEST).under("variables").items();
-        let read = |item: &ManifestLines<'_>| {
-            ["name", "description", "default"].map(|key| item.text(key).unwrap_or_default())
-        };
-        let found: Vec<[String; 3]> = items.iter().map(read).collect();
-        let expected = [
+        let read = |item: &ManifestLines<'_>| ["name", "default"].map(|key| item.text(key));
+        let found: Vec<_> = items.iter().map(read).collect();
+        let text = |text: &str| Some(text.to_owned());
+        assert_eq!(
+            found,
             [
-                "FIRST",
-                "Two lines of one: \"text\".\nAnd another.",
-                "say \"hello\"",
-            ],
-            ["SECOND", "", ""],
-        ];
-        assert_eq!(found, expected.map(|item| item.map(String::from)));
+                [text("FIRST"), text("say \"hello\"")],
+                [text("SECOND"), None]
+            ]
+        );
     }
 }
