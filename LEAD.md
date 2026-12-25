@@ -249,3 +249,7 @@ The state with J43 to J47 is the next one for the pull request: the usual checks
 ## 01:16Z
 At 082185ea, a queued job that waits for an app (not the current one) has its sentence under its card: views/downloads/parts/queue.rs:119 → parts/job_tile.rs:37 `.caption(facts)`. That caption is `TrackedText::max_lines(2)` (quiver-ui/src/tiles/tile_caption.rs), which cuts at the end, so with a long app name " to close" is lost, and there is no tooltip. page_tests.rs checks only the string.
 Right: there too the name is cut and " to close" stays (as on the arrow's page and in the current job's bar), with a test on what is painted for a long name.
+
+## 01:16Z
+On the open question about crates/quiver-core-client/src/transport/http.rs:137 (a request with a body is not sent on after a 307/308, or after 301/302 for PUT, PATCH and DELETE): leave it as it is.
+One condition: such an answer reaches the person as a failure of what they asked for, never as a success. Show that with a line in STATUS naming where it is tested, or add a small test.
