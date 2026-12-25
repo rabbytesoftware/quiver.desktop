@@ -1,15 +1,13 @@
 use std::ops::Range;
 
-use gpui::{
-    px, Pixels, SharedString, StrikethroughStyle, TextRun, TextStyle, UnderlineStyle, Window,
-};
+use gpui::{px, Pixels, SharedString, TextRun, TextStyle, UnderlineStyle, Window};
 
 use crate::text::flowing::flowing_look::FlowingLook;
 use crate::text::flowing::flowing_piece::FlowingPiece;
 use crate::text::flowing::fragment::Fragment;
 
 const BESIDE_CODE: Pixels = px(4.0);
-const DECORATION: Pixels = px(1.0);
+const UNDERLINE: Pixels = px(1.0);
 
 pub(super) struct Shaping<'a> {
     pub pieces: &'a [FlowingPiece],
@@ -99,12 +97,8 @@ impl Shaping<'_> {
             run.font.family = self.look.code_family.clone();
         }
         run.underline = piece.link.as_ref().map(|_| UnderlineStyle {
-            thickness: DECORATION,
+            thickness: UNDERLINE,
             ..UnderlineStyle::default()
-        });
-        run.strikethrough = piece.is_struck.then(|| StrikethroughStyle {
-            thickness: DECORATION,
-            ..StrikethroughStyle::default()
         });
         run
     }

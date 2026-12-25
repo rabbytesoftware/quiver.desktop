@@ -68,7 +68,6 @@ fn flowing(piece: &InlinePiece) -> FlowingPiece {
             true => FontStyle::Italic,
             false => FontStyle::Normal,
         },
-        is_struck: style.is_struck,
         is_code: style.is_code,
         link: style.link.clone().map(Into::into),
     }

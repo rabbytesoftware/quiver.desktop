@@ -2,9 +2,8 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    black, div, point, px, Bounds, Context, FontStyle, FontWeight, Modifiers, MouseButton,
-    MouseDownEvent, MouseUpEvent, Pixels, PlatformInput, Point, TestAppContext, VisualTestContext,
-    Window,
+    black, div, point, px, Bounds, Context, FontStyle, FontWeight, Modifiers, MouseButton, Pixels,
+    Point, TestAppContext, VisualTestContext, Window,
 };
 use quiver_ui::{FlowingLook, FlowingPiece, FlowingText};
 
@@ -45,7 +44,6 @@ fn plain(text: &str) -> FlowingPiece {
         text: text.to_owned().into(),
         weight: FontWeight::NORMAL,
         style: FontStyle::Normal,
-        is_struck: false,
         is_code: false,
         link: None,
     }

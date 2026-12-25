@@ -108,7 +108,11 @@ fn words_of(text: &str) -> Vec<Range<usize>> {
     let mut words: Vec<Range<usize>> = Vec::new();
     for word in text.split_inclusive(' ') {
         let start = words.last().map_or(0, |word| word.end);
-        words.push(start..start + word.len());
+        let end = start + word.len();
+        match words.last_mut().filter(|_| word == " ") {
+            Some(last) => last.end = end,
+            None => words.push(start..end),
+        }
     }
     words
 }
@@ -203,7 +207,6 @@ mod tests {
             text: text.to_owned().into(),
             weight: FontWeight::NORMAL,
             style: FontStyle::Normal,
-            is_struck: false,
             is_code: false,
             link: link.map(|link| link.to_owned().into()),
         }
@@ -241,7 +244,10 @@ mod tests {
     #[gpui::test]
     fn no_letter_is_lost_and_no_row_is_empty_at_any_width(cx: &mut TestAppContext) {
         let window = cx.add_empty_window();
-        let (look, pieces) = (look(), [piece("see aaaaaaaaaaaaaaaaaaaa end", None)]);
+        let (look, pieces) = (
+            look(),
+            [piece("see  aaaaaaaaaaaaaaaaaaaa   the end  ", None)],
+        );
         for room in 8..240 {
             let rows = window.update(|window, _| {
                 let shaping = Shaping {

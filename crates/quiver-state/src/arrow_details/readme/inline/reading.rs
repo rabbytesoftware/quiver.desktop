@@ -1,168 +1,135 @@
-use super::delimiter_run::DelimiterRun;
-use super::links::{address, link, starts_an_address};
-use super::skipping::{closing_bracket, end_of_code, run_of, CODE, ESCAPE};
+use super::code_span::{code_in, code_length, find_outside_code, run_of, CODE};
 use super::{InlinePiece, InlineRead, InlineStyle};
 
-const STRUCK: char = '~';
-const EMPHASIS: [char; 3] = ['*', '_', STRUCK];
-const MOST_STRUCK: usize = 2;
-const MOST_EMPHASIS: usize = 3;
-const PAIR: usize = 2;
-
-pub(super) fn has_mixed_marks(source: &str) -> bool {
-    let is_mark = |letter: char| EMPHASIS.contains(&letter);
-    let pairs = source.chars().zip(source.chars().skip(1));
-    let mixed = pairs
-        .clone()
-        .any(|(first, second)| is_mark(first) && is_mark(second) && first != second);
-    let escaped = pairs
-        .zip(source.chars().skip(2))
-        .any(|((first, second), third)| first == ESCAPE && is_mark(second) && is_mark(third));
-    mixed || escaped
-}
+const EMPHASIS: char = '*';
+const ITALIC: usize = 1;
+const BOLD: usize = 2;
+const LABEL: [char; 2] = ['[', ']'];
+const TARGET: [char; 2] = ['(', ')'];
+const NOT_IN_A_TARGET: [char; 9] = [' ', '<', '"', '\'', '&', '\\', '(', '[', CODE];
+const NOT_IN_WORDS: [char; 6] = ['_', '~', '\\', '<', '&', '@'];
+const IN_AN_ADDRESS: [&str; 2] = ["://", "www."];
 
 pub(super) fn read(
-    source: &str,
+    text: &str,
     style: &InlineStyle,
 ) -> Option<Vec<InlinePiece>> {
-    let mut pieces: Vec<InlinePiece> = Vec::new();
+    let mut pieces = Vec::new();
     let mut at = 0;
-    while at < source.len() {
-        let found = read_at(source, at, style)?;
+    while at < text.len() {
+        let found = read_at(text, at, style)?;
         at += found.length;
-        add(&mut pieces, found.pieces);
+        pieces.extend(found.pieces);
     }
     Some(pieces)
 }
 
-fn add(
-    pieces: &mut Vec<InlinePiece>,
-    found: Vec<InlinePiece>,
-) {
-    for piece in found {
-        match pieces.last_mut().filter(|last| last.style == piece.style) {
-            Some(last) => last.text.push_str(&piece.text),
-            None => pieces.push(piece),
-        }
-    }
-}
-
 fn read_at(
-    source: &str,
+    text: &str,
     at: usize,
     style: &InlineStyle,
 ) -> Option<InlineRead> {
-    let rest = &source[at..];
-    let letter = rest.chars().next()?;
-    match letter {
-        CODE => Some(code(rest, style)),
-        ESCAPE => Some(escaped(rest, style)),
-        '[' => link(rest, style),
-        '@' => None,
-        '<' if rest[1..].starts_with(|next: char| !next.is_whitespace()) => None,
-        '&' if is_an_entity(rest) => None,
-        _ if EMPHASIS.contains(&letter) => emphasis(source, at, letter, style),
-        _ if starts_an_address(rest) => address(rest, source[..at].chars().next_back(), style),
-        _ => Some(InlineRead::plain(&rest[..letter.len_utf8()], style)),
+    let rest = &text[at..];
+    match rest.chars().next()? {
+        CODE => code(rest, style),
+        EMPHASIS => emphasis(text, at, style),
+        first if first == LABEL[0] => link(rest, style),
+        _ => words(rest, style),
     }
 }
 
-fn escaped(
+fn piece(
+    text: &str,
+    style: InlineStyle,
+) -> Vec<InlinePiece> {
+    let text = text.to_owned();
+    vec![InlinePiece { text, style }]
+}
+
+fn words(
     rest: &str,
     style: &InlineStyle,
-) -> InlineRead {
-    let after = &rest[ESCAPE.len_utf8()..];
-    let next = after.chars().next().filter(char::is_ascii_punctuation);
-    match next {
-        Some(mark) => {
-            let length = ESCAPE.len_utf8() + mark.len_utf8();
-            InlineRead::of(&rest[ESCAPE.len_utf8()..length], style, length)
-        }
-        None => InlineRead::plain(&rest[..ESCAPE.len_utf8()], style),
+) -> Option<InlineRead> {
+    let length = rest.find([CODE, EMPHASIS, LABEL[0]]).unwrap_or(rest.len());
+    let words = &rest[..length];
+    let lowered = words.to_ascii_lowercase();
+    let has_an_address = IN_AN_ADDRESS.iter().any(|part| lowered.contains(part));
+    if has_an_address || words.contains(NOT_IN_WORDS) {
+        return None;
     }
+    let pieces = piece(words, style.clone());
+    Some(InlineRead { pieces, length })
 }
 
 fn code(
     rest: &str,
     style: &InlineStyle,
-) -> InlineRead {
-    let marks = run_of(rest, CODE);
-    let Some(end) = end_of_code(&rest[marks..], marks) else {
-        return InlineRead::plain(&rest[..marks], style);
-    };
-    let written = &rest[marks..marks + end];
-    let inside = written
-        .strip_prefix(' ')
-        .and_then(|text| text.strip_suffix(' '))
-        .filter(|_| !written.trim_matches(' ').is_empty());
+) -> Option<InlineRead> {
+    let length = code_length(rest)?;
     let of_code = InlineStyle {
         is_code: true,
         ..style.clone()
     };
-    InlineRead::of(inside.unwrap_or(written), &of_code, marks + end + marks)
+    let pieces = piece(code_in(&rest[..length]), of_code);
+    Some(InlineRead { pieces, length })
+}
+
+fn is_beside_words(beside: Option<char>) -> bool {
+    beside.is_none_or(|letter| letter.is_whitespace() || letter.is_ascii_punctuation())
+}
+
+fn is_ink(beside: Option<char>) -> bool {
+    beside.is_some_and(|letter| !letter.is_whitespace())
 }
 
 fn emphasis(
-    source: &str,
+    text: &str,
     at: usize,
-    mark: char,
     style: &InlineStyle,
 ) -> Option<InlineRead> {
-    let run = DelimiterRun::at(source, at, mark);
-    let start = at + run.marks;
-    let literal = || Some(InlineRead::plain(&source[at..start], style));
-    if mark == STRUCK && run.marks > MOST_STRUCK {
-        return literal();
-    }
-    let later = DelimiterRun::all_after(source, start, mark);
-    if !run.opens || later.iter().all(|later| !later.closes) {
-        return literal();
-    }
-    let closing = later.iter().find(|later| later.marks == run.marks)?;
-    let between: Vec<_> = later
-        .iter()
-        .take_while(|later| later.at < closing.at)
-        .collect();
-    let is_plain = closing.closes && !closing.opens && run.marks <= MOST_EMPHASIS;
-    let is_pair = |pair: &[&DelimiterRun]| matches!(pair, [first, last] if first.pairs_with(last));
-    let is_paired = between.chunks(PAIR).all(is_pair);
-    let has_a_triple = between.iter().any(|other| other.marks >= MOST_EMPHASIS);
-    let is_nested = is_paired && !has_a_triple && (run.marks < MOST_EMPHASIS || between.is_empty());
-    let inside = &source[start..closing.at];
-    if !is_plain || !is_nested || has_loose_brackets(inside) {
+    let marks = run_of(&text[at..], EMPHASIS);
+    if marks > BOLD || *style != InlineStyle::default() {
         return None;
     }
+    let after = &text[at + marks..];
+    let (inside, end) = after.split_at(find_outside_code(after, EMPHASIS)?);
+    let beyond = &end[run_of(end, EMPHASIS)..];
+    let opens = is_beside_words(text[..at].chars().next_back()) && is_ink(inside.chars().next());
+    let closes = is_ink(inside.chars().next_back()) && is_beside_words(beyond.chars().next());
+    if !opens || !closes || run_of(end, EMPHASIS) != marks {
+        return None;
+    }
+    let emphasised = InlineStyle {
+        is_bold: marks == BOLD,
+        is_italic: marks == ITALIC,
+        ..style.clone()
+    };
     Some(InlineRead {
-        pieces: read(inside, &emphasised(style, mark, run.marks))?,
-        length: closing.at + closing.marks - at,
+        pieces: read(inside, &emphasised)?,
+        length: marks + inside.len() + marks,
     })
 }
 
-fn has_loose_brackets(text: &str) -> bool {
-    closing_bracket(&format!("{text}]"), ['[', ']']) != Some(text.len())
-}
-
-fn emphasised(
+fn link(
+    rest: &str,
     style: &InlineStyle,
-    mark: char,
-    marks: usize,
-) -> InlineStyle {
-    let style = style.clone();
-    if mark == STRUCK {
-        return InlineStyle {
-            is_struck: true,
-            ..style
-        };
+) -> Option<InlineRead> {
+    if style.link.is_some() {
+        return None;
     }
-    InlineStyle {
-        is_bold: style.is_bold || marks > 1,
-        is_italic: style.is_italic || marks != 2,
-        ..style
+    let label = rest.strip_prefix(LABEL[0])?;
+    let (label, after) = label.split_at(find_outside_code(label, LABEL[1])?);
+    let target = after.strip_prefix(LABEL[1])?.strip_prefix(TARGET[0])?;
+    let (url, beyond) = target.split_once(TARGET[1])?;
+    if url.is_empty() || url.contains(NOT_IN_A_TARGET) {
+        return None;
     }
-}
-
-fn is_an_entity(text: &str) -> bool {
-    let name = text[1..].split_once(';').map(|(name, _)| name);
-    let is_part = |letter: char| letter.is_ascii_alphanumeric() || letter == '#';
-    name.is_some_and(|name| !name.is_empty() && name.chars().all(is_part))
+    let of_link = InlineStyle {
+        link: Some(url.to_owned()),
+        ..style.clone()
+    };
+    Some(InlineRead {
+        pieces: read(label, &of_link)?,
+        length: rest.len() - beyond.len(),
+    })
 }
