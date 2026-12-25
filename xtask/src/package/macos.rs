@@ -41,7 +41,7 @@ pub fn package(
     let dmg = inputs.out.join(format!(
         "{PRODUCT}_{}_{}.dmg",
         inputs.version,
-        arch_label(x86_64.is_some(), &inputs.triple)
+        arch_label(&inputs.triple, x86_64.map(|intel| intel.triple.as_str()))
     ));
     if dmg.exists() {
         fs::remove_file(&dmg)?;
@@ -71,16 +71,16 @@ pub fn package(
 }
 
 fn arch_label(
-    universal: bool,
     triple: &str,
-) -> &str {
-    if universal {
-        "universal"
-    } else if triple.starts_with("aarch64") {
-        "aarch64"
-    } else {
-        "x64"
+    joined_with: Option<&str>,
+) -> &'static str {
+    if joined_with.is_some() {
+        return "universal";
     }
+    if triple.starts_with("aarch64") {
+        return "aarch64";
+    }
+    "x64"
 }
 
 fn lipo_pieces(
@@ -109,48 +109,34 @@ fn sign_app(
         .filter_map(|e| e.ok().map(|e| e.path()))
         .collect();
     binaries.sort();
-    match identity {
-        Some(identity) => {
-            for binary in &binaries {
-                run_with_paths(
-                    "codesign",
-                    &[
-                        "--force",
-                        "--timestamp",
-                        "--options",
-                        "runtime",
-                        "--entitlements",
-                        ENTITLEMENTS,
-                        "--sign",
-                        identity,
-                    ],
-                    &[binary],
-                )?;
-            }
-            run_with_paths(
-                "codesign",
-                &[
-                    "--force",
-                    "--timestamp",
-                    "--options",
-                    "runtime",
-                    "--entitlements",
-                    ENTITLEMENTS,
-                    "--sign",
-                    identity,
-                ],
-                &[app],
-            )?;
-            run_with_paths("codesign", &["--verify", "--strict", "--verbose=2"], &[app])
-        }
+    let signing = match identity {
+        Some(identity) => developer_signing(identity),
         None => {
             println!("no APPLE_SIGNING_IDENTITY: ad-hoc signing ({IDENTIFIER})");
-            for binary in &binaries {
-                run_with_paths("codesign", &["--force", "--sign", "-"], &[binary])?;
-            }
-            run_with_paths("codesign", &["--force", "--sign", "-"], &[app])
+            vec!["--force", "--sign", "-"]
         }
+    };
+    for binary in &binaries {
+        run_with_paths("codesign", &signing, &[binary])?;
     }
+    run_with_paths("codesign", &signing, &[app])?;
+    if identity.is_none() {
+        return Ok(());
+    }
+    run_with_paths("codesign", &["--verify", "--strict", "--verbose=2"], &[app])
+}
+
+fn developer_signing(identity: &str) -> Vec<&str> {
+    vec![
+        "--force",
+        "--timestamp",
+        "--options",
+        "runtime",
+        "--entitlements",
+        ENTITLEMENTS,
+        "--sign",
+        identity,
+    ]
 }
 
 fn notarize(dmg: &Path) -> Result<()> {
@@ -215,8 +201,9 @@ mod tests {
 
     #[test]
     fn the_dmg_is_labelled_by_architecture() {
-        assert_eq!(arch_label(true, "aarch64-apple-darwin"), "universal");
-        assert_eq!(arch_label(false, "aarch64-apple-darwin"), "aarch64");
-        assert_eq!(arch_label(false, "x86_64-apple-darwin"), "x64");
+        let (arm, intel) = ("aarch64-apple-darwin", "x86_64-apple-darwin");
+        assert_eq!(arch_label(arm, Some(intel)), "universal");
+        assert_eq!(arch_label(arm, None), "aarch64");
+        assert_eq!(arch_label(intel, None), "x64");
     }
 }

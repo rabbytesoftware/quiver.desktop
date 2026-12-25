@@ -5,6 +5,17 @@ use std::path::Path;
 
 use crate::args::Args;
 
+type Pixel = [u8; CHANNELS];
+
+const CHANNELS: usize = 4;
+const OPAQUE: u8 = 255;
+const OUTSIDE: Pixel = [255, 0, 255, OPAQUE];
+const DIFFERENT: Pixel = [220, 38, 38, OPAQUE];
+const BETWEEN: u8 = 128;
+const GAP: usize = 8;
+const THRESHOLD: u8 = 24;
+const PERCENT: f64 = 100.0;
+
 pub struct Rgba {
     pub width: usize,
     pub height: usize,
@@ -23,15 +34,18 @@ fn decode(path: &Path) -> Result<Rgba> {
     buf.truncate(info.buffer_size());
     let data = match info.color_type {
         png::ColorType::Rgba => buf,
-        png::ColorType::Rgb => buf
-            .chunks(3)
-            .flat_map(|p| [p[0], p[1], p[2], 255])
-            .collect(),
-        png::ColorType::GrayscaleAlpha => buf
-            .chunks(2)
-            .flat_map(|p| [p[0], p[0], p[0], p[1]])
-            .collect(),
-        png::ColorType::Grayscale => buf.iter().flat_map(|&g| [g, g, g, 255]).collect(),
+        png::ColorType::Rgb => {
+            let (pixels, _) = buf.as_chunks();
+            pixels
+                .iter()
+                .flat_map(|&[r, g, b]| [r, g, b, OPAQUE])
+                .collect()
+        }
+        png::ColorType::GrayscaleAlpha => {
+            let (pixels, _) = buf.as_chunks();
+            pixels.iter().flat_map(|&[g, a]| [g, g, g, a]).collect()
+        }
+        png::ColorType::Grayscale => buf.iter().flat_map(|&g| [g, g, g, OPAQUE]).collect(),
         png::ColorType::Indexed => bail!("{}: indexed PNG was not expanded", path.display()),
     };
     Ok(Rgba {
@@ -60,20 +74,25 @@ fn pixel(
     img: &Rgba,
     x: usize,
     y: usize,
-) -> [u8; 4] {
+) -> Pixel {
     if x >= img.width || y >= img.height {
-        return [255, 0, 255, 255];
+        return OUTSIDE;
     }
-    let i = (y * img.width + x) * 4;
-    [img.data[i], img.data[i + 1], img.data[i + 2], 255]
+    let i = (y * img.width + x) * CHANNELS;
+    [img.data[i], img.data[i + 1], img.data[i + 2], OPAQUE]
 }
 
 fn differs(
-    a: [u8; 4],
-    b: [u8; 4],
+    a: Pixel,
+    b: Pixel,
     threshold: u8,
 ) -> bool {
-    (0..3).any(|c| a[c].abs_diff(b[c]) > threshold)
+    a.iter().zip(b).any(|(a, b)| a.abs_diff(b) > threshold)
+}
+
+fn faded(pixel: Pixel) -> Pixel {
+    let [red, green, blue, _] = pixel.map(|channel| channel / 4 + 190);
+    [red, green, blue, OPAQUE]
 }
 
 pub fn difference_ratio(
@@ -96,25 +115,22 @@ fn side_by_side(
     threshold: u8,
 ) -> Rgba {
     let (w, h) = (a.width.max(b.width), a.height.max(b.height));
-    let gap = 8;
-    let width = w * 3 + gap * 2;
-    let mut data = vec![128u8; width * h * 4];
-    let mut put = |x: usize, y: usize, px: [u8; 4]| {
-        let i = (y * width + x) * 4;
-        data[i..i + 4].copy_from_slice(&px);
+    let (second, third) = (w + GAP, 2 * (w + GAP));
+    let width = third + w;
+    let mut data = vec![BETWEEN; width * h * CHANNELS];
+    let mut put = |x: usize, y: usize, pixel: Pixel| {
+        let i = (y * width + x) * CHANNELS;
+        data[i..i + CHANNELS].copy_from_slice(&pixel);
     };
-    for y in 0..h {
-        for x in 0..w {
-            let (pa, pb) = (pixel(a, x, y), pixel(b, x, y));
-            put(x, y, pa);
-            put(w + gap + x, y, pb);
-            let d = if differs(pa, pb, threshold) {
-                [220, 38, 38, 255]
-            } else {
-                [pa[0] / 4 + 190, pa[1] / 4 + 190, pa[2] / 4 + 190, 255]
-            };
-            put(2 * (w + gap) + x, y, d);
-        }
+    for (x, y) in (0..h).flat_map(|y| (0..w).map(move |x| (x, y))) {
+        let (left, right) = (pixel(a, x, y), pixel(b, x, y));
+        let difference = match differs(left, right, threshold) {
+            true => DIFFERENT,
+            false => faded(left),
+        };
+        put(x, y, left);
+        put(second + x, y, right);
+        put(third + x, y, difference);
     }
     Rgba {
         width,
@@ -132,7 +148,7 @@ pub fn run(raw: Vec<String>) -> Result<()> {
         .flag("threshold")
         .map(str::parse)
         .transpose()?
-        .unwrap_or(24);
+        .unwrap_or(THRESHOLD);
     fs::create_dir_all(out)?;
     let mut names: Vec<_> = fs::read_dir(boards)?
         .filter_map(|e| e.ok()?.file_name().into_string().ok())
@@ -149,8 +165,8 @@ pub fn run(raw: Vec<String>) -> Result<()> {
         let (app, board) = (decode(&shot)?, decode(&boards.join(&name))?);
         let ratio = difference_ratio(&app, &board, threshold);
         encode(&out.join(&name), &side_by_side(&app, &board, threshold))?;
-        println!("{name}: {:.2}% differ", ratio * 100.0);
-        summary.push_str(&format!("{name}\t{:.4}\n", ratio * 100.0));
+        println!("{name}: {:.2}% differ", ratio * PERCENT);
+        summary.push_str(&format!("{name}\t{:.4}\n", ratio * PERCENT));
     }
     fs::write(out.join("summary.tsv"), summary)?;
     Ok(())

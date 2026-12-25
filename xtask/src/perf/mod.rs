@@ -47,25 +47,19 @@ fn build(what: &str) -> Result<()> {
 }
 
 fn startup(rest: &[String]) -> Result<()> {
-    let flags: Vec<&str> = rest
+    let (mut variants, flags): (Vec<&str>, Vec<&str>) = rest
         .iter()
         .map(String::as_str)
-        .filter(|a| !VARIANTS.contains(a))
-        .collect();
-    let mut variants: Vec<&str> = rest
-        .iter()
-        .map(String::as_str)
-        .filter(|a| VARIANTS.contains(a))
-        .collect();
+        .partition(|word| VARIANTS.contains(word));
     if variants.is_empty() {
         variants = VARIANTS.to_vec();
     }
-    let demo = flags.contains(&"--demo");
+    let suffix = match flags.contains(&"--demo") {
+        true => "-demo",
+        false => "",
+    };
     for variant in variants {
-        let out = format!(
-            "{OUT}/startup-{variant}{}.json",
-            if demo { "-demo" } else { "" }
-        );
+        let out = format!("{OUT}/startup-{variant}{suffix}.json");
         let mut args = vec!["startup", "--variant", variant, "--out", &out];
         args.extend(&flags);
         measure(&args)?;

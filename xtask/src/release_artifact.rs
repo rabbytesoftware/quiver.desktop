@@ -25,26 +25,25 @@ pub fn check_files(paths: &[&Path]) -> Result<()> {
             ));
         }
     }
-    if problems.is_empty() {
-        Ok(())
-    } else {
+    if !problems.is_empty() {
         bail!(
             "{}\nrelease builds must be built WITHOUT feature e2e-bridge",
             problems.join("\n")
-        )
+        );
     }
+    Ok(())
 }
 
 fn collect(
     path: &Path,
     into: &mut Vec<PathBuf>,
 ) -> Result<()> {
-    if path.is_dir() {
-        for entry in fs::read_dir(path)? {
-            collect(&entry?.path(), into)?;
-        }
-    } else {
+    if !path.is_dir() {
         into.push(path.to_path_buf());
+        return Ok(());
+    }
+    for entry in fs::read_dir(path)? {
+        collect(&entry?.path(), into)?;
     }
     Ok(())
 }

@@ -61,10 +61,9 @@ pub fn run() -> Result<()> {
             failed.push(*name);
         }
     }
-    if failed.is_empty() {
-        println!("gate: all green");
-        Ok(())
-    } else {
-        bail!("gate failed: {}", failed.join(", "))
+    if !failed.is_empty() {
+        bail!("gate failed: {}", failed.join(", "));
     }
+    println!("gate: all green");
+    Ok(())
 }
