@@ -63,14 +63,14 @@ fn without_query(path: &str) -> &str {
     path.split_once('?').map_or(path, |(path, _)| path)
 }
 
-fn proxy_failure(
+fn unanswered(
     status: u16,
     body: String,
 ) -> RawResponse {
     RawResponse {
         status,
         status_text: String::new(),
-        proxy_error: true,
+        unanswered: true,
         body,
     }
 }
@@ -104,11 +104,11 @@ impl RawFetch for TransportCoreApi {
                     .canonical_reason()
                     .unwrap_or_default()
                     .to_string(),
-                proxy_error: false,
+                unanswered: false,
                 body: String::from_utf8_lossy(resp.body()).into_owned(),
             }),
-            Ok(Err(e)) => Ok(proxy_failure(502, format!("quiver proxy: {e}"))),
-            Err(_) => Ok(proxy_failure(
+            Ok(Err(e)) => Ok(unanswered(502, format!("quiver proxy: {e}"))),
+            Err(_) => Ok(unanswered(
                 504,
                 "quiver.core did not answer in time".into(),
             )),

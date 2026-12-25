@@ -18,7 +18,7 @@ async fn daemon_initiated_close_retires_the_connection() {
     let (opened, _) = tokio::join!(opened, accept_then_close(&listener));
     opened.unwrap();
 
-    rx.await.expect("the shim must be told the daemon closed");
+    rx.await.expect("whoever listens must be told the daemon closed");
 
     assert!(
         manager.connections.lock().unwrap().is_empty(),
@@ -74,16 +74,15 @@ async fn close_all_retires_connections_a_reloaded_page_abandoned() {
 
     manager.close_all();
 
-    reader.await.expect("a page load must end its readers");
+    reader.await.expect("closing every stream must end its readers");
 
     assert!(manager.connections.lock().unwrap().is_empty());
 
     let announced = seen.lock().unwrap().clone();
     assert!(
         announced.is_empty(),
-        "a page load must not announce a close: the sentinel is what makes the \
-			 shim reconnect, and the ids it would reconnect belong to a page that no \
-			 longer exists. Got {announced:?}"
+        "closing every stream must not announce a close: whoever hears one opens \
+			 the stream again. Got {announced:?}"
     );
 }
 

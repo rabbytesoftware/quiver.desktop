@@ -19,7 +19,7 @@ const MAX_DOUBLINGS: u32 = 20;
 pub struct RawResponse {
     pub status: u16,
     pub status_text: String,
-    pub proxy_error: bool,
+    pub unanswered: bool,
     pub body: String,
 }
 
@@ -31,13 +31,13 @@ impl fmt::Debug for RawResponse {
         let Self {
             status,
             status_text,
-            proxy_error,
+            unanswered,
             body: _,
         } = self;
         f.debug_struct("RawResponse")
             .field("status", status)
             .field("status_text", status_text)
-            .field("proxy_error", proxy_error)
+            .field("unanswered", unanswered)
             .field("body", &Hidden)
             .finish()
     }
@@ -48,8 +48,8 @@ impl RawResponse {
         (200..300).contains(&self.status)
     }
 
-    fn is_proxy_failure(&self) -> bool {
-        (self.status == 502 || self.status == 504) && self.proxy_error
+    fn may_be_tried_again(&self) -> bool {
+        (self.status == 502 || self.status == 504) && self.unanswered
     }
 }
 
@@ -135,7 +135,7 @@ pub async fn api_request(
     let attempts = retry.attempts_for(method);
     let mut attempt = 1;
     let mut answer = raw.fetch(method, path, body.clone()).await?;
-    while answer.is_proxy_failure() && attempt < attempts {
+    while answer.may_be_tried_again() && attempt < attempts {
         retry.sleeper.sleep(retry.backoff(attempt)).await;
         attempt += 1;
         answer = raw.fetch(method, path, body.clone()).await?;
@@ -144,7 +144,7 @@ pub async fn api_request(
 }
 
 fn read_answer(answer: RawResponse) -> Result<ApiResult<Option<Value>>, ApiError> {
-    if answer.is_proxy_failure() {
+    if answer.may_be_tried_again() {
         return Err(ApiError::unanswered(answer.body, answer.status));
     }
     let status = answer.status;
@@ -229,15 +229,15 @@ mod tests {
         RawResponse {
             status,
             status_text: "Text".into(),
-            proxy_error: false,
+            unanswered: false,
             body: body.into(),
         }
     }
 
-    fn proxy(status: u16) -> RawResponse {
+    fn no_answer(status: u16) -> RawResponse {
         RawResponse {
-            proxy_error: true,
-            ..res(status, "proxy down")
+            unanswered: true,
+            ..res(status, "nobody there")
         }
     }
 
@@ -245,7 +245,7 @@ mod tests {
     fn an_answer_does_not_tell_its_body() {
         assert_eq!(
             format!("{:?}", res(200, "hunter2")),
-            r#"RawResponse { status: 200, status_text: "Text", proxy_error: false, body: [hidden] }"#
+            r#"RawResponse { status: 200, status_text: "Text", unanswered: false, body: [hidden] }"#
         );
     }
 
@@ -285,10 +285,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn retries_an_idempotent_read_on_a_proxy_marked_502_with_capped_backoff() {
+    async fn retries_an_idempotent_read_that_got_no_answer_with_capped_backoff() {
         let s = Script::new(vec![
-            Ok(proxy(502)),
-            Ok(proxy(504)),
+            Ok(no_answer(502)),
+            Ok(no_answer(504)),
             Ok(res(200, r#"{"success":true,"data":1}"#)),
         ]);
         let (cfg, rec) = config(8);
@@ -302,7 +302,7 @@ mod tests {
 
     #[tokio::test]
     async fn backoff_never_exceeds_the_max() {
-        let s = Script::new((0..6).map(|_| Ok(proxy(502))).collect());
+        let s = Script::new((0..6).map(|_| Ok(no_answer(502))).collect());
         let (cfg, rec) = config(6);
         assert!(get(&s, &cfg).await.is_err());
         let slept = rec.0.lock().unwrap().clone();
@@ -322,7 +322,7 @@ mod tests {
 
     #[tokio::test]
     async fn never_retries_a_mutation_even_when_marked() {
-        let s = Script::new(vec![Ok(proxy(502)), Ok(res(200, r#"{"success":true}"#))]);
+        let s = Script::new(vec![Ok(no_answer(502)), Ok(res(200, r#"{"success":true}"#))]);
         let err = api_request(&s, Method::Post, "/v0/x", None, &config(3).0)
             .await
             .unwrap_err();
@@ -332,7 +332,7 @@ mod tests {
 
     #[tokio::test]
     async fn gives_up_after_the_configured_attempts() {
-        let s = Script::new((0..5).map(|_| Ok(proxy(502))).collect());
+        let s = Script::new((0..5).map(|_| Ok(no_answer(502))).collect());
         assert!(get(&s, &config(3).0).await.is_err());
         assert_eq!(s.calls(), 3);
     }
@@ -396,7 +396,7 @@ mod tests {
     async fn reachability_counts_status_only_and_never_retries() {
         let s = Script::new(vec![
             Ok(res(200, "ok not json")),
-            Ok(proxy(502)),
+            Ok(no_answer(502)),
             Err(ApiError::transport("down")),
         ]);
         assert!(core_is_reachable(&s).await);

@@ -57,8 +57,8 @@ async fn a_switch_retires_the_outgoing_connections_streams() {
     let announced = announced.lock().unwrap().clone();
     assert!(
         announced.is_empty(),
-        "a switch must retire streams silently: the close sentinel is what makes the \
-			 shim reconnect, and reconnecting mid-switch dials the peer being left. \
+        "a switch must retire streams silently: whoever hears a close opens the \
+			 stream again, and reconnecting mid-switch dials the peer being left. \
 			 Got {announced:?}"
     );
 }
@@ -141,7 +141,7 @@ async fn a_switch_whose_preparation_fails_changes_nothing() {
     assert!(
         !reader.is_finished(),
         "a failed switch must leave the previous connection's streams open: the \
-			 frontend is still talking to that peer"
+			 app is still talking to that peer"
     );
 
     bridge.close_all();

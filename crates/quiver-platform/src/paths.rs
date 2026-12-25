@@ -248,7 +248,7 @@ mod tests {
     }
 
     #[test]
-    fn the_identifier_is_the_one_the_tauri_build_shipped_under() {
+    fn the_identifier_stays_or_every_data_folder_is_lost() {
         // Changing it orphans every user's data directory (the former tauri.conf.json `identifier`).
         assert_eq!(APP_IDENTIFIER, "com.rabbytesoftware.quiver");
     }

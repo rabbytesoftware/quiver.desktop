@@ -60,7 +60,7 @@ async fn text_frames_reach_the_sink_verbatim_and_other_frames_are_skipped() {
 }
 
 #[tokio::test]
-async fn a_frame_sent_by_the_webview_reaches_the_daemon_verbatim() {
+async fn a_frame_that_is_sent_reaches_the_daemon_verbatim() {
     let _serialised = crate::SOCKET_TESTS.lock().await;
 
     const FRAME: &str = r#"{"op":"subscribe","id":"a"}"#;
@@ -93,7 +93,7 @@ async fn a_frame_sent_by_the_webview_reaches_the_daemon_verbatim() {
     assert_eq!(
         peer.await.unwrap(),
         Message::Text(FRAME.to_string()),
-        "the daemon must receive the frame the webview published, unaltered"
+        "the daemon must receive the frame as it was sent"
     );
 
     manager.close("c1");

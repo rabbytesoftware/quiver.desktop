@@ -205,7 +205,7 @@ mod tests {
 
     /// The format an install made by the Tauri build already has on disk.
     #[test]
-    fn a_file_written_by_tauri_plugin_store_is_read_as_is() {
+    fn a_file_an_installed_quiver_already_has_is_read_as_is() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(DEVICE_FILE);
         std::fs::write(&path, r#"{"device_id":"7d1f"}"#).unwrap();

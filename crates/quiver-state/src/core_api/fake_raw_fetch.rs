@@ -18,7 +18,7 @@ impl RawFetch for FakeCoreApi {
         Ok(RawResponse {
             status: answer.status,
             status_text: String::new(),
-            proxy_error: false,
+            unanswered: false,
             body: json!({"success": true, "data": answer.data}).to_string(),
         })
     }

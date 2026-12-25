@@ -65,7 +65,7 @@ async fn the_envelope_is_unwrapped_and_an_error_carries_its_message_and_status()
 }
 
 #[tokio::test]
-async fn an_unreachable_daemon_is_a_proxy_marked_502_so_reads_retry_and_writes_do_not() {
+async fn an_unreachable_daemon_is_a_502_of_the_transport_so_reads_retry_and_writes_do_not() {
     let setup = LocalSetup::new();
     let (manager, _) = setup.manager();
     let (config, sleeper) = retries(3);
@@ -94,7 +94,7 @@ async fn an_unreachable_daemon_is_a_proxy_marked_502_so_reads_retry_and_writes_d
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_daemon_that_never_answers_is_a_marked_504_after_the_timeout() {
+async fn a_daemon_that_never_answers_is_a_504_of_the_transport_after_the_timeout() {
     let setup = LocalSetup::new();
     let _daemon = FakeDaemon::bind(&setup.socket, Arc::new(|_| Reply::Stall));
     let (manager, _) = setup.manager();
