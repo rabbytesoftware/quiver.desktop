@@ -1,5 +1,5 @@
-FINISHED ccbb6712
-2026-12-25T02:51:38Z
+WORKING a parent leaves the library, an extension in its lists
+2026-12-25T02:52:50Z
 
 ## Core: a good update of Core now and then leaves a job that failed
 `an_update_that_went_well_leaves_a_job_that_is_done`, at ccbb6712, Core ec65c96d: **2 of 20 runs are red**. The swap went well each time: the new Core runs, the row says `stable-26.5.91`, nothing is ahead. The job says:
