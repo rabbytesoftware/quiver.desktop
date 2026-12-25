@@ -274,5 +274,36 @@ pub(super) fn nats(entry: &ArrowEntry) -> ArrowDetail {
 pub(super) fn on_every_system(entry: &ArrowEntry) -> ArrowDetail {
     let systems = ["linux/amd64", "darwin/arm64", "windows/amd64"];
     let targets = systems.map(|system| target(system, (2., 4., 10.), default_methods()));
-    generic(entry, targets.into())
+    let mut d = generic(entry, targets.into());
+    d.variables = long_variables();
+    d
+}
+
+fn long_variables() -> Vec<ArrowVariable> {
+    let mut channel = variable(
+        "RELEASE_CHANNEL",
+        "Which versions are offered, and how long each of them is kept after a newer one is out",
+        VariableType::Select,
+        Some("every version, also the ones that are built each night"),
+    );
+    channel.values = channel.default.clone().map(|only| vec![only]);
+    vec![
+        variable(
+            "FOLDER_FOR_EVERYTHING_THAT_IS_DOWNLOADED",
+            "The folder that takes every file this arrow downloads, unpacks or builds, on any of the systems it runs on",
+            VariableType::String,
+            Some("/srv/quiver/arrows/github.com/rabbyte/a-very-long-repository-name-for-one-arrow/downloads"),
+        ),
+        channel,
+        variable(
+            "SECONDS_BEFORE_A_REQUEST_IS_GIVEN_UP",
+            "How long a request waits for an answer before it is given up and asked again on the next mirror",
+            VariableType::Number,
+            Some("86400"),
+        ),
+        secret(
+            "ACCESS_TOKEN",
+            "Read with every request, and never written into a log, a manifest or anything else that others could see",
+        ),
+    ]
 }

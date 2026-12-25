@@ -1,11 +1,12 @@
 use gpui::TestAppContext;
 
 use crate::model::ArrowDialog;
-use crate::views::open_app::{OpenApp, Place};
+use crate::views::open_app::{OpenApp, Place, DESIGNED};
 use crate::views::showing::click;
 
 const ARROW: &str = "github.com/rabbyte/minecraft";
 const STOPPED: &str = "github.com/rabbyte/valheim";
+const LONG: &str = "github.com/rabbyte/a-very-long-repository-name-for-one-arrow";
 
 #[gpui::test]
 async fn the_header_and_the_first_section_stand_where_they_are_designed(cx: &mut TestAppContext) {
@@ -36,8 +37,24 @@ async fn the_first_variable_stands_where_it_is_designed(cx: &mut TestAppContext)
 
 #[gpui::test]
 async fn a_long_name_leaves_the_button_beside_it_in_the_dialog(cx: &mut TestAppContext) {
-    let long = "github.com/rabbyte/a-very-long-repository-name-for-one-arrow";
     let places: [Place; 1] = [("arrow.settings.uninstall", [962.0, 356.0, 112.0, 32.0])];
-    let mut open = OpenApp::on_a_dialog(long, ArrowDialog::Settings, cx).await;
+    let mut open = OpenApp::on_a_dialog(LONG, ArrowDialog::Settings, cx).await;
     assert_eq!(open.places(&places), places);
+}
+
+#[gpui::test]
+async fn a_long_value_or_description_never_widens_the_dialog(cx: &mut TestAppContext) {
+    let mut open = OpenApp::on_a_dialog(LONG, ArrowDialog::Settings, cx).await;
+    click(open.window, "arrow.settings.variables");
+    for (window, right) in [(DESIGNED, 1074.0), ((800.0, 600.0), 756.0)] {
+        open.is_as_large_as(window);
+        let ends = [
+            "arrow.settings.value.folder_for_everything_that_is_downloaded",
+            "arrow.settings.value.release_channel",
+            "arrow.settings.value.seconds_before_a_request_is_given_up",
+            "ACCESS_TOKEN.row",
+        ]
+        .map(|name| f32::from(open.window.debug_bounds(name).expect(name).right()));
+        assert_eq!(ends, [right; 4], "{window:?}");
+    }
 }
