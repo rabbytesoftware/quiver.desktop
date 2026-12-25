@@ -37,13 +37,18 @@ async fn an_extension_stands_under_its_parent_and_leads_back_to_it() {
 
 #[tokio::test]
 #[ignore = "runs only in the E2E box"]
-async fn an_installed_extension_stands_in_the_list_of_the_library() {
-    let mut family = Family::launch("extension_listed").await;
+async fn the_page_of_the_library_leaves_extensions_out_of_its_list_and_its_count() {
+    let mut family = Family::launch("extension_not_listed").await;
     family.install(PARENT).await;
     family.install(THEME).await;
     let app = &mut family.app;
+    app.node(&format!("sidebar.row.{THEME}")).await;
     app.click("sidebar.mode.library").await;
     app.node(&format!("library.tile.{PARENT}")).await;
     app.shot("library").await;
-    app.node(&format!("library.tile.{THEME}")).await;
+    let listed = app.with_prefix("library.tile.").await;
+    let shows_it = listed.iter().any(|tile| tile.id.contains(THEME));
+    assert!(!shows_it, "{listed:?}");
+    let all = app.node("library.filter.all").await;
+    assert_eq!(all.label, format!("All {}", listed.len()));
 }
