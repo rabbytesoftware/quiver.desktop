@@ -247,6 +247,9 @@ impl Render for Extensions {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        if !self.shelf.is_shown {
+            return div();
+        }
         let shelf = self.shelf.clone();
         let app = self.app.clone();
         let cards = self

@@ -70,12 +70,15 @@ pub fn pool() -> Vec<SearchEntry> {
     pool
 }
 
+pub fn records() -> Vec<ArrowCatalogRecord> {
+    pool().into_iter().map(record_of).collect()
+}
+
 pub fn installed() -> Vec<ArrowCatalogRecord> {
-    if std::env::var_os(INSTALLED).is_none() {
-        return Vec::new();
+    match std::env::var_os(INSTALLED) {
+        Some(_) => records(),
+        None => Vec::new(),
     }
-    let found = pool().into_iter();
-    found.map(record_of).collect()
 }
 
 fn record_of(found: SearchEntry) -> ArrowCatalogRecord {

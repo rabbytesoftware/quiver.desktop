@@ -10,6 +10,7 @@ const MOST_SHOWN: usize = 3;
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ExtensionShelf {
+    pub is_shown: bool,
     pub title: String,
     pub placeholder: String,
     pub tabs: Vec<ExtensionTab>,
@@ -108,6 +109,13 @@ fn said_of_nothing(input: &ShelfInput<'_>) -> Option<Key> {
     }
 }
 
+fn has_something(input: &ShelfInput<'_>) -> bool {
+    let is_asked = has_words(input) || input.kind.is_some();
+    let is_known =
+        input.is_library_read && matches!(input.section, ExtensionsSection::Installed(_));
+    is_asked || !is_known || !kept_cards(input).is_empty()
+}
+
 fn link_to_all(
     count: usize,
     title: &str,
@@ -136,6 +144,7 @@ impl ExtensionShelf {
             .iter()
             .position(|tab| tab.kind.as_deref() == input.kind);
         Self {
+            is_shown: has_something(input),
             placeholder: tr.t_with(page::SEARCH_EXTENSIONS, &search),
             line: said_of_nothing(input).filter(|_| cards.is_empty()),
             link: link_to_all(count_of_all(input).max(cards.len()), &title, tr),
@@ -234,6 +243,7 @@ mod tests {
             app: APP,
             name: "Editor",
             accepts: &kinds(),
+            is_library_read: true,
             section,
             words,
             kind,
@@ -320,6 +330,7 @@ mod tests {
                 ..shown
             },
             ExtensionShelf {
+                is_shown: true,
                 title: "Extensions".into(),
                 placeholder: "Search Editor extensions".into(),
                 ..ExtensionShelf::default()
@@ -328,16 +339,37 @@ mod tests {
     }
 
     #[test]
-    fn an_app_without_extensions_shows_its_kinds_and_says_that_there_is_none() {
+    fn an_app_without_extensions_is_silent_until_something_is_asked() {
         let empty = kinds().into_iter().map(|kind| ExtensionGroup {
             kind,
             rows: Vec::new(),
         });
         let section = ExtensionsSection::Installed(empty.collect());
-        let shown = shelf(&section, "", None, &ResultsModel::default());
-        assert_eq!(counts(&shown), [("All", 0), ("Themes", 0), ("Tools", 0)]);
-        assert_eq!((names(&shown), &shown.link), (Vec::new(), &None));
-        assert_eq!(shown.line, Some(page::NO_EXTENSION));
+        let (accepts, found) = (kinds(), ResultsModel::default());
+        let cases = [
+            (true, "", None, false, Some(page::NO_EXTENSION)),
+            (true, "", Some("theme"), true, Some(page::NO_EXTENSION)),
+            (true, "zz", None, true, None),
+            (false, "", None, true, Some(page::NO_EXTENSION)),
+        ];
+        for (is_library_read, words, kind, is_shown, line) in cases {
+            let input = ShelfInput {
+                app: APP,
+                name: "Editor",
+                accepts: &accepts,
+                is_library_read,
+                section: &section,
+                words,
+                kind,
+                found: &found,
+            };
+            let shelf = ExtensionShelf::of(&input, &Translator::default());
+            let seen = (shelf.is_shown, shelf.line, shelf.cards.len());
+            assert_eq!(seen, (is_shown, line, 0), "{words} {kind:?}");
+            assert_eq!(counts(&shelf), [("All", 0), ("Themes", 0), ("Tools", 0)]);
+        }
+        let with_some = shelf(&library(), "", None, &found);
+        assert!(with_some.is_shown);
     }
 
     #[test]

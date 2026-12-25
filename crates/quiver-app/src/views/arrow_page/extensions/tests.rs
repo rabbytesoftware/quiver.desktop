@@ -1,6 +1,7 @@
 use gpui::{point, Modifiers, MouseButton, TestAppContext};
 
 use super::*;
+use crate::demo::testing::add_extensions;
 use crate::model::Route;
 use crate::views::arrow_page::testing::{page_of, PageRig};
 use crate::views::starting::testing::press;
@@ -9,8 +10,14 @@ use quiver_state::core_api::FakeCoreApi;
 const APP: &str = "github.com/rabbyte/minecraft";
 const FAR: f32 = 40.0;
 
+async fn bare_page(cx: &mut TestAppContext) -> PageRig<'_> {
+    let app = crate::views::showing::app_of_the_boards(cx).await;
+    page_of(app, FakeCoreApi::new(), APP, cx)
+}
+
 async fn app_page(cx: &mut TestAppContext) -> PageRig<'_> {
     let app = crate::views::showing::app_of_the_boards(cx).await;
+    app.read_with(cx, |app, _| add_extensions(app));
     page_of(app, FakeCoreApi::new(), APP, cx)
 }
 
@@ -121,4 +128,13 @@ async fn a_card_of_an_extension_is_not_picked_up(cx: &mut TestAppContext) {
         .simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
     rig.window.run_until_parked();
     assert!(!rig.window.update(|_, cx| cx.has_active_drag()));
+}
+
+#[gpui::test]
+async fn an_app_without_extensions_has_no_section_until_one_is_there(cx: &mut TestAppContext) {
+    let rig = bare_page(cx).await;
+    assert_eq!(rig.window.debug_bounds(FIELD), None);
+    rig.app.read_with(rig.window, |app, _| add_extensions(app));
+    rig.window.run_until_parked();
+    assert!(rig.window.debug_bounds(FIELD).is_some());
 }

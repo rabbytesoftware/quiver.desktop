@@ -355,6 +355,8 @@ A run or an update of Quiver's own row also carries its release, which `OwnRelea
 - What an arrow requires stands once: large under the README until the arrow is installed, in the side card after that.
 - The extensions of an installed app stand above the overview. Those of an app that isn't installed stand under it, and
   show no card until something is typed.
+- An installed app without extensions has no such section, unless something is typed or a kind is chosen, or while the
+  library isn't read yet.
 - An app that takes more than one kind of extension shows a tab for each, also when it has none. At most three cards
   stand there; with more, a link under them says how many there are and opens the search in the app.
 - Settings and Inspect close when the arrow is gone. The page then says that it couldn't be loaded.

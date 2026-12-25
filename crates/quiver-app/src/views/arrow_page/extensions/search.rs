@@ -6,6 +6,7 @@ use quiver_state::namespace::bare_namespace;
 use quiver_state::search::{
     AppInField, ResultsModel, SearchPage, SearchPath, Selection, DEFAULT_SORT,
 };
+use quiver_state::store::CatalogStatus;
 
 use super::Extensions;
 use crate::model::Route;
@@ -100,10 +101,12 @@ impl Extensions {
         let (Some(detail), Some(page)) = (arrow.detail(), arrow.page()) else {
             return;
         };
+        let library = self.app.read(cx).services.arrows.catalog();
         let input = ShelfInput {
             app: &detail.namespace,
             name: &detail.name,
             accepts: &detail.accepts,
+            is_library_read: library == CatalogStatus::Ready,
             section: &page.extensions,
             words: &self.words,
             kind: self.kind.as_deref(),
