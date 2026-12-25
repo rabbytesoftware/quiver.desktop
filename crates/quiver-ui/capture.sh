@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-OUT=docker/native/evidence
+OUT=${OUT:-target/pictures}
 BIN=/work/target/debug/examples/gallery
 mkdir -p "$OUT"
 Xvfb :1 -screen 0 1280x800x24 >/dev/null 2>&1 &

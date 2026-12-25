@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 MODE=${1:-both}
-OUT=${OUT:-docker/native/evidence}
+OUT=${OUT:-target/pictures}
 MC=github.com/rabbyte/minecraft
 SCREENS=(
   "home||"

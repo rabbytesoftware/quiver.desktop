@@ -5,8 +5,7 @@ stays.
 
 ## 2026-11-09 — GPUI on Linux without a GPU (gpui 0.2.2)
 
-- A window renders under Xvfb, openbox and Mesa lavapipe, and `import -window root` takes its picture
-  (`docker/native/evidence/gpui-spike-amd64.png`).
+- A window renders under Xvfb, openbox and Mesa lavapipe, and `import -window root` takes its picture.
 - Needs a window manager (openbox) or the capture is black; needs
   `ZED_ALLOW_EMULATED_GPU=1`, `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json`, no `WAYLAND_DISPLAY`.
 - **`libc` is held at `=0.2.189`.** gpui 0.2.2 brings `xattr 0.2.3` (by way of `gpui_http_client` and
@@ -25,6 +24,14 @@ nothing about what runs there.
 
 `gpui-component` 0.9.1 depends on `gpui-pre 0.3.12`, a different fork that was never tried here.
 0.5.1 depends on `gpui 0.2.2`, the version proven to render in the container, so both are pinned with `=`.
+Every other version is held by `Cargo.lock`, which is committed.
+
+The dev build optimizes the dependencies and `quiver-theme`: GPUI, taffy and the image decoders run on every frame and
+cost several times the frame's budget otherwise (a page of 35 cards drew at about 18 frames a second). The other crates
+of the workspace stay quick to build.
+
+`serde_json` keeps the order of keys (`preserve_order`), so the sections of the settings and the targets of a manifest
+stand in the order Core sent them.
 
 ## 2026-11-10 — The page of an arrow is a child web view
 
@@ -70,8 +77,8 @@ Asset names stay selectable by `quiver-release`: `Quiver_<v>_<arch>.AppImage`, `
 - **Screenshots** shell out to ImageMagick `import` (Linux), `screencapture` (macOS) or PowerShell (Windows): GPUI
   cannot read back its own frame buffer.
 - **cargo-deny / cargo-audit.** Every ignored advisory is an "unmaintained" notice for a crate that arrives only through
-  GPUI, wry or the keyring stack (see `deny.toml`). `cargo audit` still prints "unsound" warnings for `glib 0.18` and
-  `rand 0.7` (transitive, via wry/GTK and GPUI); they are warnings, not vulnerabilities, and are re-checked on every
+  GPUI, wry or the keyring stack (see `deny.toml`), and none can be replaced without a fork of
+  those. `cargo audit` still prints "unsound" warnings for `glib 0.18` and `rand 0.7` (transitive, via wry/GTK and GPUI); they are warnings, not vulnerabilities, and are re-checked on every
   GPUI bump. `NCSA` is allowed for `libfuzzer-sys` (build-time only).
 - **Secret Service is required on Linux**, by the `keyring` crate. The e2e box starts
   `dbus` + `gnome-keyring-daemon`. No file-based fallback was added: that is a security decision for the owner.

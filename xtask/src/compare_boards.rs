@@ -143,7 +143,7 @@ pub fn run(raw: Vec<String>) -> Result<()> {
     let args = Args::parse(raw, &["shots", "boards", "out", "threshold"])?;
     let shots = Path::new(args.flag("shots").context("--shots <dir> is required")?);
     let boards = Path::new(args.flag("boards").context("--boards <dir> is required")?);
-    let out = Path::new(args.flag("out").unwrap_or("docker/native/evidence/compare"));
+    let out = Path::new(args.flag("out").unwrap_or("target/pictures/compare"));
     let threshold: u8 = args
         .flag("threshold")
         .map(str::parse)

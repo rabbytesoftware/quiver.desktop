@@ -80,7 +80,7 @@ checkout compose stops and names the missing folder; without the built interface
 
 ## Pictures of the app and the gallery
 
-These run in the dev container and leave their pictures in `docker/native/evidence/`:
+These run in the dev container and leave their pictures in `target/pictures/`, or in the folder `OUT` names:
 
 ```
 scripts/box.sh bash crates/quiver-app/capture.sh home home-scrolled:scroll=800

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-OUT=${OUT:-docker/native/evidence}
+OUT=${OUT:-target/pictures}
 BIN=${QUIVER_BIN:-/work/target/debug/quiver}
 mkdir -p "$OUT"
 Xvfb :1 -screen 0 1600x1000x24 >/dev/null 2>&1 &

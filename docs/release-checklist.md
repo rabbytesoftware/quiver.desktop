@@ -71,6 +71,9 @@ cargo xtask resolve-core-version stable   # prints the tag, e.g. stable-26.5.1
 make fetch-sidecar                        # downloads it to target/sidecar/<triple>/quiver[.exe]
 ```
 
+A tag in `core-version.local`, on a line of its own, takes the place of the channel for `make fetch-sidecar` and
+`make dev`. Git ignores the file and CI never reads it.
+
 The printed tag must be the one cut in step 1. If quiver.core has several `stable-*` releases and the newest is
 not the one intended, that is a sequencing problem to fix before continuing. A hotfix does not resolve a channel:
 it pins to what the latest stable desktop release recorded (`cargo xtask extract-core-version stable-<tag>`
@@ -143,8 +146,9 @@ present, and otherwise ad-hoc signs and says so in the log (it fails open to an 
   `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` ("Developer ID Application: Name (TEAMID)", the switch
   that turns signing on), `APPLE_ID`, `APPLE_PASSWORD` (app-specific), `APPLE_TEAM_ID`. With the identity but not
   the last three it signs and skips notarization, which is not enough for this step.
-- Entitlements are `installer/macos/Entitlements.plist` (JIT and unsigned executable memory: needed by the
-  WKWebView that shows an arrow's page inside the app).
+- Entitlements are `installer/macos/Entitlements.plist`, for every binary in the bundle (JIT and unsigned executable
+  memory: needed by the WKWebView that shows an arrow's page inside the app). Without them the app notarizes and then
+  ends on its first launch with `EXC_BAD_ACCESS`, which an unsigned build doesn't show.
 
 Verify the artifact, not the log, on a Mac that never saw this app:
 

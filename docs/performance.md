@@ -1,7 +1,7 @@
 # Performance
 
-Measured with `cargo xtask perf` (`xtask/src/perf/`). Raw JSON (every run, medians, thread breakdowns) is in
-`docker/native/evidence/perf/`.
+Measured with `cargo xtask perf` (`xtask/src/perf/`). It writes the raw JSON (every run, medians, thread
+breakdowns) into `target/perf/`.
 
 ## Read this first: what these numbers are not
 
@@ -79,8 +79,6 @@ publishes once, only if the result differs; the first load still always publishe
 | idle CPU (30 s, median) | 7.6 % [7.0..7.8] | 0.27 % [0.27..0.87] |
 | idle wake-ups/s | 202 | 77 |
 | idle frames/s (bridge build) | 0.37 | 0.03 |
-
-(`startup-*-before.json` are the pre-fix builds, kept on the box that measured the fix.)
 
 Animations: spinners (FlickerSpinner, Spinner, StatusGlyph Running, WavyLine) are `with_animation` elements that only
 exist while a busy state is shown; none runs at Home with no busy arrows (0.03 frames/s above). While one is visible

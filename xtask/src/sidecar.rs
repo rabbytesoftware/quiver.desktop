@@ -6,7 +6,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const LOCAL_PIN: &str = "core-version.local";
-const LOCAL_PIN_EXAMPLE: &str = "core-version.local.example";
 const CHANNELS_FILE: &str = "installer/core-channels.json";
 
 pub fn sidecar_path(triple: &str) -> PathBuf {
@@ -23,11 +22,11 @@ pub fn parse_pin(text: &str) -> Option<String> {
 }
 
 fn local_pin() -> Result<Option<String>> {
-    let pin = Path::new(LOCAL_PIN);
-    if !pin.exists() && Path::new(LOCAL_PIN_EXAMPLE).exists() {
-        fs::copy(LOCAL_PIN_EXAMPLE, pin)?;
+    if !Path::new(LOCAL_PIN).exists() {
+        return Ok(None);
     }
-    Ok(fs::read_to_string(pin).ok().and_then(|t| parse_pin(&t)))
+    let text = fs::read_to_string(LOCAL_PIN).with_context(|| format!("reading {LOCAL_PIN}"))?;
+    Ok(parse_pin(&text))
 }
 
 fn stable_channel() -> Result<String> {

@@ -57,7 +57,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     server_version = "quiver-e2e-upstream/1.0"
 
 
-    def log_message(self, fmt, *args):  # noqa: A003 - stdlib hook name
+    def log_message(self, fmt, *args):  # noqa: A003
         pass
 
     def vhost(self):
@@ -90,7 +90,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return True
 
 
-    def do_GET(self):  # noqa: N802 - stdlib hook name
+    def do_GET(self):  # noqa: N802
         self.route("GET")
 
     def do_HEAD(self):  # noqa: N802
@@ -117,7 +117,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             pass
         except (ssl.SSLEOFError, ssl.SSLZeroReturnError, ConnectionResetError) as exc:
             log_event(event="client.disconnected", host=host, path=self.path, detail=repr(exc))
-        except Exception as exc:  # noqa: BLE001 - a fixture must not die on one bad request
+        except Exception as exc:  # noqa: BLE001
             log_event(event="error", host=host, path=self.path, error=repr(exc))
             try:
                 self.send_text(500, f"upstream fixture error: {exc}")

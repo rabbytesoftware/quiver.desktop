@@ -3,7 +3,7 @@ use std::path::Path;
 use std::process::Command;
 
 const DIR: &str = "xtask/src/perf";
-const OUT: &str = "docker/native/evidence/perf";
+const OUT: &str = "target/perf";
 const VARIANTS: [&str; 2] = ["native-release", "native-bridge"];
 
 fn sh(
