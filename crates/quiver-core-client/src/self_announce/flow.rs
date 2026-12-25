@@ -183,9 +183,10 @@ async fn adopt(
 }
 
 async fn known_rows(transport: &dyn Transport) -> Option<HashMap<String, String>> {
-    match fetch::<Vec<ArrowItem>>(transport, "/v0/arrow?user_installed=true").await {
+    match fetch::<Option<Vec<ArrowItem>>>(transport, "/v0/arrow?user_installed=true").await {
         Ok(items) => {
             let rows = items
+                .unwrap_or_default()
                 .into_iter()
                 .find(|item| item.namespace == QUIVER_DESKTOP_NAMESPACE)
                 .map(|item| item.versions)
