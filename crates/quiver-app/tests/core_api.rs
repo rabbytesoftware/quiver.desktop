@@ -179,6 +179,40 @@ async fn the_transport_is_resolved_per_call_so_a_switch_reaches_the_new_daemon()
 }
 
 #[tokio::test]
+async fn a_change_that_is_sent_elsewhere_and_not_repeated_there_is_a_failure() {
+    let setup = LocalSetup::new();
+    let remote = remote_daemon().await;
+    let (manager, _) = setup.manager();
+    let paired = manager
+        .add_connection("R".into(), remote.uri(), "code".into())
+        .await
+        .unwrap();
+    manager.switch_connection(&paired.id).await.unwrap();
+    let api = TransportCoreApi::new(manager);
+    for (method, status, expected) in [
+        (Method::Post, 307, "307 Temporary Redirect"),
+        (Method::Post, 308, "308 Permanent Redirect"),
+        (Method::Patch, 301, "301 Moved Permanently"),
+        (Method::Patch, 302, "302 Found"),
+    ] {
+        let moved = ResponseTemplate::new(status).insert_header("location", "/v0/there");
+        let place = format!("/v0/{method:?}/{status}");
+        let answers = Mock::given(path(place.as_str())).respond_with(moved);
+        answers.with_priority(1).mount(&remote).await;
+        let changed = api.request(method, &place, Some(json!({"x": 1}))).await;
+        let refused = changed.unwrap_err();
+        assert_eq!(
+            (refused.status, refused.message.as_str()),
+            (status, expected)
+        );
+    }
+    let asked = remote.received_requests().await.unwrap();
+    assert!(asked
+        .iter()
+        .all(|request| request.url.path() != "/v0/there"));
+}
+
+#[tokio::test]
 async fn a_pinned_api_stays_on_the_connection_it_was_taken_from() {
     let setup = LocalSetup::new();
     let daemon = FakeDaemon::bind(&setup.socket, accept_everything());
