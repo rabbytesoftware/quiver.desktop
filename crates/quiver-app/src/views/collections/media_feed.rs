@@ -1,67 +1,84 @@
 use std::sync::Arc;
 
 use futures_util::future::join_all;
-use quiver_state::collections::{give_media, AskedMedia};
+use quiver_state::collections::KnownMedia;
 use quiver_state::domain::{CollectionListItem, CollectionMedia};
 use quiver_state::queries::collection::fetch_collection_detail;
 use quiver_state::queries::keys::followed_collections_key;
 use quiver_state::queries::Query;
 
 use crate::services::AppServices;
-use crate::views::grid_page::Feed;
 
-pub(super) fn start_media_feed(
-    services: &Arc<AppServices>,
+pub(super) struct MediaFeed {
+    services: Arc<AppServices>,
     followed: Query<Vec<CollectionListItem>>,
-) -> Feed {
-    let (handle, services) = (services.handle().clone(), services.clone());
-    Feed::from(handle.spawn(async move {
-        let mut lists = followed.store().subscribe();
-        let mut asked = AskedMedia::default();
+    known: KnownMedia,
+}
+
+impl MediaFeed {
+    pub(super) fn new(
+        services: Arc<AppServices>,
+        followed: Query<Vec<CollectionListItem>>,
+    ) -> Self {
+        Self {
+            services,
+            followed,
+            known: KnownMedia::default(),
+        }
+    }
+
+    pub(super) async fn follow(mut self) {
+        let mut lists = self.followed.store().subscribe();
+        let mut invalidations = self.services.queries.subscribe();
         loop {
-            asked.ask_again_since(services.queries.epoch(&followed_collections_key()));
-            let list = followed.snapshot().data.unwrap_or_default();
-            let read = read_media(&services, asked.next(&list)).await;
-            keep(&services, &followed, &read);
-            if lists.changed().await.is_err() {
+            self.read_what_is_new().await;
+            let changed = tokio::select! {
+                changed = lists.changed() => changed,
+                changed = invalidations.changed() => changed,
+            };
+            if changed.is_err() {
                 break;
             }
         }
-    }))
+    }
+
+    async fn read_what_is_new(&mut self) {
+        let epoch = self.services.queries.epoch(&followed_collections_key());
+        self.known.ask_again_since(epoch);
+        self.complete_the_list();
+        let list = self.followed.snapshot().data.unwrap_or_default();
+        let next = self.known.not_asked(&list);
+        self.known.note_asked(&next);
+        let read = join_all(next.into_iter().map(|of| media_of(&self.services, of))).await;
+        self.known.learn(read.into_iter().flatten());
+        self.complete_the_list();
+    }
+
+    fn complete_the_list(&self) {
+        let shown = self.followed.snapshot().data.unwrap_or_default();
+        if self.known.completed(&shown) == shown {
+            return;
+        }
+        self.followed.store().update(|state| {
+            state.data = state.data.take().map(|list| self.known.completed(&list));
+        });
+        if let Some(list) = self.followed.snapshot().data {
+            let key = followed_collections_key();
+            self.services.queries.set_data(&key, &list);
+        }
+    }
 }
 
-async fn read_media(
+async fn media_of(
     services: &AppServices,
-    namespaces: Vec<String>,
-) -> Vec<(String, CollectionMedia)> {
-    let details = namespaces.into_iter().map(|namespace| async move {
-        let detail = fetch_collection_detail(services.api.as_ref(), &namespace).await;
-        let detail = detail.inspect_err(|error| {
+    namespace: String,
+) -> Option<(String, CollectionMedia)> {
+    match fetch_collection_detail(services.api.as_ref(), &namespace).await {
+        Ok(detail) => Some((namespace, detail.media)),
+        Err(error) => {
             let reason = error.without_what_core_said();
             log::warn!("the pictures of a collection are unknown: {reason}");
-        });
-        Some((namespace, detail.ok()?.media))
-    });
-    join_all(details).await.into_iter().flatten().collect()
-}
-
-fn keep(
-    services: &AppServices,
-    followed: &Query<Vec<CollectionListItem>>,
-    read: &[(String, CollectionMedia)],
-) {
-    if read.is_empty() {
-        return;
-    }
-    let media_of = |namespace: &str| {
-        let found = read.iter().find(|(of, _)| of == namespace);
-        found.map(|(_, media)| media.clone())
-    };
-    followed.store().update(|state| {
-        give_media(state.data.as_deref_mut().unwrap_or_default(), media_of);
-    });
-    if let Some(list) = followed.snapshot().data {
-        let key = followed_collections_key();
-        services.queries.set_data(&key, &list);
+            None
+        }
     }
 }

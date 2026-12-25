@@ -5,7 +5,7 @@ use crate::domain::CollectionListItem;
 use crate::i18n::{en::design, Translator};
 
 pub use collections_page::{collection_cards, CollectionsPage};
-pub use media::{give_media, AskedMedia};
+pub use media::KnownMedia;
 
 fn collection_badge_label(
     tr: &Translator,

@@ -1,14 +1,25 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::domain::{CollectionListItem, CollectionMedia};
 
 #[derive(Default)]
-pub struct AskedMedia {
+pub struct KnownMedia {
     epoch: usize,
-    namespaces: HashSet<String>,
+    asked: HashSet<String>,
+    media: HashMap<String, CollectionMedia>,
 }
 
-impl AskedMedia {
+impl KnownMedia {
+    pub fn of(collections: Vec<CollectionListItem>) -> Self {
+        let mut known = Self::default();
+        known.learn(
+            collections
+                .into_iter()
+                .map(|item| (item.namespace, item.media)),
+        );
+        known
+    }
+
     pub fn ask_again_since(
         &mut self,
         epoch: usize,
@@ -17,65 +28,80 @@ impl AskedMedia {
             return;
         }
         self.epoch = epoch;
-        self.namespaces.clear();
+        self.asked.clear();
     }
 
-    pub fn next(
-        &mut self,
+    pub fn not_asked(
+        &self,
         collections: &[CollectionListItem],
     ) -> Vec<String> {
-        let namespaces = collections.iter().map(|item| item.namespace.clone());
+        let namespaces = collections.iter().map(|item| &item.namespace);
         namespaces
-            .filter(|namespace| self.namespaces.insert(namespace.clone()))
+            .filter(|namespace| !self.asked.contains(*namespace))
+            .cloned()
             .collect()
     }
-}
 
-pub fn give_media(
-    collections: &mut [CollectionListItem],
-    media_of: impl Fn(&str) -> Option<CollectionMedia>,
-) {
-    for collection in collections {
-        if let Some(media) = media_of(&collection.namespace) {
-            collection.media = media;
-        }
+    pub fn note_asked(
+        &mut self,
+        namespaces: &[String],
+    ) {
+        self.asked.extend(namespaces.iter().cloned());
+    }
+
+    pub fn learn(
+        &mut self,
+        read: impl IntoIterator<Item = (String, CollectionMedia)>,
+    ) {
+        self.media.extend(read);
+    }
+
+    pub fn completed(
+        &self,
+        collections: &[CollectionListItem],
+    ) -> Vec<CollectionListItem> {
+        let completed = |item: &CollectionListItem| CollectionListItem {
+            media: self
+                .media
+                .get(&item.namespace)
+                .unwrap_or(&item.media)
+                .clone(),
+            ..item.clone()
+        };
+        collections.iter().map(completed).collect()
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::slice;
-
     use super::super::tests::item;
     use super::*;
 
     #[test]
-    fn each_collection_is_asked_once_until_the_list_is_read_anew() {
-        let mut asked = AskedMedia::default();
+    fn each_collection_is_asked_once_until_the_list_is_due_again() {
+        let mut known = KnownMedia::default();
         let list = ["a", "b"].map(item);
         let [a, b] = list.clone().map(|item| item.namespace);
-        assert_eq!(asked.next(&list[..1]), slice::from_ref(&a));
-        assert_eq!(asked.next(&list), slice::from_ref(&b));
-        asked.ask_again_since(0);
-        assert!(asked.next(&list).is_empty());
-        asked.ask_again_since(1);
-        assert_eq!(asked.next(&list), [a, b]);
+        known.note_asked(std::slice::from_ref(&a));
+        assert_eq!(known.not_asked(&list), std::slice::from_ref(&b));
+        known.ask_again_since(0);
+        assert_eq!(known.not_asked(&list), std::slice::from_ref(&b));
+        known.ask_again_since(1);
+        assert_eq!(known.not_asked(&list), [a, b]);
     }
 
     #[test]
-    fn a_collection_keeps_what_it_has_when_nothing_is_known() {
-        let mut list = ["a", "b"].map(item);
-        let known = CollectionMedia {
-            icon: Some("icon.png".into()),
-            banner: Some("banner.png".into()),
+    fn a_list_gets_what_is_known_and_else_keeps_what_it_has() {
+        let media = |banner: &str| CollectionMedia {
+            icon: None,
+            banner: Some(banner.into()),
         };
-        let first = list[0].namespace.clone();
-        for media in [Some(known.clone()), None] {
-            give_media(&mut list, |namespace| {
-                media.clone().filter(|_| namespace == first)
-            });
-            let seen = list.clone().map(|item| item.media);
-            assert_eq!(seen, [known.clone(), CollectionMedia::default()]);
-        }
+        let mut list = ["a", "b"].map(item);
+        list[1].media = media("own.png");
+        let mut read = list[0].clone();
+        read.media = media("read.png");
+        let completed = KnownMedia::of(vec![read]).completed(&list);
+        let seen: Vec<_> = completed.into_iter().map(|item| item.media).collect();
+        assert_eq!(seen, [media("read.png"), media("own.png")]);
     }
 }

@@ -1,18 +1,20 @@
 mod media_feed;
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use gpui::prelude::*;
 use gpui::{Context, Div, Entity, Window};
-use quiver_state::collections::{give_media, CollectionsPage};
+use quiver_state::collections::{CollectionsPage, KnownMedia};
+use quiver_state::core_api::CoreApi;
 use quiver_state::domain::CollectionListItem;
 use quiver_state::i18n::en::home;
 use quiver_state::page_state::PageState;
 use quiver_state::queries::collection::fetch_followed_collections;
 use quiver_state::queries::keys::followed_collections_key;
-use quiver_state::queries::Query;
+use quiver_state::queries::{Query, QueryClient};
 
-use self::media_feed::start_media_feed;
+use self::media_feed::MediaFeed;
 use crate::bridge::follow_store;
 use crate::model::AppModel;
 use crate::views::grid_page::{
@@ -85,21 +87,19 @@ pub fn follow<V: 'static>(
     let key = followed_collections_key();
     let queries = app.services.queries.clone();
     let list = start_feed(&app.services, followed.clone(), key, move |api| {
-        let queries = queries.clone();
-        async move {
-            let mut list = fetch_followed_collections(api.as_ref()).await?;
-            let known: Vec<CollectionListItem> = queries
-                .get_data(&followed_collections_key())
-                .unwrap_or_default();
-            give_media(&mut list, |namespace| {
-                let known = known.iter().find(|item| item.namespace == namespace);
-                known.map(|item| item.media.clone())
-            });
-            Ok(list)
-        }
+        read_list(api, queries.clone())
     });
-    let media = start_media_feed(&app.services, followed.clone());
-    Some([list, media])
+    let media = MediaFeed::new(app.services.clone(), followed.clone()).follow();
+    Some([list, Feed::from(app.handle().spawn(media))])
+}
+
+async fn read_list(
+    api: Arc<dyn CoreApi>,
+    queries: QueryClient,
+) -> quiver_state::Result<Vec<CollectionListItem>> {
+    let list = fetch_followed_collections(api.as_ref()).await?;
+    let before = queries.get_data(&followed_collections_key());
+    Ok(KnownMedia::of(before.unwrap_or_default()).completed(&list))
 }
 
 impl Render for CollectionsView {

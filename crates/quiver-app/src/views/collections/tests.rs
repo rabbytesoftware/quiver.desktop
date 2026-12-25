@@ -58,4 +58,12 @@ async fn the_pictures_of_a_collection_arrive_and_stay_when_the_list_is_read_agai
     services.queries.invalidate(&followed_collections_key());
     wait_for(&view, window, |view| view.page.cards[0].name == "Play").await;
     assert!(shows_its_banner(&view, window));
+    let media = json!({"banner": "new.png"});
+    let detail = json!({"namespace": "github.com/r/games", "name": "Play", "media": media});
+    core.route(Method::Get, DETAIL, detail);
+    services.queries.invalidate(&followed_collections_key());
+    wait_for(&view, window, |view| {
+        view.page.cards[0].banner.as_deref() == Some("new.png")
+    })
+    .await;
 }
