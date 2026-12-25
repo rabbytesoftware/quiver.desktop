@@ -150,3 +150,6 @@ From a read of 14e1d7e4:
 - `crates/quiver-app/src/views/collections/media_feed.rs` is compiled by nothing: no `mod media_feed;` in `views/collections/mod.rs` and no caller of `start_media_feed`, so no collection card gets its picture (the build will not complain). Wire it where the followed list is followed (Collections and Discover's shelf) and test that the pictures arrive.
 - Once wired: a reconnect makes `grid_page/reading.rs` read the list again, which replaces the items with empty `media` while the epoch stays the same, so `AskedMedia` (`quiver-state/src/collections/media.rs`) asks for nothing and the pictures are gone. Keep what was read and give it to the new list.
 - `crates/quiver-state/src/queries/home_feed.rs` holds two types, `Moment` and `HomeFeed`: one file each.
+
+## 02:42Z
+b) of the note of 02:36Z, taken back: an empty shelf goes at once, wherever the page stands, and what is below moves up. No kept room, no memory of it: a hole on the first page a new user sees is worse than one move.
