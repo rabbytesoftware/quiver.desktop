@@ -12,6 +12,7 @@ use crate::views::search::SearchView;
 const HEIGHT: f32 = 24.0;
 const COUNT_LINE: f32 = 12.0;
 const GAP: f32 = 12.0;
+const WRAPPED_GAP: f32 = 8.0;
 const STATUS_TEXT: f32 = 12.0;
 const SOURCES_ABOVE: f32 = 26.0;
 
@@ -53,6 +54,7 @@ pub(in crate::views::search) fn top(
         .items_center()
         .justify_end()
         .gap_x(px(GAP))
+        .gap_y(px(WRAPPED_GAP))
         .min_h(px(HEIGHT))
         .child(said)
         .child(sorts)
@@ -137,6 +139,17 @@ mod tests {
                 assert_eq!(sort.top(), sorts[0].top(), "{width} {id}");
             }
         }
+    }
+
+    #[gpui::test]
+    async fn sorts_that_wrap_stand_apart_from_the_count(cx: &mut TestAppContext) {
+        let app = app_of_the_boards(cx).await;
+        let (_, window) = show(&app, SearchPath::everything("server"), cx);
+        window.simulate_resize(size(px(506.0), px(600.0)));
+        window.run_until_parked();
+        let [count, sort] =
+            ["search.count", "search.sort.stars"].map(|id| window.debug_bounds(id).expect(id));
+        assert_eq!(sort.top() - count.bottom(), px(super::WRAPPED_GAP));
     }
 
     #[gpui::test]
