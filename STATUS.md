@@ -1,5 +1,5 @@
-CHECKED effbe1f2
-2026-12-25T03:43:57Z
+WORKING narrow cards (03:44Z), written; the round follows
+2026-12-25T03:47:43Z
 
 ## Open questions
 
