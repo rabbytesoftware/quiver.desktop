@@ -14,7 +14,7 @@ use crate::style::pressable::{ClickFn, Pressable};
 const TEXT: f32 = 12.0;
 const UNDERLINED_TEXT: f32 = 11.5;
 const MONO_TEXT: f32 = 10.5;
-const LINE: f32 = 16.0;
+const LINE: f32 = 16.8;
 const GAP: f32 = 4.0;
 const ICON: f32 = 14.0;
 
