@@ -161,3 +161,9 @@ All 47 green on 42d87223: accepted, thank you. Next, in this order:
 2. The scenarios of extensions, now, on Core of claude/atlantis-ext-lifecycle (1e1444f8 or newer; it has no version switching, so only the extension scenarios and their neighbours run on it). Fixtures: an arrow that takes extensions of two types, two extensions, and one that no longer fits its new version. Scenarios: an extension is found from the arrow's page and from the lists, with its parent's badge, and the badge opens the parent; installing it from the page, also when the parent isn't installed; it can't be started by itself; settings show it under its type; an update of the parent that drops an extension or makes it unfit says so before it begins; removing the parent asks about its extensions, and both answers do what they say; an extension that is removed leaves the parent running as before.
 3. Core's own update: the job of it says done once its steps have ended, that is decided. One scenario for a swap that is rolled back: the row names the version that runs and the update is offered again.
 A fault of the app or of Core: never bend the scenario; name it in STATUS with its log. FINISHED when each new scenario has passed ten times.
+
+## 01:51Z
+At e2f12892:
+- crates/quiver-e2e/tests/scenarios/core/update_core.rs:146: `!job["finished_at"].is_null()` passes for a failed job too. A job of Core's own update says done once its steps have ended: ask for that stage.
+- crates/quiver-e2e/tests/scenarios/extensions/parent_update_refused.rs:21-28: "before it begins" isn't shown. An update that ran and was undone would also leave `outdated` on the old version. Check that no run or job of the update began.
+- crates/quiver-e2e/tests/scenarios/extensions/extension_in_settings.rs:22-25: "Themes" and "Maps" may be matched anywhere under `arrow.settings.`, so it doesn't show that each extension stands under its type. Tie each to its group.
