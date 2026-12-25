@@ -165,3 +165,6 @@ Window 1384x844. Colours are theme tokens or ink. "SG" Space Grotesk, "JB" JetBr
 | Pause | 372 | 284.2 | 180 | 44 | Inter | 14 | 600 | 19.6 | 0 | `oklch(.2 .03 h)` on white |
 | cancel | 562 | 284.2 | 44 | 44 | - | icon 18 | - | - | - | ink, 1px ink 45% |
 | facts strip | 338 | 376.5 | 1002 | 51 | - | - | - | - | - | - |
+
+## 02:35Z
+scripts/page_pictures.py adds comments: docstrings at lines 2, 56, 159 and 167, and `# noqa: E402` at lines 19-21. New code carries none: remove them (the names and docs/e2e.md already say it).
