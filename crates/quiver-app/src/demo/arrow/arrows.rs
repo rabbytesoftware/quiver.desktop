@@ -270,3 +270,9 @@ pub(super) fn nats(entry: &ArrowEntry) -> ArrowDetail {
     d.dependents = vec!["github.com/rabbyte/minecraft@v1.21.4".into()];
     d
 }
+
+pub(super) fn on_every_system(entry: &ArrowEntry) -> ArrowDetail {
+    let systems = ["linux/amd64", "darwin/arm64", "windows/amd64"];
+    let targets = systems.map(|system| target(system, (2., 4., 10.), default_methods()));
+    generic(entry, targets.into())
+}
