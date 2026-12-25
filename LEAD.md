@@ -171,3 +171,6 @@ Two gaps in the pictures harness, seen in the before/ set:
 
 ## 02:35Z
 The script that takes the pictures is a tool for this work and doesn't go into the pull request: it lives on your -pictures branch, not on the code branch (this replaces what was said before). If it is in a commit of the code branch already, take it out with a new commit. States added to the demo data stay in the code, under all rules. Where the script waits for the app, let the bridge say when it is ready (wait.signal, a tree that no longer changes), not a fixed time.
+
+## 02:36Z
+One more for Windows, belongs to the backing: the first picture of the window, about 0.3 s after it opens, is solid black. The window's first picture is the theme's ground (light or dark as it will be), on all systems; if the first frame can't be drawn in time, the window is shown after it.
