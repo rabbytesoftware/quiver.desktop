@@ -38,6 +38,13 @@ impl DelimiterRun {
         }
     }
 
+    pub fn pairs_with(
+        &self,
+        later: &Self,
+    ) -> bool {
+        self.opens && later.closes && self.marks == later.marks
+    }
+
     pub fn all_after(
         text: &str,
         start: usize,

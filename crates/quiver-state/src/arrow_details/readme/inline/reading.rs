@@ -7,6 +7,7 @@ const STRUCK: char = '~';
 const EMPHASIS: [char; 3] = ['*', '_', STRUCK];
 const MOST_STRUCK: usize = 2;
 const MOST_EMPHASIS: usize = 3;
+const PAIR: usize = 2;
 
 pub(super) fn has_mixed_marks(source: &str) -> bool {
     let is_mark = |letter: char| EMPHASIS.contains(&letter);
@@ -123,7 +124,8 @@ fn emphasis(
         .take_while(|later| later.at < closing.at)
         .collect();
     let is_plain = closing.closes && !closing.opens && run.marks <= MOST_EMPHASIS;
-    let is_paired = between.len().is_multiple_of(2);
+    let is_pair = |pair: &[&DelimiterRun]| matches!(pair, [first, last] if first.pairs_with(last));
+    let is_paired = between.chunks(PAIR).all(is_pair);
     let has_a_triple = between.iter().any(|other| other.marks >= MOST_EMPHASIS);
     let is_nested = is_paired && !has_a_triple && (run.marks < MOST_EMPHASIS || between.is_empty());
     let inside = &source[start..closing.at];
@@ -137,9 +139,7 @@ fn emphasis(
 }
 
 fn has_loose_brackets(text: &str) -> bool {
-    let opened = text.find('[');
-    let is_loose = |start: usize| closing_bracket(&text[start + 1..], ['[', ']']).is_none();
-    opened.is_some_and(is_loose) || (opened.is_none() && text.contains(']'))
+    closing_bracket(&format!("{text}]"), ['[', ']']) != Some(text.len())
 }
 
 fn emphasised(

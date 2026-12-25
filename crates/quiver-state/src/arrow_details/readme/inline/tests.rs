@@ -32,7 +32,6 @@ fn a_line_is_read_piece_by_piece() {
             "i[a][ ]b[b][ ]bi[c][ ]s[d][ ]c[e]",
         ),
         ("**a *b* `c`**", "b[a ]bi[b]b[ ]bc[c]"),
-        ("`x` *a **b*", "c[x][ ]i[a **b]"),
         (
             "Works on (*nix) and (*BSD) with `sh`",
             "[Works on (*nix) and (*BSD) with ]c[sh]",
@@ -77,6 +76,10 @@ fn what_is_not_read_here_is_left_to_the_markdown_element() {
         "`x` **a b*",
         "`x`\ny",
         "`c` *a *b*",
+        "`x` *a **b*",
+        "`c` *[a](u) [b* c](v)",
+        "`c` *a] b*",
+        "(*(**c d`x`**b*",
         "`c` (https://en.wikipedia.org/wiki/A_(b))",
         "`c` https://a.b/c\"",
         "`c` xhttps://a.b",
