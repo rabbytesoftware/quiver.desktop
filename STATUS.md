@@ -1,60 +1,70 @@
-WORKING the full round on 989c6538
-2026-12-25T03:40:19Z
+CHECKED effbe1f2
+2026-12-25T03:43:57Z
 
 ## Open questions
 
-none
-
-## For the other sessions
-
-- Drawings for the pictures are in `art/` of claude/atlantis-look-lists-pictures: `<name>-banner.svg` for minecraft (busy), game-servers (gradient), postgres (light), grafana (flat dark), syncthing (gradient, no icon), terraria-server (gradient, dark foot), rust-server (light), and `<name>-icon.svg`. `more-pictures.sh` (same branch) makes the demo of a build that isn't committed ask for all of them at the address in `QUIVER_DEMO_PICTURES`.
-- My demo states are gone, the shared `QUIVER_DEMO_STATE` is used.
-
-## For shell
-
-- `Skeleton::square()` is added here, as asked at 03:18Z; the arrow page's banner uses it.
-- `views/arrow_page/skeleton.rs`: `hero` can be used by the other pages now, for Discover and a collection. In a stacked card it leaves out the line of the address, so it is lower than the finished card; the lists give it the finished height with `LargeCardFit::height`.
+- Downloads says "No downloads" while the queue hasn't been read yet (`crates/quiver-app/src/views/downloads/parts/empty.rs`). The list doesn't name it. I'd show nothing there until the queue is known.
 
 ## For page
 
-- `quiver-ui/src/tiles/large/large_card.rs`: five constants are readable from the folder now, for the placeholder of the large card. Nothing else changed there.
+- Downloads at 1280 wide (light, Caddy): the title of the large card breaks inside the word, "Cadd" and "y", and the "y" lies on the line below. It was so before this work too (before/downloads.light.1280.png).
+- `quiver-ui/src/tiles/large/large_card.rs`: five constants are readable from the folder now, for the height of the placeholder. Nothing else changed there.
 
-## Report
+## For shell
 
-Merged: `base cca4a071`.
+- `Skeleton::square()` is here, as asked at 03:18Z; the arrow page's banner uses it. `hero` of `views/arrow_page/skeleton.rs` is used by Discover and a collection too, only its visibility changed.
 
-Checks, all on 9a443f39:
+## Checks, all on effbe1f2
 
 - `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`: clean.
-- `cargo test --workspace --no-fail-fast`: 3358 passed, 0 failed, 48 ignored.
+- `cargo test --workspace --no-fail-fast`: 3359 passed, 0 failed, 48 ignored.
 - `check-layout`, `check-deps`, `check-ids`: ok.
+- Merged: `base cca4a071`. Nothing was run on Windows or macOS.
 
-The reader of the rules found, and it is mended: the pictures of collections weren't read again when the list came back the same (now with a test); a caption was measured in another font than it is painted in; the heights were worked out twice a frame; four places nested too deep, sizes with two homes, two functions that changed and answered. Left as it is: arrows of a followed collection under "From the network" (entry 8), and a test that asks for two frames by hand, because the test platform has none of its own.
+## Pictures
+
+claude/atlantis-look-lists-pictures at 8164df96: `before/`, `after/9a443f39/` (219), `after/effbe1f2/` (what changed since, and cards whose banner loads or failed). `art/` has the drawings for banners and icons, `more-pictures.sh` makes a build ask for them, `look-lists.py` takes the pictures.
+
+## The list
+
+Boxes are laid out on whole pixels. Places at 1384x844 are held by `views/list_places.rs`, the columns at 1000, 1280, 1384 and 1920 too.
 
 | Entry | State | Measured |
 |---|---|---|
-| 1 | done | `Skeleton` everywhere, one sheen across the window; pictures square, bars and chips 3 |
-| 2 | done | bars 12 in lines of 16.2, 100 and 70 % |
-| 3, 4 | done | title, large card at 98, chips, 6 cards; placeholders until the first answer or a failure |
-| 5 | done | badge 78 x 22 at 575 (wanted 77.9 at 574.8) |
-| 6 | done | queue rows 228.7 apart; Finished at 964 |
-| 7 | done | Game Servers with its banner, a test for the feed |
+| 1 | done | `Skeleton` everywhere, one sheen across the window; pictures square, bars and chips 3. Its speed was only seen in single pictures |
+| 2 | done | picture, 9, bars of 12 in lines of 16.2, 100 and 70 % |
+| 3 | done | title, large card at 98, Popular at 419, 6 cards; stacked too: 506 high at a window of 1000, as the finished card |
+| 4 | done | placeholders until the first answer or a failure, by a test |
+| 5 | done | badge 78 x 22 at 575, glyph 12 |
+| 6 | done | queue rows 228.7 apart, Finished at 964, its cards at 1004 |
+| 7 | done | the collection's own banner and icon |
 | 8 | done | |
 | 9 | left alone | |
-| 10 | done | placeholder while loading, whole drawn look after a failure |
-| 11 | done | lines of 22 and 24; descenders are whole |
-| 12 | done | sorts at 1191, 1264, 1310 (wanted 1193.4, 1265.4, 1310.7) |
+| 10 | done | placeholder while it loads, whole drawn look after a failure |
+| 11 | done | lines of 22 and 24, descenders whole, shade 68 |
+| 12 | done | always there, at the right also when they wrap, 8 below the count |
 | 13, 14 | done | labels 12, captions 13, cards at 140 |
-| 15 to 17, 20 | from `controls` | "No downloads" and "nothing found" 18.2 high; link 17 at 724 (wanted 16.8 at 725.4) |
-| 18 | done | |
-| 03:04Z 1 to 3 | done | Search says nothing it doesn't know yet; one grey; words 16.8 come from `controls` (the tree rounds them to 16) |
-| 03:18Z | done | three chip blocks in Library |
-| 19 | from `base` | chips, rows and links glide; not seen in motion, only in tests of the shared part |
+| 15, 16, 20 | from the shared controls | field text 32 from its edge; tabs to cards 52 |
+| 17 | done | "No downloads" and "nothing found" 18 |
+| 18 | done | at 338, 90 around, gap 10 |
+| 19 | from the shared controls | not seen moving, only in tests of the shared part |
+| 02:36Z a | done | Discover asked once and never again after a failure or with an unstamped shelf; now every 3 s until all are stamped, and after a failure, by a test |
+| 02:41Z | done | the pictures are wired, stay when the list is read again, and are read again when it is due, by a test |
+| 02:42Z | done | an empty shelf goes at once |
+| 03:04Z, 03:18Z, 03:38Z | done | |
 
-More than a pixel away: "Relevance" 2.4 to the left, because GPUI rounds the width of each of the three words up; the chips of Popular 1.2 and "View all" 1.4 too high, measured again after `base`, which changes the baselines. The probe of "Clear all" reports the inside of the button; the button itself is 73 x 28.
+More than a pixel away: "Relevance" 2.4 and "Name" 1.4 to the left, because each word's box is rounded up; the chips of Popular 1.2 and "View all" 1.4 too high.
 
-The tabs of the extensions on an arrow's page are at 440 instead of 420.5: what is above them belongs to "page".
+Not tested as values: colours and type. They come from the theme's tokens and were compared by eye only.
 
-- 02:36Z a): Discover read once when Core became ready. After a 503 or another failure, or with an unstamped shelf while `refreshing` was false, nothing asked again. It now asks every 3 s until every shelf is stamped, and after a failure.
-- 02:41Z: the feed of the pictures is wired since 60fda29d (it was split over two commits); a list that is read again takes over the pictures that are known. A test for both is written.
-- Cards without a heading keep room for two lines (41.4 px): the design's row of one-line captions is 41, 0.4 px less a row, and measuring every caption of a long library on each frame would cost more than that is worth.
+## Not the same as asked, with the reason
+
+- Cards without a heading keep room for two lines (41.4). The design's row of one-line captions is 41, 0.4 less; measuring every caption of a long library in each frame costs more than that is worth.
+- "Inspect" stands under Search's placeholders while it asks: it opens what the running search does.
+- Discover's Continue shelf has no placeholder. On a first load without a saved library it pushes Popular down when the library arrives.
+- Popular's tags have six blocks, because their number isn't known before the answer.
+
+## The two readers
+
+- Rules: collections' pictures not read again when the list came back the same, a caption measured in another font than it is painted in, heights worked out twice a frame, nesting, sizes with two homes. All mended. Left: a test asks for two frames by hand, because the test platform has none of its own.
+- Pictures: the chip blocks of Library were 2 too narrow, mended. The rest is above.
