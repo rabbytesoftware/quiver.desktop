@@ -65,9 +65,6 @@ impl RasterCache {
             _ => {}
         }
         let Some(image) = load(&key, window, cx) else {
-            if Self::has_failed(source, cx) {
-                draw_again(window, cx);
-            }
             return earlier;
         };
         if earlier.is_none() {
@@ -161,6 +158,7 @@ fn load(
         cx.default_global::<RasterCache>()
             .write(key, RasterState::Failed, now);
         RasterCache::forget_file(&key.0, cx);
+        draw_again(window, cx);
         return None;
     };
     let cache = cx.default_global::<RasterCache>();
