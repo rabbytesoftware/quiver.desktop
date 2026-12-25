@@ -4,7 +4,7 @@ use std::sync::Arc;
 use gpui::{App, Asset, DevicePixels, RenderImage, Resource, Size};
 use image::{Frame, RgbaImage};
 
-use crate::pictures::decode::covering;
+use crate::pictures::decoding::decode::covering;
 use crate::pictures::picture_file::PictureFile;
 use crate::pictures::rasters::drawn_raster::DrawnRaster;
 
