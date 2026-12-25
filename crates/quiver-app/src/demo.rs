@@ -1,9 +1,11 @@
+mod absent;
 pub mod arrow;
 pub mod collections;
 pub mod console;
 pub mod downloads;
 mod extensions;
 mod library;
+mod pictures;
 mod popular;
 pub mod route;
 mod scenario;
@@ -18,7 +20,8 @@ use std::sync::Arc;
 
 use quiver_core_client::stores::MemorySecretStore;
 use quiver_core_client::LocalConfig;
-use quiver_state::domain::{ArrowState, RuntimeUpdate, LOCAL_CONNECTION_ID};
+use quiver_state::arrow_details::reading::ReadFailure;
+use quiver_state::domain::{ArrowDetail, ArrowState, RuntimeUpdate, LOCAL_CONNECTION_ID};
 use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
 use quiver_state::library::placement::{Dragged, Landing};
 use quiver_state::library::tree::TreeNode;
@@ -135,6 +138,22 @@ fn arrow_in(node: &TreeNode) -> Option<Dragged> {
         TreeNode::Arrow { namespace } => Some(Dragged::Arrow(namespace.clone())),
         TreeNode::Folder(_) => None,
     }
+}
+
+pub fn arrow_read(
+    services: &AppServices,
+    identity: &str,
+) -> (Option<ArrowDetail>, Option<ReadFailure>) {
+    if let Some(failure) = route::unread_from_environment() {
+        return (None, failure);
+    }
+    let entry = services.arrows.entry(identity);
+    let detail = match entry {
+        Some(entry) => Some(arrow::detail(&entry)),
+        None => absent::detail(identity),
+    };
+    let failure = detail.is_none().then_some(ReadFailure::NotFound);
+    (detail, failure)
 }
 
 pub fn seed(model: &AppModel) {

@@ -12,6 +12,7 @@ use tokio::task::AbortHandle;
 
 use super::shown::Shown;
 use crate::bridge::{follow_store, observe_store};
+use crate::demo;
 use crate::model::AppModel;
 use crate::services::AppServices;
 use crate::views::measured_banner::MeasuredBanner;
@@ -31,12 +32,12 @@ fn demo_read(
     asked: &str,
 ) -> ReadArrow {
     let identity = identity_of(&services.arrows, asked);
-    let entry = services.arrows.entry(&identity);
+    let (detail, failure) = demo::arrow_read(services, &identity);
     ReadArrow {
         host: services.host.id(),
         identity,
-        failure: entry.is_none().then_some(ReadFailure::NotFound),
-        detail: entry.as_ref().map(crate::demo::arrow::detail),
+        failure,
+        detail,
     }
 }
 

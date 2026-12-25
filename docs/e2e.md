@@ -257,3 +257,12 @@ home. On Linux without a display run it under `xvfb-run -a` with `ZED_ALLOW_EMUL
 | `QUIVER_DEMO_SIDEBAR` | `left\|right[:<width>]` |
 | `QUIVER_DEMO_FOLDER` | The name of a folder of the library, which gets its first three arrows |
 | `QUIVER_DEMO_CONSOLE` | any value: the console is open |
+| `QUIVER_DEMO_PICTURES` | An address under which `<slug>-icon.svg` and `<slug>-banner.svg` are served for the arrows that have pictures |
+| `QUIVER_DEMO_FEATURED` | The slug of an arrow of the library that Discover's large card shows |
+| `QUIVER_DEMO_CURRENT` | `paused`, `installing`: how the large card of Downloads stands |
+| `QUIVER_DEMO_READ` | `loading`, `refused`: the page of an arrow or a collection never gets its answer, or a refusal |
+| `QUIVER_DEMO_NO_STRIP` | any value: without the demo's own strip over the window |
+
+`scripts/page_pictures.py <folder> [name…]` takes a picture and the `ui.tree` of the arrow page and of every banner in
+all their states. It needs `cargo build -p quiver-app --features e2e-bridge`, Xvfb, openbox, ImageMagick and xdotool.
+Names pick the pictures that contain one of them; without names it takes them all.

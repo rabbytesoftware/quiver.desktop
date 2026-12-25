@@ -5,6 +5,7 @@ use quiver_state::domain::{
 
 use crate::model::AppModel;
 
+const CURRENT: &str = "QUIVER_DEMO_CURRENT";
 const MEGABYTE: u64 = 1_000_000;
 const RATE: u64 = 3_200_000;
 const SECONDS_LEFT: u64 = 38;
@@ -42,11 +43,22 @@ fn finished(
     }
 }
 
+fn is_current(state: &str) -> bool {
+    std::env::var(CURRENT).is_ok_and(|asked| asked == state)
+}
+
+fn stage_of_the_current() -> DownloadStage {
+    match is_current("installing") {
+        true => DownloadStage::Installing,
+        false => DownloadStage::Downloading,
+    }
+}
+
 fn jobs() -> Vec<DownloadJob> {
-    use DownloadStage::{Downloading, Failed, Installing, Queued};
+    use DownloadStage::{Failed, Installing, Queued};
     use DownloadVerb::{Install, Switch, Update};
     let waiting = [
-        job("caddy", Update, "v2.9.0", Downloading, 168),
+        job("caddy", Update, "v2.9.0", stage_of_the_current(), 168),
         job("minecraft", Update, "v1.21.5", Queued, 98),
         DownloadJob {
             total: None,
@@ -85,7 +97,7 @@ fn jobs() -> Vec<DownloadJob> {
 pub fn seed(model: &AppModel) {
     let downloads = &model.services.downloads;
     let queue = DownloadQueue {
-        paused: false,
+        paused: is_current("paused"),
         jobs: jobs(),
     };
     downloads.set_queue(LOCAL_CONNECTION_ID, queue);

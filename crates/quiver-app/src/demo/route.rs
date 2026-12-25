@@ -1,3 +1,4 @@
+use quiver_state::arrow_details::reading::ReadFailure;
 use quiver_state::domain::QUIVER_DESKTOP_NAMESPACE;
 use quiver_state::namespace::name_in;
 use quiver_state::search::AppInField;
@@ -59,6 +60,18 @@ fn arrow_and_dialog(asked: &str) -> (&str, Option<ArrowDialog>) {
 pub fn dialog_from_environment() -> Option<ArrowDialog> {
     let spec = std::env::var("QUIVER_DEMO_ROUTE").ok()?;
     arrow_and_dialog(spec.strip_prefix("arrow:")?).1
+}
+
+pub fn unread_from_environment() -> Option<Option<ReadFailure>> {
+    match std::env::var("QUIVER_DEMO_READ").ok()?.as_str() {
+        "loading" => Some(None),
+        "refused" => Some(Some(ReadFailure::Refused)),
+        _ => None,
+    }
+}
+
+pub fn is_without_the_strip() -> bool {
+    std::env::var_os("QUIVER_DEMO_NO_STRIP").is_some()
 }
 
 pub fn scheme_from_environment() -> Option<Scheme> {

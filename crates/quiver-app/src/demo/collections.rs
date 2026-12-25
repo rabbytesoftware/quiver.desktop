@@ -6,7 +6,11 @@ use quiver_state::domain::{
 };
 use quiver_state::queries::Query;
 
+use super::{pictures, route};
+
 const GAME_SERVERS: &str = "github.com/rabbyte/game-servers";
+const REFUSED: &str = "refused";
+const PICTURED: &str = "game-servers";
 
 fn item(
     namespace: &str,
@@ -74,6 +78,10 @@ pub fn seed_detail(
     query: &Query<CollectionDetail>,
     id: &str,
 ) {
+    if let Some(failure) = route::unread_from_environment() {
+        let error = failure.map(|_| REFUSED.to_owned());
+        return query.store().update(|s| s.error = error);
+    }
     let item = followed()
         .into_iter()
         .find(|c| c.namespace == id)
@@ -103,8 +111,8 @@ pub fn seed_detail(
         url: Some(format!("https://{}", item.namespace)),
         maintainers: vec!["rabbyte".into()],
         media: CollectionMedia {
-            icon: None,
-            banner: Some("demo".into()),
+            icon: pictures::icon_of(PICTURED),
+            banner: Some(pictures::banner_or_a_missing_one(PICTURED)),
         },
         arrows,
         item,

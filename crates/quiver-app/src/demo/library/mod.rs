@@ -4,7 +4,7 @@ mod rows;
 use quiver_state::domain::{AcceptedType, ArrowState};
 use quiver_state::persistence::ArrowCatalogRecord;
 
-use super::extensions;
+use super::{extensions, pictures};
 use row::Row;
 
 const DEMO_ARROWS: &str = "QUIVER_DEMO_ARROWS";
@@ -21,7 +21,11 @@ fn record_of(row: &Row) -> ArrowCatalogRecord {
         name: row.name.into(),
         description: row.description.into(),
         tags: row.tags.iter().map(|tag| (*tag).into()).collect(),
-        banner: row.banner.then(|| "demo".into()),
+        icon: pictures::icon_of(row.slug),
+        banner: match row.banner {
+            true => Some(pictures::banner_or_a_missing_one(row.slug)),
+            false => pictures::banner_of(row.slug),
+        },
         version: row.version.into(),
         last_used_at: row.used.map(Into::into),
         accepts: accepts(row.slug),
