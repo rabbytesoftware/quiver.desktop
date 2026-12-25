@@ -5,11 +5,14 @@ use gpui::{div, px, App, ClickEvent, ElementId, FontWeight, SharedString, Window
 use quiver_theme::{FontFamily, Radius};
 
 use crate::inspect::{probe, Kind};
+use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable};
+use crate::text::words::words;
 
 const HEIGHT: f32 = 28.0;
 const PADDING: f32 = 12.0;
@@ -97,6 +100,7 @@ impl RenderOnce for Chip {
         };
         let reported = probe(self.id.to_string(), Kind::Tab, self.spoken(), true, state);
         let selector = self.id.to_string();
+        let over = PointerGlide::over(&self.id, Pace::CONTROL_HOVER, window, cx);
         let base = Pressable {
             id: self.id,
             enabled: true,
@@ -116,7 +120,8 @@ impl RenderOnce for Chip {
             .font_weight(FontWeight::SEMIBOLD)
             .whitespace_nowrap()
             .children(self.icon.map(|icon| Icon::new(icon).size(ICON)))
-            .child(self.label)
+            .child(over.watcher())
+            .child(words(self.label))
             .children(self.count.map(count))
             .child(reported);
         if self.is_selected {
@@ -126,7 +131,7 @@ impl RenderOnce for Chip {
             .border_1()
             .border_color(palette.line)
             .px(px(PADDING - 1.0))
-            .hover(move |style| style.bg(palette.soft))
+            .bg(over.wash(palette.soft))
     }
 }
 
@@ -136,5 +141,5 @@ fn count(count: usize) -> impl IntoElement {
         .font_weight(FontWeight::MEDIUM)
         .text_size(px(COUNT_TEXT))
         .opacity(COUNT_OPACITY)
-        .child(count.to_string())
+        .child(words(count.to_string()))
 }

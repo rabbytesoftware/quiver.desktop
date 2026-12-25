@@ -5,7 +5,7 @@ use gpui::{
 };
 use quiver_state::arrow_details::reading::fetch_manifest_text;
 use quiver_theme::{FontFamily, Radius};
-use quiver_ui::ActiveQuiver;
+use quiver_ui::{words, ActiveQuiver};
 
 use crate::bridge::spawn_action;
 use crate::demo::arrow as demo;
@@ -77,7 +77,7 @@ impl ManifestText {
         div()
             .min_h(px(LINE))
             .px(px(PADDING))
-            .child(line)
+            .child(words(line))
             .into_any_element()
     }
 }

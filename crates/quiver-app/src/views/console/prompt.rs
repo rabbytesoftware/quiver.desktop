@@ -5,7 +5,7 @@ use quiver_state::console::Support;
 use quiver_state::i18n::en::console as words;
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::ActiveQuiver;
+use quiver_ui::{on_its_baseline, ActiveQuiver};
 
 use super::ConsoleDock;
 
@@ -28,7 +28,9 @@ impl ConsoleDock {
             div()
                 .flex_none()
                 .text_color(palette.muted_foreground)
-                .child(self.app.read(cx).t(words::STREAM_RECONNECTING))
+                .child(quiver_ui::words(
+                    self.app.read(cx).t(words::STREAM_RECONNECTING),
+                ))
         });
         div()
             .capture_any_mouse_down(cx.listener(|dock, _, _, cx| dock.select_nothing(cx)))
@@ -84,7 +86,7 @@ impl ConsoleDock {
             .h_full()
             .flex()
             .items_center()
-            .child(input)
+            .child(on_its_baseline(input, window).w_full())
             .child(probe)
     }
 }

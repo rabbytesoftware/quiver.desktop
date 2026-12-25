@@ -9,4 +9,5 @@ pub(crate) mod tabular;
 mod text_look;
 mod text_row;
 pub(crate) mod tracked_text;
+pub(crate) mod words;
 pub(crate) mod wrapped_text;

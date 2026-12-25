@@ -5,7 +5,7 @@ use gpui::prelude::*;
 use gpui::{div, px, App, Context, Div, Entity, SharedString, Subscription, Window};
 use quiver_state::i18n::en::settings as keys;
 use quiver_state::settings::{tab_groups, tab_shown, SettingsTab, TabGroup};
-use quiver_ui::{ActiveQuiver, IconName, InputEvent, InputState, NavRow, SearchInput, Tag};
+use quiver_ui::{words, ActiveQuiver, IconName, InputEvent, InputState, NavRow, SearchInput, Tag};
 
 use super::SettingsView;
 use crate::model::{AppModel, Route};
@@ -180,12 +180,12 @@ fn nothing(
     if !view.navigation.groups.is_empty() {
         return None;
     }
-    let words = view.app.read(cx).t(keys::SEARCH_NONE);
+    let told = words(view.app.read(cx).t(keys::SEARCH_NONE));
     let line = div()
         .mt(px(ABOVE_THE_FIRST))
         .px(px(NOTHING_PADDING))
         .text_size(px(NOTHING_TEXT))
         .text_color(cx.quiver().palette.muted_foreground)
-        .child(words);
+        .child(told);
     Some(line)
 }

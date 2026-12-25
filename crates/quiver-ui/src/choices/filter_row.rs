@@ -5,10 +5,13 @@ use gpui::{div, px, AnyElement, App, ClickEvent, ElementId, FontWeight, SharedSt
 use quiver_theme::{FontFamily, Radius};
 
 use crate::inspect::{probe, Kind};
+use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable};
 use crate::text::cut_text::CutText;
+use crate::text::words::words;
 
 const HEIGHT: f32 = 30.0;
 const PADDING: f32 = 8.0;
@@ -85,6 +88,7 @@ impl RenderOnce for FilterRow {
         };
         let spoken = format!("{} {}", self.label, self.count);
         let reported = probe(self.id.to_string(), Kind::Button, spoken, true, state);
+        let over = PointerGlide::over(&self.id, Pace::CONTROL_HOVER, window, cx);
         let pressable = Pressable {
             id: self.id,
             enabled: true,
@@ -97,7 +101,7 @@ impl RenderOnce for FilterRow {
             .font_weight(FontWeight::MEDIUM)
             .text_size(px(COUNT_TEXT))
             .text_color(palette.muted_foreground)
-            .child(self.count.to_string());
+            .child(words(self.count.to_string()));
         let row = pressable
             .element(window, cx)
             .w_full()
@@ -112,12 +116,13 @@ impl RenderOnce for FilterRow {
             .children(self.picture)
             .child(div().flex_1().min_w_0().child(CutText::new(self.label)))
             .child(count)
+            .child(over.watcher())
             .child(reported);
         if self.is_selected {
             return row
                 .bg(palette.soft_strong)
                 .font_weight(FontWeight::SEMIBOLD);
         }
-        row.hover(move |style| style.bg(palette.soft))
+        row.bg(over.wash(palette.soft))
     }
 }

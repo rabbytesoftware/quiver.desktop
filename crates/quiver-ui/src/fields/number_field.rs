@@ -10,6 +10,7 @@ use crate::fields::number_editing::{ChangeFn, NumberEditing};
 use crate::fields::number_text::Bounds;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::ids::child_id;
+use crate::text::words::words;
 
 const HINT_TEXT: f32 = 11.0;
 const HINT_GAP: f32 = 10.0;
@@ -111,7 +112,7 @@ impl RenderOnce for NumberField {
                 .font_family(FontFamily::Mono.family())
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(muted)
-                .child(hint)
+                .child(words(hint))
         });
         div()
             .flex()

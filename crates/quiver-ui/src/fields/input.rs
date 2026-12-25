@@ -8,6 +8,7 @@ pub use gpui_component::input::{InputEvent, InputState};
 use quiver_theme::{FontFamily, Radius};
 
 use crate::fields::input_look::InputLook;
+use crate::fields::on_its_baseline::on_its_baseline;
 use crate::fields::one_line::one_line;
 use crate::fields::shown_in_focus::shown_in_focus;
 use crate::style::active_quiver::ActiveQuiver;
@@ -101,10 +102,11 @@ impl Input {
 
     fn editor(
         &self,
+        window: &Window,
         cx: &App,
-    ) -> Editor {
+    ) -> Div {
         let is_empty = self.state.read(cx).value().is_empty();
-        Editor::new(&self.state)
+        let editor = Editor::new(&self.state)
             .when(is_empty, |editor| editor.opacity(Self::HINT_OPACITY))
             .appearance(false)
             .bordered(false)
@@ -112,7 +114,8 @@ impl Input {
             .disabled(self.is_disabled)
             .text_size(px(TEXT))
             .px_0()
-            .h_full()
+            .h_full();
+        on_its_baseline(editor, window).size_full()
     }
 }
 
@@ -129,7 +132,7 @@ impl RenderOnce for Input {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let (line, editor) = (self.line(&palette, window, cx), self.editor(cx));
+        let (line, editor) = (self.line(&palette, window, cx), self.editor(window, cx));
         let selector = self.id.to_string();
         let shown = shown_in_focus(&self.id, &self.state, BORDER, window, cx);
         let field = one_line(div().id(self.id))
@@ -174,7 +177,7 @@ fn mono(field: Stateful<Div>) -> Stateful<Div> {
 
 fn against_the_right(
     field: Stateful<Div>,
-    editor: Editor,
+    editor: Div,
     state: &Entity<InputState>,
     look: InputLook,
     window: &Window,

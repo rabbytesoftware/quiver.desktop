@@ -11,6 +11,8 @@ use crate::buttons::face::Face;
 use crate::choices::selects::select_look::SelectLook;
 use crate::choices::selects::select_option::SelectOption;
 use crate::choices::selects::select_shape::SelectShape;
+use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
@@ -182,6 +184,7 @@ impl RenderOnce for Select {
         let (label, face, open) = (self.shown(), self.face(&palette), self.opener());
         let hovered = self.hovered(&palette);
         let (caret, bounds) = (caret(shape.caret), OpenerBounds::default());
+        let over = PointerGlide::over(&self.id, Pace::CONTROL_HOVER, window, cx);
         let pressable = Pressable {
             id: self.id,
             enabled: !self.is_disabled,
@@ -199,7 +202,8 @@ impl RenderOnce for Select {
             return trigger.opacity(DISABLED_OPACITY);
         }
         trigger
-            .hover(move |style| style.bg(hovered))
+            .bg(over.color(face.background, hovered))
+            .child(over.watcher())
             .on_key_down(move |event, window, cx| {
                 if !opens(event) {
                     return;

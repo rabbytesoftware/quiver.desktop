@@ -5,7 +5,7 @@ use quiver_state::remote::{HostCommand, HostRow, HostStanding};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    ActiveQuiver, Button, ButtonTone, CutText, Icon, IconName, MenuPlace, Tag, TagTone,
+    words, ActiveQuiver, Button, ButtonTone, CutText, Icon, IconName, MenuPlace, Tag, TagTone,
 };
 
 use super::RemoteView;
@@ -117,7 +117,7 @@ impl RemoteView {
             div()
                 .text_size(px(ADDRESS))
                 .text_color(palette.destructive)
-                .child(problem.text(&model.translator))
+                .child(words(problem.text(&model.translator)))
         });
         div()
             .flex()

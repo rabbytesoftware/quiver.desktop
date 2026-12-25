@@ -2,7 +2,7 @@ use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Div, FontWeight, SharedString};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ArrowIcon, CutText, Palette, TrackedText};
+use quiver_ui::{words, ArrowIcon, CutText, Palette, TrackedText};
 
 const HEADING: f32 = 20.0;
 const HEADING_LINE: f32 = 1.1 * HEADING;
@@ -85,7 +85,7 @@ impl SettingRow {
             .text_size(px(size))
             .line_height(px(LABEL_LINE))
             .font_weight(FontWeight::SEMIBOLD)
-            .child(self.label);
+            .child(words(self.label));
         let description = self.description.map(|text| described(text, palette));
         let texts = div().flex_1().min_w_0().child(label).children(description);
         framed(texts, self.controls)
@@ -103,7 +103,7 @@ fn described(
         .text_size(px(DESCRIPTION))
         .line_height(px(DESCRIPTION_LINE))
         .text_color(palette.muted_foreground)
-        .child(text)
+        .child(words(text))
 }
 
 fn framed(
@@ -171,7 +171,7 @@ pub fn value(
     div()
         .text_size(px(VALUE))
         .text_color(palette.muted_foreground)
-        .child(text.into())
+        .child(words(text))
 }
 
 pub fn failed_line(
@@ -189,7 +189,7 @@ pub fn failed_line(
         .line_height(px(FAILED_LINE))
         .text_right()
         .text_color(palette.destructive)
-        .child(message.clone())
+        .child(words(message.clone()))
         .child(probe(id, Kind::Text, message, true, ""))
 }
 

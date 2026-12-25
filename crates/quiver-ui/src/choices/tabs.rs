@@ -16,6 +16,7 @@ use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
 use crate::style::palette::Palette;
 use crate::style::pressable::{ClickFn, Pressable};
+use crate::text::words::words;
 
 const GAP: f32 = 18.0;
 const TEXT: f32 = 13.0;
@@ -150,7 +151,7 @@ fn face(
             .font_weight(FontWeight::MEDIUM)
             .text_size(px(COUNT_TEXT))
             .opacity(COUNT_OPACITY)
-            .child(count.to_string())
+            .child(words(count.to_string()))
     });
     element
         .flex()
@@ -164,7 +165,7 @@ fn face(
                 .text_color(palette.foreground)
                 .font_weight(FontWeight::SEMIBOLD)
         })
-        .child(tab.label.clone())
+        .child(words(tab.label.clone()))
         .children(count)
         .children(tab.id.map(|id| reported(id, tab.label, is_selected)))
 }

@@ -14,6 +14,7 @@ use crate::pictures::icon::Icon;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
 use crate::surfaces::edge::Edge;
+use crate::text::words::words;
 use close::Close;
 
 pub use toast_kind::ToastKind;
@@ -102,7 +103,7 @@ impl RenderOnce for Toast {
                 div()
                     .min_w_0()
                     .when_some(clearance, Styled::pr)
-                    .child(self.message),
+                    .child(words(self.message)),
             )
             .when(self.close.is_some(), InteractiveElement::occlude)
             .children(self.close)

@@ -5,11 +5,14 @@ use gpui::{px, App, ClickEvent, ElementId, FontWeight, SharedString, Window};
 use quiver_theme::{FontFamily, Radius};
 
 use crate::inspect::{probe, Kind};
+use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable, DISABLED_OPACITY};
+use crate::text::words::words;
 
 const TEXT: f32 = 12.0;
 const UNDERLINED_TEXT: f32 = 11.5;
@@ -109,6 +112,11 @@ impl RenderOnce for WordButton {
             (false, true) => UNDERLINED_TEXT,
             (false, false) => TEXT,
         };
+        let over = PointerGlide::over(&self.id, Pace::CONTROL_HOVER, window, cx);
+        let ink = match self.is_disabled {
+            true => color,
+            false => over.color(color, palette.foreground),
+        };
         let reported = probe(
             self.id.to_string(),
             Kind::Button,
@@ -128,18 +136,16 @@ impl RenderOnce for WordButton {
             .items_center()
             .gap(px(GAP))
             .text_size(px(size))
-            .when(self.is_mono, |words| {
-                words.font_family(FontFamily::Mono.family())
+            .when(self.is_mono, |button| {
+                button.font_family(FontFamily::Mono.family())
             })
             .line_height(px(LINE))
             .font_weight(weight)
-            .text_color(color)
-            .when(self.is_underlined, |words| words.underline())
-            .when(!self.is_disabled, |words| {
-                words.hover(move |style| style.text_color(palette.foreground))
-            })
-            .when(self.is_disabled, |words| words.opacity(DISABLED_OPACITY))
-            .child(self.label)
+            .text_color(ink)
+            .when(self.is_underlined, |button| button.underline())
+            .child(over.watcher())
+            .when(self.is_disabled, |button| button.opacity(DISABLED_OPACITY))
+            .child(words(self.label))
             .children(self.icon.map(|icon| Icon::new(icon).size(ICON)))
             .child(reported)
     }

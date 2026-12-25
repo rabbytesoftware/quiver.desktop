@@ -5,12 +5,15 @@ use gpui::{px, App, ClickEvent, ElementId, FontWeight, Hsla, SharedString, Windo
 use quiver_theme::Radius;
 
 use crate::inspect::{probe, Kind};
+use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
 use crate::style::palette::Palette;
 use crate::style::pressable::{ClickFn, Pressable};
+use crate::text::words::words;
 
 const HEIGHT: f32 = 30.0;
 const PADDING: f32 = 8.0;
@@ -78,6 +81,7 @@ impl RenderOnce for NavRow {
         let (wash, chosen) = (palette.soft, palette.soft_strong);
         let (icon, state) = (self.icon_ink(&palette), self.state());
         let said = self.id.to_string();
+        let over = PointerGlide::over(&self.id, Pace::CONTROL_HOVER, window, cx);
         let row = Pressable {
             id: self.id,
             enabled: true,
@@ -93,14 +97,13 @@ impl RenderOnce for NavRow {
             .rounded(px(Radius::CONTROL))
             .text_size(px(TEXT))
             .text_color(palette.foreground)
-            .when(!self.is_selected, |row| {
-                row.hover(move |style| style.bg(wash))
-            })
+            .when(!self.is_selected, |row| row.bg(over.wash(wash)))
             .when(self.is_selected, |row| {
                 row.bg(chosen).font_weight(FontWeight::SEMIBOLD)
             })
             .child(Icon::new(self.icon).color(icon))
-            .child(self.label.clone())
+            .child(words(self.label.clone()))
+            .child(over.watcher())
             .child(probe(said, Kind::Tab, self.label, true, state))
     }
 }
