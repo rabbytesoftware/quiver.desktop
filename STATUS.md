@@ -1,12 +1,17 @@
-WORKING point 2 and 3
-2026-12-25T22:36:46Z
+WORKING point 3
+2026-12-25T22:50:16Z
 
 # Report of this session
 
 - Point 1 done: `docker/native/evidence` is gone. The capture scripts and `compare-boards` write into `target/pictures`, `cargo xtask perf` into `target/perf`; git ignores both. The decision log, `docs/e2e.md` and `docs/performance.md` follow; the numbers of the latter stay.
 - Found on the way: `check-layout` did not look into TOML, ignore files, JSON, the desktop entry, plist and Markdown, and comments were left there. It sees them now and they are gone; the reasons that no document had yet are in `docs/`. The PR template and the draft reminder named make targets that don't exist; they name `make gate`.
 - `core-version.local.example` held nothing but comments and is gone. `make fetch-sidecar` no longer copies it to `core-version.local`; a pin written there by hand works as before.
-- Point 2 (second reader): running.
+- Point 2 done: the second reader compared both sides function by function and found no functional regression. Five small notes:
+  - a test had gone while its guard stayed (another arrow than Quiver asks for no release): it is back, in `invoke/starts/tests/release.rs`.
+  - `gtk_thread.rs`: a job queued after `Settle` now runs after its answer. Jobs queued before it still come first, which is what it promises. Left.
+  - `xtask/src/sidecar.rs`: a `core-version.local` that can't be read is an error now, where it was passed over. Left, since the rules forbid dropping it.
+  - `transport/http.rs`: a TLS client that can't be built is an error of each request instead of a panic. Left.
+  - `quiver-e2e/src/client.rs`: an empty answer to `wait.node` is an error instead of a made-up node. Left.
 - Point 3 (full round): the build of the tests is running, nothing is passed yet.
 - `check-layout` fails, as expected before the merge, only on `demo/collections.rs:1-2`, `quiver-ui/src/lib.rs:1`, `quiver-theme/src/lib.rs:1`.
 
