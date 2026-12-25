@@ -1,9 +1,10 @@
 use crate::domain::ArrowEntry;
+use crate::library::rows::row_named;
 use crate::namespace::name_in;
 
 pub fn named_among(rows: &[ArrowEntry]) -> impl Fn(&str) -> String + '_ {
     |namespace| {
-        let row = rows.iter().find(|row| row.namespace == namespace);
+        let row = row_named(rows, namespace);
         row.map_or_else(|| name_in(namespace).to_owned(), |row| row.name.clone())
     }
 }
@@ -21,6 +22,7 @@ mod tests {
         }];
         let name_of = named_among(&rows);
         assert_eq!(name_of("github.com/a/b@v1"), "Game");
+        assert_eq!(name_of("github.com/a/b"), "Game");
         assert_eq!(name_of("github.com/a/tool@v1"), "tool");
     }
 }
