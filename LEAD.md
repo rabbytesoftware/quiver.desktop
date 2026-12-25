@@ -340,3 +340,11 @@ Where both changed the same card, bounds measured by the tests decide; no test g
 STOP. All work ends for tonight. This stands above every note before it.
 Start nothing new: no further point, no merge, no test round. End the runs that are going. Commit what is there and push it to your own branch as it is (unfinished work as a commit that says so in its subject), so that nothing is lost with the machine.
 Then write STATUS.md: line 1 `STOPPED <hash>`, below it what is done, what is half done and where, what is untested. Push it, stop waiting for notes, and end the session.
+
+## 22:52Z
+The stop note above is over: go on. Answer to your question on J69: Linux too. The point says "If macOS and Linux show the address too, there as well", and WebKitGTK heads the dialog with `arrow-app://<id>.localhost/`, so it does.
+
+- Answer `script-dialog` of the web view with a GTK dialog in `native/linux`, headed with the arrow's name, with the same words, buttons and limit on endless dialogs as on Windows and macOS. What the three systems share stays in `page_dialogs`, `dialog_words` and `page_speaker`; no second copy.
+- The question before leaving a page (`beforeunload`) keeps working as it does on the other two.
+- The page has to get its answer when its window closes while a dialog is open; nothing may stay waiting.
+- Its own commit, after J66 to J70 are checked. Test it in the box: alert, confirm, prompt, an endless alert, closing the window with one open.
