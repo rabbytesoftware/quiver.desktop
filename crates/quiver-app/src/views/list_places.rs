@@ -193,3 +193,26 @@ async fn the_cards_keep_their_widths_at_every_width_of_the_window(cx: &mut TestA
         }
     }
 }
+
+#[gpui::test]
+async fn the_name_stands_under_the_icon_on_the_narrowest_cards_of_every_grid(
+    cx: &mut TestAppContext
+) {
+    for page in [
+        "home",
+        "library",
+        "recommended",
+        "collections",
+        "collection:github.com/rabbyte/game-servers",
+        "search:server",
+        "extensions:github.com/rabbyte/minecraft",
+        "downloads",
+    ] {
+        for width in [800.0, 842.0, 998.0, 1202.0] {
+            let (_, window) = open(page, width, cx).await;
+            let [icon, name] = ["drawn-mark", "tile-drawn-name"]
+                .map(|part| window.debug_bounds(part).expect(part));
+            assert!(icon.bottom() <= name.top(), "{page} at {width}");
+        }
+    }
+}

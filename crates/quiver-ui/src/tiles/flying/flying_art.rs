@@ -29,7 +29,7 @@ impl FlyingArt {
         let [from, to] = looks.map(ArtLook::share_of_banner);
         Self {
             share: from + (to - from) * share,
-            art,
+            art: art.fitting(f32::from(size.width)),
             size,
             is_named: looks[1] == ArtLook::Card,
         }
@@ -64,7 +64,7 @@ impl FlyingArt {
 impl RenderOnce for FlyingArt {
     fn render(
         self,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
         let (mode, tone) = (cx.quiver().mode, cx.quiver().drawn);
@@ -75,7 +75,7 @@ impl RenderOnce for FlyingArt {
             Some(banner) => filling().child(banner.only_moved().stand_in(drawn)),
             None => drawn,
         };
-        let named = self.is_named.then(|| self.art.named(cx)).flatten();
+        let named = self.is_named.then(|| self.art.named(window, cx)).flatten();
         div()
             .debug_selector(|| "flying-art".into())
             .relative()

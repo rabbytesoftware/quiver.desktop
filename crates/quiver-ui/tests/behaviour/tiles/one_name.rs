@@ -2,7 +2,7 @@ use std::future::pending;
 
 use gpui::http_client::{AsyncBody, FakeHttpClient, Response, StatusCode};
 use gpui::prelude::*;
-use gpui::{div, px, Context, SharedString, TestAppContext, VisualTestContext, Window};
+use gpui::{div, px, Context, Modifiers, SharedString, TestAppContext, VisualTestContext, Window};
 use quiver_theme::art::Surface;
 use quiver_theme::Oklch;
 use quiver_ui::{ArtHeader, LargeCard, LargeCardFit, Tile, TileArt};
@@ -136,5 +136,40 @@ fn nothing_moves_when_the_banner_comes(cx: &mut TestAppContext) {
                 window.debug_bounds("card").unwrap()
             });
         assert_eq!([loading, failing, there], [drawn; 3]);
+    }
+}
+
+struct Narrow(f32);
+
+impl Render for Narrow {
+    fn render(
+        &mut self,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let art = TileArt::new("DOOM", "id", "D", 20.0);
+        Tile::new("narrow", "github.com/a-long-publisher/doom", self.0, art)
+    }
+}
+
+#[gpui::test]
+fn icon_name_and_owner_stand_apart_on_the_narrowest_cards(cx: &mut TestAppContext) {
+    for width in [240.0, 190.0, 170.0, 130.0] {
+        for is_pointed_at in [false, true] {
+            let (_, cx) = open(cx, move |_, _| Narrow(width));
+            let card = cx.debug_bounds("narrow").expect("the card");
+            if is_pointed_at {
+                cx.simulate_mouse_move(card.center(), None, Modifiers::none());
+                cx.run_until_parked();
+            }
+            let place = |name, cx: &mut VisualTestContext| cx.debug_bounds(name);
+            let name = place("tile-drawn-name", cx).expect("the name");
+            if let Some(mark) = place("drawn-mark", cx) {
+                assert!(mark.bottom() <= name.top(), "{width} {is_pointed_at}");
+            }
+            if let Some(line) = place("tile-drawn-line", cx) {
+                assert!(name.bottom() <= line.top(), "{width} {is_pointed_at}");
+            }
+        }
     }
 }

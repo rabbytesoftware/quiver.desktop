@@ -257,7 +257,11 @@ impl RenderOnce for Tile {
             .top(px(-lift))
             .size_full()
             .overflow_hidden()
-            .child(self.art.naming(is_raised.then_some(self.source)))
+            .child(
+                self.art
+                    .fitting(self.width)
+                    .naming(is_raised.then_some(self.source)),
+            )
             .children(actions);
         let art = Perched::new(art, self.perch, in_flight).overlay(overlay);
         let picture = div()
