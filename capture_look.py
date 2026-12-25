@@ -82,8 +82,7 @@ SCENES = {
     "first-launch-page": scene("first-launch:arrow", [
         *sizes("first-launch-page"),
         ("first-launch-page", [("size", *BOARD)]),
-        ("first-launch-settings", [("click", "arrow.open-settings"), ("away",)]),
-        ("first-launch-installing", [("key", "escape"), ("click", "arrow.action.install"), ("until", "2/4")]),
+        ("first-launch-installing", [("click", "arrow.action.install"), ("until", "2/4")]),
         ("first-launch-done", [("until", '"home"'), ("away",)]),
     ]),
     "unreachable": scene(state="unreachable", shots=[("unreachable", []), *sizes("unreachable")]),
