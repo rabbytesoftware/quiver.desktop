@@ -1,7 +1,6 @@
 use super::{ResultsInput, SourceLine};
 use crate::domain::SearchEntry;
 use crate::i18n::{en::search, Key};
-use crate::store::SearchPhase;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum EmptyState {
@@ -34,11 +33,7 @@ impl EmptyState {
         if input.has_no_words() {
             return Some(Self::Idle);
         }
-        let is_still_asking = matches!(
-            input.phase,
-            SearchPhase::Idle | SearchPhase::Local | SearchPhase::Discovering
-        );
-        if is_still_asking || input.pass_failed {
+        if input.is_asking() || input.pass_failed {
             return None;
         }
         let refusals = input
@@ -55,6 +50,7 @@ impl EmptyState {
 mod tests {
     use super::super::results_input::fixtures::{network, settled, summary};
     use super::*;
+    use crate::store::SearchPhase;
 
     #[test]
     fn it_says_why_there_is_nothing_once_that_is_known() {

@@ -5,6 +5,7 @@ use quiver_state::i18n::Key;
 use quiver_state::search::{is_narrowed, toggle, Facet, FacetKind, Selection};
 use quiver_ui::{ActiveQuiver, FilterRow, WordButton};
 
+use super::awaited;
 use super::for_apps::for_apps;
 use crate::views::caption::caption;
 use crate::views::search::SearchView;
@@ -44,11 +45,14 @@ fn group(
     view: &SearchView,
     cx: &Context<SearchView>,
 ) -> Div {
+    let selector = title.id();
     let title = view.app.read(cx).t(title);
-    div()
-        .flex()
-        .flex_col()
-        .child(div().mb(px(ROWS_ABOVE)).child(caption(&title, cx)))
+    div().flex().flex_col().child(
+        div()
+            .debug_selector(|| selector.into())
+            .mb(px(ROWS_ABOVE))
+            .child(caption(&title, cx)),
+    )
 }
 
 fn facet_group(
@@ -79,6 +83,9 @@ pub(super) fn nothing(
     view: &SearchView,
     cx: &Context<SearchView>,
 ) -> Div {
+    if view.results.is_asking {
+        return awaited::rows();
+    }
     div()
         .px(px(NOTHING_PADDING))
         .text_size(px(NOTHING_TEXT))

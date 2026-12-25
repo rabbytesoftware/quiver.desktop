@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{Context, Hsla, Window};
+use gpui::{div, Context, Hsla, Window};
 use quiver_state::collection::{follow_label, unresolved_count};
 use quiver_state::domain::CollectionDetail;
 use quiver_state::i18n::en::design;
@@ -51,7 +51,7 @@ pub(in crate::views::collection) fn hero(
     .child(follow);
     match unresolved {
         0 => card,
-        _ => card.note(Tag::new(words).tone(TagTone::OnBanner)),
+        _ => card.note(div().flex().child(Tag::new(words).tone(TagTone::OnBanner))),
     }
 }
 

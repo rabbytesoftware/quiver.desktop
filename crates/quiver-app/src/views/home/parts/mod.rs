@@ -8,6 +8,7 @@ use quiver_state::i18n::en::nav;
 use quiver_ui::PageHeader;
 
 use super::HomeView;
+use crate::views::grid_page::{content_width, placeholder_banner};
 
 pub(super) use states::{empty, unreachable};
 
@@ -18,18 +19,19 @@ pub(super) fn shelves(
     window: &Window,
     cx: &Context<HomeView>,
 ) -> Div {
-    let hero = view
+    let first = view.model.popular.hero.as_ref();
+    let hero = first.map(|first| featured::card(view, first, window, cx));
+    let awaited = view
         .model
-        .popular
-        .hero
-        .as_ref()
-        .map(|first| featured::card(view, first, window, cx));
+        .is_awaiting_popular()
+        .then(|| placeholder_banner(content_width(view.app.read(cx), window)));
     let shelves = view.shelves.iter();
     let shelves = shelves.map(|(section, cards)| shelf::shelf(view, *section, cards, cx));
     let shelves: Vec<Div> = shelves.collect();
     div()
         .child(titled(view, cx))
         .children(hero)
+        .children(awaited)
         .children(shelves)
 }
 

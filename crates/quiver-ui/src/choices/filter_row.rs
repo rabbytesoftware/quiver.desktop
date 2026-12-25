@@ -28,6 +28,8 @@ pub struct FilterRow {
 }
 
 impl FilterRow {
+    pub const HEIGHT: f32 = HEIGHT;
+    pub const PADDING: f32 = PADDING;
     pub const PICTURE: f32 = 16.0;
 
     pub fn new(

@@ -7,11 +7,13 @@ pub mod client;
 pub mod collection;
 pub mod download_mutations;
 pub mod home;
+pub mod home_feed;
 pub mod host;
 mod host_state;
 pub mod keys;
 pub mod mutations;
 pub mod query;
+mod read_moment;
 mod switch_outcome;
 pub mod usage;
 

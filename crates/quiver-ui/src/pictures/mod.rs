@@ -11,5 +11,6 @@ pub(crate) mod icon_name;
 pub(crate) mod measured;
 pub(crate) mod photo;
 pub(crate) mod picture_file;
+pub(crate) mod picture_progress;
 pub(crate) mod rasters;
 pub(crate) mod shipped_picture;

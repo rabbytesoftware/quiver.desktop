@@ -87,6 +87,7 @@ fn the_page_shows_the_download_and_what_waits_after_it() {
     assert_eq!(
         page,
         DownloadsPage {
+            is_known: true,
             current: Some(DownloadCard {
                 job_id: "0d6b8a54-3f1e-4c7d-9b60-2ae5d7f4c913".into(),
                 namespace: CROWBAR.into(),
@@ -358,7 +359,20 @@ fn the_page_takes_its_colours_from_the_download_at_the_front() {
     assert_eq!(page.art(), NamedArt::Shown(art));
     let nothing = DownloadsPage::default();
     assert_eq!(nothing.art(), NamedArt::Nothing);
-    assert_eq!((nothing.is_empty(), page.is_empty()), (true, false));
+}
+
+#[test]
+fn a_page_is_empty_only_once_its_queue_is_known() {
+    let store = DownloadStore::default();
+    let is_empty = || downloads_page(&store.of("local"), row).is_empty();
+    assert!(!is_empty());
+    store.set_queue("local", DownloadQueue::default());
+    assert!(is_empty());
+    store.set_queue(
+        "local",
+        with_jobs(vec![job("next", DownloadStage::Queued, Some(0))]).queue,
+    );
+    assert!(!is_empty());
 }
 
 #[test]

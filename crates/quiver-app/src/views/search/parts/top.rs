@@ -5,11 +5,14 @@ use quiver_state::search::{SortKey, SORT_KEYS};
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, WordButton};
 
-use crate::views::caption::caption;
+use super::awaited;
+use crate::views::caption::caption_in_line;
 use crate::views::search::SearchView;
 
 const HEIGHT: f32 = 24.0;
+const COUNT_LINE: f32 = 12.0;
 const GAP: f32 = 12.0;
+const WRAPPED_GAP: f32 = 8.0;
 const STATUS_TEXT: f32 = 12.0;
 const SOURCES_ABOVE: f32 = 26.0;
 
@@ -20,35 +23,41 @@ pub(in crate::views::search) fn top(
     let model = &view.results;
     let app = view.app.read(cx);
     let count = app.translator.t_count(model.count_label, model.count);
-    let status = match (model.pass_failed, model.searching) {
-        (true, _) => Some(app.t(text::RESULTS_PASS_FAILED)),
-        (false, true) => Some(app.t(text::RESULTS_SEARCHING)),
-        (false, false) => None,
-    };
-    let status = status.map(|words| {
+    let failure = model.pass_failed.then(|| {
         div()
             .text_size(px(STATUS_TEXT))
             .text_color(cx.quiver().palette.muted_foreground)
-            .child(words)
+            .child(app.t(text::RESULTS_PASS_FAILED))
     });
-    let sorts = model.sortable.then(|| {
-        div()
-            .flex()
-            .flex_none()
-            .ml_auto()
-            .gap(px(GAP))
-            .children(SORT_KEYS.map(|key| sort_button(view, key, cx)))
-    });
+    let is_unknown = model.is_asking && model.count == 0;
+    let shown = match is_unknown {
+        true => awaited::count().into_any_element(),
+        false => caption_in_line(&count, COUNT_LINE, cx).into_any_element(),
+    };
+    let said = div()
+        .debug_selector(|| "search.count".into())
+        .flex()
+        .flex_grow()
+        .items_center()
+        .gap(px(GAP))
+        .child(shown)
+        .children(failure);
+    let sorts = div()
+        .flex()
+        .flex_none()
+        .gap(px(GAP))
+        .children(SORT_KEYS.map(|key| sort_button(view, key, cx)));
     div()
         .relative()
         .flex()
         .flex_wrap()
         .items_center()
+        .justify_end()
         .gap_x(px(GAP))
+        .gap_y(px(WRAPPED_GAP))
         .min_h(px(HEIGHT))
-        .child(div().flex_none().child(caption(&count, cx)))
-        .children(status)
-        .children(sorts)
+        .child(said)
+        .child(sorts)
         .child(probe("search.count", Kind::Text, count, true, ""))
 }
 
@@ -65,7 +74,9 @@ fn sort_button(
     let choose = cx.listener(move |view: &mut SearchView, _, _, cx| {
         view.sort_by(key, cx);
     });
-    WordButton::new(id, view.app.read(cx).t(key.label()), choose).selected(view.sort == key)
+    WordButton::new(id, view.app.read(cx).t(key.label()), choose)
+        .selected(view.sort == key)
+        .disabled(!view.results.sortable)
 }
 
 pub(in crate::views::search) fn sources(
@@ -107,7 +118,7 @@ mod tests {
     }
 
     #[gpui::test]
-    async fn the_sorts_stay_together_and_inside_a_narrow_page(cx: &mut TestAppContext) {
+    async fn the_sorts_stay_together_at_the_right_of_a_narrow_page_too(cx: &mut TestAppContext) {
         const SORTS: [&str; 3] = [
             "search.sort.relevance",
             "search.sort.name",
@@ -119,11 +130,26 @@ mod tests {
             window.simulate_resize(size(px(width), px(600.0)));
             window.run_until_parked();
             let sorts = SORTS.map(|id| window.debug_bounds(id).expect(id));
+            let shelf = window
+                .debug_bounds("search.shelf.vault")
+                .expect("the shelf");
+            assert_eq!(sorts[2].right(), shelf.right(), "{width}");
             for (sort, id) in sorts.iter().zip(SORTS) {
                 assert!(sort.right() <= px(width), "{width} {id}");
                 assert_eq!(sort.top(), sorts[0].top(), "{width} {id}");
             }
         }
+    }
+
+    #[gpui::test]
+    async fn sorts_that_wrap_stand_apart_from_the_count(cx: &mut TestAppContext) {
+        let app = app_of_the_boards(cx).await;
+        let (_, window) = show(&app, SearchPath::everything("server"), cx);
+        window.simulate_resize(size(px(506.0), px(600.0)));
+        window.run_until_parked();
+        let [count, sort] =
+            ["search.count", "search.sort.stars"].map(|id| window.debug_bounds(id).expect(id));
+        assert_eq!(sort.top() - count.bottom(), px(super::WRAPPED_GAP));
     }
 
     #[gpui::test]

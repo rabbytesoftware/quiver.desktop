@@ -30,6 +30,8 @@ pub struct Chip {
 }
 
 impl Chip {
+    pub const HEIGHT: f32 = HEIGHT;
+
     pub fn new(
         id: impl Into<ElementId>,
         label: impl Into<SharedString>,

@@ -3,6 +3,7 @@ mod disconnected;
 mod failed;
 mod feed;
 mod layout;
+mod placeholders;
 mod reading;
 mod reported_button;
 mod states;
@@ -19,7 +20,8 @@ pub use disconnected::disconnected;
 pub use failed::{failed, failed_read};
 pub use feed::{start_feed, Feed};
 pub use layout::{content_width, content_width_within, page, page_no_wider_than};
-pub use states::{notice, placeholders};
+pub use placeholders::{placeholder_banner, placeholder_chips, placeholder_tags, placeholders};
+pub use states::notice;
 pub use tag_chips::{chip_row, tag_chips};
 
 const TITLE_ABOVE: f32 = 12.0;

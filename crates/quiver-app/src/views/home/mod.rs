@@ -24,7 +24,7 @@ pub struct HomeView {
     model: Rc<HomeModel>,
     shelves: Vec<(HomeSection, Rc<[TileInput]>)>,
     banner: Entity<MeasuredBanner>,
-    _followed_feed: Option<Feed>,
+    _followed_feeds: Option<[Feed; 2]>,
 }
 
 impl HomeView {
@@ -42,7 +42,7 @@ impl HomeView {
         observe_store(cx, services.host.store());
         let banner = cx.new(|_| MeasuredBanner::default());
         cx.observe(&banner, |_, _, cx| cx.notify()).detach();
-        let followed_feed = collections::follow(&app, &followed, cx);
+        let followed_feeds = collections::follow(&app, &followed, cx);
         let mut view = Self {
             app,
             category: None,
@@ -50,7 +50,7 @@ impl HomeView {
             model: Rc::default(),
             shelves: Vec::new(),
             banner,
-            _followed_feed: followed_feed,
+            _followed_feeds: followed_feeds,
         };
         view.refresh(cx);
         view
@@ -89,7 +89,6 @@ impl HomeView {
             is_connected: app.services.status.status() == ConnectionStatus::Ready,
             home_failed: home.error.is_some(),
             collections_loading: followed.data.is_none() && followed.error.is_none(),
-            home_loading: home.loading && home.data.is_none(),
             show_self_components: app.show_self_components,
         })
     }

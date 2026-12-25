@@ -2,7 +2,7 @@ use std::future::pending;
 
 use gpui::http_client::{AsyncBody, FakeHttpClient, Response, StatusCode};
 use gpui::prelude::*;
-use gpui::{div, px, Context, SharedString, TestAppContext, VisualTestContext, Window};
+use gpui::{div, px, Context, Modifiers, SharedString, TestAppContext, VisualTestContext, Window};
 use quiver_theme::art::Surface;
 use quiver_theme::Oklch;
 use quiver_ui::{ArtHeader, LargeCard, LargeCardFit, Tile, TileArt};
@@ -91,18 +91,21 @@ fn is_there<const N: usize>(
 }
 
 #[gpui::test]
-fn a_card_has_one_name_while_its_banner_loads_when_it_fails_and_when_it_is_there(
-    cx: &mut TestAppContext
-) {
-    const NAMES: [&str; 2] = ["tile-drawn-title", "tile-banner-title"];
+fn a_card_wears_the_name_of_its_look_and_none_while_its_banner_loads(cx: &mut TestAppContext) {
+    const PARTS: [&str; 4] = [
+        "tile-drawn",
+        "tile-drawn-title",
+        "tile-banner-title",
+        "tile-awaited",
+    ];
     serve_pictures(cx);
     for (banner, expected) in [
-        (None, [true, false]),
-        (Some(LOADING), [false, true]),
-        (Some(FAILING), [false, true]),
-        (Some(THERE), [false, true]),
+        (None, [true, true, false, false]),
+        (Some(LOADING), [false, false, false, true]),
+        (Some(FAILING), [true, true, false, false]),
+        (Some(THERE), [false, false, true, false]),
     ] {
-        assert_eq!(is_there(NAMES, banner, CARD, cx), expected, "{banner:?}");
+        assert_eq!(is_there(PARTS, banner, CARD, cx), expected, "{banner:?}");
     }
 }
 
@@ -133,5 +136,40 @@ fn nothing_moves_when_the_banner_comes(cx: &mut TestAppContext) {
                 window.debug_bounds("card").unwrap()
             });
         assert_eq!([loading, failing, there], [drawn; 3]);
+    }
+}
+
+struct Narrow(f32);
+
+impl Render for Narrow {
+    fn render(
+        &mut self,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let art = TileArt::new("DOOM", "id", "D", 20.0);
+        Tile::new("narrow", "github.com/a-long-publisher/doom", self.0, art)
+    }
+}
+
+#[gpui::test]
+fn icon_name_and_owner_stand_apart_on_the_narrowest_cards(cx: &mut TestAppContext) {
+    for width in [240.0, 190.0, 170.0, 130.0] {
+        for is_pointed_at in [false, true] {
+            let (_, cx) = open(cx, move |_, _| Narrow(width));
+            let card = cx.debug_bounds("narrow").expect("the card");
+            if is_pointed_at {
+                cx.simulate_mouse_move(card.center(), None, Modifiers::none());
+                cx.run_until_parked();
+            }
+            let place = |name, cx: &mut VisualTestContext| cx.debug_bounds(name);
+            let name = place("tile-drawn-name", cx).expect("the name");
+            if let Some(mark) = place("drawn-mark", cx) {
+                assert!(mark.bottom() <= name.top(), "{width} {is_pointed_at}");
+            }
+            if let Some(line) = place("tile-drawn-line", cx) {
+                assert!(name.bottom() <= line.top(), "{width} {is_pointed_at}");
+            }
+        }
     }
 }

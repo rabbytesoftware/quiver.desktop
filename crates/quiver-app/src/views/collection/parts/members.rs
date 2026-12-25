@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, App, Context, Div, ElementId, Entity, SharedString};
+use gpui::{div, px, App, Context, Div, ElementId, Entity, SharedString, Window};
 use quiver_state::collection::{CollectionPage, MemberCard};
 use quiver_state::i18n::en::{design, sidebar};
 use quiver_state::queries::keys::collection_key;
@@ -11,14 +11,25 @@ use crate::views::tiles::{tile, tile_id};
 
 const ABOVE: f32 = 40.0;
 
+pub(super) fn under_the_heading(
+    cards: impl IntoElement,
+    view: &CollectionView,
+    cx: &Context<CollectionView>,
+) -> Div {
+    let title = view.app.read(cx).t(sidebar::ARROWS);
+    div()
+        .mt(px(ABOVE))
+        .child(SectionHeader::new("collection-arrows", title))
+        .child(cards)
+}
+
 pub(in crate::views::collection) fn members(
     view: &CollectionView,
     count: usize,
     cx: &Context<CollectionView>,
 ) -> Div {
-    let title = view.app.read(cx).t(sidebar::ARROWS);
     let (app, id, page) = (view.app.clone(), view.id.clone(), view.page.clone());
-    let height = |width| Tile::height(width, false);
+    let height = |_, width, _: &mut Window, _: &mut App| Tile::height(width);
     let own = page.clone();
     let grid = CardGrid::new(count, COLUMNS, height, move |index, width, _, cx| {
         let CollectionPage::Shown { members, .. } = page.as_ref() else {
@@ -43,10 +54,7 @@ pub(in crate::views::collection) fn members(
         };
         *holder == ElementId::from(SharedString::from(id))
     });
-    div()
-        .mt(px(ABOVE))
-        .child(SectionHeader::new("collection-arrows", title))
-        .child(grid)
+    under_the_heading(grid, view, cx)
 }
 
 fn unresolved_id(route: &str) -> String {

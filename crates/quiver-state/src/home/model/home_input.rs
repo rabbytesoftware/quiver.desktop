@@ -1,4 +1,5 @@
 use crate::domain::{ArrowEntry, CollectionListItem, Home};
+use crate::home::shelves::is_snapshot_empty;
 use crate::store::CatalogStatus;
 
 pub struct HomeInput<'a> {
@@ -9,7 +10,6 @@ pub struct HomeInput<'a> {
     pub catalog: CatalogStatus,
     pub is_connected: bool,
     pub collections_loading: bool,
-    pub home_loading: bool,
     pub home_failed: bool,
     pub show_self_components: bool,
 }
@@ -17,11 +17,21 @@ pub struct HomeInput<'a> {
 impl HomeInput<'_> {
     pub(super) fn is_unreachable(&self) -> bool {
         let has_no_shelves = self.home_failed && self.home.is_none();
-        let has_no_library = !self.is_connected && self.catalog == CatalogStatus::Error;
-        self.arrows.is_empty() && (has_no_shelves || has_no_library)
+        self.arrows.is_empty() && (has_no_shelves || self.has_lost_core())
+    }
+
+    pub(super) fn is_awaiting_home(&self) -> bool {
+        let Some(home) = self.home else {
+            return !self.home_failed && !self.has_lost_core();
+        };
+        home.is_filling() && is_snapshot_empty(self.home)
+    }
+
+    fn has_lost_core(&self) -> bool {
+        !self.is_connected && self.catalog == CatalogStatus::Error
     }
 
     pub(super) fn is_loading(&self) -> bool {
-        self.catalog == CatalogStatus::Loading || self.collections_loading || self.home_loading
+        self.catalog == CatalogStatus::Loading || self.collections_loading
     }
 }

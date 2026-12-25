@@ -165,6 +165,9 @@ pub fn seed(
         return;
     }
     let condition = Condition::from_environment();
+    if matches!(condition, Some(Condition::Failed | Condition::Unreachable)) {
+        return store.set_local_error();
+    }
     let (held, open) = match condition {
         Some(_) => (Vec::new(), Vec::new()),
         None => found(ask),

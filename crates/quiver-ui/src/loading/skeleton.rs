@@ -18,6 +18,7 @@ const TOUCHING: Pixels = px(0.01);
 #[derive(IntoElement)]
 pub struct Skeleton {
     base: Div,
+    corner: Pixels,
 }
 
 impl Skeleton {
@@ -31,7 +32,13 @@ impl Skeleton {
                 .flex_none()
                 .w(width.into())
                 .h(height.into()),
+            corner: px(Radius::CONTROL),
         }
+    }
+
+    pub fn square(mut self) -> Self {
+        self.corner = px(0.0);
+        self
     }
 }
 
@@ -53,7 +60,7 @@ impl RenderOnce for Skeleton {
         _: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let quiver = cx.quiver();
+        let (quiver, corner) = (cx.quiver(), self.corner);
         let highlight = gpui::white().opacity(match quiver.is_dark() {
             true => HIGHLIGHT_ON_DARK,
             false => HIGHLIGHT_ON_LIGHT,
@@ -61,7 +68,7 @@ impl RenderOnce for Skeleton {
         let sheen = Repeated::Sheen.goes_on(cx).then(|| {
             canvas(
                 |_, _, _| (),
-                move |block, (), window, cx| shine(block, highlight, window, cx),
+                move |block, (), window, cx| shine(block, corner, highlight, window, cx),
             )
             .absolute()
             .top_0()
@@ -70,13 +77,14 @@ impl RenderOnce for Skeleton {
         });
         self.base
             .bg(cx.quiver().palette.soft_strong)
-            .rounded(px(Radius::CONTROL))
+            .rounded(corner)
             .children(sheen)
     }
 }
 
 fn shine(
     block: Bounds<Pixels>,
+    corner: Pixels,
     highlight: Hsla,
     window: &mut Window,
     cx: &mut App,
@@ -86,25 +94,15 @@ fn shine(
     }
     let sheen = Sheen::at(SheenClock::elapsed(cx), window.viewport_size());
     for strip in strips_of(block) {
-        shine_on(strip, block, sheen, highlight, window);
+        for slope in sheen.slopes_at(strip.center().y) {
+            let Some(seen) = slope.within(strip) else {
+                continue;
+            };
+            let paint = fill(seen, slope.paint_on(seen, highlight));
+            window.paint_quad(paint.corner_radii(corners_in(seen, block, corner)));
+        }
     }
     window.request_animation_frame();
-}
-
-fn shine_on(
-    strip: Bounds<Pixels>,
-    block: Bounds<Pixels>,
-    sheen: Sheen,
-    highlight: Hsla,
-    window: &mut Window,
-) {
-    for slope in sheen.slopes_at(strip.center().y) {
-        let Some(seen) = slope.within(strip) else {
-            continue;
-        };
-        let paint = slope.paint_on(seen, highlight);
-        window.paint_quad(fill(seen, paint).corner_radii(corners_in(seen, block)));
-    }
 }
 
 fn strips_of(block: Bounds<Pixels>) -> impl Iterator<Item = Bounds<Pixels>> {
@@ -121,6 +119,7 @@ fn strips_of(block: Bounds<Pixels>) -> impl Iterator<Item = Bounds<Pixels>> {
 fn corners_in(
     seen: Bounds<Pixels>,
     block: Bounds<Pixels>,
+    corner: Pixels,
 ) -> Corners<Pixels> {
     let near = |one: Pixels, other: Pixels| (one - other).abs() < TOUCHING;
     let (left, right) = (
@@ -132,7 +131,7 @@ fn corners_in(
         near(seen.bottom(), block.bottom()),
     );
     let radius = |is_corner: bool| match is_corner {
-        true => px(Radius::CONTROL),
+        true => corner,
         false => px(0.0),
     };
     Corners {
@@ -172,11 +171,13 @@ mod tests {
             top_right: round,
             ..Corners::default()
         };
-        assert_eq!(corners_in(strips[0], BLOCK), wanted);
-        assert_eq!(corners_in(strips[1], BLOCK), Corners::default());
+        assert_eq!(corners_in(strips[0], BLOCK, round), wanted);
+        assert_eq!(corners_in(strips[1], BLOCK, round), Corners::default());
+        let square = corners_in(strips[0], BLOCK, px(0.0));
+        assert_eq!(square, Corners::default());
         let mut middle = strips[0];
         middle.origin.x += px(30.0);
         middle.size.width = px(40.0);
-        assert_eq!(corners_in(middle, BLOCK), Corners::default());
+        assert_eq!(corners_in(middle, BLOCK, round), Corners::default());
     }
 }

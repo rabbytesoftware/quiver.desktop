@@ -26,7 +26,7 @@ const LINE_BAR: f32 = 14.0;
 const SECTIONS: [f32; 3] = [92.0, 64.0, 120.0];
 const SECTION_GAP: f32 = 20.0;
 
-pub(super) fn hero(width: f32) -> Div {
+pub(in crate::views) fn hero(width: f32) -> Div {
     let fit = LargeCardFit::page(width);
     let words = div()
         .flex()
@@ -41,6 +41,7 @@ pub(super) fn hero(width: f32) -> Div {
         .children(DESCRIPTION_SHARES.map(|share| bar(share, DESCRIPTION_BAR)))
         .child(Skeleton::new(px(ACTION_WIDTH), px(fit.control_height)));
     let art = Skeleton::new(px(fit.banner_width), px(fit.banner_height()))
+        .square()
         .debug_selector(|| "arrow.skeleton.art".into());
     let card = div()
         .debug_selector(|| "arrow.skeleton.hero".into())

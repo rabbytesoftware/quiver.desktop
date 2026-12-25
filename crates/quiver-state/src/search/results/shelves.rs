@@ -1,6 +1,6 @@
 use super::super::app_page::list_on_app_page;
 use super::ResultsInput;
-use crate::domain::{is_held, ArrowEntry, SearchEntry};
+use crate::domain::{ArrowEntry, SearchEntry};
 use crate::library::ListedArrow;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -22,7 +22,7 @@ impl Shelves {
                 .partition(|listed| listed.found.installed),
             None => shown
                 .map(|found| ListedArrow::of(found, input.library))
-                .partition(|listed| listed.row.is_some() || is_held(&listed.found)),
+                .partition(|listed| listed.row.is_some() || listed.found.installed),
         };
         Self { vault, network }
     }
@@ -32,7 +32,7 @@ impl Shelves {
 mod tests {
     use super::super::results_input::fixtures::{held, network, settled};
     use super::*;
-    use crate::domain::ArrowState;
+    use crate::domain::{ArrowState, SearchProvenance};
     use crate::library::fixtures::{extension, plain};
     use crate::search::AppPage;
 
@@ -57,7 +57,11 @@ mod tests {
     #[test]
     fn what_the_person_has_goes_to_the_vault_with_its_row() {
         let library = [plain("github.com/b/kept@stable")];
-        let followed = held("github.com/a/followed", "followed");
+        let installed = held("github.com/a/installed", "installed");
+        let curated = SearchEntry {
+            provenance: Some(SearchProvenance::Collection),
+            ..network("github.com/a/curated", "curated")
+        };
         let kept = network("github.com/b/kept", "kept");
         let new = network("github.com/c/new", "new");
         let input = ResultsInput {
@@ -67,12 +71,17 @@ mod tests {
         assert_eq!(
             Shelves::of(
                 &input,
-                vec![followed.clone(), kept.clone(), new.clone()],
+                vec![
+                    installed.clone(),
+                    curated.clone(),
+                    kept.clone(),
+                    new.clone()
+                ],
                 &[]
             ),
             Shelves {
-                vault: vec![without_row(followed), with_row(kept, &library[0])],
-                network: vec![without_row(new)],
+                vault: vec![without_row(installed), with_row(kept, &library[0])],
+                network: vec![without_row(curated), without_row(new)],
             }
         );
     }

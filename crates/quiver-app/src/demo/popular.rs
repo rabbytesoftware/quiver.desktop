@@ -119,7 +119,7 @@ pub fn home() -> Home {
     let shelf = HomeShelf {
         id: "popular".into(),
         title: "Popular".into(),
-        refreshed_at: None,
+        refreshed_at: Some("2026-12-25T00:00:00Z".into()),
         arrows: arrows(),
     };
     Home {

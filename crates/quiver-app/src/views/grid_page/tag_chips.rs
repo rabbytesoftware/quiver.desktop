@@ -5,13 +5,13 @@ use quiver_ui::Chip;
 const CHIPS_ABOVE: f32 = 18.0;
 const CHIP_GAP: f32 = 8.0;
 
+pub(super) fn chips_in_a_row() -> Div {
+    let row = div().flex().flex_wrap().gap(px(CHIP_GAP));
+    row.mt(px(CHIPS_ABOVE))
+}
+
 pub fn chip_row(chips: impl IntoIterator<Item = Chip>) -> Div {
-    div()
-        .flex()
-        .flex_wrap()
-        .gap(px(CHIP_GAP))
-        .mt(px(CHIPS_ABOVE))
-        .children(chips)
+    chips_in_a_row().children(chips)
 }
 
 pub fn tag_chips(

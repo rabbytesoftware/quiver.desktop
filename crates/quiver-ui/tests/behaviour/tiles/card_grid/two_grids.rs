@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, Context, ElementId, SharedString, Window};
+use gpui::{div, px, App, Context, ElementId, SharedString, Window};
 use quiver_ui::{Button, CardGrid, ScrollArea, Tile, TileArt};
 
 use super::COLUMNS;
@@ -17,7 +17,7 @@ fn grid(
     number: usize,
     count: usize,
 ) -> CardGrid {
-    let height = |width| Tile::height(width, false);
+    let height = |_, width, _: &mut Window, _: &mut App| Tile::height(width);
     let grid = CardGrid::new(count, COLUMNS, height, move |card, width, _, _| {
         let art = TileArt::new("DOOM", "id", "D", 20.0);
         Tile::new(id_in(number, card), "doom", width, art).into_any_element()
