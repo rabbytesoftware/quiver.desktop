@@ -1,0 +1,43 @@
+use serde_json::json;
+
+use crate::support::arrows::wait_arrow;
+use crate::support::family::{Family, MAP, MAP_NAME, PARENT, THEME, THEME_NAME};
+
+const BEFORE: &str = "stable-1.0";
+
+async fn update_that_strands(
+    scenario: &str,
+    manifest: &str,
+    extension: &str,
+    name: &str,
+) {
+    let mut family = Family::launch(scenario).await;
+    let parent = family.install(PARENT).await;
+    let extension = family.install(extension).await;
+    family.offer(&parent, manifest).await;
+    family.open_parent().await;
+    family.app.click("arrow.action.update").await;
+    family.app.node("arrow.notice").await;
+    family.app.shot("refused").await;
+    let kept = wait_arrow(&family.core, &parent, "as it was", |arrow| {
+        arrow.state == "outdated"
+    });
+    assert_eq!(kept.await.resolved_ref.as_deref(), Some(BEFORE));
+    assert!(family.is_installed(&extension).await, "{name} is gone");
+    let told = json!({"id": "arrow.notice", "label_contains": name});
+    family.app.matching(told).await;
+}
+
+#[tokio::test]
+#[ignore = "runs only in the E2E box"]
+async fn an_update_that_drops_a_type_names_the_extension_before_it_begins() {
+    let scenario = "parent_update_drops";
+    update_that_strands(scenario, "ARROW.without-maps.md", MAP, MAP_NAME).await;
+}
+
+#[tokio::test]
+#[ignore = "runs only in the E2E box"]
+async fn an_update_an_extension_does_not_fit_names_it_before_it_begins() {
+    let scenario = "parent_update_unfit";
+    update_that_strands(scenario, "ARROW.other-themes.md", THEME, THEME_NAME).await;
+}

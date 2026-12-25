@@ -21,6 +21,16 @@ mod console;
 mod core_settings;
 #[path = "scenarios/downloads/dependency_job.rs"]
 mod dependency_job;
+#[path = "scenarios/extensions/extension_found.rs"]
+mod extension_found;
+#[path = "scenarios/extensions/extension_in_settings.rs"]
+mod extension_in_settings;
+#[path = "scenarios/extensions/extension_installed.rs"]
+mod extension_installed;
+#[path = "scenarios/extensions/extension_uninstalled.rs"]
+mod extension_uninstalled;
+#[path = "scenarios/extensions/extension_without_parent.rs"]
+mod extension_without_parent;
 #[path = "scenarios/failed_install.rs"]
 mod failed_install;
 #[path = "scenarios/generic_outdated_badge.rs"]
@@ -37,6 +47,10 @@ mod modals;
 mod needs_attention;
 #[path = "scenarios/apps/page_links.rs"]
 mod page_links;
+#[path = "scenarios/extensions/parent_uninstalled.rs"]
+mod parent_uninstalled;
+#[path = "scenarios/extensions/parent_update_refused.rs"]
+mod parent_update_refused;
 #[path = "scenarios/ports/port_added.rs"]
 mod port_added;
 #[path = "scenarios/downloads/queue.rs"]

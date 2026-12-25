@@ -52,12 +52,16 @@ seed_repo rabbytesoftware/quiver.desktop "$DESK_SRC/ARROW.md" develop
 # Small arrows the native scenarios (scenarios/run-native.sh) add to the
 # library: one to supervise, one with a required variable.
 for fixture in e2e-supervised e2e-required e2e-slow e2e-form e2e-echo-app e2e-short-app e2e-updatable \
-	e2e-live e2e-tool e2e-needs-tool e2e-server e2e-service e2e-needs-service e2e-methods e2e-broken e2e-links e2e-desktop; do
+	e2e-live e2e-tool e2e-needs-tool e2e-server e2e-service e2e-needs-service e2e-methods e2e-broken e2e-links e2e-desktop \
+	e2e-parent e2e-plain-theme e2e-small-map; do
 	seed_repo "rabbytesoftware/$fixture" "$HERE/arrows/$fixture/ARROW.md" develop
 done
 
 # The arrow-apps spec opens several apps at once: the static app's manifest is
 # rendered once per copy into $STATE/fixtures, where run-native.sh publishes it.
+mkdir -p "$STATE/topics"
+printf '%s\n' e2e-plain-theme e2e-small-map >"$STATE/topics/quiver-ext-e2e-parent"
+
 for n in 1 2 3 4; do
 	mkdir -p "$STATE/fixtures/e2e-static-app-$n"
 	sed "s/__N__/$n/g" "$HERE/arrows/e2e-static-app/ARROW.md" >"$STATE/fixtures/e2e-static-app-$n/ARROW.md"

@@ -200,8 +200,33 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.send_file(target, "text/plain; charset=utf-8"):
             log_event(event="raw.served", user=user, repo=repo, ref=ref, file="/".join(rest))
 
+    def route_search(self, parsed):
+        asked = urllib.parse.parse_qs(parsed.query).get("q", [""])[0].split()
+        topics = [word.removeprefix("topic:") for word in asked if word.startswith("topic:")]
+        words = [word.lower() for word in asked if not word.startswith("topic:")]
+        listed = STATE / "topics" / "".join(topics)
+        if len(topics) != 1 or not listed.is_file():
+            self.send_text(404, "no repository has this topic")
+            return
+        repositories = [name for name in listed.read_text().split() if all(word in name for word in words)]
+        items = [
+            {
+                "full_name": f"rabbytesoftware/{name}",
+                "name": name,
+                "description": name.replace("-", " "),
+                "stargazers_count": 1,
+                "default_branch": "develop",
+            }
+            for name in repositories
+        ]
+        body = json.dumps({"total_count": len(items), "items": items}).encode()
+        self.send_bytes(200, body, "application/json")
+
     def route_api(self, parsed):
         parts = [p for p in parsed.path.split("/") if p]
+        if parts == ["search", "repositories"]:
+            self.route_search(parsed)
+            return
         # /repos/{user}/{repo}/releases/{latest|tags/{tag}}
         if len(parts) < 5 or parts[0] != "repos" or parts[3] != "releases":
             self.send_text(404, "unsupported api path")

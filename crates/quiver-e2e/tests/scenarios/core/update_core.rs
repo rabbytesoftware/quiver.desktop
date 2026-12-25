@@ -143,8 +143,11 @@ async fn a_build_that_never_becomes_healthy_is_rolled_back() {
         (daemon_version(&core).await.as_deref() == Some(v1.as_str())).then_some(())
     })
     .await;
+    wait_job(&core, NS_CORE, "over", |job| !job["finished_at"].is_null()).await;
     wait_arrow(&core, &s.identity, "outdated on the old version", |a| {
-        a.state == "outdated" && a.available.as_ref().is_some_and(|r| r.name == v2)
+        a.state == "outdated"
+            && a.resolved_ref.as_deref() == Some(v1.as_str())
+            && a.available.as_ref().is_some_and(|r| r.name == v2)
     })
     .await;
     assert_eq!(
@@ -158,6 +161,13 @@ async fn a_build_that_never_becomes_healthy_is_rolled_back() {
         .await;
     assert_eq!(daemons().len(), 1);
     assert!(alive(s.supervised_pid) && alive(s.app_pid));
+    open_engine(&mut s.app).await;
+    value(&mut s.app, "installed", &v1).await;
+    s.app.click("settings.core.check").await;
+    value(&mut s.app, "available", &v2).await;
+    s.app
+        .matching(json!({"id": "settings.core.update", "enabled": true}))
+        .await;
     s.app.shot("10-settings-after-rollback").await;
 }
 

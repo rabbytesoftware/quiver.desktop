@@ -180,6 +180,15 @@ impl App {
         }
     }
 
+    pub async fn hover(
+        &mut self,
+        id: &str,
+    ) {
+        if let Err(e) = self.bridge.hover(id).await {
+            self.fail(&format!("point at {id}: {e}")).await;
+        }
+    }
+
     pub async fn with_prefix(
         &mut self,
         prefix: &str,

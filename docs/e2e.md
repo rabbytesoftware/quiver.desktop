@@ -59,6 +59,11 @@ download queue. A Core without `/v0/download` fails the first three with "this C
 `version_picker` and `switch_waits` also need a Core that switches versions, and `switch_waits` one whose jobs have
 `waiting_for`.
 
+The scenarios in `scenarios/extensions` need a Core that knows `extends` and `extensions`. `e2e-parent` takes themes and
+maps, `e2e-plain-theme` and `e2e-small-map` are one of each, and two later manifests of the parent drop the maps or
+install themes another way. The stand-in answers GitHub's search for a topic with the repositories listed in
+`topics/<topic>` of its state, and refuses every other search.
+
 Not ported from the WebDriver era: shell scenarios 2 (sideload), 3 (desktop update) and the quit-lifecycle one
 clicked the Tauri window with xdotool and read pixels (`find-button.py`); they, and `demo-up.sh`, were deleted and
 are expected as Rust tests over the bridge. The first one, a Core without an app that updates itself, is
@@ -116,7 +121,8 @@ tab lights it.
 | Page | Ids |
 | --- | --- |
 | Every list page | `screen.<page>`, `<page>.back`, `<page>.tile.<ns>` (state `lifted` while it is raised), `<page>.skeleton`, `<page>.error`, `<page>.error.retry`, `<page>.error.engine` (only while disconnected) |
-| Every card | `tile.<ns>.start` (the button of a raised card), `tile.<ns>.badge` |
+| Every card | `tile.<ns>.start` (the button of a raised card), `tile.<ns>.badge`, `<page>.tile.<ns>-parent` on an extension (label: the name of its parent) |
+| The question before a parent goes | `removal`, `removal.extensions` (label: which extensions go too), `removal.confirm`, `removal.cancel` |
 | `home` | `home.featured.<action>` (`install`, `reinstall`, `update`, `switch`, `start`, `stop`, `restart`, `add-to-library`), `home.featured.progress`, `home.featured.details`, `home.chip.all`, `home.chip.<tag>`, `home.popular.browse-all`, `home.library.view-all`, `home.collections.view-all`, `home.empty`, `home.empty.search`. Its cards are `home.recents.tile.<ns>`, `home.popular.tile.<ns>`, `home.library.tile.<ns>` and `home.collections.tile.<id>` |
 | `library` | `library.filter.{all,running,updates}`, `library.filtered-empty`, `library.empty`, `library.empty.search` |
 | `recommended` | `recommended.chip.all`, `recommended.chip.<tag>`, `recommended.empty` |

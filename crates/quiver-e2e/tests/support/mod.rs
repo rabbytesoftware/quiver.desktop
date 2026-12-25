@@ -7,6 +7,7 @@ pub mod daemon;
 pub mod desktop;
 pub mod env;
 pub mod events;
+pub mod family;
 pub mod headless_core;
 pub mod home;
 pub mod left_running;
