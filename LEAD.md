@@ -236,3 +236,8 @@ Right: move related files into a subfolder of `downloads/` (for example what bel
 
 ## 00:40Z
 - J45. The theme code ported from Zen stays, under the Mozilla Public License 2.0. NOTICE.md and LICENSE in quiver-theme/src/gradient and quiver-ui/src/theme_picker are right as they are; look once more whether a file outside these two folders comes from the same port (tests, examples, the pictures of the textures) and has no notice near it. The README's section on the license names the two folders and their license in one sentence. The workspace says `license = "MIT"` though the repository is GPL-3.0: `GPL-3.0-only`, and quiver-theme and quiver-ui `GPL-3.0-only AND MPL-2.0`; deny.toml goes with it. No notice inside a source file: no comments in code.
+
+## 00:59Z
+- J46. The two rows for `arrows.auto_retry` go from settings/core_options.rs:72-84 too: no Core reads the setting any more, so a switch for it would promise something that doesn't happen.
+- J47. To J43: the test of the arrow's page at 1200 px says that the short name is painted whole and " to close" with it. And say in STATUS which other sentences stand in that place (the reasons a job waits, fails or stops), whether each fits at 1200 px with a long name, and lay one picture of the page at that width beside it.
+The state with J43 to J47 is the next one for the pull request: the usual checks, cargo deny and cargo audit named, and its hash on STATUS line 1.
