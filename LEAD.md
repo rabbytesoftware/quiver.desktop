@@ -130,3 +130,6 @@ Fonts: SG = Space Grotesk, IN = Inter, JB = JetBrains Mono. "-" = does not apply
 | Arrow page: extensions title | 338 | 425.6 | - | 26 | SG | 20 | 600 | normal | -0.6 | foreground |
 | Arrow page: tabs | 427.7 | 420.5 | - | 36.2 | IN | 13 | 600 chosen, else 400 | 18.2 | 0 | foreground, else muted_foreground |
 | Arrow page: extension card 1 | 338 | 472.7 | 324.7 | 162.3 | - | - | - | - | - | - |
+
+## 02:19Z
+- taffy 0.9.0 leaves `gap` out as soon as one child of a row or column has an auto margin and there is room left. `quiver-app/src/views/search/parts/top.rs:38` has that pair (`ml_auto` beside `gap`): margins on the children instead. Look for it in every file of your area; it explains distances that are missing though the constant is right.
