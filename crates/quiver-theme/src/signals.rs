@@ -13,6 +13,7 @@ pub struct Signals {
     pub dot_off: Color,
     pub dot_warn: Color,
     pub dot_attention: Color,
+    pub notice: Color,
     pub level_low: Color,
     pub level_medium: Color,
     pub level_high: Color,
@@ -46,6 +47,11 @@ impl Signals {
             dot_ok: Oklch::new(0.62, 0.17, 150.0).to_color(),
             dot_off: Oklch::new(0.58, 0.2, 25.0).to_color(),
             dot_warn: Oklch::new(0.75, 0.15, 80.0).to_color(),
+            notice: match mode {
+                Mode::Light => Oklch::new(0.62, 0.16, 75.0),
+                Mode::Dark => Oklch::new(0.75, 0.15, 80.0),
+            }
+            .to_color(),
             dot_attention: Oklch::new(0.58, 0.21, 25.0).to_color(),
             level_low: Oklch::new(0.6, 0.19, 28.0).to_color(),
             level_medium: Oklch::new(0.74, 0.15, 70.0).to_color(),

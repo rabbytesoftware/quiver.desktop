@@ -66,7 +66,7 @@ impl RenderOnce for NoticeRow {
             .child(
                 Icon::new(IconName::WarningCircle)
                     .size(ICON)
-                    .color(palette.dot_warn),
+                    .color(palette.notice),
             )
             .child(div().flex_1().min_w_0().child(text))
             .children(self.action)

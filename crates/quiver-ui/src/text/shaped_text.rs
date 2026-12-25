@@ -1,9 +1,12 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use gpui::{point, px, FontFeatures, FontId, Pixels, Point, ShapedGlyph, SharedString, Window};
+use gpui::{
+    point, px, FontFeatures, FontId, Pixels, Point, ShapedGlyph, SharedString, TextRun, Window,
+};
 
 use crate::text::baseline::{baseline_of, down_to_the_nearest_pixel};
+use crate::text::digit_runs::runs_of;
 use crate::text::text_look::TextLook;
 use crate::text::text_row::TextRow;
 
@@ -18,9 +21,10 @@ pub(super) struct ShapedText {
     baseline: Pixels,
 }
 
-fn letters_apart() -> FontFeatures {
+fn apart(mut run: TextRun) -> TextRun {
     let features = LIGATURES.map(|feature| (feature.to_owned(), OFF));
-    FontFeatures(Arc::new(features.into()))
+    run.font.features = FontFeatures(Arc::new(features.into()));
+    run
 }
 
 impl ShapedText {
@@ -29,13 +33,13 @@ impl ShapedText {
         look: &TextLook,
         window: &Window,
     ) -> Self {
-        let mut run = look.style.to_run(text.len());
-        if look.tracking != px(0.0) {
-            run.font.features = letters_apart();
-        }
+        let runs = match look.tracking == px(0.0) {
+            true => runs_of(&text, &look.style),
+            false => vec![apart(look.style.to_run(text.len()))],
+        };
         let line = window
             .text_system()
-            .shape_line(text.clone(), look.size, &[run], None);
+            .shape_line(text.clone(), look.size, &runs, None);
         let glyphs: Vec<_> = line
             .runs
             .iter()

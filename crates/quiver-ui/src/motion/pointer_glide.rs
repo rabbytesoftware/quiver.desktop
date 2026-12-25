@@ -1,19 +1,20 @@
 use gpui::prelude::*;
 use gpui::{
     canvas, App, Bounds, DispatchPhase, ElementId, Entity, Hitbox, HitboxBehavior, Hsla,
-    MouseMoveEvent, Pixels, Window,
+    MouseExitEvent, MouseMoveEvent, Pixels, Window,
 };
 
 use crate::motion::eased_color::between;
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
+use crate::motion::pointer_seen::PointerSeen;
 use crate::style::ids::child_id;
 
 const AWAY: f32 = 0.0;
 const THERE: f32 = 1.0;
 
 pub struct PointerGlide {
-    is_seen: Entity<bool>,
+    seen: Entity<PointerSeen>,
     share: f32,
 }
 
@@ -25,20 +26,20 @@ impl PointerGlide {
         cx: &mut App,
     ) -> Self {
         let id = child_id(id, "over");
-        let is_seen = window.use_keyed_state(id.clone(), cx, |_, _| false);
-        let target = match *is_seen.read(cx) {
-            true => THERE,
-            false => AWAY,
+        let seen = window.use_keyed_state(id.clone(), cx, |_, _| PointerSeen::default());
+        let target = match *seen.read(cx) {
+            PointerSeen::Over => THERE,
+            PointerSeen::Beside | PointerSeen::OutOfTheWindow => AWAY,
         };
         let share = glided(child_id(&id, "glide"), target, pace, window, cx);
-        Self { is_seen, share }
+        Self { seen, share }
     }
 
     pub fn is_there(
         &self,
         cx: &App,
     ) -> bool {
-        *self.is_seen.read(cx)
+        *self.seen.read(cx) == PointerSeen::Over
     }
 
     pub fn wash(
@@ -57,10 +58,10 @@ impl PointerGlide {
     }
 
     pub fn watcher(&self) -> impl IntoElement {
-        let is_seen = self.is_seen.clone();
+        let seen = self.seen.clone();
         canvas(
             |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
-            move |_: Bounds<Pixels>, hitbox, window, cx| watch(hitbox, is_seen, window, cx),
+            move |_: Bounds<Pixels>, hitbox, window, cx| watch(hitbox, seen, window, cx),
         )
         .absolute()
         .top_0()
@@ -79,30 +80,37 @@ fn is_over(
 
 fn watch(
     hitbox: Hitbox,
-    is_seen: Entity<bool>,
+    seen: Entity<PointerSeen>,
     window: &mut Window,
     cx: &mut App,
 ) {
-    let now = is_over(&hitbox, window, cx);
-    if *is_seen.read(cx) != now {
-        let is_seen = is_seen.clone();
-        window.defer(cx, move |_, cx| see(&is_seen, now, cx));
+    let before = *seen.read(cx);
+    let now = before.when_painted(is_over(&hitbox, window, cx));
+    if before != now {
+        let seen = seen.clone();
+        window.defer(cx, move |_, cx| see(&seen, now, cx));
     }
+    let leaving = seen.clone();
     window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
         if phase == DispatchPhase::Capture {
-            see(&is_seen, is_over(&hitbox, window, cx), cx);
+            see(&seen, PointerSeen::moved(is_over(&hitbox, window, cx)), cx);
+        }
+    });
+    window.on_mouse_event(move |_: &MouseExitEvent, phase, _, cx| {
+        if phase == DispatchPhase::Capture {
+            see(&leaving, PointerSeen::OutOfTheWindow, cx);
         }
     });
 }
 
 fn see(
-    is_seen: &Entity<bool>,
-    now: bool,
+    seen: &Entity<PointerSeen>,
+    now: PointerSeen,
     cx: &mut App,
 ) {
-    is_seen.update(cx, |is_seen, cx| {
-        if *is_seen != now {
-            *is_seen = now;
+    seen.update(cx, |seen, cx| {
+        if *seen != now {
+            *seen = now;
             cx.notify();
         }
     });
@@ -197,5 +205,19 @@ mod tests {
         point_at(2.0, cx);
         cx.run_until_parked();
         assert_eq!(host.read_with(cx, |host, _| host.draws), drawn);
+    }
+
+    #[gpui::test]
+    fn a_pointer_that_leaves_the_window_leaves_the_control(cx: &mut TestAppContext) {
+        let (host, cx) = open(WantedMotion::Reduced, cx);
+        point_at(1.0, cx);
+        cx.simulate_event(MouseExitEvent {
+            position: point(px(1.0), px(1.0)),
+            pressed_button: None,
+            modifiers: Modifiers::none(),
+        });
+        host.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+        assert_eq!(host.read_with(cx, |host, _| host.share), 0.0);
     }
 }
