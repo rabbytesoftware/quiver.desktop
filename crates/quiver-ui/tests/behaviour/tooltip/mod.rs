@@ -1,41 +1,22 @@
+mod host;
+mod moving;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::prelude::*;
-use gpui::{
-    div, point, px, size, Bounds, Context, Modifiers, Pixels, Point, TestAppContext, WeakEntity,
-    Window,
-};
-use quiver_ui::{tooltip, IconButton, IconName, TipExt, TooltipPopup};
+use gpui::{point, px, size, Bounds, Modifiers, Pixels, Point, TestAppContext, WeakEntity};
+use quiver_ui::TooltipPopup;
 
 use crate::{centre, open};
+use host::Host;
+use moving::Moving;
 
 const APPEARS_AFTER: Duration = Duration::from_millis(500);
 const FRAMES_KEPT: usize = 2;
 const HEIGHT: f32 = 400.0;
 const OVER_THE_WORDS: Point<Pixels> = point(px(10.0), px(10.0));
 const BESIDE_THEM: Point<Pixels> = point(px(100.0), px(100.0));
-
-struct Host;
-
-impl Render for Host {
-    fn render(
-        &mut self,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let button =
-            |id: &'static str| IconButton::new(id, IconName::Gear).tooltip(tooltip("Hide sidebar"));
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .justify_between()
-            .child(button("top"))
-            .child(button("bottom"))
-    }
-}
 
 fn tooltip_of(
     button: &'static str,
@@ -61,40 +42,6 @@ fn a_tooltip_opens_below_a_button_at_the_top_of_the_window(cx: &mut TestAppConte
 fn a_tooltip_opens_above_a_button_with_room_over_it(cx: &mut TestAppContext) {
     let (button, tip) = tooltip_of("bottom", cx);
     assert_eq!(tip.bottom(), button.top() - px(6.0));
-}
-
-#[derive(Default)]
-struct Moving {
-    is_away: bool,
-    is_covered: bool,
-    is_gone: bool,
-    frames: usize,
-}
-
-impl Render for Moving {
-    fn render(
-        &mut self,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> impl IntoElement {
-        self.frames += 1;
-        let words = div()
-            .id("words")
-            .size(px(30.0))
-            .child("7")
-            .tip(tooltip("Seven"));
-        let placed = div().absolute().top_0().left(px(match self.is_away {
-            true => 200.0,
-            false => 0.0,
-        }));
-        div()
-            .size_full()
-            .relative()
-            .when(!self.is_gone, |page| page.child(placed.child(words)))
-            .when(self.is_covered, |page| {
-                page.child(div().absolute().size_full().occlude())
-            })
-    }
 }
 
 fn shown_after(

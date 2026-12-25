@@ -1,68 +1,18 @@
+mod host;
+mod picks_the_last;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use gpui::prelude::*;
-use gpui::{div, px, App, Context, Modifiers, SharedString, TestAppContext, Window};
-use quiver_ui::{install_menu, MenuLine, MenuPlace, PickFn, Select, SelectOption, SystemMenu};
+use gpui::{px, Modifiers, TestAppContext};
+use quiver_ui::{install_menu, MenuLine, MenuPlace};
 
 use crate::{centre, focus_first, open, tap};
+use host::Host;
+use picks_the_last::PicksTheLast;
 
 const BORDER: f32 = 1.0;
-
 type Shown = Rc<RefCell<Vec<(MenuPlace, Vec<MenuLine>)>>>;
-
-struct PicksTheLast(Shown);
-
-impl SystemMenu for PicksTheLast {
-    fn open(
-        &self,
-        place: MenuPlace,
-        lines: Vec<MenuLine>,
-        on_pick: PickFn,
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        let last = lines.len() - 1;
-        self.0.borrow_mut().push((place, lines));
-        on_pick(Some(last), window, cx);
-    }
-}
-
-struct Host {
-    value: SharedString,
-    is_disabled: bool,
-}
-
-impl Host {
-    fn enabled() -> Self {
-        Self {
-            value: "a".into(),
-            is_disabled: false,
-        }
-    }
-}
-
-impl Render for Host {
-    fn render(
-        &mut self,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        div().w(px(200.)).child(
-            Select::new("sel")
-                .options(vec![
-                    SelectOption::new("a", "Alpha"),
-                    SelectOption::new("b", "Beta"),
-                ])
-                .value(Some(self.value.clone()))
-                .disabled(self.is_disabled)
-                .on_change(cx.processor(|this, value, _, cx| {
-                    this.value = value;
-                    cx.notify();
-                })),
-        )
-    }
-}
 
 fn menu(cx: &mut TestAppContext) -> Shown {
     let shown = Shown::default();

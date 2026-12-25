@@ -1,50 +1,13 @@
-use std::cell::Cell;
-use std::rc::Rc;
+mod badged;
+mod host;
 
-use gpui::prelude::*;
-use gpui::{div, px, Context, Modifiers, TestAppContext, VisualTestContext, Window};
-use quiver_ui::{ArrowIcon, Badge, Tile, TileAction, TileArt, TileStrip};
+use gpui::{px, Modifiers, TestAppContext, VisualTestContext};
 
 use crate::{centre, focus_first, open, tap};
+use badged::Badged;
+use host::Host;
 
 const WIDTH: f32 = 288.0;
-
-struct Host {
-    started: Rc<Cell<usize>>,
-    opened: Rc<Cell<usize>>,
-    label: &'static str,
-}
-
-impl Host {
-    fn new() -> Self {
-        Self {
-            started: Rc::default(),
-            opened: Rc::default(),
-            label: "Start",
-        }
-    }
-}
-
-impl Render for Host {
-    fn render(
-        &mut self,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let (started, opened) = (self.started.clone(), self.opened.clone());
-        let art = TileArt::new("DOOM", "id", "D", 20.0)
-            .banner(Some("file:///nonexistent/banner.png".into()));
-        let start = TileAction::new("tile-action", self.label, move |_, _, _| {
-            started.set(started.get() + 1)
-        });
-        div().p(px(40.)).child(
-            Tile::new("tile", "github.com/x/doom", WIDTH, art)
-                .strip(TileStrip::new(ArrowIcon::new("D", 20.0), "1.0.0"))
-                .actions([start])
-                .on_click(move |_, _, _| opened.set(opened.get() + 1)),
-        )
-    }
-}
 
 fn point_at_the_tile(cx: &mut VisualTestContext) {
     let tile = centre(cx, "tile");
@@ -113,21 +76,6 @@ fn an_action_that_turned_into_another_is_one_tab_away(cx: &mut TestAppContext) {
     assert_eq!(pressed(cx), (0, 0));
     cx.simulate_keystrokes("tab");
     assert_eq!(pressed(cx), (1, 0));
-}
-
-struct Badged(&'static str);
-
-impl Render for Badged {
-    fn render(
-        &mut self,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let art = TileArt::new("DOOM", "id", "D", 20.0);
-        let badge = Badge::new(self.0);
-        let tile = Tile::new("tile", "github.com/x/doom", WIDTH, art).badge(Some(badge));
-        div().p(px(40.)).child(tile)
-    }
 }
 
 #[gpui::test]

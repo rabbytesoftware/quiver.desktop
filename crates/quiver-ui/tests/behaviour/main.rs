@@ -1,24 +1,17 @@
 #![cfg(test)]
 mod alerts;
 mod button;
-mod dialog_title;
 mod fields;
-mod fields_in_view;
 mod hosts;
-mod input;
 mod keyboard;
 mod measures;
 mod modals;
 mod motion;
 mod near_the_edge;
-mod number_field;
-mod one_line_fields;
 mod photo;
-mod popover_in_a_dialog;
 mod presses;
 mod rows_and_words;
 mod scrolled_beside;
-mod search_input;
 mod select;
 mod sidebar;
 mod slider;

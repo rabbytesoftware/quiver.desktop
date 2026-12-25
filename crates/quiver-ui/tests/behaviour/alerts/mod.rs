@@ -1,44 +1,17 @@
-use std::cell::{Cell, RefCell};
+mod answers;
+mod unanswered;
+
+use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{App, Empty, TestAppContext, VisualTestContext, Window};
-use quiver_ui::{ask_first, install_alert, tell_in_alert};
 use quiver_ui::{
-    AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight, AnswerFn, OpenAlert,
-    OpenQuestion, SightFn, SystemAlert,
+    ask_first, install_alert, tell_in_alert, AlertAnswer, AlertNotice, AlertRequest, AlertRole,
+    AlertSight, OpenAlert, OpenQuestion,
 };
 
-struct Answers {
-    with: AlertAnswer,
-    heard: Rc<RefCell<Vec<AlertRequest>>>,
-    told: Rc<RefCell<Vec<AlertNotice>>>,
-}
-
-impl SystemAlert for Answers {
-    fn ask(
-        &self,
-        request: AlertRequest,
-        on_answer: AnswerFn,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> OpenAlert {
-        self.heard.borrow_mut().push(request);
-        on_answer(self.with, window, cx);
-        OpenAlert::default()
-    }
-
-    fn tell(
-        &self,
-        notice: AlertNotice,
-        on_sight: SightFn,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> OpenAlert {
-        self.told.borrow_mut().push(notice);
-        on_sight(AlertSight::Seen, window, cx);
-        OpenAlert::default()
-    }
-}
+use answers::Answers;
+use unanswered::Unanswered;
 
 fn question() -> AlertRequest {
     AlertRequest {
@@ -73,48 +46,6 @@ fn only_a_yes_goes_ahead(cx: &mut TestAppContext) {
         cx.update(|cx| install_alert(cx, alert));
         assert_eq!(went(cx), expected, "{with:?}");
         assert_eq!(*heard.borrow(), [question()]);
-    }
-}
-
-#[derive(Clone, Default)]
-struct Unanswered {
-    asked: Rc<RefCell<Vec<AnswerFn>>>,
-    ended: Rc<Cell<usize>>,
-}
-
-impl SystemAlert for Unanswered {
-    fn ask(
-        &self,
-        _: AlertRequest,
-        on_answer: AnswerFn,
-        _: &mut Window,
-        _: &mut App,
-    ) -> OpenAlert {
-        self.asked.borrow_mut().push(on_answer);
-        let ended = self.ended.clone();
-        OpenAlert::ended_by(move || ended.set(ended.get() + 1))
-    }
-
-    fn tell(
-        &self,
-        _: AlertNotice,
-        on_sight: SightFn,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> OpenAlert {
-        on_sight(AlertSight::NotShown, window, cx);
-        OpenAlert::default()
-    }
-}
-
-impl Unanswered {
-    fn answer_the_oldest(
-        &self,
-        window: &mut VisualTestContext,
-    ) {
-        let on_answer = self.asked.borrow_mut().remove(0);
-        window.update(|window, cx| on_answer(AlertAnswer::Go, window, cx));
-        window.run_until_parked();
     }
 }
 
