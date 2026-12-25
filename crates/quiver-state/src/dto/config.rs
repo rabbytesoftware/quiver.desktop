@@ -1,9 +1,3 @@
-//! Wire helpers for `GET /v0/config`.
-//!
-//! A section is not flat: `arrows.auto_retry` and `search.unmarked` are objects. Anything that
-//! lists a section's settings goes through here, so a nested object becomes dotted rows
-//! (`unmarked.min_stars`) instead of an opaque blob.
-
 use serde_json::{Map, Value};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -178,7 +172,7 @@ mod tests {
     fn display_rows_never_render_an_opaque_object() {
         let section = json!({
             "per_provider_limit": 25, "fetch_concurrency": 8, "provider_timeout": "10s",
-            "unmarked": {"min_stars": 50, "probe_limit": 10}, "auto_retry": {"enabled": true, "retries": 3}
+            "unmarked": {"min_stars": 50, "probe_limit": 10}
         });
         let rows = to_config_display_rows(section.as_object().unwrap());
         let flat: Vec<_> = rows
@@ -192,9 +186,7 @@ mod tests {
                 ("fetch_concurrency", "8"),
                 ("provider_timeout", "10s"),
                 ("unmarked.min_stars", "50"),
-                ("unmarked.probe_limit", "10"),
-                ("auto_retry.enabled", "true"),
-                ("auto_retry.retries", "3")
+                ("unmarked.probe_limit", "10")
             ]
         );
     }

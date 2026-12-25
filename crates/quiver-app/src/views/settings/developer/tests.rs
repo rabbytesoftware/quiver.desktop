@@ -7,14 +7,10 @@ use crate::demo::{settings as demo, Scenario};
 use crate::model::build_indicator;
 use crate::views::settings::testing::OpenSettings;
 
-const SWITCHES: [(&str, &[&str]); 4] = [
+const SWITCHES: [(&str, &[&str]); 3] = [
     (
         "settings.autoregister",
         &["manifold", "fletcher", "enabled"],
-    ),
-    (
-        "settings.config.auto-retry",
-        &["arrows", "auto_retry", "enabled"],
     ),
     (
         "settings.config.recommendations",
@@ -72,11 +68,6 @@ async fn every_number_and_time_sends_what_was_typed(cx: &mut TestAppContext) {
             json!({"manifold": {"fetch_timeout": "45s"}}),
         ),
         (
-            "retries",
-            "5",
-            json!({"arrows": {"auto_retry": {"retries": 5}}}),
-        ),
-        (
             "per-provider-limit",
             "30",
             json!({"search": {"per_provider_limit": 30}}),
@@ -107,8 +98,8 @@ async fn a_changed_option_is_reset_with_a_press(cx: &mut TestAppContext) {
     let mut open = OpenSettings::on(SettingsTab::Developer, cx).await;
     for (reset, wanted) in [
         (
-            "settings.config.retries.reset",
-            json!({"arrows": {"auto_retry": {"retries": null}}}),
+            "settings.config.per-provider-limit.reset",
+            json!({"search": {"per_provider_limit": null}}),
         ),
         (
             "settings.autoregister.reset",
@@ -116,7 +107,7 @@ async fn a_changed_option_is_reset_with_a_press(cx: &mut TestAppContext) {
         ),
     ] {
         open.show_config(|config| {
-            config.configured["arrows"]["auto_retry"]["retries"] = json!(9);
+            config.configured["search"]["per_provider_limit"] = json!(9);
             config.configured["manifold"]["fletcher"]["enabled"] = json!(false);
         });
         open.press(reset);

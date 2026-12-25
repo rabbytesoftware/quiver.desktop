@@ -27,7 +27,6 @@ fn values() -> Value {
         "arrows": {
             "self_update_channel": "nightly",
             "version_check_interval": "6h",
-            "auto_retry": {"enabled": true, "retries": 3},
         },
         "manifold": {"fetch_timeout": "30s", "fletcher": {"enabled": true}},
         "search": {

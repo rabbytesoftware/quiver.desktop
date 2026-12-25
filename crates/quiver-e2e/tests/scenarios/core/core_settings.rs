@@ -6,6 +6,10 @@ use crate::support::env::Env;
 use crate::support::events::wait::LONG;
 use crate::support::home::Home;
 
+const AUTO_REGISTER: &str = "settings.autoregister";
+const DOWN: f32 = 300.0;
+const CLEARLY: f32 = 20.0;
+
 async fn configured(
     core: &Daemon,
     path: &[&str],
@@ -54,7 +58,7 @@ async fn core_subsystems_are_settings_and_land_in_the_daemon() {
 
     app.click("sidebar.settings").await;
     app.click("settings.tab.developer").await;
-    app.node("settings.autoregister").await;
+    app.node(AUTO_REGISTER).await;
     let check = app.node("settings.config.version-check-interval").await;
     let held = configured(&core, &["arrows", "version_check_interval"]).await;
     assert!(
@@ -63,7 +67,7 @@ async fn core_subsystems_are_settings_and_land_in_the_daemon() {
             .contains(&format!("value={}", held.as_str().unwrap_or_default())),
         "{check:?} against {held}"
     );
-    for id in ["fetch-timeout", "auto-retry", "retries", "port-forwarding"] {
+    for id in ["fetch-timeout", "per-provider-limit", "port-forwarding"] {
         app.node(&format!("settings.config.{id}")).await;
     }
     app.shot("developer-core-settings").await;
@@ -82,16 +86,13 @@ async fn core_subsystems_are_settings_and_land_in_the_daemon() {
     app.shot("developer-core-refused").await;
     assert_eq!(configured(&core, &interval).await, json!("12h"));
 
-    retype(&mut app, "settings.config.retries", "5").await;
-    until_configured(&home, &core, &["arrows", "auto_retry", "retries"], json!(5)).await;
-
-    let retry = ["arrows", "auto_retry", "enabled"];
-    let before = configured(&core, &retry).await;
-    app.click("settings.config.auto-retry").await;
+    let register = ["manifold", "fletcher", "enabled"];
+    let before = configured(&core, &register).await;
+    app.click(AUTO_REGISTER).await;
     until_configured(
         &home,
         &core,
-        &retry,
+        &register,
         json!(!before.as_bool().unwrap_or(true)),
     )
     .await;
@@ -102,4 +103,12 @@ async fn core_subsystems_are_settings_and_land_in_the_daemon() {
         ["version_check_interval"]
         .clone();
     until_configured(&home, &core, &interval, defaults).await;
+
+    let at = app.node(AUTO_REGISTER).await.y;
+    let scrolled = app.bridge.scroll(AUTO_REGISTER, 0.0, DOWN).await;
+    scrolled.expect("scroll");
+    app.matching(json!({"id": AUTO_REGISTER, "y_lt": at - CLEARLY}))
+        .await;
+    retype(&mut app, "settings.config.per-provider-limit", "30").await;
+    until_configured(&home, &core, &["search", "per_provider_limit"], json!(30)).await;
 }

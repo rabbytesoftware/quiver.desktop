@@ -81,8 +81,6 @@ async fn tab_walks_through_developer_and_back(cx: &mut TestAppContext) {
         "settings.autoregister",
         "settings.config.version-check-interval",
         "settings.config.fetch-timeout",
-        "settings.config.auto-retry",
-        "settings.config.retries",
         "settings.config.per-provider-limit",
         "settings.config.provider-timeout",
         "settings.config.unmarked-min-stars",
