@@ -2,6 +2,7 @@ use std::ops::Range;
 
 use gpui::{point, px, FontId, Pixels, Point, ShapedGlyph, SharedString, Window};
 
+use crate::text::baseline::{baseline_of, down_to_the_nearest_pixel};
 use crate::text::text_look::TextLook;
 use crate::text::text_row::TextRow;
 
@@ -40,12 +41,11 @@ impl ShapedText {
             rest.is_some_and(|rest| rest.starts_with(' '))
         };
         let spaces = glyphs.iter().map(|(_, glyph)| is_space(glyph)).collect();
-        let above = (look.line_height - line.ascent - line.descent) / 2.0;
         Self {
             glyphs,
             advance,
             spaces,
-            baseline: above + line.ascent,
+            baseline: baseline_of(&line, look.line_height),
         }
     }
 
@@ -114,12 +114,14 @@ impl ShapedText {
         window: &mut Window,
     ) {
         let start = corner.x - self.advance[span.start];
+        let baseline = corner.y + self.baseline;
+        let baseline = baseline + down_to_the_nearest_pixel(baseline, window);
         for index in span {
             let (font, glyph) = &self.glyphs[index];
             if glyph.is_emoji {
                 continue;
             }
-            let place = point(start + self.advance[index], corner.y + self.baseline);
+            let place = point(start + self.advance[index], baseline);
             window
                 .paint_glyph(place, *font, glyph.id, look.size, look.style.color)
                 .ok();
