@@ -168,3 +168,6 @@ Window 1384x844. Colours are theme tokens or ink. "SG" Space Grotesk, "JB" JetBr
 
 ## 02:35Z
 scripts/page_pictures.py adds comments: docstrings at lines 2, 56, 159 and 167, and `# noqa: E402` at lines 19-21. New code carries none: remove them (the names and docs/e2e.md already say it).
+
+## 02:35Z
+The script that takes the pictures is a tool for this work and doesn't go into the pull request: it lives on your -pictures branch, not on the code branch (this replaces what was said before). If it is in a commit of the code branch already, take it out with a new commit. States added to the demo data stay in the code, under all rules. Where the script waits for the app, let the bridge say when it is ready (wait.signal, a tree that no longer changes), not a fixed time.
