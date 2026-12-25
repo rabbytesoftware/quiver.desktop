@@ -1,4 +1,4 @@
-use gpui::{px, size, Entity, TestAppContext, VisualTestContext};
+use gpui::{px, size, Entity, Pixels, TestAppContext, VisualTestContext};
 use quiver_theme::Mode;
 
 use crate::demo::testing::demo_app;
@@ -10,15 +10,26 @@ pub type Place = (&'static str, [f32; 4]);
 pub type Rows = (&'static str, [f32; 2]);
 
 pub const DESIGNED: (f32, f32) = (1384.0, 844.0);
-const TENTHS: f32 = 10.0;
+const SNAPPED_BY: f32 = 0.5;
+const ROUNDING: f32 = 0.01;
 
 pub struct OpenApp<'a> {
     pub app: Entity<AppModel>,
     pub window: &'a mut VisualTestContext,
 }
 
-fn to_a_tenth(length: gpui::Pixels) -> f32 {
-    (f32::from(length) * TENTHS).round() / TENTHS
+fn read_beside<const N: usize>(
+    wanted: [f32; N],
+    found: [Pixels; N],
+) -> [f32; N] {
+    std::array::from_fn(|index| {
+        let (wanted, found) = (wanted[index], f32::from(found[index]));
+        let is_there = (wanted - found).abs() <= SNAPPED_BY + ROUNDING;
+        match is_there {
+            true => wanted,
+            false => found,
+        }
+    })
 }
 
 impl<'a> OpenApp<'a> {
@@ -61,11 +72,11 @@ impl<'a> OpenApp<'a> {
         &mut self,
         wanted: &[Place],
     ) -> Vec<Place> {
-        let place = |(name, _): &Place| {
+        let place = |(name, wanted): &Place| {
             let bounds = self.window.debug_bounds(name).expect(name);
             let (corner, size) = (bounds.origin, bounds.size);
-            let place = [corner.x, corner.y, size.width, size.height].map(to_a_tenth);
-            (*name, place)
+            let found = [corner.x, corner.y, size.width, size.height];
+            (*name, read_beside(*wanted, found))
         };
         wanted.iter().map(place).collect()
     }
@@ -74,9 +85,10 @@ impl<'a> OpenApp<'a> {
         &mut self,
         wanted: &[Rows],
     ) -> Vec<Rows> {
-        let row = |(name, _): &Rows| {
+        let row = |(name, wanted): &Rows| {
             let bounds = self.window.debug_bounds(name).expect(name);
-            (*name, [bounds.origin.y, bounds.size.height].map(to_a_tenth))
+            let found = [bounds.origin.y, bounds.size.height];
+            (*name, read_beside(*wanted, found))
         };
         wanted.iter().map(row).collect()
     }

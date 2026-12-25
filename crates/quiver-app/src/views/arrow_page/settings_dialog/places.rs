@@ -5,6 +5,7 @@ use crate::views::places::{OpenApp, Place};
 use crate::views::showing::click;
 
 const ARROW: &str = "github.com/rabbyte/minecraft";
+const STOPPED: &str = "github.com/rabbyte/valheim";
 
 #[gpui::test]
 async fn the_header_and_the_first_section_stand_where_they_are_designed(cx: &mut TestAppContext) {
@@ -24,8 +25,11 @@ async fn the_header_and_the_first_section_stand_where_they_are_designed(cx: &mut
 
 #[gpui::test]
 async fn the_first_variable_stands_where_it_is_designed(cx: &mut TestAppContext) {
-    let places: [Place; 1] = [("arrow.settings.value.motd", [854.0, 261.4, 220.0, 32.0])];
-    let mut open = OpenApp::on_a_dialog(ARROW, ArrowDialog::Settings, cx).await;
+    let places: [Place; 1] = [(
+        "arrow.settings.value.world_name",
+        [854.0, 261.4, 220.0, 32.0],
+    )];
+    let mut open = OpenApp::on_a_dialog(STOPPED, ArrowDialog::Settings, cx).await;
     click(open.window, "arrow.settings.variables");
     assert_eq!(open.places(&places), places);
 }

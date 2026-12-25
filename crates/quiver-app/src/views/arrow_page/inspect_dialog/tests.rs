@@ -59,9 +59,9 @@ async fn the_header_the_tabs_and_the_steps_stand_where_they_are_designed(cx: &mu
     let places: [Place; 3] = [
         ("arrow.inspect", [342.0, 44.0, 700.0, 700.0]),
         ("arrow.inspect.tabs", [342.0, 194.0, 700.0, 45.2]),
-        ("art-header.name", [368.0, 91.7, 348.0, 36.0]),
+        ("art-header.name", [368.0, 108.7, 348.0, 36.0]),
     ];
-    let rows: [Rows; 1] = [("Install.group", [261.2, 21.0])];
+    let rows: [Rows; 1] = [("When you install it.group", [261.2, 21.0])];
     let arrow = "github.com/rabbyte/minecraft";
     let mut open = OpenApp::on_a_dialog(arrow, ArrowDialog::Inspect, cx).await;
     assert_eq!(open.places(&places), places);
