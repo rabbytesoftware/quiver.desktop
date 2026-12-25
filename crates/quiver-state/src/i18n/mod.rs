@@ -4,19 +4,23 @@ pub mod en;
 pub mod format;
 mod message;
 mod preference;
+#[cfg(test)]
+mod tests;
+mod translator;
 
 pub use civil_time::CivilTime;
 pub use detect::{detect_locale, locale_forced, match_locale};
 pub use message::{Key, Message, Param, Params};
 pub use preference::{normalise_preference, LocalePreference};
+pub use translator::Translator;
+
+pub const SOURCE_LOCALE: Locale = Locale::En;
+pub const LOCALES: [Locale; 1] = [Locale::En];
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Locale {
     En,
 }
-
-pub const SOURCE_LOCALE: Locale = Locale::En;
-pub const LOCALES: [Locale; 1] = [Locale::En];
 
 impl Locale {
     pub const fn tag(self) -> &'static str {
@@ -122,46 +126,3 @@ pub fn translate_in(
         None => key.id().to_owned(),
     }
 }
-
-#[derive(Clone, Copy, Debug)]
-pub struct Translator {
-    locale: Locale,
-}
-
-impl Translator {
-    pub const fn new(locale: Locale) -> Self {
-        Self { locale }
-    }
-
-    pub fn t(
-        &self,
-        key: Key,
-    ) -> String {
-        translate_in(self.locale, key, None)
-    }
-
-    pub fn t_with(
-        &self,
-        key: Key,
-        params: &Params,
-    ) -> String {
-        translate_in(self.locale, key, Some(params))
-    }
-
-    pub fn t_count(
-        &self,
-        key: Key,
-        count: usize,
-    ) -> String {
-        self.t_with(key, &Params::count(count))
-    }
-}
-
-impl Default for Translator {
-    fn default() -> Self {
-        Self::new(SOURCE_LOCALE)
-    }
-}
-
-#[cfg(test)]
-mod tests;
