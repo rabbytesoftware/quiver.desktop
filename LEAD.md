@@ -171,3 +171,6 @@ after/9058354f: Library, Collections, Search and the queue's cards match. Left:
 4. Downloads, the progress line: "43.5 MB on disk" after the time left. If the app has it and the demo lacks the number, give the demo one; if the app has no such word, add it: it stands there while a job knows how much it has written.
 After `base` of the shell part: the moving placeholders, the hover glide, then the dark ones, hover, the other widths, all in the automatic theme too, and Discover with a collection's banner.
 The large card's title, its gap and its icon come from the page part.
+
+## 03:04Z
+Point 4 of the last note ("on disk" in the progress line) is taken back: `received` is the bytes on the disk and stands on the right already. Nothing to do there.
