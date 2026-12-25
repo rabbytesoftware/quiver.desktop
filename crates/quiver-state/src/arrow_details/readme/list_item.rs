@@ -1,11 +1,14 @@
 use super::fence::Fence;
-use super::ItemMark;
+use super::inline::pieces_with_code;
+use super::readme_block::is_a_paragraph;
+use super::{InlinePiece, ItemMark};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListItem {
     pub depth: usize,
     pub mark: ItemMark,
     pub text: String,
+    pub with_code: Option<Vec<InlinePiece>>,
 }
 
 pub(super) fn indent_of(line: &str) -> usize {
@@ -63,9 +66,18 @@ impl ListItem {
                 depth: outer.len() - 1,
                 mark: number.map_or(mark, ItemMark::Number),
                 text: words.into(),
+                with_code: None,
             });
         }
+        for item in &mut items {
+            item.with_code = item.words_with_code();
+        }
         items
+    }
+
+    fn words_with_code(&self) -> Option<Vec<InlinePiece>> {
+        let is_a_line_of_words = self.mark != ItemMark::Box && is_a_paragraph(&self.text);
+        is_a_line_of_words.then(|| pieces_with_code(&self.text))?
     }
 }
 
@@ -93,6 +105,7 @@ mod tests {
             depth,
             mark,
             text: text.into(),
+            with_code: None,
         };
         let block = "- one\n  ```\n  - code\n  ```\n  - deeper\n    1. deepest\n- two";
         assert_eq!(

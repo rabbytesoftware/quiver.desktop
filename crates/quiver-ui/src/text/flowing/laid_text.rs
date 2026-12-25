@@ -1,0 +1,163 @@
+use std::ops::Range;
+
+use gpui::{px, Pixels, Point, SharedString};
+
+use crate::text::flowing::fragment::Fragment;
+use crate::text::flowing::shaping::Shaping;
+
+pub(super) struct LaidText {
+    pub rows: Vec<Vec<Fragment>>,
+    pub baseline: Pixels,
+    line_height: Pixels,
+}
+
+impl LaidText {
+    pub fn of(
+        shaping: &Shaping<'_>,
+        room: Option<Pixels>,
+    ) -> Self {
+        let text = shaping.text();
+        let spans = rows_of(&text, shaping, room);
+        let rows = spans.iter().map(|span| shaping.fragments(span)).collect();
+        let look = shaping.look;
+        let body = shaping.style.to_run(1);
+        let system = shaping.window.text_system();
+        let body = system.shape_line(" ".into(), look.size, &[body], None);
+        let above = (look.line_height - body.ascent - body.descent) / 2.0;
+        Self {
+            rows,
+            baseline: above + body.ascent,
+            line_height: look.line_height,
+        }
+    }
+
+    pub fn widest(&self) -> Pixels {
+        let rows = self.rows.iter().filter_map(|row| row.last());
+        rows.map(Fragment::right).fold(px(0.0), Pixels::max)
+    }
+
+    pub fn height(&self) -> Pixels {
+        self.line_height * self.rows.len() as f32
+    }
+
+    pub fn top_of(
+        &self,
+        row: usize,
+    ) -> Pixels {
+        self.line_height * row as f32
+    }
+
+    pub fn index_at(
+        &self,
+        place: Point<Pixels>,
+    ) -> usize {
+        let row = (place.y / self.line_height).floor().max(0.0) as usize;
+        let Some(row) = self.rows.get(row.min(self.rows.len().saturating_sub(1))) else {
+            return 0;
+        };
+        let under = row.iter().find(|fragment| place.x < fragment.right());
+        let nearest = under.or(row.last());
+        nearest.map_or(0, |fragment| fragment.index_at(place.x))
+    }
+
+    pub fn link_at(
+        &self,
+        place: Point<Pixels>,
+    ) -> Option<SharedString> {
+        if place.y < px(0.0) {
+            return None;
+        }
+        let row = self.rows.get((place.y / self.line_height) as usize)?;
+        let is_there = |fragment: &&Fragment| (fragment.left..fragment.right()).contains(&place.x);
+        row.iter().find(is_there)?.link.clone()
+    }
+
+    pub fn marked_in(
+        &self,
+        row: usize,
+        span: &Range<usize>,
+    ) -> Option<(Pixels, Option<Pixels>)> {
+        let row = self.rows.get(row)?;
+        let (first, last) = (row.first()?, row.last()?);
+        if span.is_empty() || span.end <= first.span.start || span.start > last.span.end {
+            return None;
+        }
+        let x_of = |index: usize| {
+            let holds = row.iter().find(|fragment| index < fragment.span.end);
+            holds.unwrap_or(last).x_of(index)
+        };
+        let ends_here = span.end <= last.span.end;
+        Some((x_of(span.start), ends_here.then(|| x_of(span.end))))
+    }
+}
+
+fn words_of(text: &str) -> Vec<Range<usize>> {
+    let mut words: Vec<Range<usize>> = Vec::new();
+    for word in text.split_inclusive(' ') {
+        let start = words.last().map_or(0, |word| word.end);
+        words.push(start..start + word.len());
+    }
+    words
+}
+
+fn written(
+    text: &str,
+    span: &Range<usize>,
+) -> Range<usize> {
+    span.start..span.start + text[span.clone()].trim_end_matches(' ').len()
+}
+
+fn rows_of(
+    text: &str,
+    shaping: &Shaping<'_>,
+    room: Option<Pixels>,
+) -> Vec<Range<usize>> {
+    let Some(room) = room else {
+        return std::iter::once(0..text.len()).collect();
+    };
+    let mut rows: Vec<Range<usize>> = std::iter::once(0..0).collect();
+    let mut reached = px(0.0);
+    for word in words_of(text) {
+        let needed = shaping.width_of(&written(text, &word));
+        let row = rows.last().map_or(0, |row| row.start);
+        if row < word.start && reached + needed > room {
+            rows.push(word.start..word.start);
+            reached = px(0.0);
+        }
+        if needed > room {
+            cut_into(&mut rows, text, &word, shaping, room);
+        }
+        if let Some(row) = rows.last_mut() {
+            reached = match row.start > word.start {
+                true => shaping.width_of(&(row.start..word.end)),
+                false => reached + shaping.width_of(&word),
+            };
+            row.end = word.end;
+        }
+    }
+    rows.iter().map(|row| written(text, row)).collect()
+}
+
+fn cut_into(
+    rows: &mut Vec<Range<usize>>,
+    text: &str,
+    word: &Range<usize>,
+    shaping: &Shaping<'_>,
+    room: Pixels,
+) {
+    let mut from = word.start;
+    let letters = text[word.clone()].char_indices();
+    let ends = letters.map(|(at, letter)| word.start + at + letter.len_utf8());
+    let mut fitting = from;
+    for end in ends {
+        let fits = shaping.width_of(&(from..end)) <= room;
+        if !fits && fitting > from {
+            rows.push(fitting..fitting);
+            from = fitting;
+        }
+        fitting = end;
+        if let Some(row) = rows.last_mut() {
+            row.end = end;
+        }
+    }
+}

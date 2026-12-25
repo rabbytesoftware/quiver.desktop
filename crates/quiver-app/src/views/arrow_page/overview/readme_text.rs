@@ -1,10 +1,12 @@
 use gpui::prelude::*;
 use gpui::{
-    px, relative, rems, App, Div, FontWeight, Pixels, SharedString, StyleRefinement, Window,
+    px, relative, rems, App, Div, FontStyle, FontWeight, Pixels, SharedString, StyleRefinement,
+    Window,
 };
 use gpui_component::text::{TextView, TextViewStyle};
+use quiver_state::arrow_details::readme::InlinePiece;
 use quiver_theme::{FontFamily, Mode};
-use quiver_ui::ActiveQuiver;
+use quiver_ui::{ActiveQuiver, FlowingLook, FlowingPiece, FlowingText, READING_OPACITY};
 
 pub(super) const TEXT: f32 = 14.0;
 pub(super) const LINE: f32 = 22.0;
@@ -34,6 +36,7 @@ fn heading_size(level: usize) -> Pixels {
 
 fn code_block() -> StyleRefinement {
     let mut look = StyleRefinement::default()
+        .w_full()
         .px(px(CODE_PADDING_X))
         .py(px(CODE_PADDING_Y))
         .rounded_none()
@@ -51,6 +54,24 @@ fn style() -> TextViewStyle {
         .paragraph_gap(rems(0.0))
         .heading_font_size(|level, _| heading_size(usize::from(level)))
         .code_block(code_block())
+}
+
+fn flowing(piece: &InlinePiece) -> FlowingPiece {
+    let style = &piece.style;
+    FlowingPiece {
+        text: piece.text.clone().into(),
+        weight: match style.is_bold {
+            true => FontWeight::BOLD,
+            false => FontWeight::NORMAL,
+        },
+        style: match style.is_italic {
+            true => FontStyle::Italic,
+            false => FontStyle::Normal,
+        },
+        is_struck: style.is_struck,
+        is_code: style.is_code,
+        link: style.link.clone().map(Into::into),
+    }
 }
 
 fn first_level(heading: &str) -> String {
@@ -82,6 +103,27 @@ impl ReadmeText<'_> {
         source: &str,
     ) -> TextView {
         self.drawn(place, source.to_owned(), style())
+    }
+
+    pub fn with_code(
+        &self,
+        place: String,
+        pieces: &[InlinePiece],
+    ) -> FlowingText {
+        let palette = self.cx.quiver().palette;
+        let look = FlowingLook {
+            size: px(TEXT),
+            line_height: px(LINE),
+            ink: palette.foreground.opacity(READING_OPACITY),
+            code_family: FontFamily::Mono.family().into(),
+            code_size: px(CODE),
+            code_ground: palette.soft_strong,
+        };
+        FlowingText::new(
+            SharedString::from(place),
+            pieces.iter().map(flowing).collect(),
+            look,
+        )
     }
 
     pub fn heading(
@@ -120,5 +162,5 @@ fn without_the_padding(
     words: TextView,
     padded: f32,
 ) -> Div {
-    gpui::div().mb(rems(-padded)).child(words)
+    gpui::div().w_full().mb(rems(-padded)).child(words)
 }

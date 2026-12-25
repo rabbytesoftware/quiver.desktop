@@ -36,6 +36,7 @@ fn drawn(
     let place = format!("{README}.{index}");
     match &block.kind {
         BlockKind::Text => text.words(place, &block.text).into_any_element(),
+        BlockKind::WithCode(pieces) => text.with_code(place, pieces).into_any_element(),
         BlockKind::Table => text.table(place, &block.text).into_any_element(),
         BlockKind::Heading(level) => text.heading(place, *level, &block.text).into_any_element(),
         BlockKind::List(items) => list(&place, items, text).into_any_element(),
@@ -73,7 +74,7 @@ impl Readme {
                 let selector = format!("{README}.{index}");
                 div()
                     .debug_selector(move || selector)
-                    .min_w_0()
+                    .w_full()
                     .mt(px(above(index, &block.kind)))
                     .child(drawn(index, block, &mut text))
             })

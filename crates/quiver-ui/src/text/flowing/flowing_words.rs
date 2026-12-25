@@ -1,0 +1,226 @@
+use std::rc::Rc;
+
+use gpui::prelude::*;
+use gpui::{
+    fill, point, px, size, App, AvailableSpace, Bounds, CursorStyle, ElementId, Entity,
+    GlobalElementId, Hitbox, HitboxBehavior, Hsla, InspectorElementId, LayoutId, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Style, TextStyle, Window,
+};
+
+use crate::text::flowing::flowing_look::FlowingLook;
+use crate::text::flowing::flowing_piece::FlowingPiece;
+use crate::text::flowing::fragment::Fragment;
+use crate::text::flowing::laid_text::LaidText;
+use crate::text::flowing::marked_span::MarkedSpan;
+use crate::text::flowing::shaping::Shaping;
+
+const ROUNDING: Pixels = px(0.5);
+const AROUND_CODE: Pixels = px(1.0);
+
+pub(super) struct FlowingWords {
+    pub pieces: Rc<[FlowingPiece]>,
+    pub look: FlowingLook,
+    pub marked: Entity<MarkedSpan>,
+    pub mark_ink: Hsla,
+}
+
+fn laid(
+    pieces: &[FlowingPiece],
+    look: &FlowingLook,
+    style: TextStyle,
+    room: Option<Pixels>,
+    window: &Window,
+) -> LaidText {
+    let shaping = Shaping {
+        pieces,
+        look,
+        style,
+        window,
+    };
+    LaidText::of(&shaping, room.map(|room| room + ROUNDING))
+}
+
+impl FlowingWords {
+    fn paint_fragment(
+        &self,
+        fragment: &Fragment,
+        corner: Point<Pixels>,
+        baseline: Pixels,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let line = &fragment.line;
+        let left = corner.x + fragment.left;
+        let top = corner.y + baseline - line.ascent;
+        let height = line.ascent + line.descent;
+        if fragment.is_code {
+            let ground = Bounds {
+                origin: point(left, top - AROUND_CODE),
+                size: size(fragment.width(), height + AROUND_CODE * 2.0),
+            };
+            window.paint_quad(fill(ground, self.look.code_ground));
+        }
+        let start = point(left + fragment.before, top);
+        if let Err(error) = line.paint(start, height, window, cx) {
+            log::warn!("a line of text could not be drawn: {error}");
+        }
+    }
+
+    fn paint_marked(
+        &self,
+        text: &LaidText,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+        cx: &App,
+    ) {
+        let span = self.marked.read(cx).span();
+        for row in 0..text.rows.len() {
+            let Some((from, to)) = text.marked_in(row, &span) else {
+                continue;
+            };
+            let corner = bounds.origin + point(from, text.top_of(row));
+            let width = to.unwrap_or(bounds.size.width) - from;
+            let marked = Bounds::new(corner, size(width, self.look.line_height));
+            window.paint_quad(fill(marked, self.mark_ink));
+        }
+    }
+
+    fn listen(
+        &self,
+        text: Rc<LaidText>,
+        bounds: Bounds<Pixels>,
+        hitbox: &Hitbox,
+        window: &mut Window,
+        cx: &App,
+    ) {
+        let view = window.current_view();
+        let (is_held, has_marked) = {
+            let marked = self.marked.read(cx);
+            (marked.is_held, !marked.span().is_empty())
+        };
+        let (marked, words, over) = (self.marked.clone(), text.clone(), hitbox.clone());
+        window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+            if !phase.bubble() || event.button != MouseButton::Left {
+                return;
+            }
+            let at = words.index_at(event.position - bounds.origin);
+            let is_over = over.is_hovered(window);
+            marked.update(cx, |marked, _| match is_over {
+                true => marked.begin(at),
+                false => marked.clear(),
+            });
+            if is_over || has_marked {
+                cx.notify(view);
+            }
+        });
+        if !is_held {
+            return;
+        }
+        let (marked, words) = (self.marked.clone(), text.clone());
+        window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+            if !phase.bubble() {
+                return;
+            }
+            let at = words.index_at(event.position - bounds.origin);
+            marked.update(cx, |marked, _| marked.reach(at));
+            cx.notify(view);
+        });
+        let marked = self.marked.clone();
+        window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+            if !phase.bubble() {
+                return;
+            }
+            marked.update(cx, |marked, _| marked.let_go());
+            cx.notify(view);
+            let link = text.link_at(event.position - bounds.origin);
+            if let Some(link) = link.filter(|_| !has_marked) {
+                cx.stop_propagation();
+                cx.open_url(&link);
+            }
+        });
+    }
+}
+
+impl IntoElement for FlowingWords {
+    type Element = Self;
+
+    fn into_element(self) -> Self {
+        self
+    }
+}
+
+impl Element for FlowingWords {
+    type RequestLayoutState = TextStyle;
+    type PrepaintState = (Rc<LaidText>, Hitbox);
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        _: &mut App,
+    ) -> (LayoutId, TextStyle) {
+        let style = window.text_style();
+        let (pieces, look, own) = (self.pieces.clone(), self.look.clone(), style.clone());
+        let layout =
+            window.request_measured_layout(Style::default(), move |known, available, window, _| {
+                let offered = match available.width {
+                    AvailableSpace::Definite(width) => Some(width),
+                    AvailableSpace::MinContent | AvailableSpace::MaxContent => None,
+                };
+                let room = known.width.or(offered);
+                let text = laid(&pieces, &look, own.clone(), room, window);
+                size(known.width.unwrap_or(text.widest()), text.height())
+            });
+        (layout, style)
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        style: &mut TextStyle,
+        window: &mut Window,
+        _: &mut App,
+    ) -> (Rc<LaidText>, Hitbox) {
+        let room = Some(bounds.size.width);
+        let text = laid(&self.pieces, &self.look, style.clone(), room, window);
+        let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
+        (Rc::new(text), hitbox)
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut TextStyle,
+        (text, hitbox): &mut (Rc<LaidText>, Hitbox),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        for (row, fragments) in text.rows.iter().enumerate() {
+            let corner = bounds.origin + point(px(0.0), text.top_of(row));
+            for fragment in fragments {
+                self.paint_fragment(fragment, corner, text.baseline, window, cx);
+            }
+        }
+        self.paint_marked(text, bounds, window, cx);
+        let link = text.link_at(window.mouse_position() - bounds.origin);
+        let cursor = match link {
+            Some(_) => CursorStyle::PointingHand,
+            None => CursorStyle::IBeam,
+        };
+        window.set_cursor_style(cursor, hitbox);
+        self.listen(text.clone(), bounds, hitbox, window, cx);
+    }
+}

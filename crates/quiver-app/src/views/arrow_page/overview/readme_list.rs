@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, Div, Hsla, SharedString};
+use gpui::{div, px, AnyElement, Div, Hsla, SharedString};
 use quiver_state::arrow_details::readme::{ItemMark, ListItem};
 use quiver_ui::{ActiveQuiver, READING_OPACITY};
 
@@ -41,6 +41,17 @@ fn beside_the_words(
     }
 }
 
+fn item_words(
+    place: String,
+    item: &ListItem,
+    text: &mut ReadmeText<'_>,
+) -> AnyElement {
+    match &item.with_code {
+        Some(pieces) => text.with_code(place, pieces).into_any_element(),
+        None => text.words(place, &item.text).into_any_element(),
+    }
+}
+
 pub(super) fn list(
     place: &str,
     items: &[ListItem],
@@ -51,7 +62,7 @@ pub(super) fn list(
         .iter()
         .enumerate()
         .map(|(index, item)| {
-            let words = text.words(format!("{place}.{index}"), &item.text);
+            let words = item_words(format!("{place}.{index}"), item, text);
             let mark = beside_the_words(&item.mark, ink);
             let indents = item.depth + usize::from(mark.is_some());
             let row = div().relative().children(mark).child(words);

@@ -63,6 +63,7 @@ fn paint_components(
     colors.muted = palette.soft_strong;
     colors.muted_foreground = palette.muted_foreground;
     colors.accent = palette.soft_strong;
+    colors.secondary_active = palette.line;
     colors.link = palette.foreground.opacity(READING_OPACITY);
     colors.accent_foreground = palette.foreground;
     colors.popover = palette.card;

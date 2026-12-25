@@ -1,6 +1,7 @@
 use super::fence::Fence;
+use super::inline::pieces_with_code;
 use super::list_item::indent_of;
-use super::{BlockKind, ItemMark, ListItem};
+use super::{BlockKind, InlinePiece, ItemMark, ListItem};
 
 const LARGEST_IN_BLOCKS: usize = 48 * 1024;
 const HEADING: char = '#';
@@ -24,6 +25,14 @@ fn starts_an_item(line: &str) -> bool {
 fn starts_a_list(line: &str) -> bool {
     let is_a_first = |mark| !matches!(mark, ItemMark::Number(number) if number != FIRST);
     ItemMark::read(line).is_some_and(|(mark, _)| is_a_first(mark))
+}
+
+pub(super) fn is_a_paragraph(text: &str) -> bool {
+    indent_of(text) < INDENTED_CODE && !starts_something(text)
+}
+
+fn with_code(text: &str) -> Option<Vec<InlinePiece>> {
+    is_a_paragraph(text).then(|| pieces_with_code(text))?
 }
 
 fn is_a_list(text: &str) -> bool {
@@ -106,7 +115,7 @@ impl ReadmeBlock {
             Some(level) => BlockKind::Heading(level),
             None if is_a_list(&text) => BlockKind::List(ListItem::all_of(&text)),
             None if text.starts_with(TABLE) => BlockKind::Table,
-            None => BlockKind::Text,
+            None => with_code(&text).map_or(BlockKind::Text, BlockKind::WithCode),
         };
         Self { text, kind }
     }
