@@ -10,7 +10,7 @@ Quiver is a truly decentralized, cross-platform, open-source application store. 
 
 #### What's in this repo
 
-`quiver.desktop` is the visual interface for Quiver: a fully native Rust application on [GPUI](https://www.gpui.rs) that lets users browse, install, and manage Arrows, and remotely manage multiple hosts from a single window. The core engine lives in a separate repository. The architecture (crate graph, module mapping from the former Tauri app) is in [docs/architecture.md](docs/architecture.md).
+`quiver.desktop` is the visual interface for Quiver: a fully native Rust application on [GPUI](https://www.gpui.rs) that lets users browse, install, and manage Arrows, and remotely manage multiple hosts from a single window. The core engine lives in a separate repository. The architecture is in [docs/architecture.md](docs/architecture.md).
 
 ---
 

@@ -1,12 +1,12 @@
 # Decision log
 
-Short, dated entries for choices made during the Tauri -> GPUI migration.
+Short, dated entries: what was decided and why. A decision that no longer holds goes, and the one that took its place
+stays.
 
-## 2026-11-09 — Linux render spike (gpui 0.2.2, amd64)
+## 2026-11-09 — GPUI on Linux without a GPU (gpui 0.2.2)
 
-- **Result: works.** A "Hello, GPUI" window built in an Ubuntu 24.04 **amd64** container
-  (`docker/native/Dockerfile`), rendered under Xvfb 1280x800 + openbox + Mesa lavapipe, and was
-  captured with `import -window root`. Evidence: `docker/native/evidence/gpui-spike-amd64.png`.
+- A window renders under Xvfb, openbox and Mesa lavapipe, and `import -window root` takes its picture
+  (`docker/native/evidence/gpui-spike-amd64.png`).
 - Needs a window manager (openbox) or the capture is black; needs
   `ZED_ALLOW_EMULATED_GPU=1`, `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json`, no `WAYLAND_DISPLAY`.
 - **`libc` is held at `=0.2.189`.** gpui 0.2.2 brings `xattr 0.2.3` (by way of `gpui_http_client` and
@@ -14,76 +14,54 @@ Short, dated entries for choices made during the Tauri -> GPUI migration.
   newest version that still has it, and no crate in `Cargo.lock` asks for a newer one. Nothing is patched or
   copied. The hold goes as soon as gpui no longer needs that `xattr`; look at each gpui bump.
 - Cold GPUI release build: ~4.5 min on 4 cores. `target/` and the cargo registry live in Docker volumes.
-- Not yet verified: input events via xdotool, Wayland, macOS, Windows.
 
-## 2026-11-09 — Bug found: desktop self-registers on remote connections
+## 2026-11-09 — Quiver announces itself to the Core of this computer only
 
-`src/lib/core-store/listeners/self-announce.ts` (`announceSelf`) registers quiver.desktop in the Core
-catalog (`POST /v0/arrow/:ns`, then `adopt`) on every ready connection. `listeners/index.ts` calls it at
-`adoptRunningCore` and on the `ready` core-status event with no check of the connection kind, so a
-remote daemon is registered into too. The native app gates it on the local sidecar connection only.
+`quiver-core-client::self_announce` files quiver.desktop in Core's catalogue (`POST /v0/arrow/:ns`, then `adopt`) when
+the local connection is ready. A remote Core belongs to somebody else's computer, and what is installed here says
+nothing about what runs there.
 
 ## 2026-11-09 — Stack pin: gpui 0.2.2 + gpui-component 0.5.1
 
-`gpui-component` 0.9.1 (latest) depends on `gpui-pre 0.3.12`, a different fork that was not spiked.
+`gpui-component` 0.9.1 depends on `gpui-pre 0.3.12`, a different fork that was never tried here.
 0.5.1 depends on `gpui 0.2.2`, the version proven to render in the container, so both are pinned with `=`.
 
-## 2026-11-10 — Arrow apps: child webview embedded in the main window (supersedes the separate-process decision)
+## 2026-11-10 — The page of an arrow is a child web view
 
-Superseded on 2026-12-23: see "An arrow opens in a window of its own" below. The webview stays; the main window goes.
+An arrow's page is a wry child web view over the body of its window (`services/arrow_windows/embedded/`).
 
-An earlier slice put every arrow app in its own OS window (helper binary `quiver-arrow-window`). That was a
-regression against the design ("Arrow app — AFTER": the app's page fills the pane under the Quiver header), so
-it was removed. Arrow apps now render in a wry **child webview** placed over the pane body of the main window.
+- **Linux**: wry's X11 backend needs GTK. A thread of its own, `quiver-gtk`, runs `gtk::init` and `gtk::main`, and work
+  reaches it through a channel. A child X window can't live in a Wayland surface, so `display::use_x11()` takes
+  `WAYLAND_DISPLAY` away and sets `GDK_BACKEND=x11`, and Quiver runs through XWayland.
+- **macOS and Windows**: the web views are made on the window's thread.
+- **WebSockets**: `WsSession` in `quiver-arrow-host` answers `ws-open`, `ws-send` and `ws-close` of the shim, which
+  talks through `window.ipc.postMessage`. The page's host is fixed when the session is made, never read from a message,
+  and `ws_target` builds the path, so a page reaches only its own arrow. A new document (`hello`) closes the sockets the
+  one before it left open.
 
-- `quiver-app/src/services/arrow_windows/embedded/`: `EmbeddedPages` implements `HelperLauncher`, so the
-  supervisor (`ArrowWindows`: 4-app cap, eviction, reload, stop, prune) and its channel protocol
-  (`HostToWindow`/`WindowToHost`) are unchanged; only the far end of the channel is now an in-process webview.
-  `quiver-arrow-host` rules (CSP, host allow-list, shim injection, ws scoping) are untouched.
-- Placement: the pane body reports its rectangle from a gpui `canvas` prepaint to `ArrowWindows::set_bounds`
-  (deduplicated); `Visible` shows/hides pages, so only the visible app's page is on screen.
-- **Linux**: wry's X11 backend needs GTK and an Xlib parent. GPUI's `X11Window::window_handle()` is
-  `unimplemented!()`, so the main window's XID is found with x11-dl (the biggest window of this process via
-  `_NET_WM_PID`), lazily on the page thread (resolving it during window creation left the first frame
-  unpainted). A dedicated `quiver-gtk` thread runs `gtk::init` + `gtk::main`; jobs reach it through a glib channel
-  (deprecated API, `#[allow(deprecated)]` with a comment). `display::use_x11()` drops
-  `WAYLAND_DISPLAY` and sets `GDK_BACKEND=x11` so the app runs through XWayland (a child X window cannot live in a
-  Wayland surface).
-- **macOS / Windows**: webviews are created on the UI thread from a GPUI foreground task (`thread_ui.rs`) with the
-  window's own handle. **Written but never compiled-and-run on those OSes.**
-- Overlay limit: a native view paints above GPUI's pixels, so the page hides (`set_covered`) while the header's
-  actions menu is open. Dialogs live on the arrow's own page, not over the pane, so they are not affected.
-- WebSocket relay (parity A2): `WsSession` (quiver-arrow-host) handles `ws-open/send/close` from the shim; the shim
-  talks through `window.ipc.postMessage`, the host answers with `evaluate_script("__arrowShimReceive(..)")`. The page's
-  host is fixed when the session is made, never read from a message, and `ws_target` builds the path, so a page reaches
-  only its own arrow. A new document (`hello`) closes the sockets the one before it left open.
-- GPUI links GTK/WebKit on Linux again (the earlier "no GTK in the GPUI binary" benefit is gone).
+## 2026-11-09 — Who updates what
 
-## 2026-11-09 — Build facts found while porting
+- An update of Quiver, an update of Core and going back to an earlier Core are lifecycles in `ARROW.md` that quiver.core
+  runs. Desktop supplies `QUIVER_RELEASE_ASSET_URL` and `QUIVER_RELEASE_CHECKSUM` and asks for them over Core's API.
+- The Core that ships beside the app is fetched when a bundle is built (`cargo xtask fetch-sidecar`).
+- There is no tray and there are no deep links.
+- `quiver-e2e` is a crate of its own because the app (feature `e2e-bridge`) and the tests that drive it share the wire
+  types of the bridge.
 
-- The Rust release code only resolves the app's own release asset (page scrape, no api.github.com). The
-  app self-update, Core update and rollback are ARROW.md lifecycles run by quiver.core; the desktop supplies
-  `QUIVER_RELEASE_ASSET_URL`/`QUIVER_RELEASE_CHECKSUM` and the UI drives them over the Core API
-  (`quiver-state::arrow_details`, `settings`). Fetching the sidecar Core binary and resolving
-  `core-version.local`/channels happen at BUILD time (`scripts/*.mjs`, Makefile); `xtask` takes that over.
-- No deep links, tray, single-instance or window-state persistence exist in the Tauri app: none ported. Later built:
-  the place of a window, and one Quiver for each data folder (2026-12-24).
-- New crate `quiver-e2e` (bridge protocol/server/client/MCP/scenarios) is outside the prescribed layout:
-  the bridge's wire types must be shared by the app (feature `e2e-bridge`) and the test driver.
+## 2026-11-09 — Installed names
 
-## 2026-11-09 — Installed binary names stay as the Tauri release had them
-
-The updater and installer contracts are text in the shipped `ARROW.md`, not code: `pkill -x quiverdesktop` /
-`taskkill /IM quiverdesktop.exe`, the Linux/Windows/macOS detect commands, `%LOCALAPPDATA%\Quiver\uninstall.exe`
-and the sidecar lookup (`quiver[.exe]` next to the running executable, `quiver-core-client`
-`LocalConfig::bundled_next_to_current_exe`). So `cargo xtask package` installs the GPUI app as
-`quiverdesktop[.exe]` and the quiver.core sidecar as `quiver[.exe]`, both in one directory, whatever the cargo bin is called. Consequence for dev:
-the cargo bin `quiver` of `quiver-app` cannot have the sidecar copied beside it under the same name, so the
-`[[bin]]` should be renamed `quiverdesktop` (then `make dev` drops the sidecar into `target/debug/quiver`).
+What installs, updates and removes Quiver is text in the published `ARROW.md`, not code: `pkill -x quiverdesktop` and
+`taskkill /IM quiverdesktop.exe`, the commands that detect Quiver on each system, `%LOCALAPPDATA%\Quiver\uninstall.exe`,
+and the lookup of the sidecar (`quiver[.exe]` beside the running executable, `LocalConfig::bundled_next_to_current_exe`).
+An installed Quiver only updates in place while these names stay. So `cargo xtask package` installs the app as
+`quiverdesktop[.exe]` and quiver.core as `quiver[.exe]`, both in one directory, whatever cargo calls the binary. The same
+holds for the identifier `com.rabbytesoftware.quiver`, the names of the settings files and the keyring's service
+`quiver.desktop`: under another name nobody would find their settings again. The binary of `quiver-app` is called
+`quiver`, so in `target/debug` the sidecar can't lie beside it under its own name.
 Asset names stay selectable by `quiver-release`: `Quiver_<v>_<arch>.AppImage`, `Quiver_<v>_universal.dmg`,
 `Quiver_<v>_x64-setup.exe`, plus `checksums.txt` (sha256sum format).
 
-## Late decisions (integration, gate, e2e)
+## 2026-11-10 — The end-to-end bridge, the gate and the runtime
 
 - **Pointer input for the e2e bridge goes through the OS.** GPUI 0.2.2's `Window::dispatch_event` returns a private
   type and cannot be called from outside the crate. Keyboard input uses `Window::dispatch_keystroke`; mouse and wheel
@@ -95,17 +73,14 @@ Asset names stay selectable by `quiver-release`: `Quiver_<v>_<arch>.AppImage`, `
   GPUI, wry or the keyring stack (see `deny.toml`). `cargo audit` still prints "unsound" warnings for `glib 0.18` and
   `rand 0.7` (transitive, via wry/GTK and GPUI); they are warnings, not vulnerabilities, and are re-checked on every
   GPUI bump. `NCSA` is allowed for `libfuzzer-sys` (build-time only).
-- **Secret Service is required on Linux**, exactly as the Tauri app required it (the `keyring` crate). The e2e box starts
+- **Secret Service is required on Linux**, by the `keyring` crate. The e2e box starts
   `dbus` + `gnome-keyring-daemon`. No file-based fallback was added: that is a security decision for the owner.
 - **Tokio context on the UI thread.** `app::run` enters the services' runtime for the whole GPUI thread, and the state
   streams capture a runtime handle when opened (a bare `tokio::spawn` from the UI thread panicked on Update).
 - **Daemon reaping.** The sidecar supervisor reaps the daemon child on exit even while a supervised arrow keeps the
   stdio pipes open; otherwise quiver.core's `kill(pid, 0)` liveness probe sees a zombie for the full 90 s swap timeout.
-- **After a reconnect the runtime overlay is dropped before the re-read** (`ArrowStore::forget_live_state`): the old React
-  store kept it, which was invisible there but left "updating"/"running" stale after a Core swap natively.
-- **Installed names** follow `ARROW.md` and the sidecar lookup: `quiverdesktop[.exe]` and the
-  quiver.core sidecar as `quiver[.exe]`.
-- **Removal of the Tauri tree** is its own commit; the old sources are reachable in git history (`git show b599652^:src-tauri/...`).
+- **After a reconnect the runtime overlay is dropped before the re-read** (`ArrowStore::forget_live_state`). Kept, it
+  would show "updating" or "running" for ever after Core replaced itself.
 
 ## 2026-12-23 — Bodies grouped by subject in `quiver-state/src/dto`
 
@@ -177,8 +152,6 @@ rounded down to a tenth:
   Windows machine with real wallpapers.
 
 ## 2026-12-23 — What GPUI 0.2.2 makes the component kit do
-
-These used to be comments in `quiver-ui`:
 
 - **Layers.** GPUI aborts the process when a deferred element draws another one, and a dropdown inside a dialog is that.
   `surfaces/layers/` hands a nested layer to the one around it, which draws it after its own content. GPUI compares the
@@ -276,13 +249,11 @@ default action is prevented.
 
 ## 2026-12-23 — An arrow opens in a window of its own
 
-Supersedes 2026-11-10. From the RFC of the new look:
+From the RFC of the look:
 
 - Starting an arrow opens its window and closing the window stops the arrow, so what a person sees is what runs.
-- An arrow is never shown inside Quiver's own window. The code that did it, with the picture that stood in for the page
-  while a menu covered it, is gone.
-- The limit of 4 open apps goes with it. It dropped the least recently used page to save memory, and in this design to
-  close a page is to stop its arrow, which Quiver must not do on its own.
+- An arrow is never shown inside Quiver's own window.
+- Nothing limits how many are open. To close a page is to stop its arrow, which Quiver must not do on its own.
 - A restart keeps the window and loads the page again when the new run answers. Closing and opening it would lose its
   place and take the keyboard from what the person does meanwhile.
 - The window lives in `quiver-app/src/arrow_windows`, above `services` and `window`. Inside `services` it made those
@@ -295,7 +266,7 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - The keys of the Edit menu are bound in the context `QuiverPageEdit`, which no element has. The bindings exist so
   that the menu's items carry their keys. AppKit then sends `cut:`, `copy:`, `paste:` and `selectAll:` to whatever has
   the keyboard, a web view included, and GPUI never takes the keys itself.
-- About is AppKit's own panel and Services the system's own submenu. Both opened Settings before.
+- About is AppKit's own panel and Services the system's own submenu.
 - `HttpTransport::new` expects a TLS backend: if the system has none the build is broken, and no request could work.
 
 ## 2026-12-23 — Pages: hidden until loaded, whole pixels, their own keys
@@ -343,8 +314,8 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - `macos/kept_view.rs`: the view is retained on the main thread. The value may go to another thread, where nothing
   touches the view: it is used and released on the main thread only, and dropped elsewhere it stays retained.
 - `macos/tone.rs`: `wear_menu` needs a pointer to a live `NSMenu`. muda's menu outlives the call.
-- `windows/menu_tone.rs`: entries 135 and 136 of `uxtheme.dll` have no name in the system's headers. tao, the window
-  library of Tauri, uses 135 with the same signature. If either is missing, the menus stay as the system has them.
+- `windows/menu_tone.rs`: entries 135 and 136 of `uxtheme.dll` have no name in the system's headers. tao, a window
+  library, uses 135 with the same signature. If either is missing, the menus stay as the system has them.
 - `windows/task_dialog.rs`: the texts, the buttons and the place for the answer outlive the call, which returns only
   when the dialog has closed. The window may have gone by then, and the call says so.
 - `embedded/parent/source.rs`: a raw handle is sent between threads as a number and used on the page thread only. On
@@ -526,7 +497,7 @@ Supersedes 2026-11-10. From the RFC of the new look:
 - https is never tried without a redirect, now or earlier on that server. A Core that answers over http without one stays on http, as before.
 - What a person sees when the certificate isn't valid: "The certificate of <host> isn't valid", under the address in the
   dialog for a new remote and in the toast at a switch. The connection in use stays in use. That is so for an address
-  saved with https too, which used to be switched to and shown as disconnected.
+  saved with https too.
 - reqwest doesn't say that a certificate was the reason, and the text of the error differs per system. So after an error
   of TLS `transport/http/certificate.rs` makes two handshakes of its own and sends nothing over them. The certificate is
   the reason only when the one that checks it is refused and the one that accepts any goes through. Each has 10 seconds
@@ -551,8 +522,7 @@ Supersedes 2026-11-10. From the RFC of the new look:
 
 ## 2026-12-24 — The status of a connection follows the truth
 
-- "Disconnected" used to stay until a person pressed Retry: only a start said how a connection was, and the streams are
-  opened on `Ready` alone. Now every connection is watched, local or remote, http or https. The label and the streams
+- The streams are opened on `Ready` alone, so every connection is watched, local or remote, http or https. The label and the streams
   come back when Core does.
 - `StatusKeeper` in `quiver-core-client/src/manager` is the only one that tells a status. A start or a switch takes a
   turn, and only the holder of the last turn is heard. So a watch, a start or a switch that is late can't overwrite
@@ -1093,11 +1063,11 @@ error when it is opened, because an empty store in its place would be written ov
   forget to ask: it doesn't compile without a moment.
 - The spinner goes on, as Crowbar's does (`Motion::essential_loop`). The dots of a running arrow blink only as
   decoration, so they stand on their first frame.
-- The dialogs fade in with `entered` and no longer with GPUI's `with_animation`. That wraps the dialog in an element
+- The dialogs fade in with `entered` and not with GPUI's `with_animation`. That wraps the dialog in an element
   with an id, so what a person did in an open dialog would be lost when the setting changes.
 - Windows sends `WM_SETTINGCHANGE` only to top-level windows, not to message-only ones. Quiver's own windows belong to
   GPUI, so a window that is never shown listens for it. It isn't visible, so it counts for nothing in `presence`.
-- On Linux GTK used to start with the first menu or page. It now starts with Quiver, because it has the setting. The
+- On Linux GTK starts with Quiver, because it has the setting. The
   window doesn't wait for it: a thread of its own does.
 - On Linux it is read as Crowbar reads it, from GTK's settings
   (`app/desktop/crates/webview/src/backend/native/linux/desktop_settings.rs`), and the names of `MotionPreference` are
@@ -1225,8 +1195,6 @@ dashed place of an empty library.
 - The scenarios of the end-to-end tests start in a home that says it was seen.
 
 ## 2026-12-24 — What the streams of the local socket and the feeds take care of
-
-These used to be comments:
 
 - A streamed answer stops as soon as nobody reads it. Core cancels a command only when its connection closes, and one
   that prints nothing would otherwise hold the connection until its next line.

@@ -120,7 +120,7 @@ Outputs land in `target/bundle/`:
 | Windows | `Quiver_<v>_x64-setup.exe` (NSIS, per-user, `%LOCALAPPDATA%\Quiver`) | |
 
 Every bundle installs `quiverdesktop[.exe]` and the quiver.core sidecar as
-`quiver[.exe]` next to each other (decision-log: "Installed binary names"). `<v>` is the numeric bundle
+`quiver[.exe]` next to each other (decision log, "Installed names"). `<v>` is the numeric bundle
 version (`0.1.0`), which does not track the git tag: the updater picks assets by suffix and architecture alias.
 
 `cargo xtask check-release-assets release/ --arrow ARROW.md` is the pre-publish gate: one asset for each of
@@ -153,8 +153,7 @@ macOS path (`lipo`, `hdiutil`, `codesign`, `notarytool`) has never run; the firs
 
 ## 5. Windows installer and code signing
 
-`cargo xtask package windows` compiles `installer/windows/quiver.nsi` with `makensis` (installer hooks reused from
-the earlier Tauri installer: `windows-installer-hooks.nsh` installs the VC++ runtime when missing; `QUIVER_VCREDIST_PATH`
+`cargo xtask package windows` compiles `installer/windows/quiver.nsi` with `makensis` (`windows-installer-hooks.nsh` installs the VC++ runtime when missing; `QUIVER_VCREDIST_PATH`
 must point at `vc_redist.x64.exe`, which the action downloads and checks for a Microsoft signature). The
 installer is per-user and has no elevation of its own; **a UAC prompt appears only when the VC++ runtime is
 missing** (the `runas` step). There is still no Authenticode signing in the pipeline:

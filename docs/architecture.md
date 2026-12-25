@@ -20,7 +20,7 @@ xtask             (check-deps, check-layout, check-ids, gate)
 ```
 
 The no-GPUI crates (`theme`, `platform`, `core-client`, `arrow-host`, `release`, `state`) may not depend on
-`gpui` or `tauri`. `quiver-app` is the only crate that wires them to the UI.
+`gpui`. `quiver-app` is the only crate that wires them to the UI.
 
 ## Rules
 
@@ -29,23 +29,24 @@ The no-GPUI crates (`theme`, `platform`, `core-client`, `arrow-host`, `release`,
 - No `unwrap`/`expect` outside tests (workspace clippy lints).
 - Views hold no business logic: decisions live in `quiver-state`.
 
-## Module mapping (Tauri/React -> Rust)
+## Where things live
 
-| Old | New |
+| Subject | Place |
 | --- | --- |
-| `src-tauri/src/connection/*` (local, remote, manager, proxy, bridge, transports) | `quiver-core-client` |
-| `src-tauri/src/console.rs` | `quiver-core-client::console`, `quiver-state::console` |
-| `src-tauri/src/arrow_app/*` | `quiver-arrow-host` + `quiver-app/src/services/arrow_windows` + `quiver-app/src/arrow_windows` |
-| `src-tauri/src/release/*`, `build.rs` | `quiver-release` |
-| `src-tauri/src/fdlimit`, window config | `quiver-platform`, `quiver-app/src/window` |
-| `src-tauri/src/menu.rs` | `quiver-app/src/menu`, `quiver-app/src/services/native_menu` |
-| `src-tauri/src/lib.rs` (setup, shutdown, log) | `quiver-app/src/services/lifecycle/`, `main.rs`, `quiver-app/src/logging/` |
-| `src/lib/core-store/*`, `src/lib/*` data layer | `quiver-state` (`domain`, `dto`, `store`, `listeners`, `queries`, `persistence`) |
-| `src/index.css` tokens | `quiver-theme` |
-| `src/components/ui/*` (Coss) | `quiver-ui` |
-| `src/features/<name>` | `quiver-state/src/<name>` (model) + `quiver-app/src/views/<name>` (view) |
-| `src/arrow-shim/shim.js` | `quiver-arrow-host/assets/shim.js` |
-| `e2e/*` (WebdriverIO) | `quiver-e2e` bridge + `quiver-e2e/tests` |
+| Connections: local, remote, their transports and the bridge for sockets | `quiver-core-client` |
+| The console of quiver.core | `quiver-core-client::console`, `quiver-state::console` |
+| Pages of arrows | `quiver-arrow-host`, `quiver-app/src/services/arrow_windows`, `quiver-app/src/arrow_windows` |
+| Quiver's own release and build stamp | `quiver-release` |
+| The limit of open files, places on disk, the keyring, menus as data | `quiver-platform` |
+| Windows | `quiver-app/src/window`, `quiver-platform::placement` |
+| Menus | `quiver-app/src/menu`, `quiver-app/src/services/native_menu` |
+| Start, end and log | `quiver-app/src/services/lifecycle/`, `main.rs`, `quiver-app/src/logging/` |
+| Answers and messages of quiver.core, and what is kept of them | `quiver-state` (`domain`, `dto`, `store`, `listeners`, `queries`, `persistence`) |
+| Colours, radii and sizes | `quiver-theme` |
+| Widgets | `quiver-ui` |
+| A feature | `quiver-state/src/<name>` (what it decides), `quiver-app/src/views/<name>` (what is drawn) |
+| The script every arrow's page gets | `quiver-arrow-host/assets/shim.js` |
+| End-to-end tests | `quiver-e2e` |
 
 Features: arrow-app, arrow-details, collection, collections, console, downloads, first-launch, home, library,
 recommended, remote, search, settings, shell, sidebar, theme.

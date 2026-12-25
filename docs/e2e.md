@@ -17,8 +17,8 @@ when it is built with the `e2e-bridge` feature.
 ## The box (`make test-e2e-box`)
 
 `docker/e2e` is a disposable Linux desktop: Xvfb + openbox on `:1`, Mesa lavapipe (software Vulkan), WebKitGTK
-for the pages of the arrows, ImageMagick/xdotool/scrot, Rust, and Go to build quiver.core. No browser driver, node or
-bun.
+for the pages of the arrows, ImageMagick/xdotool/scrot, Rust, and Go to build quiver.core. No browser driver and no
+node.
 
 ```
 QUIVER_CORE_DEV_PATH=../quiver.core make test-e2e-box               # all scenarios
@@ -41,12 +41,12 @@ docker compose -f docker/e2e/docker-compose.yml up --build                      
    fixture arrows; tests named `*generic_outdated_badge*` also get core release 2, `*arrow_apps*` and `*arrow_window*` get
    quiver.chat and the echo/short/static fixtures) and runs that one test with `--exact`.
 
-Environment the tests read (same names the WebDriver runner exported): `QUIVER_E2E_APP_BINARY` (the installed
+Environment the tests read: `QUIVER_E2E_APP_BINARY` (the installed
 `quiverdesktop`), `QUIVER_E2E_TMP`, `QUIVER_E2E_BUILD_CHANNEL`, `QUIVER_E2E_FIXTURE_NS`, `QUIVER_E2E_REQUIRED_NS`,
 `QUIVER_E2E_UPDATABLE_NS`, `QUIVER_E2E_VERSION_CHECK_TTL`, `QUIVER_E2E_RESULTS`, `QUIVER_E2E_UPSTREAM_STATE`,
 `QUIVER_E2E_UPSTREAM_LOG`, `QUIVER_E2E_CORE_MANIFEST`, `QUIVER_E2E_CORE_TAGS`, `QUIVER_E2E_CORE_ASSETS`,
 `QUIVER_E2E_CORE_ASSET`, `QUIVER_E2E_CHAT_NS`/`_MANIFEST`, `QUIVER_E2E_ECHO_NS`, `QUIVER_E2E_SHORT_NS`,
-`QUIVER_E2E_STATIC_NS`, `QUIVER_E2E_TCP_PORT`, `QUIVER_E2E_OLDER_RECORDS`, `QUIVER_E2E_TAG_RELEASE`, `QUIVER_E2E_ARROWS` (the folder of the fixture arrows); plus `QUIVER_E2E_TEST_NAME` (new). Results land in
+`QUIVER_E2E_STATIC_NS`, `QUIVER_E2E_TCP_PORT`, `QUIVER_E2E_OLDER_RECORDS`, `QUIVER_E2E_TAG_RELEASE`, `QUIVER_E2E_ARROWS` (the folder of the fixture arrows), and `QUIVER_E2E_TEST_NAME`. Results land in
 `docker/e2e/results/native/` (`SUMMARY.txt`, one `.log` and one directory per test, `upstream.log`, daemon logs, a
 final screenshot).
 
@@ -59,10 +59,8 @@ download queue. A Core without `/v0/download` fails the first three with "this C
 `version_picker` and `switch_waits` also need a Core that switches versions, and `switch_waits` one whose jobs have
 `waiting_for`.
 
-Not ported from the WebDriver era: shell scenarios 2 (sideload), 3 (desktop update) and the quit-lifecycle one
-clicked the Tauri window with xdotool and read pixels (`find-button.py`); they, and `demo-up.sh`, were deleted and
-are expected as Rust tests over the bridge. The first one, a Core without an app that updates itself, is
-`headless_update`.
+No scenario covers sideloading yet, nor the update of the desktop itself.
+`headless_update` is a Core without an app that updates itself.
 
 The chat scenario needs a checkout of quiver.chat, from `QUIVER_CHAT_DEV_PATH` (`../quiver.chat` if unset), with its
 interface built once: `npm ci && npm run build` in its `frontend`. The box has no node. Without the
