@@ -79,8 +79,13 @@ fn row_to_keep(
     recorded: &[String],
     wanted: &str,
 ) -> Option<String> {
-    let rank = |row: &&String| (recorded.contains(*row), *row != wanted, (*row).clone());
-    known.keys().min_by_key(rank).cloned()
+    let is_recorded = |row: &String| recorded.contains(row);
+    let rank = |row: &&String| (is_recorded(row), *row != wanted, (*row).clone());
+    known
+        .keys()
+        .filter(|row| !is_recorded(row) || *row == wanted)
+        .min_by_key(rank)
+        .cloned()
 }
 
 async fn add_the_row(

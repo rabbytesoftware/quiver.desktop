@@ -33,27 +33,58 @@ async fn records_nothing_for_an_identity_already_in_the_library() {
     assert!(record.snapshot().is_empty(), "that row is not its own");
 }
 
+const EVERY_CHANNEL: [&str; 3] = ["stable", "nightly-rolling", "beta"];
+
 #[tokio::test]
-async fn a_row_of_any_selector_is_kept_and_none_is_added_beside_it() {
+async fn a_row_of_the_person_is_kept_on_its_channel_and_none_is_added_beside_it() {
     for (tag, channel) in [
         (Some("stable-26.5.0"), "stable"),
         (Some("stable-26.5.0"), ""),
         (None, "beta"),
         (None, ""),
     ] {
-        for recorded in [&[][..], &[nightly().leak() as &str]] {
-            let daemon = Daemon::new().with_row("nightly-rolling").with_channels(&[
-                "stable",
-                "nightly-rolling",
-                "beta",
-            ]);
-            let record = MemoryAnnouncedRows::with(recorded);
-            let outcome = announce(&daemon, &config(tag, channel), Some(&record)).await;
-            assert!(daemon.calls().is_empty(), "{tag:?} {channel}");
-            assert_eq!(outcome, AnnounceOutcome::default());
-            assert_eq!(record.snapshot(), recorded);
-        }
+        let daemon = Daemon::new()
+            .with_row("nightly-rolling")
+            .with_channels(&EVERY_CHANNEL);
+        let record = MemoryAnnouncedRows::new();
+        let outcome = announce(&daemon, &config(tag, channel), Some(&record)).await;
+        assert!(daemon.calls().is_empty(), "{tag:?} {channel}");
+        assert_eq!(outcome, AnnounceOutcome::default());
+        assert!(record.snapshot().is_empty());
     }
+}
+
+#[tokio::test]
+async fn a_recorded_row_follows_the_build_to_its_channel() {
+    let daemon = Daemon::new()
+        .with_row("nightly-rolling")
+        .with_channels(&EVERY_CHANNEL);
+    let record = MemoryAnnouncedRows::with(&[&nightly()]);
+    announce(
+        &daemon,
+        &config(Some("stable-26.5.0"), "stable"),
+        Some(&record),
+    )
+    .await;
+    assert_eq!(
+        daemon.calls(),
+        [post(&stable()), adopt(&stable()), delete(&nightly())]
+    );
+    assert_eq!(record.snapshot(), [stable()]);
+}
+
+#[tokio::test]
+async fn a_recorded_row_that_was_switched_is_the_person_s_and_stays() {
+    let daemon = Daemon::new().with_row("beta").with_channels(&EVERY_CHANNEL);
+    let record = MemoryAnnouncedRows::with(&[&nightly()]);
+    announce(
+        &daemon,
+        &config(Some("stable-26.5.0"), "stable"),
+        Some(&record),
+    )
+    .await;
+    assert!(daemon.calls().is_empty());
+    assert!(record.snapshot().is_empty());
 }
 
 #[tokio::test]

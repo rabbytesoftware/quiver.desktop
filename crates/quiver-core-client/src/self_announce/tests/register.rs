@@ -22,6 +22,13 @@ mod tagged {
     }
 
     #[tokio::test]
+    async fn a_list_that_is_null_is_a_library_without_rows() {
+        let daemon = Daemon::new().with_a_null_list();
+        announce(&daemon, &config(Some("stable-26.5.0"), ""), None).await;
+        assert_eq!(daemon.calls(), [post(&id("stable")), adopt(&id("stable"))]);
+    }
+
+    #[tokio::test]
     async fn sends_nothing_but_the_listing_when_the_same_build_announces_again() {
         let daemon = Daemon::new().with_resolved_row("stable", "stable-26.5.0");
         let outcome = announce(&daemon, &config(Some("stable-26.5.0"), ""), None).await;

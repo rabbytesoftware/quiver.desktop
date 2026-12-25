@@ -1352,9 +1352,15 @@ of the app replaces only the second, so an old self-installed Core would go on r
 ## 2026-12-25 — Quiver's own arrow is in the library once
 
 The app adds an arrow for itself, and its selector follows the channel of the build. A build of another channel used to
-add a second row. Now a row of the same repository is kept, whatever its selector, and none is added beside it. Of
-several rows a row the person added wins, and only rows that Quiver recorded as its own are removed. When the list
-can't be read, nothing is added. The price: a kept row stays on its channel until the person switches it.
+add a second row beside one the person had.
+
+- A row the person added stays on its channel, and none is added beside it. The app records the rows it added, so every
+  other row counts as the person's. A switch gives a row a new name, so a switched row counts as the person's too.
+- A row the app recorded follows the build: when there are only such rows and none is of this build's channel, the right
+  one is added and adopted, and the recorded ones go. Else a stable build put over a nightly one would offer the wrong
+  update until somebody switches.
+- Of a row of the person and a recorded one, the recorded one goes.
+- When the list can't be read, nothing is added. A list that is `null` is a library without rows.
 
 ## 2026-12-25 — Which extensions leave the library with their app
 

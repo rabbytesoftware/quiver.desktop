@@ -26,6 +26,7 @@ pub(super) struct Row {
 
 pub(super) struct Daemon {
     rows: Vec<Row>,
+    has_a_null_list: bool,
     channels: Vec<String>,
     failing: HashMap<String, Failure>,
     calls: Mutex<Vec<String>>,
@@ -36,6 +37,7 @@ impl Daemon {
     pub(super) fn new() -> Self {
         Self {
             rows: Vec::new(),
+            has_a_null_list: false,
             channels: vec!["nightly-rolling".into()],
             failing: HashMap::new(),
             calls: Mutex::new(Vec::new()),
@@ -64,6 +66,11 @@ impl Daemon {
             reference: reference.into(),
             resolved: resolved.into(),
         });
+        self
+    }
+
+    pub(super) fn with_a_null_list(mut self) -> Self {
+        self.has_a_null_list = true;
         self
     }
 
@@ -163,6 +170,9 @@ impl Transport for Daemon {
                 .map(|name| serde_json::json!({ "name": name, "kind": "pointer", "latest": name }))
                 .collect();
             return Ok(Self::envelope(serde_json::json!({ "channels": channels })));
+        }
+        if self.has_a_null_list && call == format!("GET {LIST}") {
+            return Ok(Self::envelope(serde_json::Value::Null));
         }
         if call == format!("GET {LIST}") {
             let versions: Vec<_> = self
