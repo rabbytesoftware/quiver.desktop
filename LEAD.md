@@ -295,3 +295,9 @@ J57. Icons that are SVGs with a picture inside are blank (7-Zip): `resvg` is bui
 J58. Dates in an arrow's Settings are in UTC ("Installed Dec 25" on the evening of Dec 24). `info_line.rs`; the clock of Downloads does it right, one place for both.
 J59. Ctrl+, (Cmd+,) while an arrow's Settings are open changes the page behind the dialog. With a dialog in front no key acts on what is behind it; go through all of them.
 The versions at the foot of the sidebar being cut comes with a larger list about the look, which follows in parts; begin with J51's answer and J52 to J59 now.
+
+## 02:17Z
+J52, your question. Use the flag, not the command: `quiver --version` prints one line, `quiver version <ref> (build <n>)`, exit 0, in every release since the first (April 2026). `<n>` is the number of whole days since 2026-04-11 18:33 UTC, set by the release workflow and by `make build`; stable, beta and nightly builds count alike, so it orders them. A build made with plain `go build` says `quiver version dev (build 0)`. Read from cmd/quiver/main.go and Makefile of quiver.core, for example: `quiver version stable-2026-10-13 (build 185)`, `quiver version nightly-latest (build 257)`. No `built_at` in it. (`quiver version` without dashes asks a daemon; don't use it.)
+It reads no data of the arrows and needs no daemon, but after printing, the program stops a daemon of the same home that has nothing to do. So ask only when no Core answers and one has to be started, never beside a running one.
+The rule: both are asked, and the self-installed one runs when both numbers are known and its number is the same or higher. In every other case the bundled one: no line, another shape, no exit within a limit, 0 on either side. When there is no bundled one the self-installed one runs as before. The limit is a deadline on the child, which is then ended; not a wait in a test.
+00779c00 is right for J51.
