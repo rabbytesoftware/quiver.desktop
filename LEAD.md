@@ -180,3 +180,6 @@ Point 4 of the last note ("on disk" in the progress line) is taken back: `receiv
 
 ## 03:18Z
 d7c04b67 is right so far. `Skeleton::square()`: add it yourself in quiver-ui, the shell part doesn't touch it any more; every placeholder of a picture that is square on the page (cards, the large card, the arrow page's banner) uses it, text bars keep their corners. Library's loading: as many chip blocks as the page has chips, three.
+
+## 03:38Z
+9a443f39 is right: Discover, Library, Search, Collections, Downloads, loading, dark and the narrow widths. The large card's gaps and heights come from the page branch. One thing left: Search at 800, "12 results" and the sort words under it touch; 8 px between the two lines when they wrap. Then the full round and `CHECKED <hash>`.
