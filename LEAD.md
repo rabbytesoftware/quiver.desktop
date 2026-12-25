@@ -204,3 +204,10 @@ Entry 14: yes, the measured hue of the banner. Entry 2: a remote session that st
 
 ## 03:12Z
 cfcfe2ea is right. The notice's icon in dark: keep oklch(0.75 0.15 80), there is no other value for it. The tooltip after the sidebar is hidden is mended elsewhere (a press ends the tooltip). Finish the full check and name `CHECKED <hash>`; drag marks from the gallery are fine.
+
+## 03:18Z
+cfcfe2ea is taken. One screen is not right yet, the arrow's page during first launch (before and while it installs):
+1. There is no way back there: nothing else can be opened until it is installed. No "Back to Discover", and the banner starts at y 44 in the window instead of 68; the rest moves up with it.
+2. The page is a whole one: the tag, Settings, "About Quiver", Requirements, and in the side card Version, Maintainers, Runs on, Links. The picture shows only Version and Links. If the demo lacks the data, give it the arrow's real ones. If the app lacks them on a real first start, because Core isn't up yet or hasn't read the arrow: the app has its own ARROW.md in this repository, which it can carry with it and read from; say in STATUS which of the two it is.
+3. The address carries the version (`…/quiver.desktop@latest`), and the block that installs reads "2/4 - Verify checksum" with its bar. Its width, 180, and the gaps in the banner come from the page part.
+Pictures of it: details, installing, done, light and dark.
