@@ -11,19 +11,21 @@ pub struct DialogTurns {
 
 impl DialogTurns {
     pub fn may_ask(&self) -> bool {
-        self.turn.get().is_free()
+        self.turn.get().is_free() && self.pace.borrow().allows_one_more()
     }
 
-    #[must_use]
-    pub fn take(
+    pub fn hear_a_question(
         &self,
         now: Instant,
-    ) -> bool {
-        if !self.may_ask() || !self.pace.borrow_mut().allows(now) {
-            return false;
+    ) {
+        if self.turn.get().is_free() {
+            self.pace.borrow_mut().hears_a_question(now);
         }
+    }
+
+    pub fn take(&self) {
+        self.pace.borrow_mut().shows_one();
         self.turn.set(DialogTurn::Taken);
-        true
     }
 
     pub fn give_back(
@@ -43,12 +45,24 @@ impl DialogTurns {
 mod tests {
     use super::*;
 
+    fn is_shown(
+        turns: &DialogTurns,
+        now: Instant,
+    ) -> bool {
+        turns.hear_a_question(now);
+        let may_ask = turns.may_ask();
+        if may_ask {
+            turns.take();
+        }
+        may_ask
+    }
+
     #[test]
     fn a_page_has_one_dialog_at_a_time_and_three_in_a_row() {
         let (turns, now) = (DialogTurns::default(), Instant::now());
         let asked = [(); 4].map(|()| {
-            let first = turns.take(now);
-            let beside_it = turns.take(now);
+            let first = is_shown(&turns, now);
+            let beside_it = is_shown(&turns, now);
             turns.give_back(now);
             (first, beside_it)
         });
@@ -59,9 +73,9 @@ mod tests {
     #[test]
     fn a_page_that_went_asks_nothing_any_more() {
         let (turns, now) = (DialogTurns::default(), Instant::now());
-        assert!(turns.take(now));
+        assert!(is_shown(&turns, now));
         turns.end();
         turns.give_back(now);
-        assert!(!turns.take(now));
+        assert!(!is_shown(&turns, now));
     }
 }

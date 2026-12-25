@@ -88,12 +88,12 @@ impl Dialogs {
         }
         let said = text(|place| unsafe { args.Message(place) })?;
         let dialog = PageDialog::of(&self.speaker, kind_of(kind, &args)?, &said);
-        if !self.turns.take(Instant::now()) {
+        self.turns.hear_a_question(Instant::now());
+        if !self.turns.may_ask() {
             return Ok(());
         }
-        let deferral = unsafe { args.GetDeferral() }.inspect_err(|_| {
-            self.turns.give_back(Instant::now());
-        })?;
+        let deferral = unsafe { args.GetDeferral() }?;
+        self.turns.take();
         self.open.replace(Some(DialogAnswer::to(move |given| {
             go_on(given, &args, &deferral)
         })));
