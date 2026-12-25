@@ -190,6 +190,19 @@ Source of truth: `crates/quiver-e2e/src/protocol.rs` and `server.rs`.
 
 Unknown method: `-32601`. Tests never sleep: they wait on `wait.signal` / `wait.node`.
 
+### On Windows
+
+The bridge has the mouse and the keys of the system on Linux only, by way of `xdotool`.
+
+- **Work on Windows**: `app.ping`, `ui.tree`, `ui.find`, `wait.signal`, `wait.node`, `wait.state`, `state.dump`,
+  `logs.recent`, `window.resize`, `ui.type` without an `id`, `ui.key` with any chord but `enter`, and
+  `window.screenshot`, which is a picture of the whole primary screen there.
+- **Refused with error `-32000`**: `ui.click`, `ui.double_click`, `ui.right_click`, `ui.hover`, `ui.scroll`,
+  `ui.type` with an `id` (it clicks the field first), `ui.key` with `enter`, and `os.key`. The message names what was asked, for
+  example `no click at 12, 7 of "Quiver": the bridge has the mouse and the keys of the system on Linux only`.
+
+macOS refuses the same.
+
 ## The ids are checked
 
 `cargo xtask check-ids` (`make check-ids`, part of the gate) fails when a scenario asks for an id the app never reports.

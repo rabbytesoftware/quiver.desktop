@@ -222,6 +222,11 @@ jobs:
 
     - run: cargo build --release -p quiver-app
     - run: cargo test --workspace --no-fail-fast
+    - name: The app with the e2e bridge, warnings are errors
+      if: matrix.os == 'windows-latest'
+      run: cargo check -p quiver-app --all-targets --features e2e-bridge
+      env:
+        RUSTFLAGS: -D warnings
 
   # The bridge must never ship: build the way release-native.yml does (no e2e-bridge), then scan the binaries.
   release-artifact:
