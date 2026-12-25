@@ -113,9 +113,8 @@ impl Input {
             .focus_bordered(false)
             .disabled(self.is_disabled)
             .text_size(px(TEXT))
-            .px_0()
-            .h_full();
-        on_its_baseline(editor, window).size_full()
+            .p_0();
+        on_its_baseline(Styled::h_full(editor), window).size_full()
     }
 }
 
