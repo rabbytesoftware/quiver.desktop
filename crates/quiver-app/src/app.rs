@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
-use gpui::{App, Application, Entity, Window};
+use gpui::{AnyWindowHandle, App, Application, Entity, Window};
 use quiver_platform::placement::space_of;
 use quiver_state::theme::ThemeMode;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::arrow_windows::{host_arrows, OwnWindows, OwnWindowsDeps};
-use crate::demo::{put_into_folder, route};
+use crate::demo::{put_into_folder, route, Opening};
 use crate::instance::{come_when_called, Call};
 use crate::model::AppModel;
 use crate::services::motion;
@@ -62,18 +62,19 @@ fn launch(
     }
     motion::follow_the_system(cx);
     cx.activate(true);
-    open_windows(model, cx);
+    let main = open_windows(model, cx);
     if model.read(cx).demo {
         show_the_route_asked_for(model, cx);
+        show_what_is_asked_for(model, main, cx);
     }
 }
 
 fn open_windows(
     model: &Entity<AppModel>,
     cx: &mut App,
-) {
+) -> Option<AnyWindowHandle> {
     let backing = backing();
-    let _window = open_main_window(cx, backing);
+    let main = open_main_window(cx, backing);
     OwnWindows::install(OwnWindowsDeps::of(model, backing, cx), cx);
     host_arrows(model, cx);
     model.update(cx, |model, cx| {
@@ -81,8 +82,19 @@ fn open_windows(
         model.tell_every_unsaved_edit(cx);
     });
     #[cfg(feature = "e2e-bridge")]
-    if let Some(window) = _window {
+    if let Some(window) = main {
         crate::e2e_bridge::attach(cx, window, model);
+    }
+    main
+}
+
+fn show_what_is_asked_for(
+    model: &Entity<AppModel>,
+    main: Option<AnyWindowHandle>,
+    cx: &mut App,
+) {
+    if let Some((opening, main)) = Opening::from_environment().zip(main) {
+        opening.show(model, main, cx);
     }
 }
 
