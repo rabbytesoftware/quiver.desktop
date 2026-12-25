@@ -5,10 +5,10 @@
   "label": "Stop",
   "enabled": true,
   "state": "",
-  "x": 420.0,
-  "y": 209.0,
+  "x": 434.0,
+  "y": 231.0,
   "w": 56.0,
-  "h": 23.0
+  "h": 22.0
  },
  {
   "id": "arrow.back",
@@ -28,9 +28,9 @@
   "enabled": true,
   "state": "",
   "x": 338.0,
-  "y": 391.0,
-  "w": 898.0,
-  "h": 83.0
+  "y": 463.0,
+  "w": 1152.0,
+  "h": 82.0
  },
  {
   "id": "arrow.extensions.kind.all",
@@ -39,7 +39,7 @@
   "enabled": true,
   "state": "selected",
   "x": 459.0,
-  "y": 391.0,
+  "y": 463.0,
   "w": 26.0,
   "h": 37.0
  },
@@ -50,7 +50,7 @@
   "enabled": true,
   "state": "",
   "x": 503.0,
-  "y": 391.0,
+  "y": 463.0,
   "w": 44.0,
   "h": 37.0
  },
@@ -61,7 +61,7 @@
   "enabled": true,
   "state": "",
   "x": 565.0,
-  "y": 391.0,
+  "y": 463.0,
   "w": 53.0,
   "h": 37.0
  },
@@ -72,9 +72,9 @@
   "enabled": true,
   "state": "",
   "x": 338.0,
-  "y": 452.0,
-  "w": 898.0,
-  "h": 22.0
+  "y": 524.0,
+  "w": 1152.0,
+  "h": 21.0
  },
  {
   "id": "arrow.extensions.search",
@@ -82,8 +82,8 @@
   "label": "Search",
   "enabled": true,
   "state": "",
-  "x": 916.0,
-  "y": 394.0,
+  "x": 1170.0,
+  "y": 466.0,
   "w": 320.0,
   "h": 34.0
  },
@@ -93,10 +93,10 @@
   "label": "Minecraft Server",
   "enabled": true,
   "state": "",
-  "x": 733.0,
+  "x": 845.0,
   "y": 68.0,
-  "w": 503.0,
-  "h": 251.0
+  "w": 645.0,
+  "h": 323.0
  },
  {
   "id": "arrow.job.cancel",
@@ -104,10 +104,10 @@
   "label": "Cancel download",
   "enabled": true,
   "state": "",
-  "x": 602.0,
-  "y": 247.0,
+  "x": 616.0,
+  "y": 274.0,
   "w": 44.0,
-  "h": 34.0
+  "h": 44.0
  },
  {
   "id": "arrow.job.now",
@@ -115,10 +115,10 @@
   "label": "Download now",
   "enabled": true,
   "state": "",
-  "x": 548.0,
-  "y": 247.0,
+  "x": 562.0,
+  "y": 274.0,
   "w": 44.0,
-  "h": 34.0
+  "h": 44.0
  },
  {
   "id": "arrow.link.0",
@@ -126,8 +126,8 @@
   "label": "github.com/rabbyte/minecraft",
   "enabled": true,
   "state": "",
-  "x": 916.0,
-  "y": 955.0,
+  "x": 1170.0,
+  "y": 1026.0,
   "w": 168.0,
   "h": 16.0
  },
@@ -137,8 +137,8 @@
   "label": "Maintainers",
   "enabled": true,
   "state": "rabbyte",
-  "x": 896.0,
-  "y": 512.0,
+  "x": 1150.0,
+  "y": 583.0,
   "w": 340.0,
   "h": 78.0
  },
@@ -148,10 +148,10 @@
   "label": "More",
   "enabled": true,
   "state": "",
-  "x": 592.0,
-  "y": 203.0,
+  "x": 606.0,
+  "y": 220.0,
   "w": 44.0,
-  "h": 34.0
+  "h": 44.0
  },
  {
   "id": "arrow.network",
@@ -159,8 +159,8 @@
   "label": "Network",
   "enabled": true,
   "state": "game 25565, rcon 25575",
-  "x": 896.0,
-  "y": 591.0,
+  "x": 1150.0,
+  "y": 662.0,
   "w": 340.0,
   "h": 110.0
  },
@@ -170,8 +170,8 @@
   "label": "Inspect",
   "enabled": true,
   "state": "",
-  "x": 1159.0,
-  "y": 337.0,
+  "x": 1413.0,
+  "y": 409.0,
   "w": 66.0,
   "h": 19.0
  },
@@ -181,8 +181,8 @@
   "label": "Settings",
   "enabled": true,
   "state": "",
-  "x": 1043.0,
-  "y": 337.0,
+  "x": 1297.0,
+  "y": 409.0,
   "w": 84.0,
   "h": 19.0
  },
@@ -192,10 +192,10 @@
   "label": "What runs when you choose this",
   "enabled": true,
   "state": "",
-  "x": 538.0,
-  "y": 203.0,
+  "x": 552.0,
+  "y": 220.0,
   "w": 44.0,
-  "h": 34.0
+  "h": 44.0
  },
  {
   "id": "arrow.progress",
@@ -203,10 +203,10 @@
   "label": "Waiting",
   "enabled": true,
   "state": "98.0 MB",
-  "x": 358.0,
-  "y": 247.0,
+  "x": 372.0,
+  "y": 274.0,
   "w": 180.0,
-  "h": 34.0
+  "h": 44.0
  },
  {
   "id": "arrow.readme",
@@ -215,9 +215,9 @@
   "enabled": true,
   "state": "",
   "x": 338.0,
-  "y": 508.0,
-  "w": 514.0,
-  "h": 617.0
+  "y": 579.0,
+  "w": 768.0,
+  "h": 595.0
  },
  {
   "id": "arrow.requirements",
@@ -225,8 +225,8 @@
   "label": "Requirements",
   "enabled": true,
   "state": "CPU 4.0 cores, Memory 8.0 GB, Disk 40.0 GB",
-  "x": 896.0,
-  "y": 702.0,
+  "x": 1150.0,
+  "y": 773.0,
   "w": 340.0,
   "h": 138.0
  },
@@ -236,8 +236,8 @@
   "label": "Runs on",
   "enabled": true,
   "state": "Linux",
-  "x": 896.0,
-  "y": 841.0,
+  "x": 1150.0,
+  "y": 912.0,
   "w": 340.0,
   "h": 75.0
  },
@@ -247,8 +247,8 @@
   "label": "Minecraft Server",
   "enabled": true,
   "state": "",
-  "x": 230.0,
-  "y": 84.0,
+  "x": 550.0,
+  "y": 143.0,
   "w": 820.0,
   "h": 540.0
  },
@@ -258,8 +258,8 @@
   "label": "Close",
   "enabled": true,
   "state": "",
-  "x": 1008.0,
-  "y": 96.0,
+  "x": 1328.0,
+  "y": 155.0,
   "w": 30.0,
   "h": 30.0
  },
@@ -269,8 +269,8 @@
   "label": "Dependencies",
   "enabled": true,
   "state": "",
-  "x": 238.0,
-  "y": 328.0,
+  "x": 558.0,
+  "y": 387.0,
   "w": 184.0,
   "h": 36.0
  },
@@ -280,8 +280,8 @@
   "label": "General",
   "enabled": true,
   "state": "",
-  "x": 238.0,
-  "y": 214.0,
+  "x": 558.0,
+  "y": 273.0,
   "w": 184.0,
   "h": 36.0
  },
@@ -291,8 +291,8 @@
   "label": "DIFFICULTY",
   "enabled": true,
   "state": "value=normal",
-  "x": 894.0,
-  "y": 402.0,
+  "x": 1214.0,
+  "y": 461.0,
   "w": 128.0,
   "h": 32.0
  },
@@ -302,8 +302,8 @@
   "label": "MAX_PLAYERS",
   "enabled": true,
   "state": "value=20",
-  "x": 926.0,
-  "y": 347.0,
+  "x": 1246.0,
+  "y": 406.0,
   "w": 96.0,
   "h": 32.0
  },
@@ -313,8 +313,8 @@
   "label": "MOTD",
   "enabled": true,
   "state": "value=A Quiver server",
-  "x": 802.0,
-  "y": 292.0,
+  "x": 1122.0,
+  "y": 351.0,
   "w": 220.0,
   "h": 32.0
  },
@@ -324,8 +324,8 @@
   "label": "ONLINE_MODE",
   "enabled": true,
   "state": "value=true",
-  "x": 988.0,
-  "y": 463.0,
+  "x": 1308.0,
+  "y": 522.0,
   "w": 34.0,
   "h": 20.0
  },
@@ -335,8 +335,8 @@
   "label": "RCON_PASSWORD",
   "enabled": true,
   "state": "",
-  "x": 802.0,
-  "y": 511.0,
+  "x": 1122.0,
+  "y": 570.0,
   "w": 220.0,
   "h": 32.0
  },
@@ -346,8 +346,8 @@
   "label": "Variables",
   "enabled": true,
   "state": "selected",
-  "x": 238.0,
-  "y": 252.0,
+  "x": 558.0,
+  "y": 311.0,
   "w": 184.0,
   "h": 36.0
  },
@@ -357,8 +357,8 @@
   "label": "Version",
   "enabled": true,
   "state": "",
-  "x": 238.0,
-  "y": 290.0,
+  "x": 558.0,
+  "y": 349.0,
   "w": 184.0,
   "h": 36.0
  },
@@ -368,8 +368,8 @@
   "label": "Change",
   "enabled": true,
   "state": "",
-  "x": 897.0,
-  "y": 825.0,
+  "x": 1217.0,
+  "y": 1061.0,
   "w": 41.0,
   "h": 16.0
  },
@@ -380,8 +380,8 @@
   "enabled": true,
   "state": "Normal \u00b7 no daemon is being contacted",
   "x": 294.0,
-  "y": 822.0,
-  "w": 986.0,
+  "y": 1058.0,
+  "w": 1626.0,
   "h": 22.0
  },
  {
@@ -392,8 +392,8 @@
   "state": "",
   "x": 294.0,
   "y": 0.0,
-  "w": 986.0,
-  "h": 822.0
+  "w": 1626.0,
+  "h": 1058.0
  },
  {
   "id": "sidebar.back",
@@ -413,7 +413,7 @@
   "enabled": true,
   "state": "core nightly 10-11 09:30; app dev",
   "x": 124.0,
-  "y": 803.0,
+  "y": 1039.0,
   "w": 162.0,
   "h": 34.0
  },
@@ -437,7 +437,7 @@
   "x": 0.0,
   "y": 130.0,
   "w": 294.0,
-  "h": 666.0
+  "h": 902.0
  },
  {
   "id": "sidebar.mode.discover",
@@ -481,7 +481,7 @@
   "x": 291.0,
   "y": 0.0,
   "w": 7.0,
-  "h": 844.0
+  "h": 1080.0
  },
  {
   "id": "sidebar.row.github.com/rabbyte/a-very-long-repository-name-for-one-arrow",
@@ -776,7 +776,7 @@
   "enabled": true,
   "state": "",
   "x": 8.0,
-  "y": 806.0,
+  "y": 1042.0,
   "w": 28.0,
   "h": 28.0
  },

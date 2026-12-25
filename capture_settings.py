@@ -12,6 +12,7 @@ import pathlib
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from queue import Queue
 
@@ -22,7 +23,9 @@ WORKERS = 4
 SCREEN = "1960x1240x24"
 SIZE = (1384, 844)
 WIDTHS = [(800, 600), (1000, 844), (1280, 844), (1920, 1080)]
-TRIES = 8
+TRIES = 60
+FRAMES = 4
+PAINTED_IN = 0.03
 MC = "github.com/rabbyte/minecraft"
 LONG = "github.com/rabbyte/a-very-long-repository-name-for-one-arrow"
 FACTORIO = "github.com/rabbyte/factorio"
@@ -115,7 +118,7 @@ SESSIONS = [
         ("remote-adding-typed", [typed("remote.add.name", "Home Lab"), typed("remote.add.url", "http://home-lab:7420")]),
         ("remote-adding-continue-hovered", [hover("remote.add.continue")]),
         ("remote-adding-problem", [typed("remote.add.url", " nope"), click("remote.add.continue")]),
-        ("remote-renaming", [click("remote.add.cancel"), right_click(LAB), native("Down"), native("Down"),
+        ("remote-renaming", [click("remote.add.cancel"), right_click(LAB), ("menu", {}), native("Down"), native("Down"),
                              native("Return"), there("remote.rename.name")]),
     ]),
     ({"QUIVER_DEMO_ROUTE": "remote"}, [
@@ -128,10 +131,9 @@ SESSIONS = [
         ("arrow-settings-row-hovered", [hover("arrow.settings.variables")]),
         ("arrow-settings-close-hovered", [hover("arrow.settings.close")]),
         ("arrow-settings-variables", [click("arrow.settings.variables")]),
-        ("arrow-settings-variables-changed", [typed("arrow.settings.value.MOTD", " and more")]),
+        ("arrow-settings-variables-changed", [typed("arrow.settings.value.motd", " and more")]),
         ("arrow-settings-apply-hovered", [hover("arrow.settings.apply")]),
         ("arrow-settings-version", [click("arrow.settings.version")]),
-        ("arrow-settings-extensions", [click("arrow.settings.extensions")]),
         ("arrow-settings-dependencies", [click("arrow.settings.dependencies")]),
     ]),
     ({"QUIVER_DEMO_ROUTE": f"arrow:{MC}:variables"}, widths("arrow-settings-variables")),
@@ -211,25 +213,39 @@ class Picture:
         self.desktop, self.bridge = desktop, bridge
 
     def act(self, method, params):
+        if method == "menu":
+            self.until_the_menu_is_open()
+            return
         if method == "native":
             self.desktop.run("xdotool", "key", params["keys"])
             return
         self.bridge.call(method, params)
 
+    def until_the_menu_is_open(self):
+        for _ in range(TRIES):
+            state = self.bridge.call("wait.state", {"after": 0, "timeout_ms": 5000})["state"]
+            if state["nativeMenu"]["open"]:
+                return
+            time.sleep(PAINTED_IN)
+        raise RuntimeError(f"no menu opened: {state['nativeMenu']}")
+
     def taken(self, name):
         if name.startswith("own-window"):
             window = self.desktop.run("xdotool", "search", "--onlyvisible", "--name", "^Minecraft Server$").split()[0]
+            self.desktop.run("xdotool", "windowactivate", "--sync", window.decode())
             return self.desktop.run("import", "-window", window.decode(), "png:-")
         return base64.b64decode(self.bridge.call("window.screenshot")["png_base64"])
 
     def tree_at_rest(self):
-        before = self.bridge.call("ui.tree")["nodes"]
+        """Every frame since the last act is painted, and FRAMES of them in a row have the same tree."""
+        before, since = None, 0
         for _ in range(TRIES):
-            self.bridge.call("ui.find", {"id": "at-rest"})
-            now = self.bridge.call("ui.tree")["nodes"]
-            if now == before:
+            tree = self.bridge.call("ui.tree")
+            if tree["nodes"] != before:
+                before, since = tree["nodes"], tree["frame"]
+            if tree["frame"] >= since + FRAMES:
                 break
-            before = now
+            time.sleep(PAINTED_IN)
         return before
 
     def save(self, folder, name, is_hovered):

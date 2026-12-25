@@ -66,6 +66,39 @@
   "h": 52.0
  },
  {
+  "id": "remote.rename.cancel",
+  "kind": "button",
+  "label": "Cancel",
+  "enabled": true,
+  "state": "",
+  "x": 736.0,
+  "y": 328.0,
+  "w": 44.0,
+  "h": 22.0
+ },
+ {
+  "id": "remote.rename.name",
+  "kind": "input",
+  "label": "Name",
+  "enabled": true,
+  "state": "[focused]",
+  "x": 516.0,
+  "y": 256.0,
+  "w": 352.0,
+  "h": 36.0
+ },
+ {
+  "id": "remote.rename.save",
+  "kind": "button",
+  "label": "Save",
+  "enabled": true,
+  "state": "",
+  "x": 821.0,
+  "y": 328.0,
+  "w": 31.0,
+  "h": 22.0
+ },
+ {
   "id": "remote.row.local",
   "kind": "other",
   "label": "Mock \u00b7 Normal",
