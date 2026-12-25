@@ -188,3 +188,6 @@ c1588d61 is taken but for these. Grey 118: keep it.
 2. The console's prompt starts at x 313.5, wanted 312.5.
 3. swatch_row.rs:132-139: yes, the shadow through elevation like the others, halved there.
 The flat dots of the first preset page and the solid page on Linux are right as they are. Mend what your two reviewers find, then `CHECKED <hash>`.
+
+## 03:34Z
+One more for this part, found by the shell part: in Quiver's own settings (long descriptions and values), tab Variables, the four fields stick out of the dialog by about 170 px on the right. settings_dialog/mod.rs:310, the scroll area has no `min_w_0`. A long value or description never widens the dialog; test it with such an arrow at 1384 and 800.
