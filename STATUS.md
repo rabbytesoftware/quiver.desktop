@@ -1,8 +1,13 @@
-WORKING J51, checks of f2ccd201; 9080eb84 is checked
-2026-12-25 02:07Z
+WORKING J52 to J59; 9080eb84 is checked
+2026-12-25 02:16Z
+
+## J51, the problems of a refusal (00779c00)
+
+- `detail.problems` is read as `{rule, method?, step?, text?}`. Each of the twelve rules has its words in `i18n/en/arrow_page/misfits.rs`, with the method and the text behind it: "Couldn't install Plain Theme: E2E Parent doesn't accept it: it has ports, a step isn't allowed (install: Copy it)". `step` isn't said, the text names the step. A rule this Quiver doesn't know is left out; when none is left, Core's sentence stays. Tests with that shape, one for each rule.
+- The tests of quiver-state and its clippy are green. The full checks come with the next points, J52 to J59, which begin now.
 
 ## Open questions
-- crates/quiver-state/src/arrow_details/not_accepted/refusal.rs:29 (`texts_in`): is `detail.problems` a list of sentences, `["...", "..."]`? It is read that way. If each problem is an object, they are left out and an extension gets Core's sentence; then name the fields and I read them.
+None.
 
 ## J51, a refusal that an extension stands behind (f2ccd201; its full checks are running)
 
