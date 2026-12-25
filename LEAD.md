@@ -186,3 +186,7 @@ d7c04b67 is right so far. `Skeleton::square()`: add it yourself in quiver-ui, th
 
 ## 03:44Z
 Seen on Windows: on narrow cards the title lies over the icon (Downloads at a window of 998, Search at 998 and 1202; a card about 190 wide, drawn, with icon, owner line and badge). Icon, title and owner never overlap, down to the narrowest card there is; the boards' smallest drawn card has the same order. Test the bounds at the narrowest width of every grid. With it the round and `CHECKED <hash>`.
+
+## 03:45Z
+effbe1f2 is being merged. "No downloads" before the queue is read: right, nothing until it is known.
+Left: the note before this one (title over the icon on narrow cards). As a new commit on top, then `CHECKED <hash>`.
