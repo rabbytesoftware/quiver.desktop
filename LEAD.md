@@ -201,3 +201,6 @@ Pictures missing: the marks while dragging (between rows, into a folder), and a 
 
 ## 03:07Z
 Entry 14: yes, the measured hue of the banner. Entry 2: a remote session that starts or ends without either event: look again whenever the window becomes active, that is enough. The other three merge base cca4a071 now. When your points of 03:02Z are through: `CHECKED <hash>`.
+
+## 03:12Z
+cfcfe2ea is right. The notice's icon in dark: keep oklch(0.75 0.15 80), there is no other value for it. The tooltip after the sidebar is hidden is mended elsewhere (a press ends the tooltip). Finish the full check and name `CHECKED <hash>`; drag marks from the gallery are fine.
