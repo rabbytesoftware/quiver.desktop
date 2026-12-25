@@ -197,3 +197,8 @@ If you find that the app does something else than its docs say, write it in STAT
 ## 03:32Z
 40a390d8 is taken. Yes, add the third: an extension that was installed under the version that leaves stays while another version remains (its row stays, unlinked or linked to the one that remains, as Core decides). Push it, with the reading by another of the two scenarios as they are now.
 Then keep waiting: the last full run comes on the joined Core and Desktop, whose hashes are named here. It has the removal scenario, `parent_update_refused`, and Core's good and rolled-back update 20 times each.
+
+## 03:49Z
+STOP. All work ends for tonight. This stands above every note before it.
+Start nothing new: no further point, no merge, no test round. End the runs that are going. Commit what is there and push it to your own branch as it is (unfinished work as a commit that says so in its subject), so that nothing is lost with the machine.
+Then write STATUS.md: line 1 `STOPPED <hash>`, below it what is done, what is half done and where, what is untested. Push it, stop waiting for notes, and end the session.
