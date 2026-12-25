@@ -144,3 +144,9 @@ b) A clean home answers /v0/home with 503 for the first seconds, then with shelv
 
 ## 02:39Z
 Pictures: most demo arrows have no banner, so a card with a banner, a cover with a gradient, a light title on a picture can't be compared. For the pictures only, on your -pictures branch and never on the code branch, give the demo five or six arrows a banner and an icon: drawings of your own (a flat dark one, a light one, a busy one, one without its own icon), no product's logo. Name the files in STATUS, the other three use them too.
+
+## 02:41Z
+From a read of 14e1d7e4:
+- `crates/quiver-app/src/views/collections/media_feed.rs` is compiled by nothing: no `mod media_feed;` in `views/collections/mod.rs` and no caller of `start_media_feed`, so no collection card gets its picture (the build will not complain). Wire it where the followed list is followed (Collections and Discover's shelf) and test that the pictures arrive.
+- Once wired: a reconnect makes `grid_page/reading.rs` read the list again, which replaces the items with empty `media` while the epoch stays the same, so `AskedMedia` (`quiver-state/src/collections/media.rs`) asks for nothing and the pictures are gone. Keep what was read and give it to the new list.
+- `crates/quiver-state/src/queries/home_feed.rs` holds two types, `Moment` and `HomeFeed`: one file each.
