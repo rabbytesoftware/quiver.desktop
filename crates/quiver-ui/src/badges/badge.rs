@@ -13,6 +13,7 @@ const HEIGHT: f32 = 22.0;
 const PADDING: f32 = 8.0;
 const GAP: f32 = 6.0;
 const TEXT: f32 = 11.0;
+const GLYPH: f32 = 12.0;
 
 #[derive(IntoElement)]
 pub struct Badge {
@@ -69,7 +70,7 @@ impl RenderOnce for Badge {
         let text = self.tone.text(&palette);
         let glyph = self
             .glyph
-            .map(|(id, kind)| StatusGlyph::new(id, kind).color(text));
+            .map(|(id, kind)| StatusGlyph::new(id, kind).size(GLYPH).color(text));
         div()
             .debug_selector(|| "badge".into())
             .relative()
