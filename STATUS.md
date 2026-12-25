@@ -1,8 +1,15 @@
-WORKING checks of 082185ea, with J43 to J48
-2026-12-25 01:14Z
+WORKING 082185ea is ready for the pull request, checks of 9184c683
+2026-12-25 01:19Z
 
 ## Open questions
-- crates/quiver-core-client/src/transport/http.rs:137, since d8d87164: the body that marks the connection can't be copied by reqwest. So a request with a body isn't sent on after a 307 or 308 (PUT, PATCH and DELETE after a 301 or 302 neither), and reqwest's own second try after an HTTP/2 refusal is off. Before d8d87164 it was sent on when the answer came from the same server. It matters only for a host behind a proxy that moves its paths. I'd leave it unless such hosts are meant to work; then the transport sends the request again itself, about 30 lines and a test.
+None.
+
+## 082185ea is ready, 9184c683 on top of it is being checked
+
+- Full checks of 082185ea with Rust 1.101.0: fmt, check-layout, check-deps, check-ids, clippy over all targets, clippy with `e2e-bridge` and the Windows type check green; 3295 tests passed, 0 failed, 48 ignored; `cargo deny check` ok; `cargo audit` passes with 27 allowed warnings, as many as before; `cargo machete` ok. The scenarios weren't run, there is no Core here.
+- 9184c683, the sentence under a queued card: when it is longer than its two lines, the name is cut and " to close" stays, "Waiting for A Very Long Name Of An Arrow That Goes On... to close". The test measures the very text that is painted: it isn't cut in two lines, it ends with " to close", and three letters more don't fit. Looked at a picture of Downloads at 800 with such a name.
+- Redirects: an answer 301, 302, 307 or 308 to a change that isn't sent on is a failure with its status line. Tested in crates/quiver-app/tests/core_api.rs, `a_change_that_is_sent_elsewhere_and_not_repeated_there_is_a_failure` (POST and PATCH through the whole transport against a server that moves them; nothing arrives at the other place). `parse_patch_response` in quiver-state/src/settings/engine.rs says the same for Settings, tested beside it. The transport stays as it is.
+- So far clippy and the tests of quiver-ui and quiver-app are green on 9184c683.
 
 ## J46, J47, J48 and the review (082185ea; its full checks are running)
 
