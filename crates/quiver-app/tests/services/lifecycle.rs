@@ -1,16 +1,11 @@
-#![cfg(unix)]
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
-mod support;
-
 use std::sync::Arc;
 
+use crate::support::{accept_everything, FakeDaemon, LocalSetup, Reply, Routes};
 use quiver_app::services::{AppServices, FileKeyValue};
 use quiver_platform::LIBRARY_FILE;
 use quiver_state::domain::{ConnectionStatus, LOCAL_CONNECTION_ID};
 use quiver_state::library::tree::{LibraryTree, TreeNode};
 use serde_json::json;
-use support::{accept_everything, FakeDaemon, LocalSetup, Reply, Routes};
 
 const GAME: &str = "github.com/acme/game";
 

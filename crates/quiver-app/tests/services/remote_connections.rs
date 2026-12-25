@@ -1,15 +1,10 @@
-#![cfg(unix)]
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
-mod support;
-
 use std::sync::Arc;
 
+use crate::support::{accept_everything, remote_daemon, FakeDaemon, LocalSetup};
 use quiver_app::services::{AppServices, KeyringSecrets};
 use quiver_state::domain::ConnectionKind;
 use quiver_state::remote::flows::{add, connect};
 use quiver_state::remote::{AddSubmission, ConnectionOutcome};
-use support::{accept_everything, remote_daemon, FakeDaemon, LocalSetup};
 
 fn submission(url: &str) -> AddSubmission {
     AddSubmission {

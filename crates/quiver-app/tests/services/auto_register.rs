@@ -1,10 +1,5 @@
-#![cfg(unix)]
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
-mod support;
-
+use crate::support::{accept_everything, remote_daemon, FakeDaemon, LocalSetup, Recorded};
 use quiver_app::services::AppServices;
-use support::{accept_everything, remote_daemon, FakeDaemon, LocalSetup, Recorded};
 
 fn is_catalog_write(r: &Recorded) -> bool {
     r.method != "GET" && r.path.starts_with("/v0/arrow/")

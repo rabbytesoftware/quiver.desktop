@@ -1,11 +1,7 @@
-#![cfg(unix)]
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
-mod support;
-
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use crate::support::{accept_everything, remote_daemon, FakeDaemon, LocalSetup, Reply};
 use async_trait::async_trait;
 use quiver_app::services::{CoreUpstream, NativeBackend, TransportCoreApi};
 use quiver_arrow_host::{ArrowRequest, ArrowUpstream};
@@ -13,7 +9,6 @@ use quiver_state::connection::Backend;
 use quiver_state::core_api::{CoreApi, Method, StreamEvent};
 use quiver_state::transport::api::{RetryConfig, Sleeper};
 use serde_json::json;
-use support::{accept_everything, remote_daemon, FakeDaemon, LocalSetup, Reply};
 use wiremock::matchers::path;
 use wiremock::{Mock, ResponseTemplate};
 
