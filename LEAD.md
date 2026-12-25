@@ -168,3 +168,6 @@ Two gaps in the pictures harness, seen in the before/ set:
 - Entry 22: yes, no dot in the rail, and the current host fades when it is offline; no checks in the background for the others.
 - The pictures in the theme the app really starts with are the ones that count: `auto`, light and dark, with the colour of the shown page. Mend the dark auto ones (they come out light) and the page without a Core before you go on, else the dark theme is never looked at. The flat manual theme needs one picture a page, not all.
 - One table for all four sessions: put the script on your branch early and name it in STATUS, so that the others needn't write their own.
+
+## 02:35Z
+The script that takes the pictures is a tool for this work and doesn't go into the pull request: it lives on your -pictures branch, not on the code branch (this replaces what was said before). If it is in a commit of the code branch already, take it out with a new commit. States added to the demo data stay in the code, under all rules. Where the script waits for the app, let the bridge say when it is ready (wait.signal, a tree that no longer changes), not a fixed time.
