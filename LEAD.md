@@ -179,3 +179,6 @@ One more for Windows, belongs to the backing: the first picture of the window, a
 At 463fe79d:
 - `crates/quiver-ui/src/motion/pointer_glide.rs` declares two types, `enum Sign` and `struct PointerGlide`. One type a file: `Sign` belongs in `motion/sign.rs`.
 - `capture_look.py` and its `bridge.py` are only on the pictures branch. The picture script belongs in the repository on the code branch, where the other capture scripts are (`crates/quiver-app/capture*.sh`).
+
+## 02:45Z
+Withdrawn: my remark that the picture script belongs on the code branch. It stays on the pictures branch only; don't add it to the code branch. The remark about the two types in `pointer_glide.rs` stands.
