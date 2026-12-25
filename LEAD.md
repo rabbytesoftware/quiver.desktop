@@ -176,3 +176,9 @@ Core to test against: feature/atlantis, now ec65c96d (the startup split into par
 At 64b2df35, two checks were taken out:
 - crates/quiver-e2e/tests/scenarios/extensions/extension_found.rs: the assert that the map, which doesn't fit the search, isn't shown. Put it back as a wait that can fail (`gone`, after the match is on the screen).
 - crates/quiver-e2e/tests/scenarios/core/update_core.rs: after the rollback, Settings is no longer asked to offer the update again (`settings.core.check`, "available" v2, `settings.core.update` enabled). Keep the page's button and put Settings back. If Settings doesn't offer it, that is a fault: leave it red and name it in STATUS.md.
+
+## 02:00Z
+Your two findings:
+1. The refused update of a parent: right, a fault of Desktop, given to its builder (the refusal will name the extensions). Keep the scenario as it is, red until then.
+2. Settings: one list is what the design says. The section is called "Extensions", or the plural of the parent's only type. Expect that, and the two extensions with their Uninstall in it; the types are shown on the parent's page, which the scenario checks already.
+Put the two checks back that 64b2df35 took out (an extension that doesn't fit isn't shown in the search; what Settings offers after a Core update that was rolled back). A check isn't taken out because the app fails it. After the rollback the offer of the same update in Settings is right: the older version runs and the newer one is still there. Say in STATUS what you see there.
