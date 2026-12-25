@@ -2,7 +2,10 @@ use quiver_state::domain::{DiscoveryProvider, DiscoverySummary, SearchEntry};
 use quiver_state::search::{matches_query, SearchAsk};
 use quiver_state::store::{SearchJob, SearchStore};
 
-use super::extensions;
+use super::stage::Stage;
+use super::{extensions, pictures};
+
+const PICTURED: &str = "github.com/rabbyte/minecraft";
 
 fn entry(
     namespace: &str,
@@ -12,13 +15,14 @@ fn entry(
     held: bool,
     stars: u64,
 ) -> SearchEntry {
+    let is_pictured = namespace == PICTURED;
     SearchEntry {
         namespace: namespace.into(),
         name: name.into(),
         description: description.into(),
         tags: tags.iter().map(|t| (*t).into()).collect(),
-        icon: None,
-        banner: (namespace == "github.com/rabbyte/minecraft").then(|| "demo".into()),
+        icon: is_pictured.then(pictures::icon).flatten(),
+        banner: is_pictured.then(pictures::banner),
         versions: vec!["v1".into()],
         compatible_os: vec![],
         provenance: None,
@@ -163,16 +167,39 @@ pub fn seed(
     if ask.extends.is_none() && ask.words.trim().is_empty() {
         return;
     }
+    match Stage::from_environment() {
+        Stage::Filled => answer(store, ask),
+        Stage::Empty => {
+            store.set_local(Vec::new());
+            store.begin_pass(job());
+            store.end_pass(summary(&ask.words));
+        }
+        Stage::Loading => {
+            store.set_local(Vec::new());
+            store.begin_pass(job());
+        }
+        Stage::Failed | Stage::Disconnected => store.set_local_error(),
+    }
+}
+
+fn job() -> SearchJob {
+    SearchJob {
+        id: "demo".into(),
+        expires_at: "2099-01-01T00:00:00Z".into(),
+    }
+}
+
+fn answer(
+    store: &SearchStore,
+    ask: &SearchAsk,
+) {
     let (held, open): (Vec<_>, Vec<_>) = pool()
         .into_iter()
         .chain(extensions::pool())
         .filter(|entry| answers(ask, entry))
         .partition(|entry| entry.installed);
     store.set_local(held.clone());
-    store.begin_pass(SearchJob {
-        id: "demo".into(),
-        expires_at: "2099-01-01T00:00:00Z".into(),
-    });
+    store.begin_pass(job());
     for entry in open {
         store.receive(entry);
     }

@@ -4,12 +4,14 @@ pub mod console;
 pub mod downloads;
 mod extensions;
 mod library;
+mod pictures;
 mod popular;
 pub mod route;
 mod scenario;
 pub mod screens;
 pub mod search;
 pub mod settings;
+mod stage;
 #[cfg(test)]
 pub mod testing;
 
@@ -18,13 +20,16 @@ use std::sync::Arc;
 
 use quiver_core_client::stores::MemorySecretStore;
 use quiver_core_client::LocalConfig;
-use quiver_state::domain::{ArrowState, RuntimeUpdate, LOCAL_CONNECTION_ID};
+use quiver_state::domain::{
+    ArrowState, ConnectionStatus, Home, RuntimeUpdate, LOCAL_CONNECTION_ID,
+};
 use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
 use quiver_state::library::placement::{Dragged, Landing};
 use quiver_state::library::tree::TreeNode;
 
 use self::library::{generated_count, DemoLibrary};
 pub use self::scenario::Scenario;
+use self::stage::Stage;
 use crate::model::AppModel;
 use crate::services::{AppServices, KeyringSecrets, NativeReleaseSource, ServicesConfig};
 
@@ -138,12 +143,33 @@ fn arrow_in(node: &TreeNode) -> Option<Dragged> {
 }
 
 pub fn seed(model: &AppModel) {
+    let stage = Stage::from_environment();
     screens::seed(model);
-    show_library(model);
-    downloads::seed(model);
+    show_stage(model, stage);
     follow_library(model);
-    model
-        .home
-        .store()
-        .update(|home| home.data = Some(popular::home()));
+    model.home.store().update(|home| {
+        home.data = stage.answer(popular::home(), Home::default());
+        home.loading = stage == Stage::Loading;
+        home.error = stage.error();
+    });
+}
+
+fn show_stage(
+    model: &AppModel,
+    stage: Stage,
+) {
+    match stage {
+        Stage::Filled => {
+            show_library(model);
+            downloads::seed(model);
+        }
+        Stage::Empty => show(model, &DemoLibrary::empty()),
+        Stage::Loading => {}
+        Stage::Failed => model.services.arrows.set_catalog_error(),
+        Stage::Disconnected => {
+            model.services.arrows.set_catalog_error();
+            let status = ConnectionStatus::Disconnected;
+            model.services.status.set_status(status);
+        }
+    }
 }
