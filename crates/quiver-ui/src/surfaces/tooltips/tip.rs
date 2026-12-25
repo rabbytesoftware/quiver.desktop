@@ -1,30 +1,33 @@
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{canvas, AnyView, App, Bounds, Pixels, SharedString, Window};
+use gpui::{canvas, AnyView, App, SharedString, Window};
 
+use crate::surfaces::tooltips::tip_place::TipPlace;
 use crate::surfaces::tooltips::tooltip_popup::TooltipPopup;
-
-type Anchor = Rc<Cell<Option<Bounds<Pixels>>>>;
 
 pub struct Tip {
     text: SharedString,
-    anchor: Anchor,
+    place: Rc<RefCell<TipPlace>>,
 }
 
 pub fn tooltip(text: impl Into<SharedString>) -> Tip {
     Tip {
         text: text.into(),
-        anchor: Rc::default(),
+        place: Rc::default(),
     }
 }
 
 impl Tip {
     pub(crate) fn probe(&self) -> impl IntoElement {
-        let anchor = self.anchor.clone();
+        let place = self.place.clone();
         canvas(
-            move |bounds, _, _| anchor.set(Some(bounds)),
+            move |bounds, window, _| {
+                let kept = TipPlace::kept(window);
+                kept.move_to(bounds, window);
+                place.replace(kept);
+            },
             |_, (), _, _| {},
         )
         .absolute()
@@ -34,11 +37,11 @@ impl Tip {
     }
 
     pub(crate) fn builder(self) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
-        let Tip { text, anchor } = self;
+        let Tip { text, place } = self;
         move |_, cx| {
-            let anchor = anchor.get();
+            let place = place.borrow().clone();
             let text = text.clone();
-            cx.new(|_| TooltipPopup { text, anchor }).into()
+            cx.new(|_| TooltipPopup { text, place }).into()
         }
     }
 }

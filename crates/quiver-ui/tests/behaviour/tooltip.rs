@@ -1,13 +1,20 @@
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::prelude::*;
-use gpui::{div, px, size, Bounds, Context, Modifiers, Pixels, TestAppContext, Window};
-use quiver_ui::{tooltip, IconButton, IconName};
+use gpui::{
+    div, point, px, size, Bounds, Context, Modifiers, Pixels, Point, TestAppContext, WeakEntity,
+    Window,
+};
+use quiver_ui::{tooltip, IconButton, IconName, TipExt, TooltipPopup};
 
 use crate::{centre, open};
 
 const APPEARS_AFTER: Duration = Duration::from_millis(500);
 const HEIGHT: f32 = 400.0;
+const OVER_THE_WORDS: Point<Pixels> = point(px(10.0), px(10.0));
+const BESIDE_THEM: Point<Pixels> = point(px(100.0), px(100.0));
 
 struct Host;
 
@@ -53,4 +60,87 @@ fn a_tooltip_opens_below_a_button_at_the_top_of_the_window(cx: &mut TestAppConte
 fn a_tooltip_opens_above_a_button_with_room_over_it(cx: &mut TestAppContext) {
     let (button, tip) = tooltip_of("bottom", cx);
     assert_eq!(tip.bottom(), button.top() - px(6.0));
+}
+
+#[derive(Default)]
+struct Moving {
+    is_away: bool,
+    is_covered: bool,
+    is_gone: bool,
+}
+
+impl Render for Moving {
+    fn render(
+        &mut self,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let words = div()
+            .id("words")
+            .size(px(30.0))
+            .child("7")
+            .tip(tooltip("Seven"));
+        let placed = div().absolute().top_0().left(px(match self.is_away {
+            true => 200.0,
+            false => 0.0,
+        }));
+        div()
+            .size_full()
+            .relative()
+            .when(!self.is_gone, |page| page.child(placed.child(words)))
+            .when(self.is_covered, |page| {
+                page.child(div().absolute().size_full().occlude())
+            })
+    }
+}
+
+fn shown_after(
+    change: fn(&mut Moving),
+    cx: &mut TestAppContext,
+) -> Option<Bounds<Pixels>> {
+    let (view, cx) = open(cx, |_, _| Moving::default());
+    cx.simulate_mouse_move(OVER_THE_WORDS, None, Modifiers::none());
+    view.update(cx, |view, cx| {
+        change(view);
+        cx.notify();
+    });
+    cx.executor().advance_clock(APPEARS_AFTER);
+    cx.run_until_parked();
+    cx.debug_bounds("tooltip")
+}
+
+#[gpui::test]
+fn no_tooltip_opens_for_an_element_that_went_from_under_the_pointer(cx: &mut TestAppContext) {
+    assert!(shown_after(|_| {}, cx).is_some());
+    assert_eq!(shown_after(|view| view.is_away = true, cx), None);
+    assert_eq!(shown_after(|view| view.is_covered = true, cx), None);
+    assert_eq!(shown_after(|view| view.is_gone = true, cx), None);
+}
+
+#[gpui::test]
+fn a_tooltip_ends_when_the_pointer_leaves_an_element_without_a_look_of_its_own(
+    cx: &mut TestAppContext
+) {
+    let popups: Rc<RefCell<Vec<WeakEntity<TooltipPopup>>>> = Rc::default();
+    let seen = popups.clone();
+    cx.update(|cx| {
+        cx.observe_new::<TooltipPopup>(move |_, _, cx| seen.borrow_mut().push(cx.weak_entity()))
+            .detach();
+    });
+    let (_, cx) = open(cx, |_, _| Moving::default());
+    cx.simulate_mouse_move(OVER_THE_WORDS, None, Modifiers::none());
+    cx.executor().advance_clock(APPEARS_AFTER);
+    cx.run_until_parked();
+    let is_open = || {
+        popups
+            .borrow()
+            .iter()
+            .map(|popup| popup.upgrade().is_some())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(is_open(), [true]);
+
+    cx.simulate_mouse_move(BESIDE_THEM, None, Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(is_open(), [false]);
 }
