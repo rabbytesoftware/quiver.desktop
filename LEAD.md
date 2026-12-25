@@ -186,3 +186,8 @@ claude/atlantis-look-shell 5b63ea81 has the moving placeholder (`Skeleton`), the
 
 ## 03:07Z
 `base cca4a071` (claude/atlantis-look-shell) is out: controls and placeholders in one state. Merge it now; it is the only common ground, no other hash of the other parts. In it `PointerGlide::held`, `.share()` and `Pace::PRESS` are gone, nothing shrinks when pressed. After the merge: clippy, the workspace's tests, new pictures in the automatic theme, light and dark, at 1384, 1000 and 800 wide. Then `CHECKED <hash>`.
+
+## 03:08Z
+Two more on the large card of Downloads, seen on Windows with real data; look whether your entries mend them, else mend them too:
+1. A title that wraps ("Try Download 2" at a window of 1280) lies over the line under it ("Install · v1"), though there is room to its right: the title takes the width there is, and a second line pushes what follows down.
+2. The left half of a drawn banner has the colour of the page's theme, the right half the arrow's own: green or blue beside red. Both halves are the arrow's own colour, on every page, as the boards have them.
