@@ -349,6 +349,7 @@ mod tests {
                 tags: vec![],
                 followed,
                 arrow_count: 0,
+                media: CollectionMedia::default(),
             },
             url: None,
             maintainers: vec![],

@@ -5,11 +5,14 @@ use gpui::{px, App, ClickEvent, ElementId, FontWeight, SharedString, Window};
 use quiver_theme::Radius;
 
 use crate::inspect::{probe, Kind};
+use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable};
+use crate::text::words::words;
 
 const HEIGHT: f32 = 36.0;
 const PADDING: f32 = 8.0;
@@ -64,6 +67,7 @@ impl RenderOnce for SectionRow {
         };
         let title = self.title.clone();
         let reported = probe(self.id.to_string(), Kind::Tab, title, true, state);
+        let over = PointerGlide::over(&self.id, Pace::CONTROL_HOVER, window, cx);
         let pressable = Pressable {
             id: self.id,
             enabled: true,
@@ -80,14 +84,15 @@ impl RenderOnce for SectionRow {
             .rounded(px(Radius::CONTROL))
             .text_size(px(TEXT))
             .child(Icon::new(self.icon).size(ICON).color(icon))
-            .child(self.title)
+            .child(words(self.title))
+            .child(over.watcher())
             .child(reported);
         if self.is_selected {
             return row
                 .bg(palette.soft_strong)
                 .font_weight(FontWeight::SEMIBOLD);
         }
-        row.hover(move |style| style.bg(palette.soft))
+        row.bg(over.wash(palette.soft))
     }
 }
 

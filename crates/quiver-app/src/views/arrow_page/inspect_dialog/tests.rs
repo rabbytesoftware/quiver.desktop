@@ -6,7 +6,7 @@ use serde_json::json;
 use super::*;
 use crate::model::ArrowDialog;
 use crate::views::arrow_page::testing::{path_of, shown, Rig};
-use crate::views::places::{OpenApp, Place, Rows};
+use crate::views::open_app::{OpenApp, Place, Rows};
 use crate::views::starting::testing::{press, wait_for, PicksTheLast, GAME};
 
 async fn inspecting(cx: &mut TestAppContext) -> (Rig<'_>, Entity<InspectDialog>) {
@@ -65,5 +65,17 @@ async fn the_header_the_tabs_and_the_steps_stand_where_they_are_designed(cx: &mu
     let arrow = "github.com/rabbyte/minecraft";
     let mut open = OpenApp::on_a_dialog(arrow, ArrowDialog::Inspect, cx).await;
     assert_eq!(open.places(&places), places);
+    assert_eq!(open.rows(&rows), rows);
+}
+
+#[gpui::test]
+async fn the_platforms_stand_under_the_name_where_they_are_designed(cx: &mut TestAppContext) {
+    let rows: [Rows; 3] = [
+        ("art-header.source", [58.0, 46.2]),
+        ("art-header.name", [110.2, 36.0]),
+        ("arrow.inspect.platform", [158.2, 28.0]),
+    ];
+    let arrow = "github.com/rabbyte/a-very-long-repository-name-for-one-arrow";
+    let mut open = OpenApp::on_a_dialog(arrow, ArrowDialog::Inspect, cx).await;
     assert_eq!(open.rows(&rows), rows);
 }

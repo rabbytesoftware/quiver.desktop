@@ -12,7 +12,7 @@ mod settings_dialog;
 mod shown;
 mod shown_arrow;
 mod side_card;
-mod skeleton;
+pub(in crate::views) mod skeleton;
 #[cfg(test)]
 pub(crate) mod testing;
 mod versions;
@@ -180,8 +180,9 @@ impl Render for ArrowPageView {
             (None, Some(ReadFailure::Refused)) => failed_read(SCREEN, key, &self.app, cx),
             (None, None) => self.unread(window, cx),
         };
-        let back = back_link(SCREEN, &self.app, cx);
-        page(SCREEN, &self.app, div().child(back).child(body), cx)
+        let can_leave = self.app.read(cx).first_launch.is_over();
+        let back = can_leave.then(|| back_link(SCREEN, &self.app, cx));
+        page(SCREEN, &self.app, div().children(back).child(body), cx)
     }
 }
 

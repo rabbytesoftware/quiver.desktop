@@ -17,6 +17,7 @@ mod presenting;
 pub(crate) mod testing;
 mod window_buttons;
 mod window_care;
+mod window_menu;
 mod window_plan;
 
 pub use behind::Behind;
@@ -30,4 +31,7 @@ pub use open::open_window;
 pub use placing::{ScreenSpaces, WindowMemory};
 pub use presenting::prepare;
 pub use window_buttons::{buttons_of, centred_in, ARROW_HEADER, MAIN_HEADER};
+pub use window_menu::open_the_window_menu_by_key;
+#[cfg(windows)]
+pub use window_menu::win32_window;
 pub use window_plan::WindowPlan;

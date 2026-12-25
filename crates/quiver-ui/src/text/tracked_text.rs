@@ -2,8 +2,9 @@ use gpui::prelude::*;
 use gpui::{canvas, div, px, App, Bounds, FontWeight, Hsla, Pixels, SharedString, Window};
 
 use crate::text::shaped_text::ShapedText;
+use crate::text::tabular::tabular_features;
 use crate::text::text_look::TextLook;
-use crate::text::wrapped_text::WrappedText;
+use crate::text::wrapped_text::{rounded, WrappedText};
 
 #[derive(IntoElement, Clone)]
 pub struct TrackedText {
@@ -18,6 +19,7 @@ pub struct TrackedText {
     max_lines: Option<usize>,
     breaks_after: Option<char>,
     keeps_words: bool,
+    is_tabular: bool,
 }
 
 impl TrackedText {
@@ -40,6 +42,7 @@ impl TrackedText {
             max_lines: None,
             breaks_after: None,
             keeps_words: false,
+            is_tabular: false,
         }
     }
 
@@ -61,6 +64,7 @@ impl TrackedText {
             max_lines: None,
             breaks_after: None,
             keeps_words: false,
+            is_tabular: false,
         }
     }
 
@@ -85,6 +89,11 @@ impl TrackedText {
         height: f32,
     ) -> Self {
         self.line_height = height;
+        self
+    }
+
+    pub(crate) fn tabular(mut self) -> Self {
+        self.is_tabular = true;
         self
     }
 
@@ -134,6 +143,9 @@ impl TrackedText {
         style.font_family = self.family.clone().unwrap_or(style.font_family);
         style.font_weight = self.weight;
         style.color = self.color.unwrap_or(style.color);
+        if self.is_tabular {
+            style.font_features = tabular_features();
+        }
         TextLook {
             style,
             size: px(self.size),
@@ -160,6 +172,16 @@ impl TrackedText {
         let shaped = ShapedText::of(self.words(), &self.look(window), window);
         let rows = shaped.rows(Some(px(width))).len();
         self.most_rows(rows) < rows
+    }
+
+    pub(crate) fn rows_at(
+        &self,
+        width: f32,
+        window: &Window,
+    ) -> usize {
+        let shaped = ShapedText::of(self.words(), &self.look(window), window);
+        let rows = shaped.rows(Some(rounded(px(width)))).len();
+        self.most_rows(rows).max(1)
     }
 
     fn paint(

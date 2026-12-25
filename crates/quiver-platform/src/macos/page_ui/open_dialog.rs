@@ -3,12 +3,12 @@ use std::rc::Rc;
 use objc2::rc::Retained;
 use objc2_app_kit::{NSModalResponseCancel, NSWindow};
 
-use super::dialog_answer::DialogAnswer;
+use crate::page_dialogs::DialogAnswer;
 
 pub(super) struct OpenDialog {
     pub sheet: Retained<NSWindow>,
     pub parent: Retained<NSWindow>,
-    pub answer: Rc<DialogAnswer>,
+    pub answer: Rc<DialogAnswer<bool>>,
 }
 
 impl Drop for OpenDialog {

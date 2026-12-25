@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use crate::i18n::en::arrow_page::downloads;
-use crate::i18n::format::{format_date, format_time};
+use crate::i18n::format::{format_date_here, format_time};
 use crate::i18n::{Params, Translator};
 
 const DAY_MS: i64 = 86_400_000;
@@ -25,7 +25,7 @@ impl Clock {
             0 => translator.t_with(downloads::TODAY, &time),
             1 => translator.t_with(downloads::YESTERDAY, &time),
             _ => {
-                let both = time.with("date", format_date(local));
+                let both = time.with("date", format_date_here(at_ms, self.offset_ms));
                 translator.t_with(downloads::ON_DATE, &both)
             }
         }

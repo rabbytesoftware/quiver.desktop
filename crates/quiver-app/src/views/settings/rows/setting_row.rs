@@ -5,7 +5,7 @@ use gpui::{div, px, AnyElement, App, Div, FontWeight, SharedString, Window};
 use quiver_state::i18n::en::settings as keys;
 use quiver_state::i18n::Params;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{tooltip, ActiveQuiver, IconButton, IconButtonLook, IconName, KeepsPlace};
+use quiver_ui::{tooltip, words, ActiveQuiver, IconButton, IconButtonLook, IconName, KeepsPlace};
 
 use super::reset::Reset;
 use crate::model::app_model;
@@ -77,7 +77,7 @@ impl SettingRow {
             .text_size(px(LABEL))
             .line_height(px(LABEL_LINE))
             .font_weight(FontWeight::SEMIBOLD)
-            .child(self.label.clone());
+            .child(words(self.label.clone()));
         let reset = self.reset.as_ref().map(|reset| {
             let button = || {
                 div()
@@ -131,7 +131,7 @@ impl SettingRow {
             .text_size(px(DESCRIPTION))
             .line_height(px(DESCRIPTION_LINE))
             .text_color(cx.quiver().palette.muted_foreground)
-            .child(text.clone())
+            .child(words(text.clone()))
             .child(probe(id, Kind::Text, text, true, ""))
     }
 }

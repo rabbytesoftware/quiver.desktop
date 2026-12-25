@@ -4,7 +4,7 @@ mod home_section;
 
 use std::cmp::Reverse;
 
-use super::shelves::{is_snapshot_empty, popular_shelf, PopularShelf};
+use super::shelves::{popular_shelf, PopularShelf};
 use crate::collections::sorted_collections;
 use crate::domain::{is_quiver_own_component, ArrowEntry, CollectionListItem};
 use crate::i18n::{en::home as text, Translator};
@@ -30,6 +30,10 @@ pub struct HomeModel {
 }
 
 impl HomeModel {
+    pub fn is_awaiting_popular(&self) -> bool {
+        self.sections.contains(&HomeSection::Skeleton)
+    }
+
     pub fn art(&self) -> Option<NamedArt> {
         let shown = TileInput::from_listed(self.popular.hero.as_ref()?);
         Some(NamedArt::Shown(PageArt {
@@ -45,13 +49,14 @@ impl HomeModel {
         translator: &Translator,
     ) -> Option<String> {
         match section {
-            HomeSection::Continue | HomeSection::Skeleton => None,
+            HomeSection::Continue => None,
             HomeSection::Library if self.library_total > 1 => {
                 Some(translator.t_count(text::VIEW_ALL_ARROWS, self.library_total))
             }
-            HomeSection::Popular | HomeSection::Library | HomeSection::Collections => {
-                Some(translator.t(text::VIEW_ALL))
-            }
+            HomeSection::Popular
+            | HomeSection::Skeleton
+            | HomeSection::Library
+            | HomeSection::Collections => Some(translator.t(text::VIEW_ALL)),
         }
     }
 }
@@ -67,7 +72,7 @@ pub fn build_home(input: &HomeInput<'_>) -> HomeModel {
     let sections: Vec<HomeSection> = [
         (HomeSection::Continue, !recents.is_empty()),
         (HomeSection::Popular, popular.hero.is_some()),
-        (HomeSection::Skeleton, is_filling(input)),
+        (HomeSection::Skeleton, input.is_awaiting_home()),
         (HomeSection::Library, !library.is_empty()),
         (HomeSection::Collections, !input.collections.is_empty()),
     ]
@@ -106,14 +111,10 @@ fn first_by_name(library: &[&ArrowEntry]) -> Vec<ArrowEntry> {
     apps.into_iter().take(LIBRARY_PREVIEW).cloned().collect()
 }
 
-fn is_filling(input: &HomeInput<'_>) -> bool {
-    is_snapshot_empty(input.home) && input.home.is_some_and(|home| home.refreshing)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{Home, HomeShelf, SearchEntry};
+    use crate::domain::{CollectionMedia, Home, HomeShelf, SearchEntry};
     use crate::library::fixtures::{entry, extension, used};
     use crate::search::relevance::fixtures::entry as found;
     use crate::store::CatalogStatus;
@@ -131,7 +132,6 @@ mod tests {
             catalog: CatalogStatus::Ready,
             is_connected: true,
             collections_loading: false,
-            home_loading: false,
             home_failed: false,
             show_self_components: true,
         }
@@ -145,6 +145,7 @@ mod tests {
             tags: vec![],
             followed: true,
             arrow_count: 1,
+            media: CollectionMedia::default(),
         }
     }
 
@@ -163,7 +164,7 @@ mod tests {
             shelves: vec![HomeShelf {
                 id: "popular".into(),
                 title: "Popular".into(),
-                refreshed_at: None,
+                refreshed_at: Some("2026-12-25T00:00:00Z".into()),
                 arrows,
             }],
             refreshing,
@@ -273,6 +274,7 @@ mod tests {
         let followed = [collection("c")];
         let filled = home_of(&["p"], false);
         let filling = home_of(&[], true);
+        let bare = home_of(&[], false);
         for (arrows, followed, home, expected) in [
             (
                 &arrows[..],
@@ -291,7 +293,8 @@ mod tests {
                 Some(&filling),
                 vec![HomeSection::Skeleton],
             ),
-            (&[][..], &[][..], None, vec![]),
+            (&[][..], &[][..], None, vec![HomeSection::Skeleton]),
+            (&[][..], &[][..], Some(&bare), vec![]),
         ] {
             let model = build_home(&input(arrows, followed, home));
             assert_eq!(model.empty, expected.is_empty());
@@ -300,20 +303,39 @@ mod tests {
     }
 
     #[test]
-    fn it_is_not_empty_while_something_still_loads() {
-        for (is_catalog_loading, collections_loading, home_loading) in [
-            (true, false, false),
-            (false, true, false),
-            (false, false, true),
+    fn popular_is_awaited_until_the_first_answer_or_a_failure() {
+        let kept = [entry("a", "a")];
+        for (is_connected, catalog, home_failed, is_awaited) in [
+            (true, CatalogStatus::Ready, false, true),
+            (false, CatalogStatus::Loading, false, true),
+            (true, CatalogStatus::Ready, true, false),
+            (false, CatalogStatus::Error, false, false),
         ] {
+            let model = build_home(&HomeInput {
+                catalog,
+                is_connected,
+                home_failed,
+                ..input(&kept, &[], None)
+            });
+            assert_eq!(
+                model.is_awaiting_popular(),
+                is_awaited,
+                "{is_connected} {catalog:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn it_is_not_empty_while_something_still_loads() {
+        let bare = home_of(&[], false);
+        for (is_catalog_loading, collections_loading) in [(true, false), (false, true)] {
             let model = build_home(&HomeInput {
                 catalog: match is_catalog_loading {
                     true => CatalogStatus::Loading,
                     false => CatalogStatus::Ready,
                 },
                 collections_loading,
-                home_loading,
-                ..input(&[], &[], None)
+                ..input(&[], &[], Some(&bare))
             });
             assert!(!model.empty);
         }
@@ -327,6 +349,7 @@ mod tests {
         for (arrows, section, link) in [
             (&two[..], HomeSection::Continue, None),
             (&two[..], HomeSection::Popular, Some("View all")),
+            (&two[..], HomeSection::Skeleton, Some("View all")),
             (&two[..], HomeSection::Library, Some("View all 2 arrows")),
             (&one[..], HomeSection::Library, Some("View all")),
             (&one[..], HomeSection::Collections, Some("View all")),

@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod away_tests;
 mod flying;
 mod frame;
 #[cfg(test)]
@@ -17,17 +19,21 @@ mod window_look;
 mod worn;
 
 use gpui::prelude::*;
-use gpui::{div, px, relative, AnyView, Context, Entity, FocusHandle, MouseButton, Render, Window};
+use gpui::{
+    div, px, relative, AnyView, Context, Entity, FocusHandle, MouseButton, Point, Render, Window,
+};
 use quiver_platform::window::MAIN_WINDOW;
 use quiver_state::shell::KeyboardPlace;
 use quiver_state::sidebar::ResizeDrag;
 use quiver_theme::{FontFamily, TypeScale};
 use quiver_ui::{has_open_modal, is_behind_an_alert, ActiveQuiver, FlightLayer, KeepsPlace};
 
+use crate::bridge::observe_store;
 use crate::demo::Scenario;
 use crate::model::{AppModel, Route};
 use crate::views::carried_arrow::CarriedArrow;
 use crate::views::console::ConsoleDock;
+use crate::views::grid_page::disconnected;
 use crate::views::sidebar::{HostsRail, Sidebar};
 use crate::window::buttons_of;
 
@@ -67,6 +73,7 @@ impl AppShell {
         let console = cx.new(|cx| ConsoleDock::new(app.clone(), window, cx));
         let sidebar_focus = cx.focus_handle();
         cx.observe(&app, |_, _, cx| cx.notify()).detach();
+        observe_store(cx, app.read(cx).services.clone().status.store());
         cx.observe_global::<Scenario>(|_, cx| cx.notify()).detach();
         cx.observe_window_activation(window, |shell, window, cx| shell.time_toast(window, cx))
             .detach();
@@ -125,6 +132,7 @@ impl AppShell {
         if !route.is_results() {
             window.blur();
         }
+        self.app.read(cx).page_scroll.set_offset(Point::default());
         let view = outlet::page_for(&route, &self.app, window, cx);
         self.page = Some((route, view.clone()));
         view
@@ -161,6 +169,10 @@ impl AppShell {
     ) -> impl IntoElement {
         let column = div().keeps_place(PAGE, window, cx);
         let app = self.app.read(cx);
+        let page = match app.is_core_missing_on_the_page() {
+            true => disconnected(&self.app, cx).into_any_element(),
+            false => page.into_any_element(),
+        };
         column
             .size_full()
             .flex()

@@ -17,7 +17,7 @@ use crate::services::AppServices;
 use crate::shell::PointerWatch;
 #[cfg(windows)]
 use crate::window::follow_the_glass;
-use crate::window::{open_main_window, Behind, ScreenSpaces};
+use crate::window::{open_main_window, open_the_window_menu_by_key, Behind, ScreenSpaces};
 
 pub fn run(
     services: Arc<AppServices>,
@@ -56,6 +56,7 @@ fn launch(
     ScreenSpaces::install(cx, space_of);
     if cfg!(windows) {
         PointerWatch::install(cx, Window::is_window_hovered);
+        open_the_window_menu_by_key(cx);
     }
     if model.read(cx).demo {
         model.update(cx, |model, _| wear_environment(model));

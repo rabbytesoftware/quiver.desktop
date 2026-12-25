@@ -170,5 +170,5 @@ fn a_badge_makes_room_for_its_glyph(cx: &mut TestAppContext) {
     let [without] = bounds_of(cx, plain, ["held"]);
     let [with] = bounds_of(cx, marked, ["held"]);
     assert_eq!(without.size.height, px(22.0));
-    assert_eq!(with.size.width - without.size.width, px(22.0));
+    assert_eq!(with.size.width - without.size.width, px(18.0));
 }

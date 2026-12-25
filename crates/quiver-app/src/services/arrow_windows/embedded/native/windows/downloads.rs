@@ -10,10 +10,11 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
     COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_PAUSED, COREWEBVIEW2_DOWNLOAD_STATE,
     COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED, COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS,
 };
-use webview2_com::{take_pwstr, DownloadStartingEventHandler, StateChangedEventHandler};
-use windows::core::{Interface as _, Result, HSTRING, PWSTR};
+use webview2_com::{DownloadStartingEventHandler, StateChangedEventHandler};
+use windows::core::{Interface as _, Result, HSTRING};
 use wry::{WebView, WebViewExtWindows as _};
 
+use super::text::text;
 use crate::services::arrow_windows::embedded::page::{DownloadDesk, EndedDownload, SuggestedName};
 
 pub(super) fn hear_downloads(
@@ -163,10 +164,4 @@ fn cancel_for_good(
 
 fn address_of(download: &ICoreWebView2DownloadOperation) -> Result<String> {
     text(|place| unsafe { download.Uri(place) })
-}
-
-fn text(read: impl FnOnce(*mut PWSTR) -> Result<()>) -> Result<String> {
-    let mut place = PWSTR::null();
-    read(&mut place)?;
-    Ok(take_pwstr(place))
 }

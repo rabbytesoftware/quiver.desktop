@@ -16,6 +16,7 @@ pub(in crate::views::downloads) fn nothing(
     let words = view.app.read(cx).t(text::NOTHING);
     let reported = probe("downloads.empty", Kind::Other, words.clone(), true, "");
     div()
+        .debug_selector(|| "downloads.empty".into())
         .relative()
         .my(px(AROUND))
         .text_size(px(TEXT))

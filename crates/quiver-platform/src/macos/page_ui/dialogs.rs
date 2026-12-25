@@ -1,4 +1,4 @@
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -9,12 +9,9 @@ use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSModalResponse, NSTextFi
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 use objc2_web_kit::WKWebView;
 
-use super::dialog_answer::DialogAnswer;
-use super::dialog_pace::DialogPace;
-use super::dialog_text::{body_of, headline_of};
-use super::dialog_turn::DialogTurn;
 use super::every_dialog::remember;
 use super::open_dialog::OpenDialog;
+use crate::page_dialogs::{body_of, headline_of, DialogAnswer, DialogTurns};
 use crate::PageSpeaker;
 
 const ESCAPE: &str = "\u{1b}";
@@ -22,18 +19,16 @@ const FIELD: NSRect = NSRect::new(NSPoint::ZERO, NSSize::new(260.0, 24.0));
 
 pub(in super::super) struct Dialogs {
     speaker: PageSpeaker,
-    pace: RefCell<DialogPace>,
+    turns: DialogTurns,
     open: RefCell<Option<OpenDialog>>,
-    turn: Cell<DialogTurn>,
 }
 
 impl Dialogs {
     pub fn of(speaker: PageSpeaker) -> Rc<Self> {
         let dialogs = Rc::new(Self {
             speaker,
-            pace: RefCell::default(),
+            turns: DialogTurns::default(),
             open: RefCell::default(),
-            turn: Cell::default(),
         });
         remember(&dialogs);
         dialogs
@@ -77,12 +72,13 @@ impl Dialogs {
         });
     }
 
+    #[cfg(test)]
     pub fn may_ask(&self) -> bool {
-        self.turn.get().is_free()
+        self.turns.may_ask()
     }
 
     pub fn end(&self) {
-        self.turn.set(DialogTurn::Over);
+        self.turns.end();
         drop(self.open.take());
     }
 
@@ -119,7 +115,7 @@ impl Dialogs {
         let Some(parent) = view.window() else {
             return;
         };
-        if !self.may_ask() || !self.pace.borrow_mut().allows(Instant::now()) {
+        if !self.turns.take(Instant::now()) {
             return;
         }
         let sheet = alert.window();
@@ -130,14 +126,12 @@ impl Dialogs {
             answer: answer.clone(),
         };
         self.open.replace(Some(open));
-        self.turn.set(DialogTurn::Taken);
         let dialogs = Rc::downgrade(self);
         let ended = RcBlock::new(move |response: NSModalResponse| {
             answer.give(response == NSAlertFirstButtonReturn);
             if let Some(dialogs) = dialogs.upgrade() {
-                dialogs.pace.borrow_mut().answered(Instant::now());
                 drop(dialogs.open.take());
-                dialogs.turn.set(dialogs.turn.get().given_back());
+                dialogs.turns.give_back(Instant::now());
             }
         });
         alert.beginSheetModalForWindow_completionHandler(&parent, Some(&ended));

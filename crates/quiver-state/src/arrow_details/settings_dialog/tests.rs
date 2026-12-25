@@ -116,7 +116,7 @@ fn an_app_names_its_extensions_with_its_own_word_when_it_has_one() {
 #[test]
 fn the_facts_on_disk_leave_out_what_core_does_not_know() {
     let detail = ArrowDetail {
-        installed_at: Some("2026-12-17T10:00:00Z".into()),
+        installed_at: Some("2026-12-18T01:00:00Z".into()),
         last_used_at: Some("not a date".into()),
         installed_commit: "0123456789abcdef".into(),
         ..game(S::Ready)
@@ -127,7 +127,7 @@ fn the_facts_on_disk_leave_out_what_core_does_not_know() {
         ..Usage::default()
     };
     let read = |usage| {
-        InfoLine::all_of(&detail, usage)
+        InfoLine::all_of(&detail, usage, |_| -5 * 3_600_000)
             .into_iter()
             .map(|line| (line.label, line.value))
             .collect::<Vec<_>>()
@@ -188,6 +188,7 @@ fn lines(
     let dependents = BTreeMap::from([(row.namespace.clone(), dependents.collect())]);
     let (detail, entries) = (game(S::Ready), [entry(GAME, "Game", S::Ready), row]);
     let input = SettingsInput {
+        offset_ms: |_| 0,
         host: HOST,
         detail: &detail,
         fresh_usage: None,
@@ -363,6 +364,7 @@ fn the_stored_size_shows_until_the_fresh_one_is_read() {
     let fresh = usage(2_000);
     for (read, bytes) in [(None, 1_000), (Some(&fresh), 2_000)] {
         let input = SettingsInput {
+            offset_ms: |_| 0,
             host: HOST,
             detail: &detail,
             fresh_usage: read,
@@ -460,6 +462,7 @@ fn nothing_that_is_being_removed_offers_its_removal() {
         (Removal::RemoveFromLibrary, None),
     ] {
         let input = SettingsInput {
+            offset_ms: |_| 0,
             host: HOST,
             detail: &detail,
             fresh_usage: None,

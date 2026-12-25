@@ -96,6 +96,7 @@ pub fn to_collection_list_item(dto: CollectionListItemDto) -> CollectionListItem
         tags: dto.tags.unwrap_or_default(),
         followed: dto.followed,
         arrow_count: dto.arrow_count,
+        media: CollectionMedia::default(),
     }
 }
 

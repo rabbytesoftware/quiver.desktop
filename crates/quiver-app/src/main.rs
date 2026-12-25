@@ -5,9 +5,10 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use quiver_app::instance::{self, Instance, Start};
+use quiver_app::instance::{self, Claim, Instance, Start};
 use quiver_app::services::{AppServices, Error};
 use quiver_app::{app, demo, display, logging, window};
+use quiver_state::first_launch::DataFolder;
 
 const DEMO: &str = "--demo";
 
@@ -23,8 +24,9 @@ fn start() -> ExitCode {
     if std::env::args().any(|arg| arg == DEMO) {
         return show_demo();
     }
-    match instance::claim() {
-        Start::First(claimed) => run(claimed),
+    let Claim { data_folder, start } = instance::claim();
+    match start {
+        Start::First(claimed) => run(claimed, data_folder),
         Start::Second => ExitCode::SUCCESS,
         Start::Stuck => {
             instance::say_stuck();
@@ -33,12 +35,15 @@ fn start() -> ExitCode {
     }
 }
 
-fn run(claimed: io::Result<Instance>) -> ExitCode {
+fn run(
+    claimed: io::Result<Instance>,
+    data_folder: DataFolder,
+) -> ExitCode {
     logging::start();
     let instance = claimed
         .inspect_err(|error| log::warn!("another Quiver wouldn't be noticed: {error}"))
         .ok();
-    let services = match AppServices::start() {
+    let services = match AppServices::start(data_folder) {
         Ok(services) => Arc::new(services),
         Err(error) => return could_not_start(&error),
     };

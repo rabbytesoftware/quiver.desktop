@@ -31,7 +31,7 @@ impl HomeModel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::CollectionListItem;
+    use crate::domain::{CollectionListItem, CollectionMedia};
     use crate::home::PopularShelf;
     use crate::library::fixtures::entry;
     use crate::library::ListedArrow;
@@ -50,6 +50,7 @@ mod tests {
             tags: Vec::new(),
             followed: true,
             arrow_count: 1,
+            media: CollectionMedia::default(),
         };
         let model = HomeModel {
             recents: vec![entry("used", "Used")],

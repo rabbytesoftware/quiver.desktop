@@ -8,8 +8,8 @@ use quiver_state::namespace::bare_namespace;
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    ActiveQuiver, Badge, Button, ButtonSize, ButtonTone, CutText, Icon, IconName, KeepsPlace,
-    Palette,
+    words, ActiveQuiver, Badge, Button, ButtonSize, ButtonTone, CutText, Icon, IconName,
+    KeepsPlace, Palette,
 };
 
 use crate::bridge::observe_store;
@@ -70,7 +70,7 @@ fn version(
         .font_family(FontFamily::Mono.family())
         .text_size(px(VERSION_TEXT))
         .text_color(palette.muted_foreground)
-        .child(entry.version.clone())
+        .child(words(entry.version.clone()))
 }
 
 fn button(

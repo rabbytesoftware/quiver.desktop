@@ -15,6 +15,7 @@ use crate::motion::cubic_bezier::CubicBezier;
 use crate::motion::easing::Easing;
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::sidebar::hosts::host_icon::HostIcon;
@@ -224,6 +225,13 @@ impl RenderOnce for IconButton {
             false => rest.background,
         };
         let is_enabled = !self.is_disabled && !self.is_still;
+        let over =
+            is_enabled.then(|| PointerGlide::over(&self.id, Pace::CONTROL_HOVER, window, cx));
+        let rest = Face { background, ..rest };
+        let face = match &over {
+            Some(over) => rest.under(hover, over),
+            None => rest,
+        };
         let own_focus = || keyed_focus(&self.id, window, cx);
         let focus = self.focus.clone().unwrap_or_else(own_focus);
         let pressable = Pressable {
@@ -234,11 +242,9 @@ impl RenderOnce for IconButton {
         };
         let (element, ring) = pressable.apart_through(&focus, window, cx);
         let plate = Plate {
-            rest: Face { background, ..rest },
-            hover,
+            face,
             corners,
             border: borders(px(shape.border), attached),
-            is_enabled,
             children: ring
                 .into_iter()
                 .chain(seam(attached))
@@ -251,7 +257,7 @@ impl RenderOnce for IconButton {
             .justify_center()
             .w(px(shape.side))
             .h(px(self.height.unwrap_or(shape.side)))
-            .text_color(rest.text)
+            .text_color(face.text)
             .when(self.is_disabled, |element| element.opacity(OFF_OPACITY));
         let element = match self.look {
             IconButtonLook::Banner(..) => plate.under(element),
@@ -264,6 +270,7 @@ impl RenderOnce for IconButton {
         };
         element
             .child(picture)
+            .children(over.map(|over| over.watcher()))
             .children(self.children)
             .when_some(self.tooltip.filter(|_| !self.is_still), |element, tip| {
                 element.tip(tip)

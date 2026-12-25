@@ -1,6 +1,8 @@
+use anyhow::Context as _;
 use gpui::Window;
 use quiver_platform::windows::Cloak;
-use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+use super::win32_window;
 
 pub(super) fn show_with_its_first_picture(window: &Window) {
     match cloaked(window) {
@@ -10,10 +12,8 @@ pub(super) fn show_with_its_first_picture(window: &Window) {
 }
 
 fn cloaked(window: &Window) -> anyhow::Result<Cloak> {
-    let RawWindowHandle::Win32(handle) = HasWindowHandle::window_handle(window)?.as_raw() else {
-        anyhow::bail!("it is no window of Windows");
-    };
-    Ok(Cloak::over(handle.hwnd.get())?)
+    let handle = win32_window(window).context("it is no window of Windows")?;
+    Ok(Cloak::over(handle)?)
 }
 
 fn take_off_once_drawn(

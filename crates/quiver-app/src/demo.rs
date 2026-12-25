@@ -2,7 +2,6 @@ pub mod arrow;
 pub mod collections;
 mod condition;
 pub mod console;
-mod core_answer;
 pub mod downloads;
 mod extensions;
 mod library;
@@ -24,12 +23,12 @@ use quiver_core_client::stores::MemorySecretStore;
 use quiver_core_client::LocalConfig;
 use quiver_state::arrow_details::reading::ReadFailure;
 use quiver_state::domain::{ArrowDetail, ArrowState, RuntimeUpdate, LOCAL_CONNECTION_ID};
+use quiver_state::first_launch::DataFolder;
 use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
 use quiver_state::library::placement::{Dragged, Landing};
 use quiver_state::library::tree::TreeNode;
 
 pub use self::condition::Condition;
-pub use self::core_answer::CoreAnswer;
 use self::library::{generated_count, DemoLibrary};
 pub use self::opening::Opening;
 pub use self::scenario::Scenario;
@@ -46,6 +45,7 @@ pub fn services(
     std::fs::create_dir_all(folder).map_err(|e| crate::services::Error::Runtime(e.to_string()))?;
     let config = ServicesConfig {
         data_dir: folder.to_owned(),
+        data_folder: DataFolder::InUse,
         local: LocalConfig::new(folder.to_str(), None),
         secrets: Arc::new(MemorySecretStore::default()),
         arrow_secrets: Arc::new(KeyringSecrets::new(Arc::new(
@@ -111,7 +111,8 @@ fn show_library(model: &AppModel) {
     let count = generated_count();
     let boards = DemoLibrary::of_the_boards().and(DemoLibrary::of_extensions());
     if count == 0 {
-        return show(model, &boards);
+        let own = settings::own_rows(settings::CoreAnswer::from_environment());
+        return show(model, &boards.and(DemoLibrary::at_rest(own)));
     }
     let generated = DemoLibrary::generated(count);
     show(model, &boards.without_spinners().and(generated));

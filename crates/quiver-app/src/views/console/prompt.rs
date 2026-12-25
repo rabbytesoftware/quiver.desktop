@@ -5,12 +5,12 @@ use quiver_state::console::Support;
 use quiver_state::i18n::en::console as words;
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::ActiveQuiver;
+use quiver_ui::{on_its_baseline, ActiveQuiver};
 
 use super::ConsoleDock;
 
 const HEIGHT: f32 = 42.0;
-const PADDING_LEFT: f32 = 16.0;
+const PADDING_LEFT: f32 = 18.0;
 const PADDING_RIGHT: f32 = 12.0;
 const GAP: f32 = 10.0;
 const TEXT: f32 = 12.5;
@@ -28,7 +28,9 @@ impl ConsoleDock {
             div()
                 .flex_none()
                 .text_color(palette.muted_foreground)
-                .child(self.app.read(cx).t(words::STREAM_RECONNECTING))
+                .child(quiver_ui::words(
+                    self.app.read(cx).t(words::STREAM_RECONNECTING),
+                ))
         });
         div()
             .capture_any_mouse_down(cx.listener(|dock, _, _, cx| dock.select_nothing(cx)))
@@ -60,12 +62,16 @@ impl ConsoleDock {
             false => "",
         };
         let has_console = self.controller.state.support != Support::Unsupported;
+        let is_empty = self.input.read(cx).value().is_empty();
         let input = Input::new(&self.input)
             .appearance(false)
             .bordered(false)
             .focus_bordered(false)
             .px_0()
-            .text_size(px(TEXT));
+            .text_size(px(TEXT))
+            .when(is_empty, |input| {
+                input.opacity(quiver_ui::Input::HINT_OPACITY)
+            });
         let probe = probe("console.input", Kind::Input, "command", has_console, state);
         div()
             .debug_selector(|| "console.input".into())
@@ -80,7 +86,7 @@ impl ConsoleDock {
             .h_full()
             .flex()
             .items_center()
-            .child(input)
+            .child(on_its_baseline(input, window).w_full())
             .child(probe)
     }
 }

@@ -1,7 +1,7 @@
-use gpui::{point, px, Bounds, Path, PathBuilder, PathStyle, Pixels, Point, StrokeOptions};
+use gpui::{point, px, Bounds, Path, PathBuilder, PathStyle, Pixels, Point};
+use lyon::tessellation::FillOptions;
 
-use lyon::tessellation::{LineCap, LineJoin};
-
+use crate::theme_picker::strength_slider::wave_outline::outline;
 use crate::theme_picker::strength_slider::wave_path::WavePath;
 
 const VIEW_WIDTH: f32 = 455.0;
@@ -38,16 +38,13 @@ impl Placement {
         self,
         path: &WavePath,
     ) -> Option<Path<Pixels>> {
-        let width = STROKE * self.unit;
-        let options = StrokeOptions::default()
-            .with_line_width(width)
-            .with_line_cap(LineCap::Round)
-            .with_line_join(LineJoin::Round);
-        let mut builder = PathBuilder::stroke(px(width)).with_style(PathStyle::Stroke(options));
-        builder.move_to(self.at(path.start));
-        for &[first, second, end] in &path.curves {
-            builder.cubic_bezier_to(self.at(end), self.at(first), self.at(second));
-        }
+        let outline = outline(path, STROKE / 2.0);
+        let mut corners = outline.into_iter().map(|corner| self.at(corner));
+        let fill = PathStyle::Fill(FillOptions::non_zero());
+        let mut builder = PathBuilder::fill().with_style(fill);
+        builder.move_to(corners.next()?);
+        corners.for_each(|corner| builder.line_to(corner));
+        builder.close();
         builder.build().ok()
     }
 }

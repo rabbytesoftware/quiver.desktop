@@ -1334,3 +1334,88 @@ is news and the standing line isn't. Closed, the standing line is back. Any othe
 - **Linux**: `_NET_WORKAREA` of the desktop that is shown, if the window manager sets it. The frame isn't known before the
   window is there, so the widest `_NET_FRAME_EXTENTS` of the open windows stands for it, and none when there are none.
 - Tests give no work area unless they install one (`ScreenSpaces`), so they don't depend on the computer they run on.
+
+## 2026-12-25 — Which quiver.core is started
+
+A computer can have two: the one Core installed for itself, and the one that came with this build of the app. An upgrade
+of the app replaces only the second, so an old self-installed Core would go on running under a new app.
+
+- When no Core answers and one has to be started, both are asked with `quiver --version`. The number of the build in that
+  line counts days, for stable, beta and nightly alike, so it orders them.
+- The self-installed one runs when both numbers are known and its own is the same or higher: it updated itself.
+- In every other case the bundled one runs: no line, another shape, no answer within five seconds, or build 0, which is
+  what a build made by hand says.
+- When there is only one, it runs and isn't asked. The log says which one was taken, and both numbers.
+- Neither is asked while a Core answers: after its line the program ends an idle daemon of the same home. No file of the
+  person is touched, and the older self-installed program stays where it is.
+
+## 2026-12-25 — Quiver's own arrow is in the library once
+
+The app adds an arrow for itself, and its selector follows the channel of the build. A build of another channel used to
+add a second row beside one the person had.
+
+- A row the person added stays on its channel, and none is added beside it. The app records the rows it added, so every
+  other row counts as the person's. A switch gives a row a new name, so a switched row counts as the person's too.
+- A row the app recorded follows the build: when there are only such rows and none is of this build's channel, the right
+  one is added and adopted, and the recorded ones go. Else a stable build put over a nightly one would offer the wrong
+  update until somebody switches.
+- Of a row of the person and a recorded one, the recorded one goes.
+- When the list can't be read, nothing is added. A list that is `null` is a library without rows.
+
+## 2026-12-25 — Which extensions leave the library with their app
+
+When the last version of an app leaves the library, every row that extends it goes along, and the question names them.
+When another version stays, an extension that isn't installed stays too and isn't named. This is Core's own rule. The
+question reads the rows with `extensions_of`, the function the sidebar draws them with.
+
+## 2026-12-25 — Pictures inside an SVG
+
+An icon can be an SVG with a photo in it. `resvg` draws those with its `raster-images` feature, which brings `gif` and
+`zune-jpeg` in the versions it asks for. PNG, JPEG, GIF and WebP are read, only from inside the SVG and up to 16 million
+pixels. An SVG that names a file or holds another SVG gets nothing for it, so an icon can't read the person's disk.
+
+## 2026-12-25 — Keys while a dialog is open
+
+Back, forward, Settings and the console act on the page, so they do nothing while a dialog is in front of it. Closing the
+window and quitting act on the window with everything in it and stay. Behind a question of the system no key acts at all.
+
+## 2026-12-25 — A page while Core is away
+
+`AppModel::is_core_missing_on_the_page` is the one place that decides it: the connection is `Disconnected` and the page
+shows what Core has, which is every page but Settings and the first launch. The shell then draws the disconnected page
+in the place of the page. The page itself stays alive behind it, and its scroll position lies in the model, because GPUI
+forgets the state of an element that isn't drawn. So it comes back as it was. A short break never says `Disconnected`
+and changes nothing. A page that failed while Core is there says so itself.
+
+The sidebar has the notice and no rows meanwhile. What was known of them may be wrong, and nothing can be done with
+them. The library on the disk isn't touched.
+
+## 2026-12-25 — When a tooltip ends
+
+A press on an element ends its tooltip, by the pointer or by Enter and Space, and the pointer has to leave the element
+before another one begins. Else a small move of the hand brings it back over what the press opened. A button that opens
+a panel of our own says so with `not_while_open`. The menus are the system's and take the pointer while they are open.
+
+## 2026-12-25 — A button held down no longer moves
+
+This takes back the entry of 2026-12-23. The board shrinks a pressed button together with its label. GPUI 0.2.2 can only
+move the plate behind the label, which looks like a different effect, so nothing shrinks. Hover glides in and out
+(`motion/pointer_glide.rs`), and a control that is disabled forgets where the pointer was.
+
+## 2026-12-25 — The dialogs of a page on Windows and Linux
+
+WebView2 heads `alert`, `confirm` and `prompt` with "arrow-app.<id>.localhost says", WebKitGTK with the page's
+address, and neither lets anybody change it. So Quiver answers `ScriptDialogOpening` of the one, whose own dialogs are
+off (`AreDefaultScriptDialogsEnabled`), and `script-dialog` of the other.
+
+- The rules are those of macOS and are shared (`quiver-platform/src/page_dialogs`): the name, the cut text, one dialog
+  at a time, and none after 3 in a row, so a page that asks for ever can't keep its window from being closed.
+- On Windows `alert` and `confirm` are task dialogs, as Quiver's own questions are. A task dialog has no field, so
+  `prompt` is a dialog of the system from a template in memory, which is made as high as its text.
+- Such a dialog returns only with its answer. It waits on a thread of its own, and the page's deferral stays on the
+  window's thread. A page that goes ends its dialog with `QuestionEnd`, and the answer is no.
+- On Linux the dialog is shown as Quiver's own alerts are (`native_alert`, `show_over`): it lies over its window,
+  clicks behind it do nothing, and an answer by a key waits until the key is let go. WebKitGTK waits as long as Quiver
+  keeps its `ScriptDialog`, and a page that goes is answered no first.
+- With the engine's dialogs off, `beforeunload` comes to Quiver as well. It is accepted at once, which is what WebKit
+  does on macOS when nobody asks.

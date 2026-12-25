@@ -40,6 +40,10 @@ pub fn knob() -> Vec<BoxShadow> {
     shadow(0.3, 1.0, 3.0, 0.0)
 }
 
+pub fn swatch() -> Vec<BoxShadow> {
+    shadow(26.0 / 255.0, 0.0, 1.0, 0.5)
+}
+
 pub fn carried() -> Vec<BoxShadow> {
     shadow(0.4, 10.0, 26.0, -10.0)
 }
@@ -80,6 +84,7 @@ mod tests {
             (toast(), wanted(1.0 / 3.0, 10.0, 15.0, 0.0)),
             (console(), wanted(0.467, -18.0, 20.0, -22.0)),
             (knob(), wanted(0.3, 1.0, 1.5, 0.0)),
+            (swatch(), wanted(26.0 / 255.0, 0.0, 0.5, 0.5)),
         ] {
             assert_eq!(found, wanted);
         }

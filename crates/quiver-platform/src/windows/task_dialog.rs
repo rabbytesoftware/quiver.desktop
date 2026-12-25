@@ -1,15 +1,65 @@
-use windows::core::{w, HRESULT, HSTRING, PCWSTR};
+use windows::core::{HRESULT, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, S_OK, WPARAM};
 use windows::Win32::UI::Controls::{
     TaskDialogIndirect, TASKDIALOGCONFIG, TASKDIALOG_BUTTON, TASKDIALOG_NOTIFICATIONS, TDN_CREATED,
     TD_WARNING_ICON,
 };
-use windows::Win32::UI::WindowsAndMessaging::{IDCANCEL, IDOK};
+use windows::Win32::UI::WindowsAndMessaging::{IDCANCEL, IDOK, MESSAGEBOX_RESULT};
 
 use super::QuestionEnd;
 use crate::{Error, Question};
 
-const TITLE: PCWSTR = w!("Quiver");
+const TITLE: &str = "Quiver";
+
+pub(super) struct TaskDialog {
+    pub caption: HSTRING,
+    pub headline: Option<HSTRING>,
+    pub body: HSTRING,
+    pub buttons: Vec<(MESSAGEBOX_RESULT, HSTRING)>,
+    pub on_return: MESSAGEBOX_RESULT,
+    pub icon: PCWSTR,
+}
+
+impl TaskDialog {
+    pub fn show_over(
+        &self,
+        parent: isize,
+        end: &QuestionEnd,
+    ) -> crate::Result<MESSAGEBOX_RESULT> {
+        let buttons: Vec<TASKDIALOG_BUTTON> = self.buttons.iter().map(button).collect();
+        let mut dialog = TASKDIALOGCONFIG {
+            cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
+            hwndParent: HWND(parent as *mut _),
+            pszWindowTitle: start_of(&self.caption),
+            pszMainInstruction: self.headline.as_ref().map_or(PCWSTR::null(), start_of),
+            pszContent: start_of(&self.body),
+            cButtons: buttons.len() as u32,
+            pButtons: buttons.as_ptr(),
+            nDefaultButton: self.on_return.0,
+            pfCallback: Some(hear),
+            lpCallbackData: std::ptr::from_ref(end) as isize,
+            ..Default::default()
+        };
+        dialog.Anonymous1.pszMainIcon = self.icon;
+        let mut pressed = IDCANCEL.0;
+        let shown =
+            unsafe { TaskDialogIndirect(&raw const dialog, Some(&raw mut pressed), None, None) };
+        end.dialog_is_gone();
+        shown.map_err(|error| Error::Question(error.to_string()))?;
+        Ok(MESSAGEBOX_RESULT(pressed))
+    }
+}
+
+fn start_of(text: &HSTRING) -> PCWSTR {
+    PCWSTR::from_raw(text.as_ptr())
+}
+
+fn button((id, label): &(MESSAGEBOX_RESULT, HSTRING)) -> TASKDIALOG_BUTTON {
+    TASKDIALOG_BUTTON {
+        nButtonID: id.0,
+        pszButtonText: start_of(label),
+    }
+}
 
 unsafe extern "system" fn hear(
     dialog: HWND,
@@ -30,39 +80,20 @@ pub fn ask_over(
     question: &Question,
     end: &QuestionEnd,
 ) -> crate::Result<bool> {
-    let [title, message, go, cancel] = [
-        &question.title,
-        &question.message,
-        &question.go,
-        &question.cancel,
-    ]
-    .map(HSTRING::from);
-    let buttons = [(IDOK.0, &go), (IDCANCEL.0, &cancel)].map(|(id, label)| TASKDIALOG_BUTTON {
-        nButtonID: id,
-        pszButtonText: PCWSTR::from_raw(label.as_ptr()),
-    });
     let on_return = match question.goes_ahead_on_return() {
         true => IDOK,
         false => IDCANCEL,
     };
-    let mut dialog = TASKDIALOGCONFIG {
-        cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
-        hwndParent: HWND(parent as *mut _),
-        pszWindowTitle: TITLE,
-        pszMainInstruction: PCWSTR::from_raw(title.as_ptr()),
-        pszContent: PCWSTR::from_raw(message.as_ptr()),
-        cButtons: buttons.len() as u32,
-        pButtons: buttons.as_ptr(),
-        nDefaultButton: on_return.0,
-        pfCallback: Some(hear),
-        lpCallbackData: std::ptr::from_ref(end) as isize,
-        ..Default::default()
+    let dialog = TaskDialog {
+        caption: HSTRING::from(TITLE),
+        headline: Some(HSTRING::from(&question.title)),
+        body: HSTRING::from(&question.message),
+        buttons: vec![
+            (IDOK, HSTRING::from(&question.go)),
+            (IDCANCEL, HSTRING::from(&question.cancel)),
+        ],
+        on_return,
+        icon: TD_WARNING_ICON,
     };
-    dialog.Anonymous1.pszMainIcon = TD_WARNING_ICON;
-    let mut pressed = IDCANCEL.0;
-    let shown =
-        unsafe { TaskDialogIndirect(&raw const dialog, Some(&raw mut pressed), None, None) };
-    end.dialog_is_gone();
-    shown.map_err(|error| Error::Question(error.to_string()))?;
-    Ok(pressed == IDOK.0)
+    Ok(dialog.show_over(parent, end)? == IDOK)
 }

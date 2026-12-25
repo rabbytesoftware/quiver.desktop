@@ -74,7 +74,7 @@ fn make_private(folder: &Path) -> io::Result<()> {
 }
 
 fn first(folder: &Path) -> Instance {
-    match claim_folder(folder) {
+    match claim_folder(folder).start {
         Start::First(Ok(instance)) => instance,
         other => panic!("nobody else is here: {other:?}"),
     }

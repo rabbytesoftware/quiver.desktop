@@ -1,15 +1,20 @@
+mod media_feed;
+
 use std::rc::Rc;
+use std::sync::Arc;
 
 use gpui::prelude::*;
 use gpui::{Context, Div, Entity, Window};
-use quiver_state::collections::CollectionsPage;
+use quiver_state::collections::{CollectionsPage, KnownMedia};
+use quiver_state::core_api::CoreApi;
 use quiver_state::domain::CollectionListItem;
 use quiver_state::i18n::en::home;
 use quiver_state::page_state::PageState;
 use quiver_state::queries::collection::fetch_followed_collections;
 use quiver_state::queries::keys::followed_collections_key;
-use quiver_state::queries::Query;
+use quiver_state::queries::{Query, QueryClient};
 
+use self::media_feed::MediaFeed;
 use crate::bridge::follow_store;
 use crate::model::AppModel;
 use crate::views::grid_page::{
@@ -20,13 +25,13 @@ use crate::views::tiles::Cards;
 
 const SCREEN: &str = "collections";
 const COLUMNS: usize = 4;
-const PLACEHOLDERS: usize = 4;
+const PLACEHOLDERS: usize = 8;
 
 pub struct CollectionsView {
     app: Entity<AppModel>,
     followed: Query<Vec<CollectionListItem>>,
     page: Rc<CollectionsPage>,
-    _feed: Option<Feed>,
+    _feeds: Option<[Feed; 2]>,
 }
 
 impl CollectionsView {
@@ -36,12 +41,12 @@ impl CollectionsView {
     ) -> Self {
         let followed = Query::default();
         follow_store(cx, followed.store(), Self::refresh);
-        let feed = follow(&app, &followed, cx);
+        let feeds = follow(&app, &followed, cx);
         let mut view = Self {
             app,
             followed,
             page: Rc::default(),
-            _feed: feed,
+            _feeds: feeds,
         };
         view.refresh(cx);
         view
@@ -73,17 +78,28 @@ pub fn follow<V: 'static>(
     app: &Entity<AppModel>,
     followed: &Query<Vec<CollectionListItem>>,
     cx: &Context<V>,
-) -> Option<Feed> {
+) -> Option<[Feed; 2]> {
     let app = app.read(cx);
     if app.demo {
         crate::demo::collections::seed_followed(followed);
         return None;
     }
     let key = followed_collections_key();
-    let feed = start_feed(&app.services, followed.clone(), key, |api| async move {
-        fetch_followed_collections(api.as_ref()).await
+    let queries = app.services.queries.clone();
+    let list = start_feed(&app.services, followed.clone(), key, move |api| {
+        read_list(api, queries.clone())
     });
-    Some(feed)
+    let media = MediaFeed::new(app.services.clone(), followed.clone()).follow();
+    Some([list, Feed::from(app.handle().spawn(media))])
+}
+
+async fn read_list(
+    api: Arc<dyn CoreApi>,
+    queries: QueryClient,
+) -> quiver_state::Result<Vec<CollectionListItem>> {
+    let list = fetch_followed_collections(api.as_ref()).await?;
+    let before = queries.get_data(&followed_collections_key());
+    Ok(KnownMedia::of(before.unwrap_or_default()).completed(&list))
 }
 
 impl Render for CollectionsView {

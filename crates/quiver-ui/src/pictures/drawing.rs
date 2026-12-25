@@ -5,6 +5,8 @@ use resvg::tiny_skia::{Pixmap, Transform};
 use resvg::usvg::fontdb::Database;
 use resvg::usvg::{Options, Tree};
 
+use crate::pictures::embedded::embedded_pictures;
+
 static FONTS: LazyLock<Arc<Database>> = LazyLock::new(|| {
     let mut fonts = Database::new();
     fonts.load_system_fonts();
@@ -19,7 +21,10 @@ pub(crate) struct Drawing {
 
 impl Drawing {
     pub(crate) fn read(svg: &[u8]) -> Option<Self> {
-        let mut options = Options::default();
+        let mut options = Options {
+            image_href_resolver: embedded_pictures(),
+            ..Options::default()
+        };
         if svg.windows(WRITING.len()).any(|part| part == WRITING) {
             options.fontdb = FONTS.clone();
         }

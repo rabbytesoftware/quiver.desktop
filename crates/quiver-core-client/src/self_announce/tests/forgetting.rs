@@ -1,5 +1,3 @@
-//! Forgetting only the rows this app's own earlier announces registered.
-
 use super::*;
 
 fn nightly() -> String {
@@ -35,24 +33,77 @@ async fn records_nothing_for_an_identity_already_in_the_library() {
     assert!(record.snapshot().is_empty(), "that row is not its own");
 }
 
+const EVERY_CHANNEL: [&str; 3] = ["stable", "nightly-rolling", "beta"];
+
 #[tokio::test]
-async fn removes_the_channel_row_an_earlier_build_of_another_channel_registered() {
+async fn a_row_of_the_person_is_kept_on_its_channel_and_none_is_added_beside_it() {
+    for (tag, channel) in [
+        (Some("stable-26.5.0"), "stable"),
+        (Some("stable-26.5.0"), ""),
+        (None, "beta"),
+        (None, ""),
+    ] {
+        let daemon = Daemon::new()
+            .with_row("nightly-rolling")
+            .with_channels(&EVERY_CHANNEL);
+        let record = MemoryAnnouncedRows::new();
+        let outcome = announce(&daemon, &config(tag, channel), Some(&record)).await;
+        assert!(daemon.calls().is_empty(), "{tag:?} {channel}");
+        assert_eq!(outcome, AnnounceOutcome::default());
+        assert!(record.snapshot().is_empty());
+    }
+}
+
+#[tokio::test]
+async fn a_recorded_row_follows_the_build_to_its_channel() {
     let daemon = Daemon::new()
         .with_row("nightly-rolling")
-        .with_channels(&["stable", "nightly-rolling"]);
+        .with_channels(&EVERY_CHANNEL);
     let record = MemoryAnnouncedRows::with(&[&nightly()]);
-
     announce(
         &daemon,
         &config(Some("stable-26.5.0"), "stable"),
         Some(&record),
     )
     .await;
-
     assert_eq!(
         daemon.calls(),
         [post(&stable()), adopt(&stable()), delete(&nightly())]
     );
+    assert_eq!(record.snapshot(), [stable()]);
+}
+
+#[tokio::test]
+async fn a_recorded_row_that_was_switched_is_the_person_s_and_stays() {
+    let daemon = Daemon::new().with_row("beta").with_channels(&EVERY_CHANNEL);
+    let record = MemoryAnnouncedRows::with(&[&nightly()]);
+    announce(
+        &daemon,
+        &config(Some("stable-26.5.0"), "stable"),
+        Some(&record),
+    )
+    .await;
+    assert!(daemon.calls().is_empty());
+    assert!(record.snapshot().is_empty());
+}
+
+#[tokio::test]
+async fn of_two_rows_the_one_quiver_added_itself_goes() {
+    let rows = |record: &[&str]| {
+        let daemon = Daemon::new()
+            .with_row("nightly-rolling")
+            .with_row("stable")
+            .with_channels(&["stable", "nightly-rolling"]);
+        (daemon, MemoryAnnouncedRows::with(record))
+    };
+    let (daemon, record) = rows(&[&stable()]);
+    announce(&daemon, &config(None, ""), Some(&record)).await;
+    assert_eq!(daemon.calls(), [delete(&stable())]);
+    assert!(record.snapshot().is_empty());
+
+    let (daemon, record) = rows(&[&stable(), &nightly()]);
+    announce(&daemon, &config(None, "stable"), Some(&record)).await;
+    assert_eq!(daemon.calls(), [delete(&nightly())]);
     assert_eq!(record.snapshot(), [stable()]);
 }
 
@@ -117,19 +168,15 @@ async fn drops_a_row_core_no_longer_has_404_from_the_record() {
 }
 
 #[tokio::test]
-async fn still_announces_and_records_and_removes_nothing_when_there_is_no_record() {
-    let daemon = Daemon::new()
-        .with_row("nightly-rolling")
-        .with_channels(&["stable", "nightly-rolling"]);
+async fn still_announces_and_removes_nothing_when_there_is_no_record() {
+    let daemon = Daemon::new().with_channels(&["stable", "nightly-rolling"]);
     announce(&daemon, &config(Some("stable-26.5.0"), "stable"), None).await;
     assert_eq!(daemon.calls(), [post(&stable()), adopt(&stable())]);
 }
 
 #[tokio::test]
-async fn records_a_registered_identity_but_removes_nothing_when_the_adopt_fails() {
-    let daemon = Daemon::new()
-        .with_row("nightly-rolling")
-        .failing(adopt(&stable()), Failure::Status(502));
+async fn records_a_registered_identity_but_drops_nothing_when_the_adopt_fails() {
+    let daemon = Daemon::new().failing(adopt(&stable()), Failure::Status(502));
     let record = MemoryAnnouncedRows::with(&[&nightly()]);
     announce(&daemon, &config(Some("stable-26.5.0"), ""), Some(&record)).await;
     assert!(daemon.deletes().is_empty());
@@ -138,9 +185,7 @@ async fn records_a_registered_identity_but_removes_nothing_when_the_adopt_fails(
 
 #[tokio::test]
 async fn removes_nothing_and_adopts_nothing_when_the_register_itself_fails() {
-    let daemon = Daemon::new()
-        .with_row("nightly-rolling")
-        .failing(post(&stable()), Failure::Down);
+    let daemon = Daemon::new().failing(post(&stable()), Failure::Down);
     let record = MemoryAnnouncedRows::with(&[&nightly()]);
     announce(&daemon, &config(Some("stable-26.5.0"), ""), Some(&record)).await;
     assert_eq!(daemon.calls(), [post(&stable())]);
@@ -148,21 +193,19 @@ async fn removes_nothing_and_adopts_nothing_when_the_register_itself_fails() {
 }
 
 #[tokio::test]
-async fn still_registers_and_adopts_when_the_catalog_cannot_be_listed_but_records_and_removes_nothing(
-) {
+async fn announces_nothing_when_the_library_cannot_say_whether_quiver_is_in_it() {
     let daemon = Daemon::new().failing(format!("GET {LIST}"), Failure::Down);
     let record = MemoryAnnouncedRows::with(&[&nightly()]);
     announce(&daemon, &config(Some("stable-26.5.0"), ""), Some(&record)).await;
-    // The row may have been the user's already: an unread catalog cannot say.
-    assert_eq!(daemon.calls(), [post(&stable()), adopt(&stable())]);
+    assert!(daemon.calls().is_empty());
     assert_eq!(record.snapshot(), [nightly()]);
 }
 
 #[tokio::test]
-async fn records_and_removes_nothing_after_a_refless_register() {
-    let daemon = Daemon::new().with_row("nightly-rolling").with_channels(&[]);
-    let record = MemoryAnnouncedRows::with(&[&nightly()]);
+async fn records_nothing_after_a_register_without_a_selector() {
+    let daemon = Daemon::new().with_channels(&[]);
+    let record = MemoryAnnouncedRows::new();
     announce(&daemon, &config(None, ""), Some(&record)).await;
     assert_eq!(daemon.calls(), [post(NS)]);
-    assert_eq!(record.snapshot(), [nightly()]);
+    assert!(record.snapshot().is_empty());
 }

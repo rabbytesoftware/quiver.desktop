@@ -13,6 +13,7 @@ impl Pace {
     pub const ROW_HOVER: Self = Self::eased(100);
     pub const CONTROL_HOVER: Self = Self::eased(120);
     pub const ROUND_HOVER: Self = Self::eased(150);
+    pub(crate) const TRACK: Self = Self::eased(200);
 
     const fn eased(milliseconds: u64) -> Self {
         Self {

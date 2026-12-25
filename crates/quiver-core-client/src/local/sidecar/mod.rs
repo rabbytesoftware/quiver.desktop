@@ -70,7 +70,7 @@ impl SidecarManager {
             self.leaving.finish().await;
         }
         while !self.somebody_answers().await {
-            let core = self.program.start()?;
+            let core = self.program.start().await?;
             self.has_started_one.store(true, Ordering::SeqCst);
             self.own.put(HeldCore::just_started(core));
             if self.hear_from_ours().await == Reply::Good {

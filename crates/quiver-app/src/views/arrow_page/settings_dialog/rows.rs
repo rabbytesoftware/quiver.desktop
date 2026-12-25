@@ -1,8 +1,8 @@
 use gpui::prelude::*;
-use gpui::{div, px, AnyElement, Div, FontWeight, SharedString};
+use gpui::{div, px, relative, AnyElement, Div, FontWeight, SharedString};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ArrowIcon, CutText, Palette, TrackedText};
+use quiver_ui::{words, ArrowIcon, CutText, Palette, TrackedText};
 
 const HEADING: f32 = 20.0;
 const HEADING_LINE: f32 = 1.1 * HEADING;
@@ -14,6 +14,7 @@ const ROW_HEIGHT: f32 = 48.0;
 const DESCRIBED_PADDING: f32 = 8.0;
 const COLUMN_GAP: f32 = 16.0;
 const CONTROL_GAP: f32 = 8.0;
+const TEXTS_AT_LEAST: f32 = 1.0 / 3.0;
 const LABEL: f32 = 14.0;
 const LABEL_LINE: f32 = 18.0;
 const MONO_LABEL: f32 = 13.0;
@@ -80,15 +81,24 @@ impl SettingRow {
         };
         let is_described = self.description.is_some();
         let selector = format!("{}.row", self.label);
+        let controls = format!("{}.controls", self.label);
+        let controls = beside(self.controls)
+            .debug_selector(move || controls)
+            .min_w_0()
+            .text_right();
         let label = div()
             .font_family(self.family.family())
             .text_size(px(size))
             .line_height(px(LABEL_LINE))
             .font_weight(FontWeight::SEMIBOLD)
-            .child(self.label);
+            .child(words(self.label));
         let description = self.description.map(|text| described(text, palette));
-        let texts = div().flex_1().min_w_0().child(label).children(description);
-        framed(texts, self.controls)
+        let texts = div()
+            .flex_1()
+            .min_w(relative(TEXTS_AT_LEAST))
+            .child(label)
+            .children(description);
+        framed(texts, controls)
             .debug_selector(move || selector)
             .when(is_described, |row| row.py(px(DESCRIBED_PADDING)))
     }
@@ -103,20 +113,22 @@ fn described(
         .text_size(px(DESCRIPTION))
         .line_height(px(DESCRIPTION_LINE))
         .text_color(palette.muted_foreground)
-        .child(text)
+        .child(words(text))
+}
+
+fn beside(controls: Vec<AnyElement>) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .justify_end()
+        .gap(px(CONTROL_GAP))
+        .children(controls)
 }
 
 fn framed(
     texts: Div,
-    controls: Vec<AnyElement>,
+    controls: Div,
 ) -> Div {
-    let controls = div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .justify_end()
-        .gap(px(CONTROL_GAP))
-        .children(controls);
     div()
         .relative()
         .flex()
@@ -154,7 +166,7 @@ pub fn arrow_row(
         .gap(px(ICON_GAP))
         .child(icon)
         .child(div().flex_1().min_w_0().child(name).child(address));
-    framed(texts, controls).py(px(DESCRIBED_PADDING))
+    framed(texts, beside(controls).flex_none()).py(px(DESCRIBED_PADDING))
 }
 
 pub fn mono_value(
@@ -169,16 +181,10 @@ pub fn value(
     palette: &Palette,
 ) -> Div {
     div()
+        .min_w_0()
         .text_size(px(VALUE))
         .text_color(palette.muted_foreground)
-        .child(text.into())
-}
-
-pub fn line_above_rows(
-    text: impl Into<SharedString>,
-    palette: &Palette,
-) -> Div {
-    value(text, palette).pb(px(DESCRIBED_PADDING))
+        .child(words(text))
 }
 
 pub fn failed_line(
@@ -196,7 +202,7 @@ pub fn failed_line(
         .line_height(px(FAILED_LINE))
         .text_right()
         .text_color(palette.destructive)
-        .child(message.clone())
+        .child(words(message.clone()))
         .child(probe(id, Kind::Text, message, true, ""))
 }
 

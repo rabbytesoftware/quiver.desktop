@@ -3,8 +3,8 @@ use gpui::{div, px, App, Context, Div, Entity, Focusable, Hsla, Render, Window};
 use quiver_state::i18n::en::remote as keys;
 use quiver_state::remote::{AddStage, PAIRING_CODE_LENGTH};
 use quiver_ui::{
-    ActiveQuiver, Button, CodeField, Dialog, DialogFooter, DialogHeader, DialogPanel, DialogTitle,
-    Input,
+    words, ActiveQuiver, Button, CodeField, Dialog, DialogFooter, DialogHeader, DialogPanel,
+    DialogTitle, Input,
 };
 
 use super::{Adding, ADDING};
@@ -20,14 +20,14 @@ const CONTINUE: &str = "remote.add.continue";
 const BACK: &str = "remote.add.back";
 const SUBMIT: &str = "remote.add.submit";
 const WIDTH: f32 = 384.0;
-const BETWEEN_FIELDS: f32 = 12.0;
+const BETWEEN_FIELDS: f32 = 8.0;
 const NOTE: f32 = 12.0;
 
 fn note(
     text: String,
     ink: Hsla,
 ) -> Div {
-    div().text_size(px(NOTE)).text_color(ink).child(text)
+    div().text_size(px(NOTE)).text_color(ink).child(words(text))
 }
 
 impl Adding {

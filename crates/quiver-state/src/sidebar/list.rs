@@ -23,6 +23,12 @@ pub use sidebar_list::SidebarList;
 pub use sidebar_row::SidebarRow;
 
 fn build_list(input: &ListInput<'_>) -> SidebarList {
+    if input.status == ConnectionStatus::Disconnected {
+        return SidebarList {
+            is_unreachable: true,
+            ..SidebarList::default()
+        };
+    }
     let rows = input.tree.nodes.iter().filter_map(|node| match node {
         TreeNode::Arrow { namespace } => {
             let row = arrow_row(input, namespace, None)?;
@@ -31,8 +37,7 @@ fn build_list(input: &ListInput<'_>) -> SidebarList {
         TreeNode::Folder(folder) => Some(SidebarRow::Folder(folder_row(input, folder))),
     });
     let rows: Vec<SidebarRow> = rows.collect();
-    let is_unreachable =
-        input.catalog == CatalogStatus::Error || input.status == ConnectionStatus::Disconnected;
+    let is_unreachable = input.catalog == CatalogStatus::Error;
     let is_waited_for = input.catalog == CatalogStatus::Loading && !is_unreachable;
     SidebarList {
         is_unread: is_waited_for && rows.is_empty(),

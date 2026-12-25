@@ -1,6 +1,12 @@
+mod core_answer;
+mod own_parts;
+
 use quiver_state::domain::{ArrowChannel, ChannelKind};
 use quiver_state::settings::{ConfigView, PathStatus};
 use serde_json::{json, Value};
+
+pub use core_answer::CoreAnswer;
+pub use own_parts::{own_rows, read_own};
 
 const FOLDER: &str = "/home/mock/.quiver/bin";
 const PROFILE: &str = "/home/mock/.zshrc";

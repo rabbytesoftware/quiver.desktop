@@ -2,7 +2,6 @@ use std::time::Instant;
 
 use quiver_arrow_host::{ProtocolRequest, WindowToHost};
 use quiver_platform::links::{LinkRule, LinkTarget};
-#[cfg(target_os = "macos")]
 use quiver_platform::PageSpeaker;
 use wry::http::Request;
 
@@ -120,9 +119,14 @@ impl PageGate {
         self.rule.is_own_file(link)
     }
 
-    #[cfg(target_os = "macos")]
     pub fn speaker(&self) -> PageSpeaker {
         self.work.speaker.clone()
+    }
+
+    #[cfg(windows)]
+    pub fn tells_the_answer(&self) -> impl FnOnce(Option<String>) + Send + 'static {
+        let (id, thread) = (self.work.id, self.work.thread.clone());
+        move |given| thread.post(PageJob::AnswerDialog(id, given))
     }
 
     pub fn has_drawn(&self) {
@@ -172,7 +176,6 @@ mod tests {
     use std::sync::Arc;
 
     use quiver_arrow_host::Headers;
-    use quiver_platform::PageSpeaker;
     use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
     use super::*;
@@ -326,6 +329,18 @@ mod tests {
         setup.gate.presses("ctrl-w");
         let window = ParentHandle::nowhere().window();
         assert!(setup.asked() == [PageAsk::Press(window, "ctrl-w")]);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_answer_to_a_dialog_goes_back_to_the_page_that_asked() {
+        let mut setup = Setup::new();
+        let tell = setup.gate.tells_the_answer();
+        std::thread::spawn(move || tell(Some("save-2".to_owned())))
+            .join()
+            .unwrap();
+        let told = setup.jobs.try_recv().unwrap();
+        assert_eq!(told, format!("answer {ID} Some(\"save-2\")"));
     }
 
     #[test]

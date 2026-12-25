@@ -1,3 +1,4 @@
+use super::about::About;
 use super::because::because;
 use super::said::Said;
 use super::{NoticeAction, NoticeSource, PageNotice};
@@ -30,10 +31,16 @@ fn stays_line(
 
 fn reason(
     failure: &TryFailure,
+    about: &About<'_>,
     tr: &Translator,
 ) -> String {
     match failure {
         TryFailure::Refused(message) => message.clone(),
+        TryFailure::NotAccepted { refusal, message } => {
+            let name_of = |namespace: &str| about.name_of(namespace);
+            let reason = refusal.reason(about.namespace, about.parent, name_of);
+            reason.map_or_else(|| message.clone(), |reason| reason.text(tr))
+        }
         TryFailure::ExtensionStays {
             extensions,
             message,
@@ -60,11 +67,11 @@ fn action(failed: &FailedTry) -> Option<NoticeAction> {
 
 pub(super) fn of_try(
     failed: &FailedTry,
-    name: &str,
+    about: &About<'_>,
     tr: &Translator,
 ) -> PageNotice {
-    let reason = reason(&failed.failure, tr);
-    let said = Said::of_a_try(&failed.tried, name, tr).because(Some(&reason), tr);
+    let reason = reason(&failed.failure, about, tr);
+    let said = Said::of_a_try(&failed.tried, about.name, tr).because(Some(&reason), tr);
     PageNotice {
         line: said.line,
         short: said.short,

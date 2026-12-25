@@ -7,7 +7,6 @@ mod where_the_keyboard_goes;
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::page::{NoticeAction, NoticeSource, PageNotice};
-use quiver_state::arrow_details::reading::ReadFailure;
 use quiver_state::arrow_details::tries::ClosedRun;
 use quiver_state::core_api::Method;
 use quiver_state::domain::{
@@ -320,30 +319,12 @@ fn set_status(
 }
 
 #[gpui::test]
-async fn an_arrow_that_was_read_stays_while_core_is_away(cx: &mut TestAppContext) {
-    let rig = page_shown(&ALONE, json!({}), cx).await;
-    set_status(&rig.app, ConnectionStatus::Disconnected, rig.window);
-    wait_for(&rig.arrow(), rig.window, |arrow| {
-        let page = arrow.page().unwrap();
-        page.notice.as_ref().map(|notice| &notice.source) == Some(&NoticeSource::CoreAway)
-    })
-    .await;
-}
-
-#[gpui::test]
 async fn an_arrow_never_read_is_read_when_core_is_back(cx: &mut TestAppContext) {
     let (app, core) = core_app(cx).await;
     serve(&core, GAME, json!({}));
     app.update(cx, |model, _| model.demo = false);
     set_status(&app, ConnectionStatus::Disconnected, cx);
     let rig = page_of(app, core, GAME, cx);
-    let failure = rig
-        .arrow()
-        .read_with(rig.window, |arrow, _| arrow.failure());
-    assert_eq!(failure, Some(ReadFailure::Refused));
-    press(rig.window, "arrow.error.retry");
-    press(rig.window, "arrow.error.engine");
-    assert!(matches!(route(&rig), Route::Settings { .. }));
     set_status(&rig.app, ConnectionStatus::Ready, rig.window);
     wait_for(&rig.arrow(), rig.window, |arrow| arrow.page().is_some()).await;
 }

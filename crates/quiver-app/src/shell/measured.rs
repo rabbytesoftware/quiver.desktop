@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use gpui::{px, size, Entity, TestAppContext, VisualTestContext};
 use quiver_state::console::CoreVersions;
-use quiver_state::domain::{ConnectionStatus, LOCAL_CONNECTION_ID};
+use quiver_state::domain::{ConnectionStatus, LOCAL_CONNECTION_ID, QUIVER_DESKTOP_NAMESPACE};
 use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
 use quiver_state::library::placement::{Dragged, Landing};
 use quiver_state::settings::RemoteControl;
@@ -12,7 +12,7 @@ use quiver_theme::Mode;
 
 use super::AppShell;
 use crate::demo::testing::demo_app;
-use crate::model::AppModel;
+use crate::model::{AppModel, Route};
 use crate::views::sidebar::testing::record;
 use crate::window::testing::{rooted, wear};
 
@@ -249,6 +249,19 @@ async fn quiver_s_card_stands_in_the_middle_at_the_first_launch(cx: &mut TestApp
     assert_eq!((x, width), (676.0, 326.0));
     assert!((y + height / 2.0 - WINDOW[1] / 2.0).abs() < NEAR, "{y}");
     compare(&[("first-launch.slot", [6.0, 132.0, 282.0, 36.0])], cx);
+}
+
+#[gpui::test]
+async fn quiver_s_page_starts_at_the_top_at_the_first_launch(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx).await;
+    change(&app, cx, |app, cx| {
+        app.begin_first_launch();
+        app.navigate(Route::arrow(QUIVER_DESKTOP_NAMESPACE), cx);
+    });
+    let [x, y, width, _] = found("arrow.hero", cx);
+    assert_eq!([x, y, width], [338.0, 44.0, 1002.0]);
+    let [x, _, width, _] = found("arrow.side-card", cx);
+    assert_eq!([x, width], [1000.0, 340.0]);
 }
 
 #[gpui::test]

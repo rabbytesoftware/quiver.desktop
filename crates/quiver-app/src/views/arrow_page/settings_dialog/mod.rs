@@ -12,6 +12,7 @@ mod version;
 use gpui::prelude::*;
 use gpui::{div, px, App, Context, Div, Entity, IntoElement, Render, Subscription, Window};
 use quiver_core_client::NewRoute;
+use quiver_platform::clock::offset_ms;
 use quiver_state::arrow_details::settings_dialog::{SettingsInput, SettingsModel, SettingsSection};
 use quiver_state::domain::{ArrowDetail, Usage};
 use quiver_state::i18n::Translator;
@@ -166,6 +167,7 @@ impl SettingsDialog {
             is_leaving: removals.contains_key(listed),
             removals: &removals,
             has_allowed: services.saved.has_allowed(&self.host, &detail.namespace),
+            offset_ms,
         };
         SettingsModel::of(&input, &model.translator)
     }

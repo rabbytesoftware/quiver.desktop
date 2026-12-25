@@ -14,6 +14,7 @@ use crate::style::pressable::{ClickFn, Pressable};
 use crate::surfaces::tooltips::tip::tooltip;
 use crate::surfaces::tooltips::tip_ext::TipExt;
 use crate::text::tracked_text::TrackedText;
+use crate::tiles::large::large_card::DESCRIPTION_LINES;
 
 const LINE: f32 = 1.45;
 const GAP: f32 = 10.0;
@@ -110,7 +111,8 @@ impl RenderOnce for BannerNotice {
     ) -> impl IntoElement {
         let (size, ink) = (self.size, self.ink);
         let words = TrackedText::new(self.line.clone(), size, LINE * size, 0.0, ink)
-            .weight(FontWeight::MEDIUM);
+            .weight(FontWeight::MEDIUM)
+            .max_lines(DESCRIPTION_LINES);
         let selector = format!("{}.line", self.id);
         let line = div()
             .id(child_id(&self.id, "line"))
@@ -153,7 +155,7 @@ impl RenderOnce for BannerNotice {
 mod tests {
     use std::cell::RefCell;
 
-    use gpui::{white, Context, Modifiers, TestAppContext, VisualTestContext};
+    use gpui::{white, Context, Modifiers, Pixels, TestAppContext, VisualTestContext};
     use quiver_theme::gradient::Backing;
     use quiver_theme::{Mode, Tokens};
 
@@ -163,7 +165,15 @@ mod tests {
 
     const LONG: &str =
         "Couldn't install Factorio Headless: factorio.tar.gz: No space left on device";
+    const LONGER: &str = "Couldn't install Factorio Headless: factorio.tar.gz: No space left on \
+        device, and what was already there could not be taken away again either";
     const NARROW: f32 = 300.0;
+    const SCALE: f32 = 2.0;
+
+    fn high(rows: usize) -> Pixels {
+        let height = LINE * SIZE * rows as f32;
+        px((height * SCALE).round() / SCALE)
+    }
 
     struct Shown {
         line: &'static str,
@@ -199,7 +209,9 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_long_line_takes_one_row_and_leaves_the_buttons_their_room(cx: &mut TestAppContext) {
+    fn a_long_line_wraps_into_the_room_of_a_description_beside_its_buttons(
+        cx: &mut TestAppContext
+    ) {
         let pressed = Rc::default();
         let mut sizes = |line| {
             let window = shown(line, &pressed, cx);
@@ -207,7 +219,11 @@ mod tests {
             let buttons = ["notice.action", "notice.close"].map(&mut size);
             (size("notice.line").height, buttons)
         };
-        assert_eq!(sizes(LONG), sizes("It failed"));
+        let (row, buttons) = sizes("It failed");
+        assert_eq!(row, high(1));
+        for line in [LONG, LONGER] {
+            assert_eq!(sizes(line), (high(DESCRIPTION_LINES), buttons), "{line}");
+        }
     }
 
     #[gpui::test]

@@ -220,7 +220,8 @@ impl RenderOnce for TreeRow {
         }
         let over = PointerGlide::over(&self.id, Pace::ROW_HOVER, window, cx);
         let is_reached = over.is_there(cx) || focus.contains_focused(window, cx);
-        let shows_trailing = self.shows_trailing_at_rest() || is_reached;
+        let has_trailing = !self.trailing.is_empty();
+        let shows_trailing = has_trailing && (self.shows_trailing_at_rest() || is_reached);
         let trailing = shows_trailing.then(|| {
             cluster(self.trailing).keeps_place(child_id(&self.id, "trailing"), window, cx)
         });

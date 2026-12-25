@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
@@ -8,16 +9,18 @@ use gpui::{
 };
 
 use crate::style::tab_place::keyboard_holder::the_holder;
+use crate::tiles::card_rows::{CardRows, ROW_GAP};
 
 const COLUMN_GAP: f32 = 14.0;
-const ROW_GAP: f32 = 22.0;
 const ROWS_AROUND: usize = 1;
 const BESIDE_THE_HOLDER: usize = 1;
 const NARROWEST_CARD: f32 = 190.0;
 
 type BuildFn = Box<dyn Fn(usize, f32, &mut Window, &mut App) -> AnyElement>;
 type IsItFn = Box<dyn Fn(&ElementId, usize) -> bool>;
-type HeightFn = Rc<dyn Fn(f32) -> f32>;
+type HeightFn = Rc<dyn Fn(usize, f32, &mut Window, &mut App) -> f32>;
+
+type Measured = Rc<RefCell<Option<(f32, CardRows)>>>;
 
 pub struct CardGrid {
     count: usize,
@@ -28,10 +31,12 @@ pub struct CardGrid {
 }
 
 impl CardGrid {
+    pub const ROW_GAP: f32 = ROW_GAP;
+
     pub fn new(
         count: usize,
         columns: usize,
-        height_of: impl Fn(f32) -> f32 + 'static,
+        height_of: impl Fn(usize, f32, &mut Window, &mut App) -> f32 + 'static,
         build: impl Fn(usize, f32, &mut Window, &mut App) -> AnyElement + 'static,
     ) -> Self {
         Self {
@@ -51,27 +56,15 @@ impl CardGrid {
         self
     }
 
-    fn height(
-        width: Pixels,
-        count: usize,
-        wanted: usize,
-        height_of: &HeightFn,
-    ) -> Pixels {
-        let columns = columns_that_fit(wanted, width);
-        let rows = count.div_ceil(columns);
-        let card = height_of(card_width(width, columns));
-        px((rows as f32 * (card + ROW_GAP) - ROW_GAP).max(0.0))
-    }
-
     fn cards_to_draw(
         &self,
         bounds: Bounds<Pixels>,
         view: Bounds<Pixels>,
         columns: usize,
-        pitch: f32,
+        rows: &CardRows,
         cx: &App,
     ) -> BTreeSet<usize> {
-        let row_at = |place: Pixels| (f32::from(place - bounds.top()) / pitch).max(0.0) as usize;
+        let row_at = |place: Pixels| rows.row_at(f32::from(place - bounds.top()));
         let first = row_at(view.top()).saturating_sub(ROWS_AROUND);
         let last = row_at(view.bottom()) + ROWS_AROUND;
         let end = self.count.min((last + 1) * columns);
@@ -105,7 +98,7 @@ impl IntoElement for CardGrid {
 }
 
 impl Element for CardGrid {
-    type RequestLayoutState = ();
+    type RequestLayoutState = Measured;
     type PrepaintState = Vec<AnyElement>;
 
     fn id(&self) -> Option<ElementId> {
@@ -122,21 +115,28 @@ impl Element for CardGrid {
         _: Option<&InspectorElementId>,
         window: &mut Window,
         _: &mut App,
-    ) -> (LayoutId, ()) {
+    ) -> (LayoutId, Measured) {
         let (count, wanted) = (self.count, self.columns);
         let height_of = self.height_of.clone();
+        let measured = Measured::default();
+        let kept = measured.clone();
         let whole_row = Style {
             size: size(relative(1.0).into(), Length::Auto),
             ..Style::default()
         };
         let measure = move |known: Size<Option<Pixels>>,
                             available: Size<AvailableSpace>,
-                            _: &mut Window,
-                            _: &mut App| {
+                            window: &mut Window,
+                            cx: &mut App| {
             let width = known.width.unwrap_or(offered(available.width));
-            size(width, Self::height(width, count, wanted, &height_of))
+            let columns = columns_that_fit(wanted, width);
+            let card = card_width(width, columns);
+            let rows = CardRows::of(count, columns, |index| height_of(index, card, window, cx));
+            let height = px(rows.bottom());
+            kept.replace(Some((card, rows)));
+            size(width, height)
         };
-        (window.request_measured_layout(whole_row, measure), ())
+        (window.request_measured_layout(whole_row, measure), measured)
     }
 
     fn prepaint(
@@ -144,23 +144,28 @@ impl Element for CardGrid {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        _: &mut (),
+        measured: &mut Measured,
         window: &mut Window,
         cx: &mut App,
     ) -> Vec<AnyElement> {
         let columns = columns_that_fit(self.columns, bounds.size.width);
         let width = card_width(bounds.size.width, columns);
-        let height = (self.height_of)(width);
+        let measured = measured.take().filter(|(card, _)| *card == width);
+        let rows = measured.map(|(_, rows)| rows).unwrap_or_else(|| {
+            let height_of = &self.height_of;
+            CardRows::of(self.count, columns, |index| {
+                height_of(index, width, window, cx)
+            })
+        });
         let view = window.content_mask().bounds;
-        let room = size(width, height).map(|side| AvailableSpace::Definite(px(side)));
-        self.cards_to_draw(bounds, view, columns, height + ROW_GAP, cx)
+        self.cards_to_draw(bounds, view, columns, &rows, cx)
             .into_iter()
             .map(|index| {
-                let (row, column) = (index / columns, index % columns);
-                let left = px(column as f32 * (width + COLUMN_GAP));
-                let top = px(row as f32 * (height + ROW_GAP));
+                let (top, height) = rows.top_and_height(index);
+                let left = (index % columns) as f32 * (width + COLUMN_GAP);
+                let room = size(width, height).map(|side| AvailableSpace::Definite(px(side)));
                 let mut card = (self.build)(index, width, window, cx);
-                card.prepaint_as_root(bounds.origin + point(left, top), room, window, cx);
+                card.prepaint_as_root(bounds.origin + point(px(left), px(top)), room, window, cx);
                 card
             })
             .collect()
@@ -171,7 +176,7 @@ impl Element for CardGrid {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         _: Bounds<Pixels>,
-        _: &mut (),
+        _: &mut Measured,
         cards: &mut Vec<AnyElement>,
         window: &mut Window,
         cx: &mut App,

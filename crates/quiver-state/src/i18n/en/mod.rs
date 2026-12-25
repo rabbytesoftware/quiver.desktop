@@ -35,6 +35,7 @@ const GROUPS: &[&[(Key, Message)]] = &[
     arrow_page::consent::MESSAGES,
     arrow_page::downloads::MESSAGES,
     arrow_page::failed_tries::MESSAGES,
+    arrow_page::misfits::MESSAGES,
     arrow_page::settings::MESSAGES,
     arrow_page::steps::MESSAGES,
     arrow_page::page::MESSAGES,

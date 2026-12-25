@@ -7,7 +7,8 @@ mod section;
 
 pub use extension_group::ExtensionGroup;
 pub use installed::{
-    extensions_of, has_installed_version, is_listed_alone, missing_parent, row_of, version_shown,
+    extensions_of, has_installed_version, is_listed_alone, missing_parent, parent_of, row_of,
+    version_shown,
 };
 pub use removal::{removal_answer, removal_question};
 pub use removal_answer::RemovalAnswer;

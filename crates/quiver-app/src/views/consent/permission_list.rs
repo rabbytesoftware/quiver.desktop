@@ -3,7 +3,7 @@ use gpui::{div, px, App, Div, FontWeight, IntoElement};
 use quiver_state::consent::{ConsentGroup, ConsentPort};
 use quiver_state::i18n::Translator;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Palette};
+use quiver_ui::{words, ActiveQuiver, Palette};
 
 const TEXT_SIZE: f32 = 13.;
 const GROUP_GAP: f32 = 16.;
@@ -21,11 +21,11 @@ fn port_row(
         .relative()
         .flex()
         .justify_between()
-        .child(port.name.clone())
+        .child(words(port.name.clone()))
         .child(
             div()
                 .text_color(palette.muted_foreground)
-                .children(protocol),
+                .children(protocol.map(words)),
         )
         .child(probe(id, Kind::Text, port.name.clone(), true, owner))
 }
@@ -38,10 +38,11 @@ fn group(
     let owner = shown.service.as_deref();
     let ports = shown.ports.iter();
     let rows = ports.map(|port| port_row(port, owner, palette));
-    let service = shown
-        .service
-        .clone()
-        .map(|name| div().text_color(palette.muted_foreground).child(name));
+    let service = shown.service.clone().map(|name| {
+        div()
+            .text_color(palette.muted_foreground)
+            .child(words(name))
+    });
     div()
         .flex()
         .flex_col()
@@ -49,7 +50,7 @@ fn group(
         .child(
             div()
                 .font_weight(FontWeight::MEDIUM)
-                .child(shown.heading(tr)),
+                .child(words(shown.heading(tr))),
         )
         .children(service)
         .children(rows)

@@ -123,6 +123,7 @@ mod tests {
         stream.send_text(DOWNLOAD_QUEUE_EMPTY);
         let shown = wait(&rig.downloads, |d| d.queue.jobs.is_empty()).await;
         let empty = HostDownloads {
+            is_known: true,
             heard: shown.heard.clone(),
             ..HostDownloads::default()
         };

@@ -2,7 +2,6 @@ use gpui::{
     point, px, size, Entity, Modifiers, MouseDownEvent, MouseUpEvent, ScrollDelta,
     ScrollWheelEvent, TestAppContext, VisualTestContext,
 };
-use quiver_state::domain::ConnectionStatus;
 use quiver_state::library::placement::{Dragged, Landing};
 use quiver_state::library::tree::LibraryTree;
 
@@ -295,8 +294,7 @@ async fn retry_keeps_the_keyboard_while_the_tree_is_scrolled(cx: &mut TestAppCon
     cx.simulate_resize(size(px(300.0), px(500.0)));
     with_rows(&app, &names, cx);
     app.read_with(cx, |app, _| {
-        let status = &app.services.status;
-        status.set_status(ConnectionStatus::Disconnected);
+        app.services.arrows.set_catalog_error();
     });
     cx.run_until_parked();
     cx.update(|window, cx| {

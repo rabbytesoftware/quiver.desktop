@@ -15,6 +15,8 @@ pub(crate) enum PageJob {
     Wear(PageLook),
     Rescale(AnyWindowHandle, f32),
     SaveTo(u64, u64, Option<PathBuf>),
+    #[cfg(windows)]
+    AnswerDialog(u64, Option<String>),
     EndAll,
     #[cfg(target_os = "linux")]
     Settle(tokio::sync::oneshot::Sender<()>),
