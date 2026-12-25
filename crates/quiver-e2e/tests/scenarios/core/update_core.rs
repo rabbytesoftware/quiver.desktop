@@ -163,12 +163,12 @@ async fn a_build_that_never_becomes_healthy_is_rolled_back() {
     assert!(alive(s.supervised_pid) && alive(s.app_pid));
     open_engine(&mut s.app).await;
     value(&mut s.app, "installed", &v1).await;
-    s.app.click("settings.core.check").await;
-    value(&mut s.app, "available", &v2).await;
-    s.app
-        .matching(json!({"id": "settings.core.update", "enabled": true}))
-        .await;
     s.app.shot("10-settings-after-rollback").await;
+    s.app.click(&format!("sidebar.row.{NS_CORE}")).await;
+    s.app
+        .matching(json!({"id": "arrow.action.update", "enabled": true}))
+        .await;
+    s.app.shot("11-offered-again").await;
 }
 
 #[tokio::test]

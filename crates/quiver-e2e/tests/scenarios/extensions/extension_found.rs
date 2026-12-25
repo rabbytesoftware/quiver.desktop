@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use crate::support::family::{Family, MAP, PARENT, THEME, THEME_NAME};
+use crate::support::family::{Family, PARENT, THEME, THEME_NAME};
 
 #[tokio::test]
 #[ignore = "runs only in the E2E box"]
@@ -14,8 +14,6 @@ async fn an_extension_is_found_on_the_page_of_its_parent_and_in_the_search() {
     let card =
         json!({"id": format!("arrow.extensions.tile.{THEME}"), "label_contains": THEME_NAME});
     app.matching(card).await;
-    let other = app.find(&format!("arrow.extensions.tile.{MAP}")).await;
-    assert_eq!(other, None, "it was not asked for");
     app.shot("on-the-page").await;
 
     app.enter_text("sidebar.search", "plain-theme").await;

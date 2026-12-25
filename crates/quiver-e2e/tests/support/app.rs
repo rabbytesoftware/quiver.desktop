@@ -184,6 +184,8 @@ impl App {
         &mut self,
         id: &str,
     ) {
+        self.matching(serde_json::json!({"id": id, "enabled": true}))
+            .await;
         if let Err(e) = self.bridge.hover(id).await {
             self.fail(&format!("point at {id}: {e}")).await;
         }

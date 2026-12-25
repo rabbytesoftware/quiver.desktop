@@ -19,6 +19,7 @@ pub const MAP_NAME: &str = "E2E Small Map";
 const PARENT_REPO: &str = "rabbytesoftware/e2e-parent";
 const PARENT_NAME: &str = "E2E Parent";
 const NEXT: &str = "stable-1.1";
+const OK: u16 = 200;
 
 pub struct Family {
     pub app: App,
@@ -47,8 +48,9 @@ impl Family {
         &self,
         identity: &str,
     ) -> bool {
-        let (_, row) = arrow(&self.core, identity).await;
-        row.is_some_and(|row| !["", "absent"].contains(&row.state.as_str()))
+        let (status, row) = arrow(&self.core, identity).await;
+        let row = row.unwrap_or_else(|| panic!("{identity} answered {status}"));
+        row.state != "absent"
     }
 
     pub fn is_kept(
@@ -104,6 +106,6 @@ impl Family {
         let arrows = PathBuf::from(required("QUIVER_E2E_ARROWS"));
         let manifest = arrows.join("e2e-parent").join(manifest);
         Upstream::load().publish_manifest(PARENT_REPO, NEXT, &manifest);
-        check_now(&self.core, parent).await;
+        assert_eq!(check_now(&self.core, parent).await, OK);
     }
 }

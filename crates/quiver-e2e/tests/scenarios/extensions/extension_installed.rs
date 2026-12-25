@@ -1,4 +1,4 @@
-use serde_json::json;
+use serde_json::{json, Value};
 
 use crate::support::arrows::{runtime, wait_arrow};
 use crate::support::family::{Family, PARENT, THEME, THEME_NAME};
@@ -27,11 +27,14 @@ async fn an_extension_is_installed_from_its_page_and_never_started_by_itself() {
 
     family.app.gone("arrow.progress").await;
     family.app.gone("arrow.action.install").await;
+    let what = "Quiver to know that it is installed";
+    let is_ready = |state: &Value| state["arrowStates"][&theme] == "ready";
+    family.app.until_state(what, is_ready).await;
+    family.app.shot("installed").await;
     let start = family.app.find("arrow.action.start").await;
     assert_eq!(start, None, "it can be started");
     let status = runtime(&family.core, &theme, "execute").await;
     assert!(REFUSED.contains(&status), "Core answered {status}");
-    family.app.shot("installed").await;
     family.app.click("arrow.parent").await;
     family.wait_parent_page().await;
 }

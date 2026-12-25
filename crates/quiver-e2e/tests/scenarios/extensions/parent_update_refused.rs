@@ -1,6 +1,7 @@
 use serde_json::json;
 
 use crate::support::arrows::wait_arrow;
+use crate::support::checks::queue::jobs;
 use crate::support::family::{Family, MAP, MAP_NAME, PARENT, THEME, THEME_NAME};
 
 const BEFORE: &str = "stable-1.0";
@@ -24,6 +25,9 @@ async fn update_that_strands(
     });
     assert_eq!(kept.await.resolved_ref.as_deref(), Some(BEFORE));
     assert!(family.is_installed(&extension).await, "{name} is gone");
+    let jobs = jobs(&family.core).await;
+    let begun = jobs.iter().find(|job| job["verb"] == "update");
+    assert_eq!(begun, None, "the update began");
     let told = json!({"id": "arrow.notice", "label_contains": name});
     family.app.matching(told).await;
 }
