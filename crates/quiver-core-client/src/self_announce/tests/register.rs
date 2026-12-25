@@ -45,9 +45,7 @@ mod tagged {
     #[tokio::test]
     async fn leaves_the_plain_registration_and_forgets_nothing_when_core_refuses_the_tag() {
         for status in [400, 404] {
-            let daemon = Daemon::new()
-                .with_row("stable-26.4")
-                .failing(adopt(&id("stable")), Failure::Status(status));
+            let daemon = Daemon::new().failing(adopt(&id("stable")), Failure::Status(status));
             let record = MemoryAnnouncedRows::with(&[&id("nightly-rolling")]);
 
             let outcome =
@@ -60,9 +58,7 @@ mod tagged {
 
     #[tokio::test]
     async fn any_other_adopt_failure_forgets_nothing_and_still_returns() {
-        let daemon = Daemon::new()
-            .with_row("stable-26.4")
-            .failing(adopt(&id("stable")), Failure::Status(502));
+        let daemon = Daemon::new().failing(adopt(&id("stable")), Failure::Status(502));
         let record = MemoryAnnouncedRows::with(&[&id("nightly-rolling")]);
 
         announce(&daemon, &config(Some("stable-26.5.0"), ""), Some(&record)).await;
@@ -97,16 +93,15 @@ mod untagged {
 
     #[tokio::test]
     async fn registers_refless_and_forgets_nothing_when_the_channels_cannot_be_read() {
-        let daemon = Daemon::new()
-            .with_row("stable-26.4")
-            .failing(format!("GET /v0/arrow/{}/channels", enc(NS)), Failure::Down);
+        let daemon =
+            Daemon::new().failing(format!("GET /v0/arrow/{}/channels", enc(NS)), Failure::Down);
         announce(&daemon, &config(None, ""), None).await;
         assert_eq!(daemon.calls(), [post(NS)]);
     }
 
     #[tokio::test]
     async fn registers_refless_when_the_repository_publishes_no_channel() {
-        let daemon = Daemon::new().with_row("stable-26.4").with_channels(&[]);
+        let daemon = Daemon::new().with_channels(&[]);
         announce(&daemon, &config(None, ""), None).await;
         assert_eq!(daemon.calls(), [post(NS)]);
     }
@@ -123,10 +118,8 @@ mod named_channel {
     }
 
     #[tokio::test]
-    async fn registers_a_beta_build_under_beta_and_leaves_the_stable_row_alone() {
-        let daemon = Daemon::new()
-            .with_resolved_row("stable", "stable-26.5")
-            .with_channels(&["stable", "beta"]);
+    async fn registers_a_beta_build_under_beta() {
+        let daemon = Daemon::new().with_channels(&["stable", "beta"]);
         announce(&daemon, &config(None, " beta "), None).await;
         assert_eq!(daemon.calls(), [post(&id("beta"))]);
     }
