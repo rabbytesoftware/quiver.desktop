@@ -1,13 +1,13 @@
 WORKING J52 to J59; 9080eb84 is checked
 2026-12-25 02:16Z
 
+## Open questions
+- J52, crates/quiver-core-client/src/local/sidecar/cores/core_program.rs:19: nothing in this repository shows what `quiver version` prints, and I can't read quiver.core. Please paste its whole output (stdout and exit code) for a stable, a nightly and a dev build, and say whether a time of the build (`built_at`, as `/versions` has it) is in it, since when, and whether the command touches the data folder or needs a daemon. With a time in it I'd compare the times. Without one: two stable releases by their numbers, the same version as equal, and everything else, a nightly against a stable too, goes to the bundled Core, because its age can't be told. J53 to J59 go on meanwhile.
+
 ## J51, the problems of a refusal (00779c00)
 
 - `detail.problems` is read as `{rule, method?, step?, text?}`. Each of the twelve rules has its words in `i18n/en/arrow_page/misfits.rs`, with the method and the text behind it: "Couldn't install Plain Theme: E2E Parent doesn't accept it: it has ports, a step isn't allowed (install: Copy it)". `step` isn't said, the text names the step. A rule this Quiver doesn't know is left out; when none is left, Core's sentence stays. Tests with that shape, one for each rule.
 - The tests of quiver-state and its clippy are green. The full checks come with the next points, J52 to J59, which begin now.
-
-## Open questions
-None.
 
 ## J51, a refusal that an extension stands behind (f2ccd201; its full checks are running)
 
@@ -34,7 +34,6 @@ The repeats on 9184c683: no test reads a place that was drawn only in an earlier
 
 - Full checks with Rust 1.101.0: fmt, check-layout, check-deps, check-ids, clippy over all targets, clippy with `e2e-bridge` here and for Windows, the Windows type check: green. Tests: 3298 passed, 0 failed, 48 ignored. The test of what the bridge refuses runs only with `e2e-bridge`: passed.
 - `make gate` stays as it is.
-- Still running on 9184c683: the search for places read from an earlier frame, and the tests with the gap held open.
 
 ## J49, the bridge on Windows (7143718d; its full checks are running)
 
@@ -48,7 +47,6 @@ The repeats on 9184c683: no test reads a place that was drawn only in an earlier
 
 - Full checks with Rust 1.101.0: fmt, check-layout, check-deps, check-ids, clippy over all targets, clippy with `e2e-bridge` and the Windows type check green; 3298 tests passed, 0 failed, 48 ignored. No dependency changed since 9184c683, where `cargo deny check` and `cargo audit` passed.
 - Take this one and not 0fe6048c: there views/downloads/tests.rs had 507 lines and check-layout failed. The tests of the jobs that wait for an app are in tests/waiting_jobs.rs now.
-- Still running on 9184c683: the search for places read from an earlier frame, and the tests with the gap held open.
 
 ## 9184c683 is checked, 0fe6048c adds a test
 
