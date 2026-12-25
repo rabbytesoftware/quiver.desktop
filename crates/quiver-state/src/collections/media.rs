@@ -44,6 +44,8 @@ pub fn give_media(
 
 #[cfg(test)]
 mod tests {
+    use std::slice;
+
     use super::super::tests::item;
     use super::*;
 
@@ -52,8 +54,8 @@ mod tests {
         let mut asked = AskedMedia::default();
         let list = ["a", "b"].map(item);
         let [a, b] = list.clone().map(|item| item.namespace);
-        assert_eq!(asked.next(&list[..1]), [a.clone()]);
-        assert_eq!(asked.next(&list), [b.clone()]);
+        assert_eq!(asked.next(&list[..1]), slice::from_ref(&a));
+        assert_eq!(asked.next(&list), slice::from_ref(&b));
         asked.ask_again_since(0);
         assert!(asked.next(&list).is_empty());
         asked.ask_again_since(1);

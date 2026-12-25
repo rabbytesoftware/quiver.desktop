@@ -41,6 +41,7 @@ pub(in crate::views) fn hero(width: f32) -> Div {
         .children(DESCRIPTION_SHARES.map(|share| bar(share, DESCRIPTION_BAR)))
         .child(Skeleton::new(px(ACTION_WIDTH), px(fit.control_height)));
     let art = Skeleton::new(px(fit.banner_width), px(fit.banner_height()))
+        .square()
         .debug_selector(|| "arrow.skeleton.art".into());
     let card = div()
         .debug_selector(|| "arrow.skeleton.hero".into())

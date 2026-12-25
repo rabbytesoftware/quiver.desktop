@@ -252,5 +252,5 @@ fn awaited(palette: &Palette) -> Div {
     filling()
         .debug_selector(|| "tile-awaited".into())
         .bg(palette.pane)
-        .child(Skeleton::new(whole, whole))
+        .child(Skeleton::new(whole, whole).square())
 }

@@ -13,13 +13,14 @@ use crate::bridge::{follow_store, observe_store};
 use crate::model::{AppModel, Route};
 use crate::views::grid_page::{
     below_the_header, below_the_way_back, chip_row, failed, notice, page, page_header,
-    placeholder_page,
+    placeholder_chips, placeholders,
 };
 use crate::views::tiles::Cards;
 
 const SCREEN: &str = "library";
 const COLUMNS: usize = 4;
 const PLACEHOLDERS: usize = 8;
+const CHIP_WIDTHS: [f32; 3] = [58.0, 82.0, 83.0];
 
 pub struct LibraryView {
     app: Entity<AppModel>,
@@ -161,7 +162,10 @@ impl Render for LibraryView {
         let title = app.t(home::LIBRARY);
         let body = match self.model.state {
             PageState::Failed => return page(SCREEN, &self.app, self.failed(cx), cx),
-            PageState::Loading => placeholder_page(SCREEN, PLACEHOLDERS, COLUMNS),
+            PageState::Loading => chips_above(
+                placeholder_chips(&CHIP_WIDTHS),
+                below_the_header(placeholders(SCREEN, PLACEHOLDERS, COLUMNS)),
+            ),
             PageState::Empty => self.empty(cx),
             PageState::Shown => self.shown(cx),
         };

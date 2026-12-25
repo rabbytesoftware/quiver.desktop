@@ -8,7 +8,7 @@ use quiver_state::tile::TileInput;
 use quiver_ui::SectionHeader;
 
 use crate::model::Route;
-use crate::views::grid_page::{placeholder_chips, placeholders, tag_chips};
+use crate::views::grid_page::{placeholder_tags, placeholders, tag_chips};
 use crate::views::home::{HomeView, SCREEN};
 use crate::views::tiles::Cards;
 
@@ -25,7 +25,7 @@ pub(super) fn shelf(
 ) -> Div {
     let chips = match section {
         HomeSection::Popular => Some(chips(view, cx)),
-        HomeSection::Skeleton => Some(placeholder_chips()),
+        HomeSection::Skeleton => Some(placeholder_tags()),
         HomeSection::Continue | HomeSection::Library | HomeSection::Collections => None,
     };
     let chips = chips.map(|chips| chips.mt(px(CHIPS_CLOSER)).mb(px(CHIPS_BELOW)));
