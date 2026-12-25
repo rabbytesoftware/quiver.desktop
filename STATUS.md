@@ -1,16 +1,26 @@
-WORKING first build of the changes
-2026-12-25T02:40:48Z
+WORKING tests of the first changes
+2026-12-25T02:46:50Z
 
 ## Open questions
 
-- 02:36Z b), a shelf of Discover that comes back empty: taking its placeholders away moves what is below. The list names no motion for it. I'd take it away at once when nothing below is in view, and otherwise keep its room until the page is opened again.
+none
 
-## for settings
+## For the other sessions
 
-- `crates/quiver-ui/src/buttons/word_button.rs`: `WordButton` needs a `disabled(bool)` (not pressable, no hover, the look the kit gives to what is disabled). Entry 12 needs it for the three sort words of Search while there is nothing to sort.
+- Drawings for the pictures are in `art/` of claude/atlantis-look-lists-pictures: `<name>-banner.svg` for minecraft (busy), game-servers (gradient), postgres (light), grafana (flat dark), syncthing (gradient, no icon), terraria-server (gradient, dark foot), rust-server (light), and `<name>-icon.svg`. The demo reads them from the address in `QUIVER_DEMO_PICTURES`; on the code branch it asks for minecraft and game-servers only, `more-pictures.sh` (same branch) adds the others for a build that isn't committed.
+- `QUIVER_DEMO_STAGE` = loading, failed, disconnected, empty: what every read of the lists answers in the demo.
+
+## For page
+
+- `quiver-ui/src/tiles/large/large_card.rs`: five constants are readable from the folder now, for the placeholder of the large card. Nothing else changed there.
 
 ## Report
 
-Pictures of today are in `before/` of claude/atlantis-look-lists-pictures. Entries 2 to 8, 10 to 14 and 18 are written and pushed, but not yet compiled as a whole, tested or looked at. The demo has two more variables, `QUIVER_DEMO_STAGE` and `QUIVER_DEMO_PICTURES`; the script of the pictures is on the pictures branch.
+Pictures of today are in `before/` of claude/atlantis-look-lists-pictures.
 
-02:36Z a): Discover read once when Core became ready. After a 503 or another failure, or with an unstamped shelf while `refreshing` was false, nothing asked again. The feed now asks again every 3 s until every shelf is stamped, and after a failure. Its tests have not run yet.
+Written and pushed, tests running, not yet looked at: entries 2 to 8, 10 to 14, 18.
+Waiting: 1 for `shared`, 12's disabled look and 15 to 17, 19, 20 for `controls`. 9 is left alone.
+
+- 02:36Z a): Discover read once when Core became ready. After a 503 or another failure, or with an unstamped shelf while `refreshing` was false, nothing asked again. It now asks every 3 s until every shelf is stamped, and after a failure.
+- 02:41Z: the feed of the pictures is wired since 60fda29d (it was split over two commits); a list that is read again takes over the pictures that are known. A test for both is written.
+- Cards without a heading keep room for two lines (41.4 px): the design's row of one-line captions is 41, 0.4 px less a row, and measuring every caption of a long library on each frame would cost more than that is worth.
