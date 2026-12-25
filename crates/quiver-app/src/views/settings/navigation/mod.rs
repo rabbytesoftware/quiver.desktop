@@ -13,7 +13,7 @@ use crate::views::caption::caption;
 
 const SEARCH: &str = "settings.search";
 const CLEAR: &str = "settings.search.clear";
-const ROW_GAP: f32 = 2.0;
+const STRIP_GAP: f32 = 2.0;
 const BELOW_THE_SEARCH: f32 = 4.0;
 const HEADING_HEIGHT: f32 = 20.0;
 const HEADING_GAP: f32 = 6.0;
@@ -88,7 +88,6 @@ pub(super) fn rail(
         div()
             .flex()
             .flex_col()
-            .gap(px(ROW_GAP))
             .child(heading(view, group, cx).mt(px(above)).mb(px(HEADING_GAP)))
             .children(group.tabs.iter().map(|tab| row(view, *tab, cx)))
     });
@@ -109,7 +108,7 @@ pub(super) fn strip(
         .flex()
         .flex_wrap()
         .items_center()
-        .gap(px(ROW_GAP))
+        .gap(px(STRIP_GAP))
         .children(tabs.map(|tab| row(view, *tab, cx)));
     div()
         .flex()
@@ -132,7 +131,9 @@ fn heading(
     cx: &App,
 ) -> Div {
     let label = view.app.read(cx).t(group.group.label());
+    let selector = format!("{label}.group");
     div()
+        .debug_selector(move || selector)
         .flex()
         .items_center()
         .justify_between()

@@ -42,6 +42,7 @@ impl RemoteView {
             .flex()
             .flex_wrap()
             .items_center()
+            .justify_end()
             .gap_x(px(COLUMN_GAP))
             .gap_y(px(LINE_GAP))
             .min_h(px(HEIGHT))
@@ -145,7 +146,6 @@ impl RemoteView {
             .flex()
             .items_center()
             .gap(px(COLUMN_GAP))
-            .ml_auto()
             .children(switch)
             .children(remove)
     }
