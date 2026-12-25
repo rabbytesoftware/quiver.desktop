@@ -7,7 +7,7 @@ use quiver_state::tile::PlatformMark;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::Palette;
 
-use super::{section, ROW_TEXT};
+use super::{section_of_rows, ROW_TEXT};
 use crate::views::tiles::system;
 
 const RUNS_ON: &str = "arrow.runs-on";
@@ -22,7 +22,7 @@ fn drawn(
     let system = system(mark.family);
     let ink = match mark.is_host {
         true => palette.tint,
-        false => palette.muted_foreground,
+        false => palette.foreground,
     };
     div()
         .flex()
@@ -47,7 +47,7 @@ pub(super) fn runs_on(
     let names = side.platforms.iter().map(|mark| system(mark.family).name());
     let spoken = names.collect::<Vec<_>>().join(", ");
     let row = div().flex().flex_wrap().gap(px(GAP)).children(marks);
-    let shown = section(text::RUNS_ON, tr, cx)
+    let shown = section_of_rows(text::RUNS_ON, tr, cx)
         .relative()
         .child(row)
         .child(probe(

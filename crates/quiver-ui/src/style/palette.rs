@@ -38,5 +38,5 @@ palette!(
         sidebar_selected_foreground, sidebar_selected_muted_foreground, sidebar_tab,
         sidebar_tab_foreground, drop_line;
     signals: destructive, attention, warning, positive, negative, dot_ok, dot_off, dot_warn, dot_attention,
-        level_low, level_medium, level_high;
+        level_low, level_medium, level_high, level_warning;
 );

@@ -11,6 +11,7 @@ use crate::views::caption::caption;
 
 const MISSING: &str = "arrow.missing";
 const DISCOVER: &str = "arrow.missing.discover";
+const LABEL_LINE: f32 = 12.0;
 const AROUND: f32 = 90.0;
 const GAP: f32 = 10.0;
 const TITLE: f32 = 44.0;
@@ -58,7 +59,7 @@ pub(super) fn missing(
         .items_start()
         .gap(px(GAP))
         .py(px(AROUND))
-        .child(caption(&tr.t(text::NOT_FOUND), cx))
+        .child(caption(&tr.t(text::NOT_FOUND), cx).line(LABEL_LINE))
         .child(div().max_w(px(TITLE_WIDTH)).child(title))
         .child(
             div()

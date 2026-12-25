@@ -6,7 +6,7 @@ use quiver_state::i18n::Translator;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::Palette;
 
-use super::{mono, named, row, section};
+use super::{mono, named, row, section_of_rows};
 
 const NETWORK: &str = "arrow.network";
 
@@ -29,7 +29,7 @@ pub(super) fn network(
         .map(|port| format!("{} {}", port.name, port.number))
         .collect();
     let label = tr.t(text::NETWORK);
-    let shown = section(text::NETWORK, tr, cx)
+    let shown = section_of_rows(text::NETWORK, tr, cx)
         .relative()
         .children(rows)
         .child(probe(NETWORK, Kind::Text, label, true, spoken.join(", ")));
