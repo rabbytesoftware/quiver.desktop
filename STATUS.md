@@ -1,5 +1,5 @@
-FINISHED ec5c99fc
-2026-12-24T23:29:10Z
+WORKING the whole set on Core 42d87223
+2026-12-25T00:54:03Z
 
 da6c51e9 with one scenario more. The Desktop in it is 0abd75f0. The report on the whole set stands in this file's history, at da6c51e9.
 
