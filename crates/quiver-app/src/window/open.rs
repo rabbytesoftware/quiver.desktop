@@ -10,6 +10,8 @@ use quiver_ui::window_root;
 
 use super::backing::background_of;
 use super::closing::{tend, TendedWindow};
+#[cfg(windows)]
+use super::first_picture::show_with_its_first_picture;
 use super::placing::{Opening, Standing};
 use super::window_buttons::centred_in;
 use super::window_care::WindowCare;
@@ -28,6 +30,8 @@ pub fn open_window<V: Render>(
     let returns_to = opening.returns_to;
     let options = options_of(&plan, opening);
     let opened = cx.open_window(options, |window, cx| {
+        #[cfg(windows)]
+        show_with_its_first_picture(window);
         #[cfg(target_os = "linux")]
         X11Windows::remember(window.window_handle(), cx);
         let standing = Rc::new(Standing::of(window, cx));

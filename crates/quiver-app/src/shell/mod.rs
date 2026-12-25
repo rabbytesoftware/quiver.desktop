@@ -1,5 +1,7 @@
 mod flying;
 mod frame;
+#[cfg(test)]
+mod measured;
 mod mock_indicator;
 mod outlet;
 mod painted_side;

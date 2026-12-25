@@ -40,6 +40,7 @@ pub const TILE_GET: Key = Key::new("tile.get");
 pub const TILE_AUTO_MADE: Key = Key::new("tile.autoMade");
 pub const TILE_EXTENSION_FOR: Key = Key::new("tile.extensionFor");
 pub const PAGE_FAILED: Key = Key::new("page.failed");
+pub const PAGE_DISCONNECTED: Key = Key::new("page.disconnected");
 pub const ENGINE_SETTINGS: Key = Key::new("page.engineSettings");
 
 pub(super) const MESSAGES: &[(Key, Message)] = &[
@@ -116,5 +117,9 @@ pub(super) const MESSAGES: &[(Key, Message)] = &[
     ),
     (TILE_EXTENSION_FOR, Message::Text("Extension for {name}")),
     (PAGE_FAILED, Message::Text("Couldn’t load this page")),
+    (
+        PAGE_DISCONNECTED,
+        Message::Text("Quiver is not running, or the connection to it dropped."),
+    ),
     (ENGINE_SETTINGS, Message::Text("Check Engine settings")),
 ];

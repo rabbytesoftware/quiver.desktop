@@ -1,6 +1,6 @@
-use super::{FirstLaunch, INSTALL_STEPS};
+use super::{FirstLaunch, INSTALL_STEPS, QUIVER_BANNER, QUIVER_ICON};
 use crate::arrow_details::banner::{Action, ActionRow, ProgressBlock};
-use crate::domain::{ArrowDetail, ArrowEntry, ArrowState, QUIVER_DESKTOP_NAMESPACE};
+use crate::domain::{ArrowDetail, ArrowEntry, ArrowMedia, ArrowState, QUIVER_DESKTOP_NAMESPACE};
 use crate::i18n::{
     en::{design, home as text},
     Translator,
@@ -15,6 +15,8 @@ impl FirstLaunch {
             namespace: QUIVER_DESKTOP_NAMESPACE.into(),
             name: tr.t(text::FIRST_LAUNCH_NAME),
             description: tr.t(text::FIRST_LAUNCH_ABOUT),
+            icon: Some(QUIVER_ICON.into()),
+            banner: Some(QUIVER_BANNER.into()),
             state: match self {
                 Self::Waiting => ArrowState::Absent,
                 Self::Installing { .. } => ArrowState::Installing,
@@ -34,6 +36,10 @@ impl FirstLaunch {
             name: entry.name,
             description: entry.description,
             state: entry.state,
+            media: ArrowMedia {
+                icon: entry.icon,
+                banner: entry.banner,
+            },
             ..ArrowDetail::default()
         }
     }
@@ -118,6 +124,8 @@ mod tests {
             name: "Quiver".into(),
             description: "A truly decentralized, cross-platform, open-source application store."
                 .into(),
+            icon: Some(QUIVER_ICON.into()),
+            banner: Some(QUIVER_BANNER.into()),
             state: ArrowState::Installing,
             ..ArrowEntry::default()
         };

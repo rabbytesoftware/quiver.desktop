@@ -1,12 +1,13 @@
 use gpui::prelude::*;
-use gpui::{div, AnyElement, Context};
+use gpui::{div, px, AnyElement, Context};
 
 use super::layout::{gid, section};
 use super::state::Gallery;
-use crate::{BarNumbers, Button, DotBar};
+use crate::{BarNumbers, Button, DotBar, Skeleton};
 
 const WIDTH: f32 = 900.0;
 const NARROW: f32 = 420.0;
+const LINE: f32 = 14.0;
 const STEP: f32 = 0.25;
 
 pub(super) fn page(
@@ -29,8 +30,14 @@ pub(super) fn page(
     .map(IntoElement::into_any_element);
     vec![
         section("Dot bar", bars.into(), cx),
+        section("Placeholders", placeholders().into(), cx),
         div().flex().child(further).into_any_element(),
     ]
+}
+
+fn placeholders() -> [AnyElement; 3] {
+    [(WIDTH, NARROW / 2.0), (WIDTH, LINE), (NARROW, LINE)]
+        .map(|(width, height)| Skeleton::new(px(width), px(height)).into_any_element())
 }
 
 fn bar(

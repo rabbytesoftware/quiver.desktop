@@ -1,6 +1,8 @@
-use gpui::{Div, Hsla, ParentElement, Stateful, Styled};
+use gpui::prelude::*;
+use gpui::{AnyElement, Div, Hsla, Stateful};
 use quiver_theme::{Radius, Tokens};
 
+use crate::sidebar::rows::dashed_outline::dashed_outline;
 use crate::style::elevation;
 use crate::style::palette::Palette;
 use crate::surfaces::edge::Edge;
@@ -31,9 +33,7 @@ impl RowLook {
         row: Stateful<Div>,
         palette: &Palette,
     ) -> Stateful<Div> {
-        let ink = palette.sidebar_foreground;
         match self {
-            Self::Plain => row,
             Self::Open => row.bg(hover_wash(palette)),
             Self::Selected => row
                 .bg(palette.sidebar_selected)
@@ -42,14 +42,30 @@ impl RowLook {
             Self::Nesting => row
                 .bg(palette.tint.opacity(NESTING_WASH))
                 .border_color(palette.tint.opacity(NESTING_LINE)),
-            Self::Editing => row.bg(palette.sidebar_selected).border_color(palette.tint),
+            Self::Editing => row.bg(palette.sidebar_selected),
             Self::Carried => row
                 .bg(palette.card)
                 .shadow(elevation::carried())
                 .child(Edge::around(palette.line, Radius::ROW).outside_a_border(BORDER))
                 .opacity(CARRIED_OPACITY),
-            Self::EmptySlot => row.border_dashed().border_color(ink.opacity(SLOT_LINE)),
-            Self::LitSlot => row.border_dashed().border_color(ink.opacity(LIT_SLOT_LINE)),
+            Self::Plain | Self::EmptySlot | Self::LitSlot => row,
+        }
+    }
+
+    pub(crate) fn outline(
+        self,
+        palette: &Palette,
+    ) -> Option<AnyElement> {
+        let ink = palette.sidebar_foreground;
+        match self {
+            Self::Editing => Some(
+                Edge::around(palette.tint, Radius::ROW)
+                    .outside_a_border(BORDER)
+                    .into_any_element(),
+            ),
+            Self::EmptySlot => Some(dashed_outline(ink.opacity(SLOT_LINE)).into_any_element()),
+            Self::LitSlot => Some(dashed_outline(ink.opacity(LIT_SLOT_LINE)).into_any_element()),
+            _ => None,
         }
     }
 

@@ -13,7 +13,7 @@ pub struct Icon {
     size: Pixels,
     color: Option<Hsla>,
     rotation: f32,
-    is_mirrored: bool,
+    mirrored: f32,
 }
 
 impl Icon {
@@ -23,7 +23,7 @@ impl Icon {
             size: DEFAULT_SIZE.into(),
             color: None,
             rotation: 0.0,
-            is_mirrored: false,
+            mirrored: 0.0,
         }
     }
 
@@ -53,9 +53,9 @@ impl Icon {
 
     pub fn mirrored(
         mut self,
-        is_mirrored: bool,
+        share: f32,
     ) -> Self {
-        self.is_mirrored = is_mirrored;
+        self.mirrored = share;
         self
     }
 
@@ -64,13 +64,10 @@ impl Icon {
         bounds: Bounds<Pixels>,
         window: &Window,
     ) -> TransformationMatrix {
-        if self.rotation == 0.0 && !self.is_mirrored {
+        if self.rotation == 0.0 && self.mirrored == 0.0 {
             return TransformationMatrix::unit();
         }
-        let across = match self.is_mirrored {
-            true => -1.0,
-            false => 1.0,
-        };
+        let across = 1.0 - 2.0 * self.mirrored;
         let centre = bounds.center().scale(window.scale_factor());
         TransformationMatrix::unit()
             .translate(centre)
@@ -131,7 +128,7 @@ mod tests {
             };
             let icon = Icon::new(IconName::SidebarSimple);
             assert_eq!(corner(icon.clone()), bounds.origin);
-            assert_eq!(corner(icon.mirrored(true)), bounds.top_right());
+            assert_eq!(corner(icon.mirrored(1.0)), bounds.top_right());
         });
     }
 }
