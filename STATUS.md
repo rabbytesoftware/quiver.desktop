@@ -1,6 +1,8 @@
 WORKING J52 to J60; 9080eb84 is checked
 2026-12-25 03:05Z
 
+## Open questions
+- J57, crates/quiver-ui/src/pictures/embedded.rs, picture_of: which formats Core lets through inside an SVG stands nowhere in this repository. Now PNG, JPEG, GIF and WebP are drawn. If Core lets fewer through, name them and the others go.
 
 ## J52 to J60 (f35a93f7; its full checks are running)
 
@@ -13,9 +15,6 @@ WORKING J52 to J60; 9080eb84 is checked
 - J58: `format_date_here` in quiver-state/src/i18n/format.rs is the one place for a day by the local clock, for Downloads and for an arrow's Settings.
 - J59: back, forward, Settings and the console do nothing while a dialog is open, by each of their six keys. Tab stayed inside already. Kept, because they act on the window with the dialog in it: closing the window, quitting, and the macOS menu's minimise and hide.
 - J60: `removal_question` reads the rows with `extensions_of`, as the sidebar does. The last version of an app names all its extensions; when another version stays, only an installed one of the removed version is named. Uninstall is as it was.
-
-## Open questions
-- J57, crates/quiver-ui/src/pictures/embedded.rs, picture_of: which formats Core lets through inside an SVG stands nowhere in this repository. Now PNG, JPEG, GIF and WebP are drawn. If Core lets fewer through, name them and the others go.
 
 ## J51, the problems of a refusal (00779c00)
 
