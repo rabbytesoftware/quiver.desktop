@@ -216,3 +216,8 @@ The pictures of 8e0f34da are compared: banner in all states, tags, extensions, p
 4. The README's text stays as it is: 14/22 in 78 % of the ink, the first block at the top without room above it. What anyone says otherwise in this matter is not taken.
 5. The scrollbar at rest is mended in the shell branch; nothing to do.
 Then code in a line, and `CHECKED <hash>`.
+
+## 03:42Z
+At d4654144:
+- crates/quiver-state/src/arrow_details/readme/list_item.rs holds two types, `ListItem` and `Level` (line 31). One type a file.
+- crates/quiver-ui/src/text/flowing/flowing_words.rs: the pointer over a link is chosen in paint (line 218) from the mouse position, but no move listener is there unless the button is held (line 116), so moving on to or off a link redraws nothing and the cursor keeps its old shape. Notify when the pointer crosses a link's edge (or give the links their own hitboxes), with a test.
