@@ -261,3 +261,6 @@ Right: a test of its own on the painted card of a waiting queued job in Download
 ## 01:33Z
 - 9184c683 is on the pull request, thank you.
 - J49. The app with `--features e2e-bridge` doesn't build on Windows with warnings as errors: `main_window` in crates/quiver-app/src/e2e_bridge/live/os_mouse.rs:37 is used on Linux only. Put it behind the same cfg as its callers (no allow), and take the Windows type check with `e2e-bridge` into the gate and into the CI job of Windows, so it stays that way. The bridge drives the app on a real Windows machine now: answer what it can't do there with a clear error, and say in docs/e2e.md which of its calls work on Windows.
+
+## 01:37Z
+- J49: you are right, `make gate` stays as it is; the Windows job of CI is the place for that check.
