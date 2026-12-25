@@ -1,5 +1,4 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
+#![cfg(test)]
 mod alerts;
 mod button;
 mod dialog_title;

@@ -1,14 +1,15 @@
 use std::cell::Cell;
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
 
 use gtk::glib;
 use gtk::glib::prelude::Cast as _;
 use gtk::prelude::GtkSettingsExt as _;
 use quiver_platform::Tone;
+use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
 pub type GtkJob = Box<dyn FnOnce() + Send>;
 
-static THREAD: OnceLock<Result<Mutex<glib::Sender<GtkJob>>, String>> = OnceLock::new();
+static THREAD: OnceLock<Result<UnboundedSender<GtkJob>, String>> = OnceLock::new();
 
 pub fn ensure() -> Result<(), String> {
     THREAD
@@ -20,10 +21,7 @@ pub fn ensure() -> Result<(), String> {
 
 pub fn post(job: GtkJob) -> Result<(), String> {
     let jobs = THREAD.get_or_init(start).as_ref().map_err(Clone::clone)?;
-    jobs.lock()
-        .map_err(|e| e.to_string())?
-        .send(job)
-        .map_err(|e| e.to_string())
+    jobs.send(job).map_err(|e| e.to_string())
 }
 
 pub fn after_what_was_queued(then: impl FnOnce() + 'static) {
@@ -64,7 +62,14 @@ pub fn wear(tone: Tone) {
     }
 }
 
-fn start() -> Result<Mutex<glib::Sender<GtkJob>>, String> {
+async fn work_on(mut jobs: UnboundedReceiver<GtkJob>) {
+    while let Some(job) = jobs.recv().await {
+        job();
+        hear_the_x_server();
+    }
+}
+
+fn start() -> Result<UnboundedSender<GtkJob>, String> {
     let (ready_tx, ready_rx) = std::sync::mpsc::channel();
     std::thread::Builder::new()
         .name("quiver-gtk".into())
@@ -74,25 +79,17 @@ fn start() -> Result<Mutex<glib::Sender<GtkJob>>, String> {
                 return;
             }
             survive_x_errors();
-            #[allow(deprecated)]
-            let (tx, rx) = glib::MainContext::channel::<GtkJob>(glib::Priority::DEFAULT);
-            rx.attach(None, move |job| {
-                job();
-                hear_the_x_server();
-                glib::ControlFlow::Continue
-            });
+            let (tx, rx) = unbounded_channel();
+            glib::MainContext::default().spawn_local(work_on(rx));
             let _ = ready_tx.send(Ok(tx));
             gtk::main();
         })
         .map_err(|e| e.to_string())?;
-    let jobs = ready_rx.recv().map_err(|e| e.to_string())??;
-    Ok(Mutex::new(jobs))
+    ready_rx.recv().map_err(|e| e.to_string())?
 }
 
 #[cfg(test)]
 mod tests {
-    use tokio::sync::mpsc::unbounded_channel;
-
     use super::*;
 
     #[tokio::test]

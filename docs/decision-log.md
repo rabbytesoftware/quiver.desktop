@@ -269,7 +269,7 @@ From the RFC of the look:
 - The Edit menu has no Undo and Redo: AppKit takes the keys of a menu before the app sees them, and its Undo knows nothing
   of the app. Close stays in the Window menu.
 - About is AppKit's own panel and Services the system's own submenu.
-- `HttpTransport::new` expects a TLS backend: if the system has none the build is broken, and no request could work.
+- `HttpTransport::new` can't fail. Without a TLS backend every request answers with the reason.
 
 ## 2026-12-23 — Pages: hidden until loaded, whole pixels, their own keys
 
@@ -315,7 +315,8 @@ From the RFC of the look:
 - `macos/finished_download.rs`: posting a notification needs a name and a text, and both outlive the call.
 - `macos/kept_view.rs`: the view is retained on the main thread. The value may go to another thread, where nothing
   touches the view: it is used and released on the main thread only, and dropped elsewhere it stays retained.
-- `macos/tone.rs`: `wear_menu` needs a pointer to a live `NSMenu`. muda's menu outlives the call.
+- `native_menu/system_menu.rs`: muda's pointer is a live `NSMenu`, and `SystemMenu` is nothing but one. muda's menu
+  outlives the call.
 - `windows/menu_tone.rs`: entries 135 and 136 of `uxtheme.dll` have no name in the system's headers. tao, a window
   library, uses 135 with the same signature. If either is missing, the menus stay as the system has them.
 - `windows/task_dialog.rs`: the texts, the buttons and the place for the answer outlive the call, which returns only

@@ -22,7 +22,6 @@ pub struct StreamResponse {
 }
 
 #[async_trait]
-#[allow(clippy::double_must_use)]
 pub trait Transport: Send + Sync {
     async fn request(
         &self,

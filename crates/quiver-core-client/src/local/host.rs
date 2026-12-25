@@ -1,6 +1,17 @@
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash as _, Hasher as _};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+#[cfg(windows)]
+use crate::transport::pipe::PipeTransport;
+#[cfg(unix)]
+use crate::transport::unix::UnixTransport;
 use crate::transport::Transport;
+
+#[cfg(unix)]
+const SOCKET: &str = "unix://";
+const FOLDER_OF_A_CHECKOUT: &str = ".quiver";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LocalHost {
@@ -11,22 +22,21 @@ pub enum LocalHost {
 }
 
 impl LocalHost {
-    #[cfg_attr(windows, allow(unused_variables))]
-    pub fn host_arg(
-        &self,
-        dev_override_active: bool,
-    ) -> String {
+    pub(super) fn address(&self) -> String {
         match self {
             #[cfg(unix)]
-            Self::Unix(path) => {
-                if dev_override_active {
-                    format!("unix://{path}")
-                } else {
-                    "unix://".into()
-                }
-            }
+            Self::Unix(path) => format!("{SOCKET}{path}"),
             #[cfg(windows)]
             Self::Pipe(name) => format!("npipe://{name}"),
+        }
+    }
+
+    pub(super) fn address_core_would_take(&self) -> String {
+        match self {
+            #[cfg(unix)]
+            Self::Unix(_) => SOCKET.to_owned(),
+            #[cfg(windows)]
+            Self::Pipe(_) => self.address(),
         }
     }
 }
@@ -34,76 +44,50 @@ impl LocalHost {
 #[cfg(windows)]
 pub const LOCAL_PIPE_NAME: &str = "quiver";
 
-pub(super) fn dev_quiver_home(
-    manifest_dir: &str,
-    is_debug_build: bool,
-) -> Option<std::path::PathBuf> {
-    is_debug_build.then(|| std::path::Path::new(manifest_dir).join(".quiver"))
+pub(super) fn dev_quiver_home(dev_checkout: &str) -> PathBuf {
+    Path::new(dev_checkout).join(FOLDER_OF_A_CHECKOUT)
+}
+
+fn dev_name(dev_checkout: &str) -> String {
+    let mut hasher = DefaultHasher::new();
+    dev_checkout.hash(&mut hasher);
+    format!("quiver-dev-{:016x}", hasher.finish())
 }
 
 #[cfg(unix)]
-fn dev_socket_override(
-    manifest_dir: &str,
-    is_debug_build: bool,
-) -> Option<std::path::PathBuf> {
-    use std::hash::{Hash, Hasher};
-
-    if !is_debug_build {
-        return None;
-    }
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    manifest_dir.hash(&mut hasher);
-    Some(std::env::temp_dir().join(format!("quiver-dev-{:016x}.sock", hasher.finish())))
-}
-
-#[cfg(windows)]
-fn dev_pipe_name(
-    manifest_dir: &str,
-    is_debug_build: bool,
-) -> Option<String> {
-    use std::hash::{Hash, Hasher};
-
-    if !is_debug_build {
-        return None;
-    }
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    manifest_dir.hash(&mut hasher);
-    Some(format!("quiver-dev-{:016x}", hasher.finish()))
+fn dev_socket(dev_checkout: &str) -> String {
+    let name = format!("{}.sock", dev_name(dev_checkout));
+    let path = std::env::temp_dir().join(name);
+    path.to_string_lossy().into_owned()
 }
 
 #[cfg(unix)]
-fn default_socket_path(dev_checkout: Option<&str>) -> String {
-    if let Some(path) = dev_checkout.and_then(|dir| dev_socket_override(dir, true)) {
-        return path.to_string_lossy().into_owned();
-    }
+fn socket_of_core() -> String {
     let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".into());
-    format!("{}/.quiver/quiver.sock", home)
+    format!("{home}/.quiver/quiver.sock")
 }
 
 #[cfg(unix)]
 pub(super) fn local_host(dev_checkout: Option<&str>) -> LocalHost {
-    LocalHost::Unix(default_socket_path(dev_checkout))
+    LocalHost::Unix(dev_checkout.map_or_else(socket_of_core, dev_socket))
 }
 
 #[cfg(windows)]
 pub(super) fn local_host(dev_checkout: Option<&str>) -> LocalHost {
-    let name = dev_checkout
-        .and_then(|dir| dev_pipe_name(dir, true))
-        .unwrap_or_else(|| LOCAL_PIPE_NAME.to_string());
-    LocalHost::Pipe(name)
+    LocalHost::Pipe(dev_checkout.map_or_else(|| LOCAL_PIPE_NAME.to_owned(), dev_name))
 }
 
 #[cfg(unix)]
 pub(super) fn transport_for(host: &LocalHost) -> Arc<dyn Transport> {
     match host {
-        LocalHost::Unix(path) => Arc::new(crate::transport::unix::UnixTransport::new(path.clone())),
+        LocalHost::Unix(path) => Arc::new(UnixTransport::new(path.clone())),
     }
 }
 
 #[cfg(windows)]
 pub(super) fn transport_for(host: &LocalHost) -> Arc<dyn Transport> {
     match host {
-        LocalHost::Pipe(name) => Arc::new(crate::transport::pipe::PipeTransport::new(name)),
+        LocalHost::Pipe(name) => Arc::new(PipeTransport::new(name)),
     }
 }
 

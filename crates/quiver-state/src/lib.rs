@@ -1,5 +1,3 @@
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
-
 pub mod arrow_app;
 pub mod arrow_details;
 pub mod collection;

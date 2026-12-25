@@ -72,7 +72,8 @@ fn name_of(child: &Child) -> String {
     id.map_or_else(|| "(ended)".to_owned(), |id| format!("(pid {id})"))
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod tests {
     use std::process::Stdio;
 

@@ -1,5 +1,4 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
+#![cfg(test)]
 #[path = "contract/answers.rs"]
 mod answers;
 #[path = "contract/arrow_details.rs"]

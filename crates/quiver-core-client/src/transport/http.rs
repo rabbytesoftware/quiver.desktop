@@ -46,7 +46,7 @@ fn ws_target(uri: &http::Uri) -> Result<(String, u16), Error> {
 }
 
 pub struct HttpTransport {
-    client: reqwest::Client,
+    client: Result<reqwest::Client, Error>,
     base_url: String,
     token: Option<String>,
 }
@@ -59,20 +59,19 @@ impl HttpTransport {
         Self::limited(base_url, token, SHIPPED)
     }
 
-    #[allow(clippy::expect_used)]
     pub(crate) fn limited(
         base_url: impl Into<String>,
         token: Option<String>,
         limits: Limits,
     ) -> Self {
         let base_url = web_address(&base_url.into());
+        let client = web_client()
+            .connect_timeout(limits.connect)
+            .timeout(limits.request)
+            .redirect(redirects::policy(&base_url))
+            .build();
         Self {
-            client: web_client()
-                .connect_timeout(limits.connect)
-                .timeout(limits.request)
-                .redirect(redirects::policy(&base_url))
-                .build()
-                .expect("reqwest's default TLS backend must initialise"),
+            client: client.map_err(failure),
             base_url,
             token,
         }
@@ -129,7 +128,8 @@ impl HttpTransport {
         &self,
         req: Request<Vec<u8>>,
         mark: ConnectionMark,
-    ) -> reqwest::RequestBuilder {
+    ) -> Result<reqwest::RequestBuilder, Error> {
+        let client = self.client.as_ref().map_err(Clone::clone)?;
         let uri = req.uri();
         let place = uri.path_and_query().map_or(uri.path(), |it| it.as_str());
         let url = self.url(place);
@@ -137,12 +137,12 @@ impl HttpTransport {
         let body = reqwest::Body::wrap(MarkingBody::new(body, mark));
         let mut headers = parts.headers;
         headers.remove(http::header::HOST);
-        let asking = self.client.request(parts.method, url).headers(headers);
+        let asking = client.request(parts.method, url).headers(headers);
         let asking = asking.body(body);
-        match self.auth_header() {
+        Ok(match self.auth_header() {
             Some(auth) => asking.header(http::header::AUTHORIZATION, auth),
             None => asking,
-        }
+        })
     }
 
     async fn answer_to(
@@ -151,7 +151,7 @@ impl HttpTransport {
         deadline: Option<Duration>,
     ) -> Result<reqwest::Response, Error> {
         let mark = ConnectionMark::default();
-        let asking = self.asking(req, mark.clone());
+        let asking = self.asking(req, mark.clone())?;
         let asking = match deadline {
             Some(deadline) => asking.timeout(deadline),
             None => asking,
@@ -194,28 +194,12 @@ impl Transport for HttpTransport {
         req: Request<Vec<u8>>,
         deadline: Duration,
     ) -> Result<StreamResponse, Error> {
-        let mut resp = self.answer_to(req, Some(deadline)).await?;
+        let resp = self.answer_to(req, Some(deadline)).await?;
         self.refuse_a_move(&resp)?;
         let status = resp.status().as_u16();
 
         let (tx, rx) = mpsc::channel(STREAM_BUFFER);
-        tokio::spawn(async move {
-            loop {
-                let item = tokio::select! {
-                    _ = tx.closed() => return,
-                    chunk = resp.chunk() => match chunk {
-                        Ok(Some(bytes)) => Ok(bytes.to_vec()),
-                        Ok(None) => return,
-                        Err(error) => Err(failure(error)),
-                    },
-                };
-                let failed = item.is_err();
-                if tx.send(item).await.is_err() || failed {
-                    return;
-                }
-            }
-        });
-
+        tokio::spawn(hand_on(resp, tx));
         Ok(StreamResponse { status, chunks: rx })
     }
 
@@ -244,6 +228,30 @@ impl Transport for HttpTransport {
             .await
             .map_err(|error| self.refused_upgrade(path, &error))?;
         Ok(ws)
+    }
+}
+
+async fn hand_on(
+    mut resp: reqwest::Response,
+    reader: mpsc::Sender<Result<Vec<u8>, Error>>,
+) {
+    loop {
+        let chunk = tokio::select! {
+            _ = reader.closed() => return,
+            chunk = resp.chunk() => chunk.map_err(failure).transpose(),
+        };
+        let Some(chunk) = chunk else {
+            return;
+        };
+        let is_the_last = chunk.is_err();
+        if reader
+            .send(chunk.map(|bytes| bytes.to_vec()))
+            .await
+            .is_err()
+            || is_the_last
+        {
+            return;
+        }
     }
 }
 

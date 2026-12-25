@@ -51,7 +51,6 @@ pub trait EventSink: Send + Sync + 'static {
 }
 
 #[async_trait]
-#[allow(clippy::double_must_use)]
 pub trait QuiverConnection: Send + Sync {
     async fn start(&self) -> CoreStatus;
     async fn teardown(&self);

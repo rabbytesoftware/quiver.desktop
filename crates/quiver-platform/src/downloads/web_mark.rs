@@ -38,7 +38,8 @@ pub(super) fn mark_as_from_the_web(file: &Path) -> io::Result<()> {
     std::fs::write(stream, "[ZoneTransfer]\r\nZoneId=3\r\n")
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(test)]
+#[cfg(target_os = "macos")]
 mod tests {
     use std::process::Command;
 
@@ -61,7 +62,8 @@ mod tests {
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
+#[cfg(windows)]
 mod tests {
     use super::*;
 

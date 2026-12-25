@@ -34,7 +34,6 @@ pub trait AnnouncedRows: Send + Sync {
 }
 
 #[async_trait]
-#[allow(clippy::double_must_use)]
 pub trait SelfAnnounce: Send + Sync + 'static {
     async fn announce(
         &self,

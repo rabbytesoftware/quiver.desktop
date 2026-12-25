@@ -122,8 +122,9 @@ fn wear(
     menu: &Menu,
     tone: Tone,
 ) {
-    if let Some(menu) = std::ptr::NonNull::new(menu.ns_menu()) {
-        unsafe { quiver_platform::macos::wear_menu(menu, tone) };
+    let menu = menu.ns_menu().cast::<quiver_platform::macos::SystemMenu>();
+    if let Some(menu) = unsafe { menu.as_ref() } {
+        menu.wear(tone);
     }
 }
 
