@@ -32,6 +32,8 @@ pub enum Error {
     StillInstalled,
     #[error("Quiver is connected to another host now")]
     HostChanged,
+    #[error("Quiver Core on this host is too old")]
+    OldCore,
     #[error("another switch came after this one")]
     Superseded,
     #[error("the host was removed")]

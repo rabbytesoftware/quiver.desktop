@@ -220,7 +220,7 @@ mod tests {
         let api = FakeCoreApi::new();
         let downloads = setup(&api);
         let refused = downloads.switch("a", "nightly", &Variables::new()).await;
-        assert!(refused.is_err());
+        assert_eq!(refused.err(), Some(Error::OldCore));
         assert!(!downloads.host().supports(NewRoute::Switch));
         assert!(downloads.host().supports(NewRoute::Downloads));
     }

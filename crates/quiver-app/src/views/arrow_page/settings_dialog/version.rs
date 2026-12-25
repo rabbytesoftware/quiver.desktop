@@ -223,3 +223,55 @@ impl Render for VersionSection {
             .child(self.following(&self.panel, &tr, &palette, cx))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+    use quiver_state::core_api::Method;
+    use quiver_ui::install_menu;
+    use serde_json::json;
+
+    use super::*;
+    use crate::views::arrow_page::settings_dialog::testing::{dialog_of, turn_to, ALONE, APPLY};
+    use crate::views::arrow_page::settings_dialog::SettingsSection;
+    use crate::views::arrow_page::testing::{shown, Rig};
+    use crate::views::starting::testing::{press, wait_for, PicksTheLast};
+
+    const SWITCH_GAME: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable/switch";
+
+    fn panel_of(rig: &Rig<'_>) -> VersionPanel {
+        let dialog = dialog_of(rig);
+        dialog.read_with(rig.window, |dialog, cx| {
+            dialog.version.read(cx).panel.clone()
+        })
+    }
+
+    #[gpui::test]
+    async fn a_host_that_cannot_switch_says_so_and_offers_it_no_more(cx: &mut TestAppContext) {
+        let mut rig = shown(&ALONE, json!({}), cx).await;
+        rig.core
+            .route_error(Method::Post, SWITCH_GAME, 404, "404 page not found");
+        rig.window.update(|_, cx| install_menu(cx, PicksTheLast));
+        turn_to(&mut rig, SettingsSection::Version).await;
+        assert!(panel_of(&rig).can_pick);
+        press(rig.window, "arrow.settings.version.channel");
+        press(rig.window, APPLY);
+        wait_for(&rig.arrow, rig.window, |arrow| {
+            arrow.page().is_some_and(|page| page.notice.is_some())
+        })
+        .await;
+        let notice = rig.arrow.read_with(rig.window, |arrow, _| {
+            arrow.page().and_then(|page| page.notice.clone()).unwrap()
+        });
+        assert_eq!(
+            notice.line,
+            "Couldn't switch game: Quiver Core on this host is too old"
+        );
+        turn_to(&mut rig, SettingsSection::Version).await;
+        let only_told = VersionPanel {
+            following: "v2 · stable".into(),
+            ..VersionPanel::default()
+        };
+        assert_eq!(panel_of(&rig), only_told);
+    }
+}

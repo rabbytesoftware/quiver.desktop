@@ -5,7 +5,7 @@ use crate::core_api::{CoreApi, CoreApiExt};
 use crate::domain::Usage;
 use crate::dto::usage::{to_usage, UsageDto};
 use crate::namespace::namespace_segment;
-use crate::Result;
+use crate::{Error, Result};
 
 pub async fn fetch_usage(
     api: &dyn CoreApi,
@@ -15,6 +15,7 @@ pub async fn fetch_usage(
     let path = format!("/v0/arrow/{}/usage", namespace_segment(namespace));
     match host.ask(NewRoute::Usage, api.get::<UsageDto>(&path)).await {
         Ok(dto) => Ok(Some(to_usage(dto))),
+        Err(Error::OldCore) => Ok(None),
         Err(err) if err.is_not_found() => Ok(None),
         Err(err) => Err(err),
     }

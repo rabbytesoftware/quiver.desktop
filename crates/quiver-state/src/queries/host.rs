@@ -69,11 +69,12 @@ impl Host {
     ) -> Result<T> {
         let host = self.id();
         let answer = request.await;
-        if answer.as_ref().is_err_and(is_unknown_route) {
-            self.missing.remember(&host, route);
-            self.state.notify();
+        if !answer.as_ref().is_err_and(is_unknown_route) {
+            return answer;
         }
-        answer
+        self.missing.remember(&host, route);
+        self.state.notify();
+        Err(Error::OldCore)
     }
 
     async fn ask_platform(&self) -> Result<String> {
@@ -200,7 +201,8 @@ mod tests {
         assert!(answer.is_err() && host.supports(NewRoute::Usage));
 
         let plain = api.get::<PlatformDto>("/v0/arrow/a/usage");
-        assert!(host.ask(NewRoute::Usage, plain).await.is_err());
+        let unanswered = host.ask(NewRoute::Usage, plain).await;
+        assert_eq!(unanswered.err(), Some(Error::OldCore));
         assert!(!host.supports(NewRoute::Usage));
         assert!(host.supports(NewRoute::Switch));
     }
