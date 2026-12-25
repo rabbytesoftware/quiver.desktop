@@ -358,3 +358,6 @@ The stop note above is over: go on. Answer to your question on J69: Linux too. T
    - `DialogTurns::take` changes something and answers a question at once: separate the two.
    - `quiver-ui/src/pictures` has 16 files; 15 is the most. Group it by what belongs together.
 3. Then `claude/atlantis-cleanup`, when its hash is named here.
+
+## 23:21Z
+STOP. Everything pauses here, whatever the notes above ask for. Commit and push what you have to your own branch as it is (mark it wip if it isn't checked), write in STATUS.md the hash, what is done and what is half done, first line `STOPPED <hash>`, and end every program you started. Begin nothing new, merge nothing, and don't go on until a note here says so.
