@@ -3,6 +3,7 @@ use gpui::{div, px, App, Entity, FontWeight, SharedString, Window};
 use gpui_component::input::Input as Editor;
 
 use crate::fields::input::InputState;
+use crate::fields::on_its_baseline::on_its_baseline;
 use crate::inspect::{probe, Kind};
 
 const TEXT: f32 = 13.0;
@@ -31,7 +32,7 @@ impl RowField {
 impl RenderOnce for RowField {
     fn render(
         self,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
         let value = self.state.read(cx).value();
@@ -46,7 +47,7 @@ impl RenderOnce for RowField {
             .w_full()
             .min_w_0()
             .font_weight(FontWeight::MEDIUM)
-            .child(editor)
+            .child(on_its_baseline(editor, window))
             .child(probe(self.id, Kind::Input, self.label, true, value))
     }
 }

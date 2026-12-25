@@ -8,6 +8,7 @@ use gpui_component::input::{Backspace, Escape, Input as Editor};
 use quiver_theme::Radius;
 
 use crate::fields::input::InputState;
+use crate::fields::on_its_baseline::on_its_baseline;
 use crate::fields::one_line::one_line;
 use crate::fields::path_part::PathPart;
 use crate::fields::shown_in_focus::shown_in_focus;
@@ -220,7 +221,7 @@ impl RenderOnce for SearchInput {
             .focus_bordered(false)
             .px_0()
             .text_size(px(text));
-        let words = hint.unwrap_or_else(|| editor.into_any_element());
+        let words = hint.unwrap_or_else(|| on_its_baseline(editor, window).into_any_element());
         let selector = self.id.to_string();
         one_line(div().id(self.id))
             .debug_selector(move || selector)
