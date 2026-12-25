@@ -50,6 +50,7 @@ impl VersionPickers<'_> {
             .on_change(move |value, window, cx| on_pick(picker, &value, window, cx));
         div()
             .relative()
+            .min_w_0()
             .child(select)
             .child(probe(id, Kind::Select, picker.id(), true, reported))
             .into_any_element()

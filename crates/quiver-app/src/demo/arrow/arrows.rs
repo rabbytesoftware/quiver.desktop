@@ -139,6 +139,16 @@ pub(super) fn valheim(entry: &ArrowEntry) -> ArrowDetail {
         )],
     );
     d.netbridge = vec![port("game", PortProtocol::Udp, 2456, true)];
+    d.channels = vec![
+        ArrowChannel {
+            name: "stable".into(),
+            kind: ChannelKind::Ordered,
+            latest: "v0.218.15".into(),
+            count: Some(2),
+            members: Some(vec!["v0.218.15".into(), "v0.217.46".into()]),
+        },
+        moving("last_version_before_the_ashlands_with_crossplay_and_every_mod"),
+    ];
     d.variables = vec![
         variable(
             "WORLD_NAME",
@@ -276,7 +286,30 @@ pub(super) fn on_every_system(entry: &ArrowEntry) -> ArrowDetail {
     let targets = systems.map(|system| target(system, (2., 4., 10.), default_methods()));
     let mut d = generic(entry, targets.into());
     d.variables = long_variables();
+    d.channels = vec![moving("every-version-that-has-been-tested-on-all-systems")];
+    d.selector = d.channels[0].name.clone();
+    d.selector_kind = SelectorKind::Channel;
+    d.resolved_ref = d.channels[0].latest.clone();
+    d.dependencies = vec![ArrowDependency {
+        namespace:
+            "github.com/rabbyte/a-tool-that-unpacks-everything-this-one-arrow-ever-needs@stable"
+                .into(),
+        dep_type: DependencyType::Tool,
+    }];
+    d.dependents = vec![
+        "github.com/rabbyte/another-very-long-repository-name-that-needs-this-one@v1.0.0".into(),
+    ];
     d
+}
+
+fn moving(name: &str) -> ArrowChannel {
+    ArrowChannel {
+        name: name.into(),
+        kind: ChannelKind::Pointer,
+        latest: format!("{name}-2026.12.23"),
+        count: None,
+        members: None,
+    }
 }
 
 fn long_variables() -> Vec<ArrowVariable> {
