@@ -1,12 +1,13 @@
-WORKING merging look-lists and look-settings
-2026-12-25 22:33Z
+WORKING J66 to J70
+2026-12-25 22:51Z
 
-No open questions.
+Open question, J69: on Linux WebKitGTK heads a page's dialog with "JavaScript - arrow-app://<id>.localhost/". macOS already shows the arrow's name. I read "keep macOS and Linux the same" as: change nothing there, and leave Linux as it is. If Linux should carry the name too, it needs GTK dialogs of our own (native/linux); I'd do that as its own point.
 
-## In work
+## In work: J66 to J70 on cd07a014
 
-- look-lists 87abd8c1: joined without a conflict, not compiled yet.
-- look-settings 8c637cb0: three conflicts (caption.rs, scroll_thumb.rs, decision-log.md), settled, not compiled yet.
+- look-lists 87abd8c1 joined in b7288e18 without a conflict.
+- look-settings 8c637cb0 joined in cd07a014. Three conflicts: `views/caption.rs` (both lines of a caption stay, one function draws them), `scroll_thumb.rs` (the thumb goes by `PointerGlide`, which already forgets a pointer that left the window, so the check of look-settings is in it; `min_w_0` stays), `decision-log.md` (both). fmt, clippy, layout, deps, ids: green. The tests are running.
+- J66 to J70 are written, not yet checked.
 
 ## STOPPED at f34af5ba
 
