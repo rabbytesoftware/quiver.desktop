@@ -1,13 +1,14 @@
-WORKING J66 to J70
-2026-12-25 22:51Z
+WORKING full round on a762d9bd
+2026-12-25 22:58Z
 
-Open question, J69: on Linux WebKitGTK heads a page's dialog with "JavaScript - arrow-app://<id>.localhost/". macOS already shows the arrow's name. I read "keep macOS and Linux the same" as: change nothing there, and leave Linux as it is. If Linux should carry the name too, it needs GTK dialogs of our own (native/linux); I'd do that as its own point.
+No open questions.
 
-## In work: J66 to J70 on cd07a014
+## In work: J66 to J70, checked next at a762d9bd
 
-- look-lists 87abd8c1 joined in b7288e18 without a conflict.
-- look-settings 8c637cb0 joined in cd07a014. Three conflicts: `views/caption.rs` (both lines of a caption stay, one function draws them), `scroll_thumb.rs` (the thumb goes by `PointerGlide`, which already forgets a pointer that left the window, so the check of look-settings is in it; `min_w_0` stays), `decision-log.md` (both). fmt, clippy, layout, deps, ids: green. The tests are running.
-- J66 to J70 are written, not yet checked.
+- look-lists 87abd8c1 (b7288e18, no conflict) and look-settings 8c637cb0 (cd07a014, conflicts in caption.rs, scroll_thumb.rs and decision-log.md) are joined.
+- Two tests came red with these branches and are corrected in their expected values: a queue that was heard is known (`is_known`, look-lists), and the Inspect of an arrow whose address the last commit of look-settings had made three lines long.
+- J66 to J70: the tests of quiver-state, quiver-ui, quiver-platform and quiver-app passed but for the second of those two. Windows clippy with the bridge: clean, with stand-ins.
+- Next: the full round, then J69 on Linux as LEAD.md of 22:52Z asks.
 
 ## STOPPED at f34af5ba
 
