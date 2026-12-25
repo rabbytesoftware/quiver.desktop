@@ -1,14 +1,26 @@
-WORKING the whole set of pictures of 6898786a
-2026-12-25T23:28:30Z
+STOPPED 6898786a
+2026-12-25T23:44:36Z
 
-## After the note of 23:13Z
+The STOP of 23:21Z was read late, at the end of the pictures: between it and now this session looked at LEAD.md too seldom. After it only pictures were taken and looked at; the last commit of the code is older. Every app, display and build is ended; only the command that looks for a new note here once a minute goes on.
+
+## Done (points of 23:13Z)
 1. **Merged** 4036b3e2 as 1c3d6edb. Eight files in conflict; every test that is gone was taken away by one of the two parents with its code. One expectation of large_card_fit.rs is now 280.5 and not 280.6: the picture is rounded to 561, as the design has it.
-2. **Mended:** spaces before a word wider than the page give no empty row (80912581). A press and a release up to 4 px apart open the link under the press; what was marked meanwhile goes. 14 px mark and open nothing (701c0661).
-3. **The section Extensions** isn't drawn when the library has been read, there are none, nothing is typed and no kind is chosen (6898786a). Until the library is read it stays as it was. So an installed app without extensions has no field to search them on its page any more; the search of the app is still there.
+2. **Mended:** spaces before a word wider than the page give no empty row (80912581). A press and a release up to 4 px apart open the link under the press; 14 px mark and open nothing (701c0661).
+3. **The section Extensions** isn't drawn when the library has been read, there are none, nothing is typed and no kind is chosen (6898786a). So such an app has no field for extensions on its page any more.
+4. **Full round of 6898786a:** workspace tests 3452 passed, 0 failed, 48 ignored (the scenarios of the box); clippy, fmt, check-layout, check-deps, check-ids clean. A second reader found the merge clean.
 
-## Checks of 6898786a
-Workspace tests 3452 passed, 0 failed, 48 ignored (the scenarios of the box); clippy, fmt clean. The xtask checks and the pictures come next.
-A second reader found the merge clean. Left: a line that starts with several spaces, in a room where only the word fits, breaks that word.
+## Pictures: after/6898786a (5549e096 of the -pictures branch), 888 of them, names in INDEX.txt
+Folders page, lists, settings and shell; light and dark in the automatic theme, 1384, 1280, 1000, 800 (and 1920). tool/take-all.sh takes them all. 998 wide was not taken, 1000 was.
+
+## Half done
+Looked at: most states in light at 1384 and 800, a choice in dark and at 1000, the narrow cards enlarged four times, every tab of an arrow's settings with long texts, the page while Core is away. Not looked at one by one: the rest in dark, 1280 and 1920, the hovered ones. So this is **not CHECKED**.
+
+## Found, none of it mended
+- **One click was lost, once, cause unknown.** In one run a click on Variables in an arrow's settings (light, after hovering its X) left General open. It didn't happen again in 6 runs of the same steps nor in 116 clicks made for it, under load and with the pointer moving. It can be the tool or the app. That picture was taken again.
+- Downloads shows only its title while it loads and when the read failed (lists/downloads.*.loading, .failed; views/downloads/mod.rs:141 knows only "nothing").
+- An arrow's settings: a word wider than its column breaks where the room ends, although "-" or "_" would be near: FOLDER_FOR_EVERYTHING_THAT_IS_DOWNL/OADED at 800, every-version-...-all-syst/ems at 1384 (settings/*/arrow-settings-long-variables-800, -long-version). Nothing is cut or overlaps.
+- Code in an item with a box (README of Minecraft Server: MOTD, DIFFICULTY) is still Inter 14: such items always go to the Markdown element. It was so at d4654144.
+- A line of a README that starts with several spaces, in a room where only its first word fits, breaks that word (laid_text.rs, words_of).
 
 ---
 
