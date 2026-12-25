@@ -1334,3 +1334,24 @@ is news and the standing line isn't. Closed, the standing line is back. Any othe
 - **Linux**: `_NET_WORKAREA` of the desktop that is shown, if the window manager sets it. The frame isn't known before the
   window is there, so the widest `_NET_FRAME_EXTENTS` of the open windows stands for it, and none when there are none.
 - Tests give no work area unless they install one (`ScreenSpaces`), so they don't depend on the computer they run on.
+
+## 2026-12-25 — Which quiver.core is started
+
+A computer can have two: the one Core installed for itself, and the one that came with this build of the app. An upgrade
+of the app replaces only the second, so an old self-installed Core would go on running under a new app.
+
+- When no Core answers and one has to be started, both are asked with `quiver --version`. The number of the build in that
+  line counts days, for stable, beta and nightly alike, so it orders them.
+- The self-installed one runs when both numbers are known and its own is the same or higher: it updated itself.
+- In every other case the bundled one runs: no line, another shape, no answer within five seconds, or build 0, which is
+  what a build made by hand says.
+- When there is only one, it runs and isn't asked. The log says which one was taken, and both numbers.
+- Neither is asked while a Core answers: after its line the program ends an idle daemon of the same home. No file of the
+  person is touched, and the older self-installed program stays where it is.
+
+## 2026-12-25 — Quiver's own arrow is in the library once
+
+The app adds an arrow for itself, and its selector follows the channel of the build. A build of another channel used to
+add a second row. Now a row of the same repository is kept, whatever its selector, and none is added beside it. Of
+several rows a row the person added wins, and only rows that Quiver recorded as its own are removed. When the list
+can't be read, nothing is added. The price: a kept row stays on its channel until the person switches it.
