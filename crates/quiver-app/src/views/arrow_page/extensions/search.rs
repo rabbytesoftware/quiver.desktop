@@ -121,7 +121,8 @@ impl Extensions {
         &self,
         cx: &mut Context<Self>,
     ) {
-        let Some(path) = self.path(cx).filter(|_| !self.words.is_empty()) else {
+        let leads_on = !self.words.is_empty() || self.shelf.link.is_some();
+        let Some(path) = self.path(cx).filter(|_| leads_on) else {
             return;
         };
         let page = Route::results(path);
