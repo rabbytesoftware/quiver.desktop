@@ -1,0 +1,68 @@
+name: macOS try
+
+on:
+  push:
+    branches: [ claude/atlantis-mac-try ]
+
+permissions:
+  contents: read
+
+env:
+  CORE_REF: 94a39b96ec1b2f2e119ad375201e708279d5a2cf
+
+jobs:
+  app:
+    runs-on: macos-26
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/checkout@v4
+      with:
+        repository: rabbytesoftware/quiver.core
+        ref: ${{ env.CORE_REF }}
+        path: core
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: core/go.mod
+        cache-dependency-path: core/go.sum
+    - run: make -C core build
+    - uses: actions-rust-lang/setup-rust-toolchain@v1
+      with:
+        toolchain: stable
+        rustflags: ''
+    - run: |
+        mkdir -p target/sidecar/aarch64-apple-darwin
+        cp core/bin/quiver target/sidecar/aarch64-apple-darwin/quiver
+    - run: cargo build --locked --release -p quiver-app
+    - run: cargo xtask package macos --version 0.1.0
+    - uses: actions/upload-artifact@v4
+      with:
+        name: mac-app
+        path: target/bundle/*.dmg
+        if-no-files-found: error
+        retention-days: 1
+
+  core:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+        - unit
+        - integration
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        repository: rabbytesoftware/quiver.core
+        ref: ${{ env.CORE_REF }}
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: go.mod
+    - if: matrix.part == 'unit'
+      run: go test -race ./internal/... 2>&1 | grep -v "malformed LC_DYSYMTAB\|no test files\|^ok" ; exit ${PIPESTATUS[0]}
+      shell: bash
+    - if: matrix.part == 'unit' && !cancelled()
+      run: go test -race -count 30 ./internal/engine/wizard/internal/runtime/internal/process/ 2>&1 | grep -v "malformed LC_DYSYMTAB" ; exit ${PIPESTATUS[0]}
+      shell: bash
+    - if: matrix.part == 'integration'
+      run: go test -tags integration -race -timeout 600s ./tests/integration/... 2>&1 | grep -v "malformed LC_DYSYMTAB" ; exit ${PIPESTATUS[0]}
+      shell: bash
