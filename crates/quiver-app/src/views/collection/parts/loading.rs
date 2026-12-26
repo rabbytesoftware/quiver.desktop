@@ -1,5 +1,6 @@
 use gpui::prelude::*;
 use gpui::{div, Context, Div, Window};
+use quiver_ui::LargeCardFit;
 
 use super::members::under_the_heading;
 use crate::views::collection::{CollectionView, COLUMNS, SCREEN};
@@ -15,6 +16,6 @@ pub(in crate::views::collection) fn loading(
     let width = content_width(view.app.read(cx), window);
     let cards = placeholders(SCREEN, PLACEHOLDERS, COLUMNS);
     div()
-        .child(placeholder_banner(width))
+        .child(placeholder_banner(LargeCardFit::page(width), width))
         .child(under_the_heading(cards, view, cx))
 }

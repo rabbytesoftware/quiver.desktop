@@ -54,7 +54,10 @@ impl Condition {
                 services.downloads.set_queue(LOCAL_CONNECTION_ID, nothing);
             }
             Self::Loading => {}
-            Self::Failed => services.arrows.set_catalog_error(),
+            Self::Failed => {
+                services.arrows.set_catalog_error();
+                services.downloads.read_failed(LOCAL_CONNECTION_ID);
+            }
             Self::Unreachable => {
                 services.status.set_status(ConnectionStatus::Disconnected);
                 services.arrows.set_catalog_error();

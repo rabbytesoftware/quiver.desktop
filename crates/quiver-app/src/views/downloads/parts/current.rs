@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, App, Context, Div, Window};
+use gpui::{div, Context, Div, Window};
 use quiver_state::downloads::{share_of, CardStage, DownloadCard, DropTarget};
 use quiver_state::i18n::format::format_percent;
 use quiver_state::tile::build_tile;
@@ -9,8 +9,7 @@ use quiver_ui::{ActiveQuiver, ArtLook, BarNumbers, DotBar, Edge, LargeCard, Larg
 use super::banner_buttons::banner_button;
 use crate::views::banner_controls::BannerControls;
 use crate::views::downloads::carried_job::CarriedJob;
-use crate::views::downloads::{DownloadsView, WIDEST};
-use crate::views::grid_page::content_width_within;
+use crate::views::downloads::DownloadsView;
 use crate::views::tiles;
 
 const LARGE: &str = "downloads.current";
@@ -44,7 +43,7 @@ fn large_card(
 ) -> LargeCard {
     let surface = view.banner.read(cx).surface();
     let app = view.app.read(cx);
-    let fit = LargeCardFit::download(width_of(view, window, cx));
+    let fit = LargeCardFit::download(view.width(window, cx));
     let controls = BannerControls {
         ink: LargeCard::ink(surface.as_ref()),
         height: fit.control_height,
@@ -70,14 +69,6 @@ fn large_card(
         .children(buttons)
 }
 
-fn width_of(
-    view: &DownloadsView,
-    window: &Window,
-    cx: &App,
-) -> f32 {
-    content_width_within(WIDEST, view.app.read(cx), window)
-}
-
 fn bar(
     view: &DownloadsView,
     card: &DownloadCard,
@@ -97,7 +88,7 @@ fn bar(
         time_left: facts.time_left.map(Into::into),
         size: Some(facts.size.into()),
     };
-    let bar = DotBar::new(PROGRESS, width_of(view, window, cx), numbers)
+    let bar = DotBar::new(PROGRESS, view.width(window, cx), numbers)
         .reached(card.reach())
         .paused(card.job.stage == CardStage::Paused);
     div().relative().child(bar).child(reported)

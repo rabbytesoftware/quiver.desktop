@@ -3,22 +3,18 @@ use super::tile::entry_of;
 use super::{share_of, DownloadCard, DownloadFacts, FinishedDownload, HostDownloads};
 use crate::domain::{ArrowEntry, DownloadJob, DownloadStage};
 use crate::namespace::name_in;
+use crate::page_state::PageState;
 use crate::theme::{NamedArt, PageArt};
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DownloadsPage {
-    pub is_known: bool,
+    pub state: PageState,
     pub current: Option<DownloadCard>,
     pub waiting: Vec<DownloadCard>,
     pub finished: Vec<FinishedDownload>,
 }
 
 impl DownloadsPage {
-    pub fn is_empty(&self) -> bool {
-        let has_cards = self.current.is_some() || !self.waiting.is_empty();
-        self.is_known && !has_cards && self.finished.is_empty()
-    }
-
     pub fn art(&self) -> NamedArt {
         let Some(card) = &self.current else {
             return NamedArt::Nothing;
@@ -51,6 +47,14 @@ pub fn current_share(downloads: &HostDownloads) -> Option<f32> {
     Some(share_of(facts.received, facts.total).unwrap_or_default())
 }
 
+fn state_of(downloads: &HostDownloads) -> PageState {
+    match (downloads.is_known, downloads.queue.jobs.is_empty()) {
+        (false, _) => PageState::unread(downloads.has_failed),
+        (true, true) => PageState::Empty,
+        (true, false) => PageState::Shown,
+    }
+}
+
 pub fn downloads_page(
     downloads: &HostDownloads,
     row: impl Fn(&str) -> Option<ArrowEntry>,
@@ -67,7 +71,7 @@ pub fn downloads_page(
         .filter(|job| job.stage == DownloadStage::Installing);
     let waiting = arrange(jobs, downloads.moving.as_ref());
     DownloadsPage {
-        is_known: downloads.is_known,
+        state: state_of(downloads),
         current: current.map(card),
         waiting: installing
             .chain(waiting)

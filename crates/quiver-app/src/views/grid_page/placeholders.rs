@@ -35,9 +35,13 @@ pub fn placeholder_chips(widths: &[f32]) -> Div {
     chips_in_a_row().children(chips.map(|width| Skeleton::new(px(*width), px(Chip::HEIGHT))))
 }
 
-pub fn placeholder_banner(width: f32) -> Div {
-    let height = LargeCardFit::page(width).height();
-    div().min_h(px(height)).child(skeleton::hero(width))
+pub fn placeholder_banner(
+    fit: LargeCardFit,
+    width: f32,
+) -> Div {
+    div()
+        .min_h(px(fit.height()))
+        .child(skeleton::hero(fit, width))
 }
 
 fn card(width: f32) -> Div {

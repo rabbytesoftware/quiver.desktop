@@ -87,7 +87,7 @@ fn the_page_shows_the_download_and_what_waits_after_it() {
     assert_eq!(
         page,
         DownloadsPage {
-            is_known: true,
+            state: PageState::Shown,
             current: Some(DownloadCard {
                 job_id: "0d6b8a54-3f1e-4c7d-9b60-2ae5d7f4c913".into(),
                 namespace: CROWBAR.into(),
@@ -362,17 +362,21 @@ fn the_page_takes_its_colours_from_the_download_at_the_front() {
 }
 
 #[test]
-fn a_page_is_empty_only_once_its_queue_is_known() {
+fn a_page_says_how_far_its_queue_was_read() {
     let store = DownloadStore::default();
-    let is_empty = || downloads_page(&store.of("local"), row).is_empty();
-    assert!(!is_empty());
+    let state = || downloads_page(&store.of("local"), row).state;
+    let queued = with_jobs(vec![job("next", DownloadStage::Queued, Some(0))]).queue;
+    assert_eq!(state(), PageState::Loading);
+    store.read_failed("local");
+    assert_eq!(state(), PageState::Failed);
+    store.try_again("local");
+    assert_eq!(state(), PageState::Loading);
+    store.read_failed("local");
     store.set_queue("local", DownloadQueue::default());
-    assert!(is_empty());
-    store.set_queue(
-        "local",
-        with_jobs(vec![job("next", DownloadStage::Queued, Some(0))]).queue,
-    );
-    assert!(!is_empty());
+    assert_eq!(state(), PageState::Empty);
+    store.set_queue("local", queued);
+    store.read_failed("local");
+    assert_eq!(state(), PageState::Shown);
 }
 
 #[test]
