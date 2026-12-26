@@ -6,22 +6,35 @@ pub(super) fn entry_of(
     job: &DownloadJob,
     row: impl Fn(&str) -> Option<ArrowEntry>,
 ) -> Option<ArrowEntry> {
-    row(&job.namespace)
-        .or_else(|| job.switch_to.as_deref().and_then(&row))
-        .or_else(|| row(bare_namespace(&job.namespace)))
+    row(&job.namespace).or_else(|| job.switch_to.as_deref().and_then(&row))
 }
 
 pub(super) fn tile_of(
     job: &DownloadJob,
-    row: Option<&ArrowEntry>,
+    entry: Option<&ArrowEntry>,
+    row: impl Fn(&str) -> Option<ArrowEntry>,
 ) -> TileInput {
-    let unknown = || TileInput {
+    let version = job.target_ref.clone();
+    if let Some(entry) = entry {
+        return TileInput {
+            version,
+            ..TileInput::from_arrow_entry(entry)
+        };
+    }
+    let unknown = TileInput {
+        version,
         opens: job.namespace.clone(),
         ..TileInput::arrow(&job.namespace, name_in(&job.namespace))
     };
+    let Some(another_version) = row(bare_namespace(&job.namespace)) else {
+        return unknown;
+    };
     TileInput {
-        version: job.target_ref.clone(),
-        ..row.map_or_else(unknown, TileInput::from_arrow_entry)
+        name: another_version.name,
+        description: another_version.description,
+        icon: another_version.icon,
+        banner: another_version.banner,
+        ..unknown
     }
 }
 
@@ -54,7 +67,7 @@ mod tests {
             version: "v2".into(),
             ..TileInput::arrow(GAME, "game")
         };
-        assert_eq!(tile_of(&job, Some(&row)), known);
-        assert_eq!(tile_of(&job, None), unknown);
+        assert_eq!(tile_of(&job, Some(&row), |_| None), known);
+        assert_eq!(tile_of(&job, None, |_| None), unknown);
     }
 }

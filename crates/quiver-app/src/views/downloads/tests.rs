@@ -116,7 +116,10 @@ async fn a_version_that_is_gone_is_drawn_as_the_one_that_is_there(cx: &mut TestA
     });
     window.run_until_parked();
     let drawn = view.read_with(window, |view, _| view.page.finished[0].tile.clone());
-    assert_eq!((drawn.name, drawn.opens), ("The Game".into(), GAME.into()));
+    assert_eq!(
+        (drawn.name.as_str(), drawn.namespace.as_str()),
+        ("The Game", namespace)
+    );
 }
 
 #[gpui::test]
