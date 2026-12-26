@@ -1,26 +1,25 @@
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context, TestAppContext, Window};
-use quiver_ui::{ArrowIcon, LargeCard, LargeCardFit, LargePlaceholder, Tag, TileArt};
+use quiver_ui::{ArrowIcon, LargeCard, LargeCardFit, Tag, TileArt};
 
 use crate::open;
 
-const ONE_LINE: &str = "short";
+pub(super) const ONE_LINE: &str = "short";
 const TWO_LINES: &str = "github.com/someone-with-a-name/and-a-repository-of-theirs/doom@stable";
 const NEAR: f32 = 1.0;
 
 #[derive(Clone, Copy)]
-struct Shown {
-    name: &'static str,
-    width: f32,
-    fit: fn(f32) -> LargeCardFit,
-    address: &'static str,
-    description: &'static str,
-    has_note: bool,
-    has_icon: bool,
-    is_awaited: bool,
+pub(super) struct Shown {
+    pub(super) name: &'static str,
+    pub(super) width: f32,
+    pub(super) fit: fn(f32) -> LargeCardFit,
+    pub(super) address: &'static str,
+    pub(super) description: &'static str,
+    pub(super) has_note: bool,
+    pub(super) has_icon: bool,
 }
 
-const PAGE: Shown = Shown {
+pub(super) const PAGE: Shown = Shown {
     name: "DOOM",
     width: 1002.0,
     fit: LargeCardFit::page,
@@ -29,21 +28,7 @@ const PAGE: Shown = Shown {
         "Two lines of words that say what this arrow is, long enough to need the second one.",
     has_note: false,
     has_icon: false,
-    is_awaited: false,
 };
-
-impl Shown {
-    fn awaited(
-        &self,
-        fit: LargeCardFit,
-    ) -> LargePlaceholder {
-        let awaited = LargePlaceholder::new("card", fit);
-        match self.has_icon {
-            true => awaited.icon(),
-            false => awaited.two_lines(),
-        }
-    }
-}
 
 impl Render for Shown {
     fn render(
@@ -52,9 +37,6 @@ impl Render for Shown {
         _: &mut Context<Self>,
     ) -> impl IntoElement {
         let fit = (self.fit)(self.width);
-        if self.is_awaited {
-            return div().w(px(self.width)).child(self.awaited(fit));
-        }
         let art = TileArt::new(self.name, "id", "D", 20.0);
         let button = div()
             .debug_selector(|| "button".into())
@@ -238,42 +220,6 @@ fn a_title_never_breaks_inside_a_word_at_any_width(cx: &mut TestAppContext) {
             assert!((height - rows * row).abs() < NEAR, "{name} at {width}");
             assert!(line.top() >= title.bottom(), "{name} at {width}");
             assert!(title.right() <= card.right(), "{name} at {width}");
-        }
-    }
-}
-
-#[gpui::test]
-fn what_stands_in_for_a_banner_stands_where_its_words_come(cx: &mut TestAppContext) {
-    let page = Shown {
-        address: ONE_LINE,
-        ..PAGE
-    };
-    let download = Shown {
-        fit: LargeCardFit::download,
-        description: ONE_LINE,
-        has_icon: true,
-        ..page
-    };
-    let parts = [
-        "card",
-        "card.source",
-        "card.name",
-        "card.description",
-        "card.actions",
-        "card.banner",
-    ];
-    for shown in [page, download] {
-        for width in [330.0, 618.0, 760.0, 898.0, 1002.0, 1152.0] {
-            let shown = Shown { width, ..shown };
-            let awaited = Shown {
-                is_awaited: true,
-                ..shown
-            };
-            let (_, window) = open(cx, move |_, _| awaited);
-            let awaited = parts.map(|part| window.debug_bounds(part).unwrap());
-            let (_, window) = open(cx, move |_, _| shown);
-            let come = parts.map(|part| window.debug_bounds(part).unwrap());
-            assert_eq!(awaited, come, "at {width}");
         }
     }
 }
