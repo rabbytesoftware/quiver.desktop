@@ -1,7 +1,31 @@
-WORKING look-page b4857d32 and two tests of the painting
-2026-12-26 01:58Z
+STOPPED b10c000e
+2026-12-26 01:59Z
 
 No open questions.
+
+## STOPPED at b10c000e (LEAD.md, 01:57Z)
+
+The last hash with a full round is **2bbcaa80**. b10c000e isn't checked.
+
+**Done and pushed**
+- look-page b4857d32 joined in c1f81e5c. No conflict, and the tree is the same as the branch's.
+- A test of the glass over the sidebar, b10c000e: `quiver-app/src/shell/on_glass_tests`. The search field, the mode bar, a row under the pointer, and a host's tab, selected and under the pointer, have the colour for the glass that the window's look gives them, with the sidebar docked and hidden. It asks each control's own element for its background, no new layer.
+
+**Half done**
+- The proof that this test fails when each line it guards is put back as it was at 2bbcaa80: begun, stopped before it gave a result. The lines: the wash in `search_input.rs`, the bar's in `mode_bar.rs`, `hover_wash` in `row_look.rs`, both in `host_tab.rs`, and `put_on_glass` in `window_look.rs`.
+- The full round on b10c000e: stopped at its beginning.
+
+**What was run on b10c000e or just before it**
+- The new test alone: passed. fmt and check-layout: ok. clippy of quiver-ui without its tests: no warnings.
+- Not run: the tests of the workspace, clippy of the rest, check-deps, check-ids, deny, audit, machete, Windows, macOS, the E2E box.
+
+**Left out**
+- The test that nothing is painted below the page can't be asked in the app without a new layer: GPUI's test window throws the picture away and its scene is private. `page_cut` has its test in quiver-ui; that the frame hands the cut to the paint, and leaves the page's own ground out, no test holds.
+- The back button of the hosts' rail isn't in the new test, because it lies inside the rail's element, which can't be looked into.
+
+**Untested as before**: the four mends of 00:04Z on a real Windows, a real Mac and in the E2E box. See below.
+
+No program started here runs any more, the watch on LEAD.md neither.
 
 ## CHECKED 2bbcaa80: look-page c810727a, cleanup 4b7c4c04 and the four failures of the pull request
 
