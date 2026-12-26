@@ -62,6 +62,8 @@ mod queue;
 mod quit_and_return;
 #[path = "scenarios/readme_width.rs"]
 mod readme_width;
+#[path = "scenarios/versions/replaced_while_open.rs"]
+mod replaced_while_open;
 #[path = "scenarios/row_menu.rs"]
 mod row_menu;
 #[path = "scenarios/scroll_position.rs"]

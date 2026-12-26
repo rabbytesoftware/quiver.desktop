@@ -104,7 +104,8 @@ publish_channel() {
 
 seed_small_arrows() {
 	local fixture n
-	for fixture in e2e-live e2e-server e2e-desktop e2e-parent e2e-plain-theme e2e-small-map e2e-app e2e-needs-app; do
+	for fixture in e2e-live e2e-server e2e-desktop e2e-parent e2e-plain-theme e2e-small-map e2e-app e2e-needs-app \
+		e2e-replaced; do
 		publish_manifest "rabbytesoftware/$fixture" develop "$E2E_DIR/fixtures/arrows/$fixture/ARROW.md"
 		publish_channel "$fixture" stable-1.0 "$E2E_DIR/fixtures/arrows/$fixture/ARROW.md"
 	done

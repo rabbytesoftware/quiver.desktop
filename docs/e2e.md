@@ -70,8 +70,8 @@ What the box takes care of:
 
 `queue`, `update_running`, `dependency_job`, `port_added` and `version_picker` need a Core with the
 download queue. A Core without `/v0/download` fails the first three with "this Core has no queue".
-`version_picker`, `switch_waits` and `switched_and_removed` also need a Core that switches versions, `switch_waits` one
-whose jobs have `waiting_for`, and `set_aside` one that sets the names of an older version aside and gives them back.
+`version_picker`, `switch_waits`, `replaced_while_open` and `switched_and_removed` also need a Core that switches versions, `switch_waits` one
+whose jobs have `waiting_for`, `replaced_while_open` one that keeps the files of an app that is open, and `set_aside` one that sets the names of an older version aside and gives them back.
 
 The scenarios in `scenarios/extensions` need a Core that knows `extends` and `extensions`. `e2e-parent` takes themes and
 maps, `e2e-plain-theme` and `e2e-small-map` are one of each, and two later manifests of the parent drop the maps or
@@ -81,6 +81,8 @@ install themes another way. The stand-in answers GitHub's search for a topic wit
 The scenarios in `scenarios/versions` use `e2e-app`, which has a desktop entry and a command and says its release when it
 is opened, and `e2e-needs-app`, whose next release needs `e2e-app` of another channel. A switch gives the folder of an
 arrow to its new name and leaves it where it is, so they look for the folder under the first name.
+`e2e-replaced` brings its app in a folder of its own with a `portable` step, so its update replaces the whole folder while the
+app is open.
 
 No scenario covers sideloading yet, nor the update of the desktop itself.
 `headless_update` is a Core without an app that updates itself.
@@ -121,6 +123,7 @@ not copy it):
 | `app` | `App::launch(&env, &home)` starts the app with the bridge env and connects; `wait_ready()`, `signal`, `route`, `node`, `matching(filter)`, `gone`, `until_state(what, holds)`, `find`, `click`, `scroll_to(id, screen)` (one notch at a time until the element, which has to be painted already, is whole in sight), `enter_text`, `with_prefix`, `shot(name)` (PNG into `$QUIVER_E2E_RESULTS/<test>/`). All waits are bridge signals, `wait.node` or `wait.state`. |
 | `daemon` | `Daemon::unix(socket)` / `Daemon::tcp(port)` (+ `with_bearer`): plain HTTP to a quiver.core, not through the app. `until(what, limit, check)` looks once, and again after every message of Core's WebSocket channels (`core_events`). |
 | `arrows` | the arrow API of a daemon: `arrow`, `wait_arrow`, `channels`, `library`, `check_now`, `add`, `runtime`. |
+| `switching` | a switch that finds its app open: `open_during_the_switch`, `wait_until_it_waits`, `wait_told` (what Downloads and the page say), `wait_switched`. |
 | `upstream` | the GitHub stand-in: `Upstream::load()`, `publish_core_release(tag)`, `publish_repo_tag(repo, tag)`, `publish_manifest(repo, tag, file)`, `hits(path)`, `core_tags()`. `hold(repo, tag, asset)` gives a `Gate`: every download of that file stops in its middle, `reached()` waits until one does and `open()` lets them go on. Core gives up on a download after 30 seconds without a byte. |
 | `procs` | `alive`, `pgrep`, `daemon_version`, `kill`. |
 | `screen` | the windows as the X server sees them: `windows_titled(title)`, `window_titled(title)` (fails unless there is exactly one), `until_shown(title, holds)`, which waits for the server's own events (`x_events`). |
