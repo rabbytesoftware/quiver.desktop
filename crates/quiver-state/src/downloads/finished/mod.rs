@@ -35,7 +35,7 @@ impl FinishedDownload {
         let reason = || JobReason::of(job, downloads, parent, name_of);
         Some(Self {
             result: FinishedResult::of(job, reason)?,
-            tile: tile_of(job, entry.as_ref()),
+            tile: tile_of(job, entry.as_ref(), &row),
             job: job.clone(),
         })
     }

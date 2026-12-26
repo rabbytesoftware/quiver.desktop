@@ -23,7 +23,8 @@ impl SettingsModel {
     ) -> Self {
         let (detail, entries) = (input.detail, input.entries);
         let job = input.downloads.active_job(&detail.namespace);
-        let usage = freshest(detail.usage.as_ref(), input.fresh_usage);
+        let usage = freshest(detail.usage.as_ref(), input.fresh_usage)
+            .filter(|_| detail.state.is_installed());
         let management = match input.is_leaving {
             true => Vec::new(),
             false => Management::all_of(detail, job, entries),

@@ -36,13 +36,16 @@ impl RowLook {
         match self {
             Self::Open => row.bg(hover_wash(palette)),
             Self::Selected => row
-                .bg(palette.sidebar_selected)
+                .bg(palette.on_glass(palette.sidebar_selected))
                 .shadow(elevation::raised())
-                .child(Edge::hairline(palette.sidebar_line, Radius::ROW).outside_a_border(BORDER)),
+                .child(
+                    Edge::hairline(palette.on_glass(palette.sidebar_line), Radius::ROW)
+                        .outside_a_border(BORDER),
+                ),
             Self::Nesting => row
-                .bg(palette.tint.opacity(NESTING_WASH))
-                .border_color(palette.tint.opacity(NESTING_LINE)),
-            Self::Editing => row.bg(palette.sidebar_selected),
+                .bg(palette.on_glass(palette.tint.opacity(NESTING_WASH)))
+                .border_color(palette.on_glass(palette.tint.opacity(NESTING_LINE))),
+            Self::Editing => row.bg(palette.on_glass(palette.sidebar_selected)),
             Self::Carried => row
                 .bg(palette.card)
                 .shadow(elevation::carried())
@@ -56,15 +59,15 @@ impl RowLook {
         self,
         palette: &Palette,
     ) -> Option<AnyElement> {
-        let ink = palette.sidebar_foreground;
+        let line = |share: f32| palette.on_glass(palette.sidebar_foreground.opacity(share));
         match self {
             Self::Editing => Some(
                 Edge::around(palette.tint, Radius::ROW)
                     .outside_a_border(BORDER)
                     .into_any_element(),
             ),
-            Self::EmptySlot => Some(dashed_outline(ink.opacity(SLOT_LINE)).into_any_element()),
-            Self::LitSlot => Some(dashed_outline(ink.opacity(LIT_SLOT_LINE)).into_any_element()),
+            Self::EmptySlot => Some(dashed_outline(line(SLOT_LINE)).into_any_element()),
+            Self::LitSlot => Some(dashed_outline(line(LIT_SLOT_LINE)).into_any_element()),
             _ => None,
         }
     }
@@ -92,6 +95,17 @@ impl RowLook {
         }
     }
 
+    pub(crate) fn washed(
+        self,
+        wash: Hsla,
+        palette: &Palette,
+    ) -> Hsla {
+        match self {
+            Self::Selected | Self::Editing | Self::Carried => wash,
+            _ => palette.on_glass(wash),
+        }
+    }
+
     pub(crate) fn is_pressed_to_open(self) -> bool {
         matches!(
             self,
@@ -105,5 +119,5 @@ impl RowLook {
 }
 
 pub(crate) fn hover_wash(palette: &Palette) -> Hsla {
-    palette.sidebar_foreground.opacity(Tokens::ROW_WASH)
+    palette.on_glass(palette.sidebar_foreground.opacity(Tokens::ROW_WASH))
 }

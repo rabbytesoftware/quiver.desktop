@@ -28,4 +28,4 @@ pub use signals::Signals;
 pub use tint::Tint;
 pub use tokens::Tokens;
 pub use type_scale::TypeScale;
-pub use window_coat::WindowCoat;
+pub use window_coat::{PageCoat, SidebarGlass, WindowCoat};

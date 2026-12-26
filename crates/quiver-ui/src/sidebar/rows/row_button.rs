@@ -14,6 +14,7 @@ use crate::motion::pace::Pace;
 use crate::motion::pointer_glide::PointerGlide;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
+use crate::sidebar::rows::row_look::RowLook;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
@@ -33,6 +34,7 @@ pub struct RowButton {
     label: SharedString,
     icon: IconName,
     turned: f32,
+    row: RowLook,
     on_click: Option<ClickFn>,
 }
 
@@ -47,6 +49,7 @@ impl RowButton {
             label: label.into(),
             icon,
             turned: 0.0,
+            row: RowLook::Plain,
             on_click: None,
         }
     }
@@ -60,6 +63,14 @@ impl RowButton {
             turned: f32::from(u8::from(is_open)),
             ..Self::new(id, label, IconName::CaretRightBold)
         }
+    }
+
+    pub fn on_a_row(
+        mut self,
+        look: RowLook,
+    ) -> Self {
+        self.row = look;
+        self
     }
 
     pub fn on_click(
@@ -93,7 +104,7 @@ impl RenderOnce for RowButton {
             .p(px(PADDING))
             .rounded(px(Radius::ROW))
             .text_color(over.color(quiet, ink))
-            .bg(over.wash(ink.opacity(HOVER_WASH)))
+            .bg(over.wash(self.row.washed(ink.opacity(HOVER_WASH), &palette)))
             .child(over.watcher())
             .child(Icon::new(self.icon).size(ICON).rotate(turn * FRAC_PI_2))
             .child(reported)

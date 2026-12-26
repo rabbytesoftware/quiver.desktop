@@ -184,6 +184,7 @@ impl SettingsDialog {
         &mut self,
         cx: &mut Context<Self>,
     ) {
+        self.forget_what_is_gone(cx);
         let is_open = is_open(self.arrow.read(cx).app(), cx);
         if is_open {
             self.read_dependents(cx);
@@ -196,6 +197,16 @@ impl SettingsDialog {
         if model != *self.model {
             self.model = Rc::new(model);
             cx.notify();
+        }
+    }
+
+    fn forget_what_is_gone(
+        &mut self,
+        cx: &App,
+    ) {
+        let detail = self.arrow.read(cx).detail();
+        if detail.is_some_and(|detail| !detail.state.is_installed()) {
+            self.usage = None;
         }
     }
 
@@ -229,7 +240,8 @@ impl SettingsDialog {
         let arrow = self.arrow.read(cx);
         let model = arrow.app().read(cx);
         let services = &model.services;
-        let Some(detail) = arrow.detail() else {
+        let detail = arrow.detail();
+        let Some(detail) = detail.filter(|detail| detail.state.is_installed()) else {
             return;
         };
         if !services.host.supports(NewRoute::Usage) {

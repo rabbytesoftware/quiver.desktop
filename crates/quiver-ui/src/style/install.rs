@@ -3,7 +3,7 @@ use gpui_component::highlighter::HighlightTheme;
 use gpui_component::theme::{Theme, ThemeColor, ThemeMode};
 use gpui_component::Root;
 use quiver_theme::gradient::Backing;
-use quiver_theme::{FontFamily, Mode, Radius, Tokens};
+use quiver_theme::{FontFamily, Mode, Radius, SidebarGlass, Tokens};
 
 use crate::presses::forget_unfinished_presses;
 use crate::style::quiver_theme::QuiverTheme;
@@ -39,6 +39,16 @@ pub fn install(
         Mode::Dark => HighlightTheme::default_dark(),
     };
     paint_components(&mut theme.colors, &quiver);
+}
+
+pub fn put_on_glass(
+    cx: &mut App,
+    sidebar: Option<SidebarGlass>,
+    rail: Option<SidebarGlass>,
+) {
+    let palette = &mut cx.global_mut::<QuiverTheme>().palette;
+    palette.sidebar_glass = sidebar;
+    palette.rail_glass = rail;
 }
 
 fn component_mode(mode: Mode) -> ThemeMode {

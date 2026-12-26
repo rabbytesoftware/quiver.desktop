@@ -18,6 +18,44 @@ impl Fill {
     ) -> Rgba {
         Sampler::new(self, size).at(at)
     }
+
+    pub(crate) fn over(
+        self,
+        ground: Rgba,
+    ) -> Self {
+        match self {
+            Self::Solid(color) => Self::Solid(color.over(ground)),
+            Self::Blend { base, overlay } => Self::Blend {
+                base: each(base, |stop| stop.over(ground)),
+                overlay,
+            },
+        }
+    }
+
+    pub(crate) fn under(
+        self,
+        cover: Rgba,
+    ) -> Self {
+        let covered = |stops| each(stops, |stop| cover.over(stop));
+        match self {
+            Self::Solid(color) => Self::Solid(cover.over(color)),
+            Self::Blend { base, overlay } if overlay.is_empty() => Self::Blend {
+                base: covered(base),
+                overlay,
+            },
+            Self::Blend { base, overlay } => Self::Blend {
+                base,
+                overlay: overlay.into_iter().map(covered).collect(),
+            },
+        }
+    }
+}
+
+fn each(
+    stops: Vec<Rgba>,
+    laid: impl Fn(Rgba) -> Rgba,
+) -> Vec<Rgba> {
+    stops.into_iter().map(laid).collect()
 }
 
 #[cfg(test)]
@@ -87,6 +125,25 @@ mod tests {
                 same(three.sample(at, SQUARE), expected),
                 "strip {strip} stop {stop}"
             );
+        }
+    }
+
+    #[test]
+    fn a_layer_joined_with_the_fill_is_what_it_is_over_or_under_every_place_of_it() {
+        let layer = Rgba::new([20.0, 200.0, 90.0], 0.6);
+        let fills = [
+            light(&[RED]),
+            light(&[RED, BLUE]),
+            light(&[RED, BLUE, GREEN]),
+        ];
+        for fill in fills {
+            for at in [[3.0, 5.0], [410.0, 250.0], [990.0, 700.0]] {
+                let alone = fill.sample(at, SQUARE);
+                let over = fill.clone().over(layer).sample(at, SQUARE);
+                let under = fill.clone().under(layer).sample(at, SQUARE);
+                assert!(same(over, alone.over(layer)), "{at:?}: {over:?}");
+                assert!(same(under, layer.over(alone)), "{at:?}: {under:?}");
+            }
         }
     }
 

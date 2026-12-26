@@ -5,6 +5,8 @@ mod frame;
 #[cfg(test)]
 mod measured;
 mod mock_indicator;
+#[cfg(test)]
+mod on_glass_tests;
 mod outlet;
 mod painted_side;
 mod peeking;
@@ -219,7 +221,6 @@ impl Render for AppShell {
             .font_family(FontFamily::Sans.family())
             .text_size(px(TypeScale::BODY))
             .line_height(relative(TypeScale::LINE))
-            .children(self.look.read(cx).paint())
             .child(Self::exit_listener(cx))
             .child(frame)
             .children(app.modals.views().cloned())

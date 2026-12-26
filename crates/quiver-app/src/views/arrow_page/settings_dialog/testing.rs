@@ -20,7 +20,12 @@ pub async fn turn_to(
     rig.window
         .update(|_, cx| open(&rig.arrow, &mut rig.settings, section, cx));
     let dialog = dialog_of(rig);
-    wait_for(&dialog, rig.window, |dialog| dialog.usage.is_some()).await;
+    rig.window.run_until_parked();
+    let is_installed = rig.arrow.read_with(rig.window, |arrow, _| {
+        arrow.detail().unwrap().state.is_installed()
+    });
+    let is_measured = |dialog: &SettingsDialog| dialog.usage.is_some() == is_installed;
+    wait_for(&dialog, rig.window, is_measured).await;
     rig.window.run_until_parked();
 }
 

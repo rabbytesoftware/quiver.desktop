@@ -11,6 +11,7 @@ pub(crate) mod test_support;
 mod texture;
 mod tint;
 
+pub(crate) use backdrop::nominal_under;
 pub use backdrop::{Backing, Conditions, Fill, Raster, Scheme, SidebarSide, Strength};
 pub use color_dot::{ColorDot, DotKind, DotSet, Point};
 pub use dot_color::dot_color;

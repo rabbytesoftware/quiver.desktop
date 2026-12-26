@@ -22,7 +22,7 @@ impl SmallButtonLook {
             Self::Quiet => SmallButtonPaint {
                 ink: palette.sidebar_foreground,
                 fill: transparent_black(),
-                hover: palette.sidebar_soft_strong,
+                hover: palette.on_glass(palette.sidebar_soft_strong),
                 text: 12.0,
                 weight: 400.0,
             },

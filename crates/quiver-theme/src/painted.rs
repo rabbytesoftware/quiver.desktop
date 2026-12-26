@@ -90,8 +90,13 @@ fn with_accent(
     }
 }
 
-fn opaque(color: Rgb) -> Color {
+pub(crate) fn opaque(color: Rgb) -> Color {
     Color::from_bytes(color.channels())
+}
+
+pub(crate) fn rgba_of(color: Color) -> Rgba {
+    let channels = [color.r, color.g, color.b].map(|channel| f64::from(channel) * CHANNEL_MAX);
+    Rgba::new(channels, f64::from(color.a))
 }
 
 pub(crate) fn color_of(color: Rgba) -> Color {

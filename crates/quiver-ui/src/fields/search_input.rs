@@ -2,7 +2,8 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, App, Div, ElementId, Entity, Focusable, FontWeight, SharedString, Stateful, Window,
+    div, px, App, Div, ElementId, Entity, Focusable, FontWeight, Hsla, SharedString, Stateful,
+    Window,
 };
 use gpui_component::input::{Backspace, Escape, Input as Editor};
 use quiver_theme::Radius;
@@ -146,6 +147,17 @@ impl SearchInput {
         self
     }
 
+    fn wash(
+        &self,
+        palette: &Palette,
+        wash: Hsla,
+    ) -> Hsla {
+        match self.is_on_page {
+            true => wash,
+            false => palette.on_glass(wash),
+        }
+    }
+
     fn clear_button(
         &self,
         palette: &Palette,
@@ -154,7 +166,7 @@ impl SearchInput {
     ) -> Stateful<Div> {
         let clear = self.clears();
         let (wash, ink) = (
-            palette.sidebar_foreground.opacity(CLEAR_HOVER),
+            self.wash(palette, palette.sidebar_foreground.opacity(CLEAR_HOVER)),
             palette.sidebar_foreground,
         );
         let id = child_id(&self.id, "clear");
@@ -193,6 +205,11 @@ impl RenderOnce for SearchInput {
         let value = state.value();
         let is_focused = state.focus_handle(cx).is_focused(window);
         let is_bare = value.is_empty() && self.path.is_empty();
+        let (ink, quiet) = match self.is_on_page {
+            true => (palette.foreground, palette.muted_foreground),
+            false => (palette.sidebar_foreground, palette.sidebar_muted_foreground),
+        };
+        let wash = self.wash(&palette, ink.opacity(WASH));
         let clear = (!is_bare).then(|| self.clear_button(&palette, window, cx));
         let (edited, leave) = (self.state.clone(), self.on_backspace_when_empty);
         let field_probe = self
@@ -202,10 +219,6 @@ impl RenderOnce for SearchInput {
         let [height, corner, text, icon] = match is_low {
             true => [PAGE_HEIGHT, PAGE_CORNER, PAGE_TEXT, PAGE_ICON],
             false => [HEIGHT, Radius::FIELD, TEXT, ICON],
-        };
-        let (ink, quiet) = match self.is_on_page {
-            true => (palette.foreground, palette.muted_foreground),
-            false => (palette.sidebar_foreground, palette.sidebar_muted_foreground),
         };
         let hint_opacity = match self.is_on_page && value.is_empty() {
             true => PAGE_HINT_OPACITY,
@@ -242,7 +255,7 @@ impl RenderOnce for SearchInput {
             .pl(px(LEFT))
             .pr(px(RIGHT))
             .rounded(px(corner))
-            .bg(ink.opacity(WASH))
+            .bg(wash)
             .text_color(ink)
             .text_size(px(text))
             .font_weight(FontWeight::MEDIUM)

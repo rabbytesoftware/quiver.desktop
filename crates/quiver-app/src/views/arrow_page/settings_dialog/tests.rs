@@ -5,6 +5,7 @@ use gpui::TestAppContext;
 use quiver_state::arrow_details::removal::Removal;
 use quiver_state::core_api::Method;
 use quiver_state::domain::{ArrowState, ConsentPermission, RuntimeUpdate};
+use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
 use quiver_state::listeners::Listeners;
 use quiver_state::saved_settings::{MemorySecrets, MemorySettingsFile, SavedArrow, SavedSettings};
 use quiver_ui::{install_menu, AlertAnswer};
@@ -124,6 +125,26 @@ async fn the_buttons_of_what_is_being_removed_are_gone_until_it_ends(cx: &mut Te
 fn is_asked(rig: &Rig<'_>) -> bool {
     rig.app
         .read_with(rig.window, |model, _| model.modals.is_open(REMOVAL_MODAL))
+}
+
+#[gpui::test]
+async fn the_size_goes_with_the_files(cx: &mut TestAppContext) {
+    let mut rig = shown(&ALONE, json!({}), cx).await;
+    turn_to(&mut rig, SettingsSection::General).await;
+    let dialog = dialog_of(&rig);
+    let sizes = |rig: &Rig<'_>| {
+        dialog.read_with(rig.window, |dialog, _| {
+            let info = dialog.model.info.iter().map(|line| line.label);
+            let sizes = info.filter(|label| [keys::SIZE, keys::FILES].contains(label));
+            sizes.collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(sizes(&rig), [keys::SIZE, keys::FILES]);
+    for state in [ArrowState::Absent, ArrowState::Ready] {
+        becomes(&rig, state);
+        rig.window.run_until_parked();
+        assert_eq!(sizes(&rig), [], "{state:?}");
+    }
 }
 
 #[gpui::test]

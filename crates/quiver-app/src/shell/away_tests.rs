@@ -1,6 +1,8 @@
 use gpui::{point, px, Bounds, Pixels};
 use gpui::{Entity, Modifiers, ScrollDelta, ScrollWheelEvent, TestAppContext, VisualTestContext};
 use quiver_state::domain::ConnectionStatus::{self, Disconnected, Ready, Starting};
+use quiver_state::domain::QUIVER_DESKTOP_NAMESPACE;
+use quiver_state::first_launch::FirstLaunch;
 use quiver_state::settings::SettingsTab;
 
 use super::testing::{open, open_with, press};
@@ -66,6 +68,48 @@ async fn every_page_of_core_and_no_other_says_that_core_is_away(cx: &mut TestApp
         go_to(Route::Settings { tab }, &app, cx);
         assert!(!missing(&app, cx), "{tab:?}");
     }
+}
+
+#[gpui::test]
+async fn the_first_launch_says_that_core_is_away_too(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx).await;
+    app.update(cx, |app, cx| {
+        app.begin_first_launch();
+        cx.notify();
+    });
+    for route in [Route::FirstLaunch, Route::arrow(QUIVER_DESKTOP_NAMESPACE)] {
+        go_to(route.clone(), &app, cx);
+        for (status, is_missing) in [(Disconnected, true), (Starting, false), (Ready, false)] {
+            is(status, &app, cx);
+            assert_eq!(missing(&app, cx), is_missing, "{route:?} {status:?}");
+        }
+    }
+}
+
+#[gpui::test]
+async fn the_engine_s_settings_put_the_first_launch_off(cx: &mut TestAppContext) {
+    let (app, cx) = open(cx).await;
+    app.update(cx, |app, cx| {
+        FirstLaunch::save_begun(app.services.key_value.as_ref()).unwrap();
+        app.begin_first_launch();
+        cx.notify();
+    });
+    is(Disconnected, &app, cx);
+    assert_eq!(cx.debug_bounds("first-launch.back"), None);
+    press("first-launch.error.engine", cx);
+    let tab = SettingsTab::Engine;
+    let now = |cx: &VisualTestContext| {
+        app.read_with(cx, |app, _| (app.first_launch, app.route().clone()))
+    };
+    assert_eq!(now(cx), (FirstLaunch::Over, Route::Settings { tab }));
+    app.read_with(cx, |app, _| {
+        let services = &app.services;
+        let next_start = FirstLaunch::load(services.key_value.as_ref(), services.data_folder);
+        assert_ne!(next_start, FirstLaunch::Over);
+    });
+    app.update(cx, |app, cx| app.back(cx));
+    cx.run_until_parked();
+    assert_eq!(now(cx), (FirstLaunch::Over, Route::Home));
 }
 
 #[gpui::test]

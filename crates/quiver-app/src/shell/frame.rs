@@ -56,6 +56,7 @@ impl AppShell {
         AppFrame::new("frame", measure, sidebar, self.grip(cx), page)
             .side(painted(shell.sidebar_side))
             .place(place_of(shell.sidebar))
+            .paint(self.look.read(cx).paint())
             .rail(self.rail.clone(), opening)
     }
 

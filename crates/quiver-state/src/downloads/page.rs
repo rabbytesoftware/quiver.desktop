@@ -1,5 +1,4 @@
 use super::reorder::arrange;
-use super::tile::entry_of;
 use super::{share_of, DownloadCard, DownloadFacts, FinishedDownload, HostDownloads};
 use crate::domain::{ArrowEntry, DownloadJob, DownloadStage};
 use crate::namespace::name_in;
@@ -62,8 +61,7 @@ pub fn downloads_page(
     let name_of = |namespace: &str| {
         row(namespace).map_or_else(|| name_in(namespace).to_owned(), |entry| entry.name)
     };
-    let card =
-        |job: &DownloadJob| DownloadCard::of(job, downloads, entry_of(job, &row).as_ref(), name_of);
+    let card = |job: &DownloadJob| DownloadCard::of(job, downloads, &row, name_of);
     let jobs = &downloads.queue.jobs;
     let current = current_job(downloads);
     let installing = jobs
