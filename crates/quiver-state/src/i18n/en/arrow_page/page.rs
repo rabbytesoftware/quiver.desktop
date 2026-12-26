@@ -40,7 +40,7 @@ pub const OTHER_PLATFORM: Key = Key::new("arrowPage.otherPlatform");
 pub const SEARCH_EXTENSIONS: Key = Key::new("arrowPage.searchExtensions");
 pub const NO_EXTENSION: Key = Key::new("arrowPage.noExtension");
 pub const EVERY_KIND: Key = Key::new("arrowPage.everyKind");
-pub const OPEN_IN_SEARCH: Key = Key::new("arrowPage.openInSearch");
+pub const ALL_EXTENSIONS: Key = Key::new("arrowPage.allExtensions");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (PREVIEW, Message::Text("What runs when you choose this")),
@@ -95,5 +95,5 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
         Message::Text("Nothing matches that combination."),
     ),
     (EVERY_KIND, Message::Text("All")),
-    (OPEN_IN_SEARCH, Message::Text("Open in search")),
+    (ALL_EXTENSIONS, Message::Text("All {count} {extensions}")),
 ];

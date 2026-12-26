@@ -10,7 +10,7 @@ use quiver_state::i18n::Translator;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{Palette, SelectLook};
 
-use super::{mono, row, section};
+use super::{mono, picker_row, row, section, section_of_rows};
 use crate::model::{desktop_build, AppModel};
 use crate::views::arrow_page::versions::VersionPickers;
 use crate::views::arrow_page::ArrowPageView;
@@ -40,10 +40,10 @@ pub(super) fn pickers(
             });
         }),
     };
-    let channel = row(tr.t(text::CHANNEL), pickers.channel(tr));
+    let channel = picker_row(tr.t(text::CHANNEL), pickers.channel(tr));
     let version = pickers
         .version()
-        .map(|version| row(tr.t(text::VERSION), version));
+        .map(|version| picker_row(tr.t(text::VERSION), version));
     Some(heading.child(channel).children(version))
 }
 
@@ -71,7 +71,7 @@ pub(super) fn own(
         None => format!("app {app}"),
     };
     let core = core.map(|core| row(tr.t(text::CORE), mono(core, palette)));
-    let shown = section(text::VERSION, tr, cx)
+    let shown = section_of_rows(text::VERSION, tr, cx)
         .relative()
         .child(row(tr.t(text::APP), mono(app, palette)))
         .children(core)

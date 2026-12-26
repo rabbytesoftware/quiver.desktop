@@ -1,10 +1,10 @@
 use gpui::prelude::*;
-use gpui::{div, linear_color_stop, linear_gradient, px, relative, white, Div};
+use gpui::{div, linear_color_stop, linear_gradient, px, relative, white, Div, Hsla};
 use quiver_theme::art::{Side, Surface};
 use quiver_theme::Color;
 
 use crate::pictures::dot_pattern::DotPattern;
-use crate::style::palette::{hsla, Palette};
+use crate::style::palette::hsla;
 use crate::tiles::large::large_card_fit::LargeCardFit;
 
 const DOT_OPACITY: f32 = 0.14;
@@ -14,7 +14,7 @@ pub(super) fn ground(
     is_drawn: bool,
     fit: LargeCardFit,
     corner: f32,
-    palette: &Palette,
+    own: Hsla,
 ) -> Div {
     let whole = div()
         .absolute()
@@ -22,7 +22,7 @@ pub(super) fn ground(
         .left_0()
         .size_full()
         .rounded_t(px(corner))
-        .bg(palette.block);
+        .bg(own);
     let colored = match surface {
         Some(surface) => colored(whole, surface, fit, corner),
         None => whole,

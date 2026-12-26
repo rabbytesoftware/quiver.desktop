@@ -62,6 +62,10 @@ pub fn dialog_from_environment() -> Option<ArrowDialog> {
     arrow_and_dialog(spec.strip_prefix("arrow:")?).1
 }
 
+pub fn never_answers() -> bool {
+    std::env::var_os("QUIVER_DEMO_NO_ANSWER").is_some()
+}
+
 pub fn scheme_from_environment() -> Option<Scheme> {
     match std::env::var("QUIVER_DEMO_THEME").ok()?.as_str() {
         "dark" => Some(Scheme::Dark),

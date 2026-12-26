@@ -260,7 +260,11 @@ home. On Linux without a display run it under `xvfb-run -a` with `ZED_ALLOW_EMUL
 | `QUIVER_DEMO_STRIP` | `none`: the strip that says it is a demo is left out |
 | `QUIVER_DEMO_HOSTS` | any value: remote control is on, with a second host |
 | `QUIVER_DEMO_EXTENSIONS` | any value: the library has the extensions of Minecraft Server |
-| `QUIVER_DEMO_PICTURES` | An address that serves `icon.png` and `banner.png`: Minecraft Server wears them |
 | `QUIVER_DEMO_CORE` | What Settings read of Quiver Core: `current` or `outdated` (Quiver's own two arrows are installed, without or with an update), `changed`, `failed`, `waiting` |
 | `QUIVER_DEMO_OPEN` | `consent:<namespace>`, `removal:<namespace>`, `window:<namespace>` (the arrow's own window), `toast`, `toast-failed`, `toast-pinned`: what is open at the start |
 | `QUIVER_DEMO_CONSOLE` | any value: the console is open |
+| `QUIVER_DEMO_PICTURES` | An address that serves `icon.png` and `banner.png`: Minecraft Server wears them |
+| `QUIVER_DEMO_PICTURES_BY_NAME` | An address that serves `<slug>-icon.svg` and `<slug>-banner.svg` for the arrows that have pictures of their own |
+| `QUIVER_DEMO_FEATURED` | The slug of an arrow of the library that Discover's large card shows |
+| `QUIVER_DEMO_CURRENT` | `paused`, `installing`: how the large card of Downloads stands |
+| `QUIVER_DEMO_NO_ANSWER` | any value: the page of an arrow never gets its answer |

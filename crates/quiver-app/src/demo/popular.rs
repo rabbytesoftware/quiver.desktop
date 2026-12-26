@@ -1,5 +1,10 @@
 use quiver_state::domain::{Home, HomeShelf, SearchEntry};
 
+use super::library::DemoLibrary;
+use super::pictures;
+
+const FEATURED: &str = "QUIVER_DEMO_FEATURED";
+
 fn popular(
     publisher: &str,
     slug: &str,
@@ -12,6 +17,8 @@ fn popular(
         name: name.into(),
         description: description.into(),
         tags: tags.iter().map(|tag| (*tag).into()).collect(),
+        icon: pictures::own_icon(slug),
+        banner: pictures::own_banner(slug),
         versions: vec!["v1".into()],
         known: true,
         stars: Some(0),
@@ -19,7 +26,7 @@ fn popular(
     }
 }
 
-fn arrows() -> Vec<SearchEntry> {
+pub(super) fn arrows() -> Vec<SearchEntry> {
     vec![
         popular(
             "aetherforge",
@@ -115,12 +122,34 @@ fn arrows() -> Vec<SearchEntry> {
     ]
 }
 
+fn featured_from_the_library() -> Option<SearchEntry> {
+    let slug = std::env::var(FEATURED).ok()?;
+    let namespace = format!("github.com/rabbyte/{slug}");
+    let records = DemoLibrary::of_the_boards().records;
+    let row = records.into_iter().find(|row| row.namespace == namespace)?;
+    Some(SearchEntry {
+        namespace: row.namespace,
+        name: row.name,
+        description: row.description,
+        tags: row.tags,
+        icon: row.icon,
+        banner: row.banner,
+        versions: vec![row.version],
+        installed: true,
+        known: true,
+        ..SearchEntry::default()
+    })
+}
+
 pub fn home() -> Home {
     let shelf = HomeShelf {
         id: "popular".into(),
         title: "Popular".into(),
         refreshed_at: Some("2026-12-25T00:00:00Z".into()),
-        arrows: arrows(),
+        arrows: featured_from_the_library()
+            .into_iter()
+            .chain(arrows())
+            .collect(),
     };
     Home {
         shelves: vec![shelf],

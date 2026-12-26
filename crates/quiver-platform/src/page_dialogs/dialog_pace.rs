@@ -10,10 +10,11 @@ pub(super) struct DialogPace {
 }
 
 impl DialogPace {
-    pub fn hears_a_question(
+    #[must_use]
+    pub fn allows(
         &mut self,
         now: Instant,
-    ) {
+    ) -> bool {
         let goes_on = self
             .last_answer
             .is_some_and(|last| now.saturating_duration_since(last) < LULL);
@@ -22,15 +23,10 @@ impl DialogPace {
         }
         if self.in_a_row == MOST_IN_A_ROW {
             self.last_answer = Some(now);
+            return false;
         }
-    }
-
-    pub fn allows_one_more(&self) -> bool {
-        self.in_a_row < MOST_IN_A_ROW
-    }
-
-    pub fn shows_one(&mut self) {
         self.in_a_row += 1;
+        true
     }
 
     pub fn answered(
@@ -44,18 +40,6 @@ impl DialogPace {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn is_shown(
-        pace: &mut DialogPace,
-        now: Instant,
-    ) -> bool {
-        pace.hears_a_question(now);
-        let is_shown = pace.allows_one_more();
-        if is_shown {
-            pace.shows_one();
-        }
-        is_shown
-    }
 
     #[test]
     fn a_page_that_asks_again_and_again_is_shown_no_more_until_it_rests() {
@@ -71,7 +55,7 @@ mod tests {
             (3100, true),
         ] {
             let now = start + Duration::from_millis(after);
-            assert_eq!(is_shown(&mut pace, now), wanted, "{after} ms");
+            assert_eq!(pace.allows(now), wanted, "{after} ms");
             if wanted {
                 pace.answered(now);
             }
@@ -85,7 +69,7 @@ mod tests {
         let mut asked = Vec::new();
         for turn in 0..4 {
             let shown = start + Duration::from_secs(60 * turn);
-            asked.push(is_shown(&mut pace, shown));
+            asked.push(pace.allows(shown));
             pace.answered(shown + Duration::from_secs(60));
         }
         assert_eq!(asked, [true, true, true, false]);

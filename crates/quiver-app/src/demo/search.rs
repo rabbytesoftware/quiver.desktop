@@ -1,8 +1,9 @@
 use quiver_state::domain::{DiscoveryProvider, DiscoverySummary, SearchEntry};
+use quiver_state::namespace::name_in;
 use quiver_state::search::{matches_query, SearchAsk};
 use quiver_state::store::{SearchJob, SearchStore};
 
-use super::{art, extensions, Condition};
+use super::{extensions, pictures, Condition};
 
 fn entry(
     namespace: &str,
@@ -12,14 +13,15 @@ fn entry(
     held: bool,
     stars: u64,
 ) -> SearchEntry {
+    let slug = name_in(namespace);
     let is_pictured = namespace == extensions::APP;
     SearchEntry {
         namespace: namespace.into(),
         name: name.into(),
         description: description.into(),
         tags: tags.iter().map(|t| (*t).into()).collect(),
-        icon: is_pictured.then(art::icon).flatten(),
-        banner: is_pictured.then(art::banner),
+        icon: is_pictured.then(|| pictures::worn_icon(slug)).flatten(),
+        banner: is_pictured.then(|| pictures::worn_banner(slug)),
         versions: vec!["v1".into()],
         compatible_os: vec![],
         provenance: None,

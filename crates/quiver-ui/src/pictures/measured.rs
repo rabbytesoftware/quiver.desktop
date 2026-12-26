@@ -1,7 +1,7 @@
 use gpui::{App, AppContext, ImageSource, Resource, Task};
 use quiver_theme::art::Picture;
 
-use crate::pictures::decoding::decode::whole;
+use crate::pictures::decode::whole;
 use crate::pictures::picture_file::PictureFile;
 use crate::pictures::rasters::raster_cache::RasterCache;
 

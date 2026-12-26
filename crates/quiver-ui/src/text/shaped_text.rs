@@ -18,6 +18,8 @@ pub(super) struct ShapedText {
     glyphs: Vec<(FontId, ShapedGlyph)>,
     advance: Vec<Pixels>,
     spaces: Vec<bool>,
+    word_ends: Vec<bool>,
+    keeps_words: bool,
     baseline: Pixels,
 }
 
@@ -51,15 +53,20 @@ impl ShapedText {
             .enumerate()
             .map(|(index, place)| place + look.tracking * index as f32)
             .collect();
-        let is_space = |glyph: &ShapedGlyph| {
+        let shows = |glyph: &ShapedGlyph, mark: char| {
             let rest = text.get(glyph.index..);
-            rest.is_some_and(|rest| rest.starts_with(' '))
+            rest.is_some_and(|rest| rest.starts_with(mark))
         };
-        let spaces = glyphs.iter().map(|(_, glyph)| is_space(glyph)).collect();
+        let ends_a_word =
+            |glyph: &ShapedGlyph| look.breaks_after.is_some_and(|mark| shows(glyph, mark));
+        let spaces = glyphs.iter().map(|(_, glyph)| shows(glyph, ' ')).collect();
+        let word_ends = glyphs.iter().map(|(_, glyph)| ends_a_word(glyph)).collect();
         Self {
             glyphs,
             advance,
             spaces,
+            word_ends,
+            keeps_words: look.keeps_words,
             baseline: baseline_of(&line, look.line_height),
         }
     }
@@ -178,12 +185,19 @@ impl ShapedText {
         let mut words = Vec::new();
         let mut read = 0;
         while let Some(start) = (read..count).find(|index| !self.spaces[*index]) {
-            read = (start..count)
-                .find(|index| self.spaces[*index])
-                .unwrap_or(count);
+            read = self.end_of_word(start);
             words.push(start..read);
         }
         words
+    }
+
+    fn end_of_word(
+        &self,
+        start: usize,
+    ) -> usize {
+        let count = self.spaces.len();
+        let last = (start..count).find(|index| self.spaces[*index] || self.word_ends[*index]);
+        last.map_or(count, |index| index + usize::from(self.word_ends[index]))
     }
 
     fn pieces(
@@ -191,7 +205,8 @@ impl ShapedText {
         word: Range<usize>,
         width: Option<Pixels>,
     ) -> Vec<Range<usize>> {
-        let Some(width) = width.filter(|width| self.width_of(&word) > *width) else {
+        let is_too_wide = |width: &Pixels| !self.keeps_words && self.width_of(&word) > *width;
+        let Some(width) = width.filter(is_too_wide) else {
             return vec![word];
         };
         let mut pieces = Vec::new();

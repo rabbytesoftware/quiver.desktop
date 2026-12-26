@@ -64,11 +64,9 @@ impl Dialogs {
             },
             _ => PageDialogKind::Tell,
         };
-        self.turns.hear_a_question(Instant::now());
-        if !self.turns.may_ask() {
+        if !self.turns.take(Instant::now()) {
             return;
         }
-        self.turns.take();
         let text = asked.message().unwrap_or_default();
         let asked = asked.clone();
         let answer = DialogAnswer::to(move |given| tell(given, &asked));

@@ -22,16 +22,38 @@ const SECTION_PADDING_Y: f32 = 16.0;
 const SECTION_PADDING_X: f32 = 20.0;
 const ROW_HEIGHT: f32 = 28.0;
 const ROW_GAP: f32 = 12.0;
+const PICKER_ROW_HEIGHT: f32 = 32.0;
+const PICKER_ROW_GAP: f32 = 10.0;
 const ROW_TEXT: f32 = 13.0;
 const VALUE_TEXT: f32 = 12.0;
-const LABEL_BELOW: f32 = 8.0;
+const LABEL_LINE: f32 = 12.0;
+const BELOW_A_LABEL: f32 = 8.0;
+const BELOW_A_LABEL_OF_ROWS: f32 = 6.0;
+
+fn labelled(
+    label: Key,
+    below: f32,
+    tr: &Translator,
+    cx: &App,
+) -> Div {
+    let label = caption(&tr.t(label), cx).line(LABEL_LINE);
+    div().child(div().mb(px(below)).child(label))
+}
 
 fn section(
     label: Key,
     tr: &Translator,
     cx: &App,
 ) -> Div {
-    div().child(div().mb(px(LABEL_BELOW)).child(caption(&tr.t(label), cx)))
+    labelled(label, BELOW_A_LABEL, tr, cx)
+}
+
+fn section_of_rows(
+    label: Key,
+    tr: &Translator,
+    cx: &App,
+) -> Div {
+    labelled(label, BELOW_A_LABEL_OF_ROWS, tr, cx)
 }
 
 fn row(
@@ -47,6 +69,15 @@ fn row(
         .text_size(px(ROW_TEXT))
         .child(label)
         .child(value)
+}
+
+fn picker_row(
+    label: impl IntoElement,
+    picker: impl IntoElement,
+) -> Div {
+    row(label, picker)
+        .gap(px(PICKER_ROW_GAP))
+        .min_h(px(PICKER_ROW_HEIGHT))
 }
 
 fn mono(

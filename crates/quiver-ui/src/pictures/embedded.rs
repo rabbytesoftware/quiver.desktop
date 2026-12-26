@@ -48,7 +48,7 @@ fn picture_of(
 mod tests {
     use image::{Rgba, RgbaImage};
 
-    use crate::pictures::decoding::drawing::Drawing;
+    use crate::pictures::drawing::Drawing;
 
     const RED: Rgba<u8> = Rgba([255, 0, 0, 255]);
     const NOTHING: Rgba<u8> = Rgba([0, 0, 0, 0]);

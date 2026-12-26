@@ -3,7 +3,7 @@ use std::io::Cursor;
 use image::{DynamicImage, ImageReader, ImageResult, Limits, RgbaImage};
 use quiver_theme::art::scaled_to_cover;
 
-use crate::pictures::decoding::drawing::Drawing;
+use crate::pictures::drawing::Drawing;
 
 const ROOM: u64 = 128 * 1024 * 1024;
 

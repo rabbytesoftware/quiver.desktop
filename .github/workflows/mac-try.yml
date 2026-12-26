@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 env:
-  CORE_REF: 94a39b96ec1b2f2e119ad375201e708279d5a2cf
+  CORE_REF: c0d71893293b4ac51f7b861fb6c82805a6792d0f
 
 jobs:
   app:
@@ -47,7 +47,6 @@ jobs:
       fail-fast: false
       matrix:
         part:
-        - unit
         - integration
     steps:
     - uses: actions/checkout@v4

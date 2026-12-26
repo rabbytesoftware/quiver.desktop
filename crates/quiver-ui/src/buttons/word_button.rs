@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{px, App, ClickEvent, ElementId, FontWeight, SharedString, Window};
+use gpui::{px, App, ClickEvent, ElementId, FontWeight, Hsla, SharedString, Window};
 use quiver_theme::{FontFamily, Radius};
 
 use crate::inspect::{probe, Kind};
@@ -12,12 +12,13 @@ use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable, DISABLED_OPACITY};
-use crate::text::words::words;
+use crate::text::cut_text::CutText;
 
 const TEXT: f32 = 12.0;
 const UNDERLINED_TEXT: f32 = 11.5;
 const MONO_TEXT: f32 = 10.5;
 const LINE: f32 = 16.8;
+const LINE_OF_ITS_TEXT: f32 = 1.4;
 const GAP: f32 = 4.0;
 const ICON: f32 = 14.0;
 
@@ -30,6 +31,8 @@ pub struct WordButton {
     is_selected: bool,
     is_underlined: bool,
     is_mono: bool,
+    text: Option<f32>,
+    ink: Option<Hsla>,
     is_disabled: bool,
     on_click: ClickFn,
 }
@@ -48,6 +51,8 @@ impl WordButton {
             is_selected: false,
             is_underlined: false,
             is_mono: false,
+            text: None,
+            ink: None,
             is_disabled: false,
             on_click: Rc::new(on_click),
         }
@@ -74,6 +79,22 @@ impl WordButton {
         is_selected: bool,
     ) -> Self {
         self.is_selected = is_selected;
+        self
+    }
+
+    pub fn text(
+        mut self,
+        size: f32,
+    ) -> Self {
+        self.text = Some(size);
+        self
+    }
+
+    pub fn ink(
+        mut self,
+        ink: Hsla,
+    ) -> Self {
+        self.ink = Some(ink);
         self
     }
 
@@ -112,6 +133,8 @@ impl RenderOnce for WordButton {
             (false, true) => UNDERLINED_TEXT,
             (false, false) => TEXT,
         };
+        let line = self.text.map_or(LINE, |text| LINE_OF_ITS_TEXT * text);
+        let (size, color) = (self.text.unwrap_or(size), self.ink.unwrap_or(color));
         let over = PointerGlide::over(&self.id, Pace::CONTROL_HOVER, window, cx);
         let ink = match self.is_disabled {
             true => color,
@@ -133,19 +156,20 @@ impl RenderOnce for WordButton {
         pressable
             .element(window, cx)
             .flex()
+            .min_w_0()
             .items_center()
             .gap(px(GAP))
             .text_size(px(size))
             .when(self.is_mono, |button| {
                 button.font_family(FontFamily::Mono.family())
             })
-            .line_height(px(LINE))
+            .line_height(px(line))
             .font_weight(weight)
             .text_color(ink)
             .when(self.is_underlined, |button| button.underline())
             .child(over.watcher())
             .when(self.is_disabled, |button| button.opacity(DISABLED_OPACITY))
-            .child(words(self.label))
+            .child(CutText::new(self.label))
             .children(self.icon.map(|icon| Icon::new(icon).size(ICON)))
             .child(reported)
     }

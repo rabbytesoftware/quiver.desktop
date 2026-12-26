@@ -115,11 +115,9 @@ impl Dialogs {
         let Some(parent) = view.window() else {
             return;
         };
-        self.turns.hear_a_question(Instant::now());
-        if !self.turns.may_ask() {
+        if !self.turns.take(Instant::now()) {
             return;
         }
-        self.turns.take();
         let sheet = alert.window();
         sheet.setPreventsApplicationTerminationWhenModal(false);
         let open = OpenDialog {
