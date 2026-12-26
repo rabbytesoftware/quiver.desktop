@@ -102,7 +102,11 @@ impl DownloadsView {
             return self.leave(cx);
         }
         let downloads = services.downloads.of(&services.host.id());
-        let page = downloads_page(&downloads, |namespace| services.arrows.entry(namespace));
+        let arrows = &services.arrows;
+        let page = downloads_page(&downloads, |namespace| {
+            let row = arrows.entry(namespace);
+            row.or_else(|| arrows.row_named(namespace))
+        });
         let art = page.art();
         self.app
             .update(cx, |app, cx| app.name_art(Route::Downloads, art, cx));
