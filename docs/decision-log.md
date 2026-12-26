@@ -1425,7 +1425,7 @@ the look on Linux doesn't show any of this.
 
 The shell makes the view of a page while the window is drawn, and the view names its art at once. GPUI 0.2.2 marks an
 entity that changes during a drawing as dirty and tells nobody who observes it. So the window never heard of the art and
-kept the colour of the page before, until something else changed. `AppModel::name_art` tells it after the drawing. Downloads, which gives way to Discover on a host without
-downloads, does so after the drawing too.
+kept the colour of the page before, until something else changed. `AppModel::name_art` tells it after the drawing.
+Downloads, which gives way to Discover on a host without downloads, does so after the drawing too.
 
 The edge of a banner settles the colour alone, so the icon is waited for only where there is no such edge.
