@@ -1,7 +1,12 @@
-STOPPED 02e130c1
-2026-12-25 23:22Z
+WORKING merge of claude/atlantis-cleanup
+2026-12-26 00:09Z
 
 No open questions.
+
+## The notes of 00:03Z and 00:04Z
+
+- look-page 6898786a joined without a conflict (f3c462b2); no file was changed on both sides.
+- cleanup 4b7c4c04: eight conflicts, settled, being compiled. Then the last places of `check-layout`, the four failures of the pull request, and the full round.
 
 ## STOPPED at 02e130c1 (LEAD.md, 23:21Z)
 
