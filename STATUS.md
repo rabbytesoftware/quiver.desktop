@@ -1,12 +1,31 @@
-WORKING merge of claude/atlantis-cleanup
-2026-12-26 00:52Z
+CHECKED 2bbcaa80
+2026-12-26 01:00Z
 
 No open questions.
 
-## The notes of 00:03Z and 00:04Z
+## CHECKED 2bbcaa80: look-page c810727a, cleanup 4b7c4c04 and the four failures of the pull request
 
-- look-page 6898786a joined without a conflict (f3c462b2); no file was changed on both sides.
-- cleanup 4b7c4c04: eight conflicts, settled, being compiled. Then the last places of `check-layout`, the four failures of the pull request, and the full round.
+**Checks**
+- Tests of the workspace: 3437 passed, 0 failed, 48 ignored. fmt, check-layout, check-deps, check-ids, machete, clippy of the workspace and of quiver-app with e2e-bridge: green. Rust 1.101.0.
+- Each crate alone, without its tests and their features, clippy: green for Linux; quiver-app and quiver-platform for Windows too.
+- Windows: clippy of quiver-app with e2e-bridge and of quiver-platform, and the type check of the workspace, tests included, with stand-ins for the C and resource compilers; nothing linked or run. macOS: clippy of quiver-platform only.
+- cargo deny and audit ran on 5ad8586f. Cargo.lock, deny.toml and the manifests haven't changed since.
+- **Not run: the E2E box**, which needs the source of Core.
+
+**The merges**
+- look-page 6898786a, 392e4d48 and c810727a: no conflict. Every changed line is in the result as it was in the branch.
+- cleanup 4b7c4c04 (519fb80a): eight conflicts. The files keep the cleanup's shape, the join's content went into them. Types, functions, constants and tests of both sides were counted against the merge: nothing is lost or doubled. Tests that are gone went with their code in the cleanup, or look-page replaced them itself.
+- Two things the cleanup took away are back, because the join uses them: `Route::screen`, and `Store::revision` outside of tests. The second one (65441f96) broke every build without tests, and no check of the workspace sees that, because the tests' features are on there. The hashes from 519fb80a to 14ea3586 don't build as a release.
+- `is_held` stays away: the join had removed it with J68.
+- check-layout named other places than the note: the first lines of the two `lib.rs`, `quiver-app/src/shell` with 16 files (the toast has a folder now), and two types in `quiver-ui/tests/behaviour/tiles/one_name.rs`.
+
+**The four failures**
+1. Windows, the handle of a window: `Win32Windows` is installed at the start of the app, as `ScreenSpaces` is, and only then is the system asked. A test has none, and its window opens. Everything that used `win32_window` goes through it: the first picture, Alt+Space, the task dialogs. Two other places ask a window for its handle directly, `embedded/parent/mod.rs` and `native_menu/anchor.rs`; the tests put something else in the place of both. **Type-checked only.**
+2. CRLF: `.gitattributes` keeps text at LF, one licence file was turned to LF with it. Quiver's own ARROW.md is read with LF whatever the checkout has. The reader of lines and the blocks of a README coped already. A test with CRLF for each of the three runs on every system.
+3. macOS, `sidebar.toggle`: the test wants 78 there and 8 elsewhere. **Seen on Linux only.**
+4. E2E: `App::scroll_to` turns the wheel one notch at a time and waits until the element is painted elsewhere. The three scenarios use it; no other one reaches the shelves of Discover. Tried here on the running app with its demo library, down and up again; **the three scenarios themselves haven't run.** It reaches only what is painted already: the first and last card of a shelf always are.
+
+A separate reader went over the merges and commits up to dc6f5777 and found no fault. It didn't see the missing `Store::revision`, which came up later, nor the two last merges of look-page, which had no conflict.
 
 ## STOPPED at 02e130c1 (LEAD.md, 23:21Z)
 
