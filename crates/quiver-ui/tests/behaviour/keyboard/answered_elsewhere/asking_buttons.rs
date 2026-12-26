@@ -25,12 +25,12 @@ fn ask(
 }
 
 fn choose(
-    click: &ClickEvent,
+    _: &ClickEvent,
     window: &mut Window,
     cx: &mut App,
 ) {
     let lines = vec![MenuLine::item("One")];
-    open_menu(MenuPlace::of(click), lines, |_, _, _| {}, window, cx);
+    open_menu(MenuPlace::AtPointer, lines, |_, _, _| {}, window, cx);
 }
 
 impl Render for AskingButtons {
