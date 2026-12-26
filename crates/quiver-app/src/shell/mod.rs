@@ -5,6 +5,8 @@ mod frame;
 #[cfg(test)]
 mod measured;
 mod mock_indicator;
+#[cfg(test)]
+mod on_glass_tests;
 mod outlet;
 mod painted_side;
 mod peeking;

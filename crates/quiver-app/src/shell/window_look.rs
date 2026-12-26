@@ -18,7 +18,7 @@ pub struct WindowLook {
     system: Mode,
     window_width: f64,
     glide: TintGlide,
-    worn: Option<Worn>,
+    pub(super) worn: Option<Worn>,
     is_stepping: bool,
 }
 
