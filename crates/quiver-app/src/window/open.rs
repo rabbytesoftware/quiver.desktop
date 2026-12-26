@@ -31,7 +31,7 @@ pub fn open_window<V: Render>(
     let options = options_of(&plan, opening);
     let opened = cx.open_window(options, |window, cx| {
         #[cfg(windows)]
-        show_with_its_first_picture(window);
+        show_with_its_first_picture(window, cx);
         #[cfg(target_os = "linux")]
         X11Windows::remember(window.window_handle(), cx);
         let standing = Rc::new(Standing::of(window, cx));

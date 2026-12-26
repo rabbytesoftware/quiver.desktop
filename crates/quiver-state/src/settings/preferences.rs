@@ -63,7 +63,6 @@ pub fn load_build_indicator(
     BuildIndicatorSetting::new(flag(read(store, BUILD_INDICATOR_STORAGE_KEY)), channel)
 }
 
-/// Choosing the default stores nothing (and clears an older choice).
 pub fn save_build_indicator(
     store: &dyn KeyValueStore,
     setting: &BuildIndicatorSetting,

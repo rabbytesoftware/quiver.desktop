@@ -32,5 +32,5 @@ pub use page_ui::{end_every_dialog, PageUi, WatchingUi};
 pub use presence::{Presence, Returns};
 pub use quitting::end_dialogs_before_quitting;
 pub use space::space_of;
-pub use tone::wear_menu;
+pub use tone::SystemMenu;
 pub use window_move::move_window;

@@ -1,5 +1,3 @@
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
-
 mod csp;
 mod error;
 mod handler;
@@ -26,7 +24,7 @@ pub use protocol::ProtocolService;
 pub use redirects::PageAnswers;
 pub use upstream::{ArrowUpstream, WsRelay};
 pub use uri::{app_url, daemon_path, encode_namespace, host_of, is_safe_ws_path};
-pub use ws::{ws_key, ws_target};
+pub use ws::ws_target;
 pub use ws_session::WsSession;
 
 pub const SCHEME: &str = "arrow-app";

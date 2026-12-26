@@ -1,5 +1,3 @@
-//! The reachability probe.
-
 use std::time::Duration;
 
 use ::http::{Request, Response};

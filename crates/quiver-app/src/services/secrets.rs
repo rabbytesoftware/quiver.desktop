@@ -1,5 +1,3 @@
-//! `quiver-core-client`'s secret store over `quiver-platform`'s (the OS keyring in the app).
-
 use std::sync::Arc;
 
 use quiver_core_client::stores::SecretStore;
@@ -7,7 +5,6 @@ use quiver_core_client::Error;
 use quiver_platform::arrow_secret_account;
 use quiver_state::saved_settings::{SecretName, Secrets};
 
-/// Adapts any `quiver_platform::SecretStore`; `KeyringStore` in the app, `MemorySecretStore` in tests.
 pub struct KeyringSecrets {
     inner: Arc<dyn quiver_platform::SecretStore>,
 }
@@ -17,7 +14,6 @@ impl KeyringSecrets {
         Self { inner }
     }
 
-    /// The OS keyring under the service name the Tauri app used.
     pub fn keyring() -> Self {
         Self::new(Arc::new(quiver_platform::KeyringStore::new()))
     }

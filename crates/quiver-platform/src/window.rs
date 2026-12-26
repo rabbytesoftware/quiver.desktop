@@ -43,7 +43,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn is_the_window_the_tauri_build_declared() {
+    fn the_main_window_opens_at_its_size_under_its_name() {
         assert_eq!((MAIN_WINDOW.width, MAIN_WINDOW.height), (1200, 800));
         assert_eq!((MAIN_WINDOW.min_width, MAIN_WINDOW.min_height), (800, 600));
         assert_eq!(MAIN_WINDOW.title, "Quiver");

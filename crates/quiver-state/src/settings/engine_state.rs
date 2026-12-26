@@ -3,8 +3,6 @@ mod patch_round;
 use self::patch_round::PatchRound;
 use super::{ConfigView, PatchResult, Rejection};
 
-const PORTS: &str = "netbridge";
-
 #[derive(Clone, PartialEq, Debug)]
 pub struct EngineState {
     pub view: Option<ConfigView>,
@@ -74,13 +72,6 @@ impl EngineState {
     ) -> Option<&str> {
         let refused = self.rejected.iter().find(|refused| refused.key == key);
         refused.map(|refused| refused.message.as_str())
-    }
-
-    pub fn port_was_rejected(
-        &self,
-        key: &str,
-    ) -> bool {
-        self.why(&format!("{PORTS}.{key}")).is_some()
     }
 }
 
@@ -201,8 +192,7 @@ mod tests {
     fn loading_again_forgets_what_was_refused_before() {
         let mut state = after(vec![Ok((refused(SECOND), view(7000)))]);
         assert_eq!(state.why(SECOND), Some("too low"));
-        assert!(state.port_was_rejected("ephemeral_port_end"));
-        assert!(!state.port_was_rejected("ephemeral_port_start"));
+        assert_eq!(state.why(FIRST), None);
         state.begin_load();
         state.loaded(Ok(view(7000)));
         assert_eq!(state, shown(7000));

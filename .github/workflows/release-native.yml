@@ -1,34 +1,5 @@
 name: Release (native)
 
-# The shared build + publish pipeline of every channel. nightly.yml, prerelease.yml and stable-release.yml
-# keep their own triggers and tag derivation and call this workflow:
-#   uses: ./.github/workflows/release-native.yml
-#   with: { channel: ..., tag: ..., ... }
-#   secrets: inherit
-# It can also be run by hand (workflow_dispatch); with `publish: false` it uploads the bundles as workflow
-# artifacts and creates no release, which validates the whole path.
-#
-# WHAT THE UPDATER NEEDS FROM A RELEASE (crates/quiver-release, ARROW.md at the repo root):
-#  * exactly the asset suffixes it selects on: *.AppImage (linux), *.dmg (macOS), *-setup.exe (windows). The
-#    file names do not track the git tag (the bundle version is a static numeric version), so selection is by
-#    suffix and architecture alias only. `cargo xtask check-release-assets` enforces this before publishing.
-#  * a checksum for each: the release page's per-asset sha256 digest when GitHub records one, else a
-#    `checksums.txt` in sha256sum format (written by `cargo xtask checksums`). ARROW.md's fetch step refuses an
-#    empty QUIVER_RELEASE_CHECKSUM, and the app refuses to start the update without one.
-#  * ARROW.md is NOT uploaded: quiver.core reads it from the repository at the announced ref (the tag). The
-#    check only proves it still declares QUIVER_RELEASE_ASSET_URL / QUIVER_RELEASE_CHECKSUM.
-#
-# SECRETS THIS WORKFLOW READS (none can be verified from the development container, all optional: unset =>
-# ad-hoc signed, un-notarized DMG):
-#   APPLE_CERTIFICATE (base64 .p12), APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
-#   APPLE_ID, APPLE_PASSWORD (app-specific), APPLE_TEAM_ID.
-# GITHUB_TOKEN needs contents: write (publish) and read access to rabbytesoftware/quiver.core releases.
-# UNTESTED here: the macOS and Windows jobs and the AppImage tooling. Windows installers are not Authenticode
-# signed.
-#
-# CORE VERSION: `core_version` wins when given; a hotfix (channel hotfix, or `pin_core_to_stable`) keeps the
-# quiver.core its latest stable release recorded so it never drifts; otherwise the channel of
-# installer/core-channels.json is resolved against quiver.core's releases.
 on:
   workflow_dispatch:
     inputs:
@@ -64,7 +35,6 @@ on:
       core_version: { required: false, type: string, default: '' }
       publish: { required: false, type: boolean, default: true }
       pin_core_to_stable: { required: false, type: boolean, default: false }
-      # Create and push the (stable) git tag once the quiver.core release is known to exist, before building.
       create_tag: { required: false, type: boolean, default: false }
     secrets:
       APPLE_CERTIFICATE: { required: false }
@@ -111,7 +81,6 @@ jobs:
         if [ -n "$REQUESTED" ]; then
           CORE_VERSION="$REQUESTED"
         elif [ "$CHANNEL" = "hotfix" ] || [ "$PIN_TO_STABLE" = "true" ]; then
-          # A hotfix keeps the quiver.core its latest stable release recorded: it must never drift.
           LATEST_STABLE=$(git tag -l "stable-*" | sort -V | tail -1)
           test -n "$LATEST_STABLE" || { echo "a hotfix needs an existing stable release"; exit 1; }
           CORE_VERSION=$(cargo xtask extract-core-version "$LATEST_STABLE")
@@ -129,8 +98,6 @@ jobs:
         echo "CORE_VERSION=${CORE_VERSION}" >> "$GITHUB_OUTPUT"
         echo "bundling quiver.core ${CORE_VERSION}"
 
-    # Only a stable tag is announced to quiver.core as a ref (QUIVER_DESKTOP_RELEASE_TAG); other channels stamp
-    # a display label only.
     - name: Decide the stamps
       id: stamp
       env:
@@ -235,7 +202,6 @@ jobs:
         else
           echo "## Initial Release" > CHANGELOG.md
         fi
-        # A hotfix reads this exact line back (cargo xtask extract-core-version) to pin to the same quiver.core.
         printf '\n\nBuilt against quiver.core `%s`.\n' "$CORE_VERSION" >> CHANGELOG.md
 
     - name: Show what would be published
@@ -252,8 +218,6 @@ jobs:
         FLAGS=""
         TITLE="$TAG"
         if [ "$CHANNEL" != "stable" ]; then FLAGS="--prerelease"; fi
-        # The nightly pointer is replaced, never accumulated. --cleanup-tag matters: without it the old git tag
-        # survives and the next release attaches to a stale commit.
         if [ "$CHANNEL" = "nightly-rolling" ]; then
           gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
           TITLE="Nightly ($(git rev-parse --short HEAD))"

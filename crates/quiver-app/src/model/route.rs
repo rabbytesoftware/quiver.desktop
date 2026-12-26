@@ -73,6 +73,7 @@ impl Route {
             } => "/settings/developer".into(),
         }
     }
+
     pub fn screen(&self) -> &'static str {
         match self {
             Self::Home => "home",
@@ -87,6 +88,7 @@ impl Route {
             Self::Settings { .. } => "settings",
         }
     }
+
     pub fn is_on_the_page_of(
         &self,
         shown: &Self,

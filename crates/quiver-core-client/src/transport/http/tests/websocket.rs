@@ -1,5 +1,5 @@
 use super::*;
-use crate::proxy::PROXY_TIMEOUT;
+use crate::transport::ANSWER_LIMIT;
 
 #[tokio::test]
 async fn open_ws_completes_the_upgrade_against_a_real_peer() {
@@ -171,8 +171,8 @@ async fn a_peer_that_accepts_and_then_says_nothing_ends_at_the_request_timeout()
 }
 
 #[test]
-fn the_request_limit_does_not_undercut_the_proxys_own_ceiling() {
-    assert!(SHIPPED.request > PROXY_TIMEOUT);
+fn whoever_waits_for_an_answer_gives_up_before_the_request_does() {
+    assert!(SHIPPED.request > ANSWER_LIMIT);
     assert!(SHIPPED.connect < SHIPPED.request);
 }
 

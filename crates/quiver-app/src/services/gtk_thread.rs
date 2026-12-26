@@ -1,14 +1,16 @@
 use std::cell::Cell;
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
 
 use gtk::glib;
 use gtk::glib::prelude::Cast as _;
 use gtk::prelude::GtkSettingsExt as _;
 use quiver_platform::Tone;
+use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
+use tokio::sync::oneshot;
 
 pub type GtkJob = Box<dyn FnOnce() + Send>;
 
-static THREAD: OnceLock<Result<Mutex<glib::Sender<GtkJob>>, String>> = OnceLock::new();
+static THREAD: OnceLock<Result<UnboundedSender<GtkJob>, String>> = OnceLock::new();
 
 pub fn ensure() -> Result<(), String> {
     THREAD
@@ -20,18 +22,21 @@ pub fn ensure() -> Result<(), String> {
 
 pub fn post(job: GtkJob) -> Result<(), String> {
     let jobs = THREAD.get_or_init(start).as_ref().map_err(Clone::clone)?;
-    jobs.lock()
-        .map_err(|e| e.to_string())?
-        .send(job)
-        .map_err(|e| e.to_string())
+    jobs.send(job).map_err(|e| e.to_string())
 }
 
 pub fn after_what_was_queued(then: impl FnOnce() + 'static) {
-    let then = Cell::new(Some(then));
-    glib::idle_add_local_full(glib::Priority::DEFAULT, move || {
+    on_the_next_turn(move || {
         hear_the_x_server();
-        if let Some(then) = then.take() {
-            then();
+        then();
+    });
+}
+
+fn on_the_next_turn(work: impl FnOnce() + 'static) {
+    let work = Cell::new(Some(work));
+    glib::idle_add_local_full(glib::Priority::DEFAULT, move || {
+        if let Some(work) = work.take() {
+            work();
         }
         glib::ControlFlow::Break
     });
@@ -64,7 +69,23 @@ pub fn wear(tone: Tone) {
     }
 }
 
-fn start() -> Result<Mutex<glib::Sender<GtkJob>>, String> {
+async fn work_on(mut jobs: UnboundedReceiver<GtkJob>) {
+    while let Some(job) = jobs.recv().await {
+        outside_of_this_future(job).await;
+    }
+}
+
+async fn outside_of_this_future(job: GtkJob) {
+    let (finished, is_finished) = oneshot::channel();
+    on_the_next_turn(move || {
+        job();
+        hear_the_x_server();
+        finished.send(()).ok();
+    });
+    is_finished.await.ok();
+}
+
+fn start() -> Result<UnboundedSender<GtkJob>, String> {
     let (ready_tx, ready_rx) = std::sync::mpsc::channel();
     std::thread::Builder::new()
         .name("quiver-gtk".into())
@@ -74,26 +95,36 @@ fn start() -> Result<Mutex<glib::Sender<GtkJob>>, String> {
                 return;
             }
             survive_x_errors();
-            #[allow(deprecated)]
-            let (tx, rx) = glib::MainContext::channel::<GtkJob>(glib::Priority::DEFAULT);
-            rx.attach(None, move |job| {
-                job();
-                hear_the_x_server();
-                glib::ControlFlow::Continue
-            });
+            let (tx, rx) = unbounded_channel();
+            glib::MainContext::default().spawn_local(work_on(rx));
             let _ = ready_tx.send(Ok(tx));
             gtk::main();
         })
         .map_err(|e| e.to_string())?;
-    let jobs = ready_rx.recv().map_err(|e| e.to_string())??;
-    Ok(Mutex::new(jobs))
+    ready_rx.recv().map_err(|e| e.to_string())?
 }
 
 #[cfg(test)]
 mod tests {
-    use tokio::sync::mpsc::unbounded_channel;
-
     use super::*;
+
+    #[tokio::test]
+    async fn a_job_may_turn_the_loop_itself_and_no_other_job_starts_meanwhile() {
+        let (said, mut heard) = unbounded_channel();
+        let next = said.clone();
+        post(Box::new(move || {
+            post(Box::new(move || next.send("next job").unwrap())).unwrap();
+            let context = glib::MainContext::default();
+            let in_a_future = said.clone();
+            context.spawn_local(async move { in_a_future.send("future").unwrap() });
+            while context.iteration(false) {}
+            said.send("job").unwrap();
+        }))
+        .unwrap();
+        for wanted in ["future", "job", "next job"] {
+            assert_eq!(heard.recv().await, Some(wanted));
+        }
+    }
 
     #[tokio::test]
     async fn what_was_queued_comes_first_and_work_of_a_lower_priority_is_not_waited_for() {

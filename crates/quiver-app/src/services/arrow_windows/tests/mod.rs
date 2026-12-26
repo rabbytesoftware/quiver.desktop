@@ -84,7 +84,7 @@ async fn protocol_requests_are_answered_through_the_arrow_host_with_the_same_id(
     };
     assert_eq!((answer.id, answer.status), (41, 200));
     assert_eq!(answer.body, b"/v0/ui/github.com%2Fuser%2Fchat/page?x=1");
-    assert!(answer.headers.contains("content-security-policy"));
+    assert!(answer.headers.get("content-security-policy").is_some());
 }
 
 #[tokio::test]

@@ -67,7 +67,7 @@ impl LocalConfig {
 impl StartsCore for LocalConfig {
     async fn start(&self) -> Result<Box<dyn CoreProcess>> {
         let program = self.program().await?;
-        let host = self.host.host_arg(self.dev_home.is_some());
+        let host = self.host_arg();
         let mut command = self.command(&program);
         command
             .env(STARTED_BY, self.started_by.to_string())

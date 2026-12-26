@@ -18,7 +18,6 @@ use std::sync::Arc;
 use tokio::sync::{Mutex, RwLock};
 use tokio::task::JoinHandle;
 
-use crate::bridge::WsBridgeManager;
 use crate::local::LocalConnection;
 use crate::remote::{check_remote_health, HttpsOnly};
 use crate::self_announce::SelfAnnounce;
@@ -82,10 +81,6 @@ impl ConnectionManager {
             status: Status::new(Arc::clone(&deps.events), ticks, Arc::clone(&deps.is_seen)),
             deps,
         }
-    }
-
-    pub fn bridge(&self) -> &Arc<WsBridgeManager> {
-        &self.deps.bridge
     }
 
     pub async fn start(&self) {

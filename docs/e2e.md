@@ -17,8 +17,8 @@ when it is built with the `e2e-bridge` feature.
 ## The box (`make test-e2e-box`)
 
 `docker/e2e` is a disposable Linux desktop: Xvfb + openbox on `:1`, Mesa lavapipe (software Vulkan), WebKitGTK
-for the pages of the arrows, ImageMagick/xdotool/scrot, Rust, and Go to build quiver.core. No browser driver, node or
-bun.
+for the pages of the arrows, ImageMagick/xdotool/scrot, Rust, and Go to build quiver.core. No browser driver and no
+node.
 
 ```
 QUIVER_CORE_DEV_PATH=../quiver.core make test-e2e-box               # all scenarios
@@ -41,12 +41,12 @@ docker compose -f docker/e2e/docker-compose.yml up --build                      
    fixture arrows; tests named `*generic_outdated_badge*` also get core release 2, `*arrow_apps*` and `*arrow_window*` get
    quiver.chat and the echo/short/static fixtures) and runs that one test with `--exact`.
 
-Environment the tests read (same names the WebDriver runner exported): `QUIVER_E2E_APP_BINARY` (the installed
+Environment the tests read: `QUIVER_E2E_APP_BINARY` (the installed
 `quiverdesktop`), `QUIVER_E2E_TMP`, `QUIVER_E2E_BUILD_CHANNEL`, `QUIVER_E2E_FIXTURE_NS`, `QUIVER_E2E_REQUIRED_NS`,
 `QUIVER_E2E_UPDATABLE_NS`, `QUIVER_E2E_VERSION_CHECK_TTL`, `QUIVER_E2E_RESULTS`, `QUIVER_E2E_UPSTREAM_STATE`,
 `QUIVER_E2E_UPSTREAM_LOG`, `QUIVER_E2E_CORE_MANIFEST`, `QUIVER_E2E_CORE_TAGS`, `QUIVER_E2E_CORE_ASSETS`,
 `QUIVER_E2E_CORE_ASSET`, `QUIVER_E2E_CHAT_NS`/`_MANIFEST`, `QUIVER_E2E_ECHO_NS`, `QUIVER_E2E_SHORT_NS`,
-`QUIVER_E2E_STATIC_NS`, `QUIVER_E2E_TCP_PORT`, `QUIVER_E2E_OLDER_RECORDS`, `QUIVER_E2E_TAG_RELEASE`, `QUIVER_E2E_ARROWS` (the folder of the fixture arrows); plus `QUIVER_E2E_TEST_NAME` (new). Results land in
+`QUIVER_E2E_STATIC_NS`, `QUIVER_E2E_TCP_PORT`, `QUIVER_E2E_OLDER_RECORDS`, `QUIVER_E2E_TAG_RELEASE`, `QUIVER_E2E_ARROWS` (the folder of the fixture arrows), and `QUIVER_E2E_TEST_NAME`. Results land in
 `docker/e2e/results/native/` (`SUMMARY.txt`, one `.log` and one directory per test, `upstream.log`, daemon logs, a
 final screenshot).
 
@@ -54,19 +54,44 @@ The stand-in serves whatever sits in a release's directory at `releases/download
 `checksums.txt` quiver.core verifies against) and answers `releases/expanded_assets/<tag>`. Every tag has a commit of its
 own (`fixtures/tag-release.sh`, the same tag always the same commit), and `build.sh` stamps a Core with the commit of its tag.
 
+What the box takes care of:
+
+- The app is built in the release profile, because a debug build has a Core of its own in the checkout and the scenarios
+  are about the one of an installed Quiver. Core is stamped, because it doesn't file an unstamped build in its catalogue.
+- Nothing is built inside the checkouts, which belong to another system: what is built lies in volumes. The copy of Core's
+  sources is made anew each time, since one stale Go file fails the build.
+- Core and the app are the ones people get. Only the names of GitHub's hosts and one certificate authority are the box's.
+- `api.github.com` answers in several lines with nested objects, as the real one does, because `install.sh` reads it
+  without `jq`. A file `.nodigest` beside a release takes its digests away.
+- The keyring is written unlocked before the start: to make one, the Secret Service would open a dialog.
+- WebKitGTK can't start its own sandbox under docker's seccomp profile, so the box switches both off.
+
 `queue`, `update_running`, `dependency_job`, `port_added` and `version_picker` need a Core with the
 download queue. A Core without `/v0/download` fails the first three with "this Core has no queue".
 `version_picker` and `switch_waits` also need a Core that switches versions, and `switch_waits` one whose jobs have
 `waiting_for`.
 
-Not ported from the WebDriver era: shell scenarios 2 (sideload), 3 (desktop update) and the quit-lifecycle one
-clicked the Tauri window with xdotool and read pixels (`find-button.py`); they, and `demo-up.sh`, were deleted and
-are expected as Rust tests over the bridge. The first one, a Core without an app that updates itself, is
-`headless_update`.
+No scenario covers sideloading yet, nor the update of the desktop itself.
+`headless_update` is a Core without an app that updates itself.
 
 The chat scenario needs a checkout of quiver.chat, from `QUIVER_CHAT_DEV_PATH` (`../quiver.chat` if unset), with its
 interface built once: `npm ci && npm run build` in its `frontend`. The box has no node. Without the
 checkout compose stops and names the missing folder; without the built interface only that scenario fails.
+
+## Pictures of the app and the gallery
+
+These run in the dev container and leave their pictures in `target/pictures/`, or in the folder `OUT` names:
+
+```
+scripts/box.sh bash crates/quiver-app/capture.sh home home-scrolled:scroll=800
+scripts/box.sh bash crates/quiver-app/capture_boards.sh light
+scripts/box.sh bash crates/quiver-ui/capture.sh actions:light overlays:dark:dialog
+```
+
+`capture.sh` of the app starts `--demo` and takes the client area for each `name[:action...]`. The actions are
+`scroll=<px>`, `click=<x>,<y>`, `rclick=<x>,<y>`, `hover=<x>,<y>`, `key=<xdotool key>` and `resize=<w>,<h>`.
+`capture_boards.sh` takes every screen in `light`, `dark` or `both`, each from a start of its own. The gallery's takes
+`page:mode[:open]`. `QUIVER_BOX_SLOT` gives a build folder of its own to whoever builds beside another.
 
 ## Writing a scenario (`crates/quiver-e2e/tests/`)
 
@@ -82,7 +107,7 @@ not copy it):
 | `env` | `Env::load("name")`: reads the `QUIVER_E2E_*` names the box exports. Fails when `QUIVER_E2E_APP_BINARY` is unset or no file. `required(NAME)` / `optional(NAME)` read the other variables. |
 | `home` | `Home::fresh(&env, name)`: a wiped `$QUIVER_E2E_TMP/<name>` (HOME; `QUIVER_HOME` is `<HOME>/.quiver`), with the version-check TTL config; `socket()`, `self_binary()`, `daemon_log()`, `env()`, `stand_in(program, script)` for a program Quiver would start. When it goes, also after a failure, it ends every process that lives in it, keeps Core's logs beside the pictures and removes the folder. |
 | `headless_core` | `HeadlessCore::on_its_socket(&env, name, binary)` / `on_a_port(..)`: a Core without the app, on a home of its own; `printed()` is what it wrote. |
-| `app` | `App::launch(&env, &home)` starts the app with the bridge env and connects; `wait_ready()`, `signal`, `route`, `node`, `matching(filter)`, `gone`, `until_state(what, holds)`, `find`, `click`, `enter_text`, `with_prefix`, `shot(name)` (PNG into `$QUIVER_E2E_RESULTS/<test>/`). All waits are bridge signals, `wait.node` or `wait.state`. |
+| `app` | `App::launch(&env, &home)` starts the app with the bridge env and connects; `wait_ready()`, `signal`, `route`, `node`, `matching(filter)`, `gone`, `until_state(what, holds)`, `find`, `click`, `scroll_to(id, screen)` (one notch at a time until the element, which has to be painted already, is whole in sight), `enter_text`, `with_prefix`, `shot(name)` (PNG into `$QUIVER_E2E_RESULTS/<test>/`). All waits are bridge signals, `wait.node` or `wait.state`. |
 | `daemon` | `Daemon::unix(socket)` / `Daemon::tcp(port)` (+ `with_bearer`): plain HTTP to a quiver.core, not through the app. `until(what, limit, check)` looks once, and again after every message of Core's WebSocket channels (`core_events`). |
 | `arrows` | the arrow API of a daemon: `arrow`, `wait_arrow`, `channels`, `library`, `check_now`, `add`, `runtime`. |
 | `upstream` | the GitHub stand-in: `Upstream::load()`, `publish_core_release(tag)`, `publish_repo_tag(repo, tag)`, `publish_manifest(repo, tag, file)`, `hits(path)`, `core_tags()`. `hold(repo, tag, asset)` gives a `Gate`: every download of that file stops in its middle, `reached()` waits until one does and `open()` lets them go on. Core gives up on a download after 30 seconds without a byte. |

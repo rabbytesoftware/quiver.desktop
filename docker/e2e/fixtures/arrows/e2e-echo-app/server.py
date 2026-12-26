@@ -22,7 +22,7 @@ PAGE = (
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
-    def log_message(self, fmt, *args):  # unix peers have no address to log
+    def log_message(self, fmt, *args):
         pass
 
     def answer(self):

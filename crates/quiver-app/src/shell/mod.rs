@@ -14,7 +14,6 @@ pub(crate) mod testing;
 #[cfg(test)]
 mod tests;
 mod toast;
-mod toast_keyboard;
 mod window_look;
 mod worn;
 
@@ -37,8 +36,7 @@ use crate::views::grid_page::disconnected;
 use crate::views::sidebar::{HostsRail, Sidebar};
 use crate::window::buttons_of;
 
-use toast::toast;
-use toast_keyboard::ToastKeyboard;
+use toast::{toast, ToastKeyboard};
 
 pub use frame::page_card_corners;
 pub use pointer_watch::PointerWatch;
