@@ -361,3 +361,13 @@ The stop note above is over: go on. Answer to your question on J69: Linux too. T
 
 ## 23:21Z
 STOP. Everything pauses here, whatever the notes above ask for. Commit and push what you have to your own branch as it is (mark it wip if it isn't checked), write in STATUS.md the hash, what is done and what is half done, first line `STOPPED <hash>`, and end every program you started. Begin nothing new, merge nothing, and don't go on until a note here says so.
+
+## 00:03Z
+The stop of 23:21Z is over: go on. 02e130c1 is taken. Now:
+
+1. Merge `claude/atlantis-look-page` 6898786a (it has 4036b3e2 in it and a full round of its own).
+2. Merge `claude/atlantis-cleanup` 4b7c4c04. A trial merge had conflicts in `quiver-platform/src/lib.rs` and `quiver-ui/tests/behaviour/tooltip/mod.rs`; the join has moved since. What the cleanup removed stays removed, unless something of the join uses it now; what the join changed in a file the cleanup split goes along into the new files. No test may go without its code going.
+3. The last places `check-layout` names (`demo/collections.rs`, the first line of `quiver-ui/src/lib.rs` and of `quiver-theme/src/lib.rs`), so that it is green.
+4. Full round. `CHECKED <hash>`. The look-page branch adds a few small things later; they are named here when they are ready.
+
+No new features, no refactoring beyond this.
