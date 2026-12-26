@@ -253,3 +253,12 @@ a28acdc4 is good: looked at beside the measures, light and dark. Next, in this o
 
 ## 23:21Z
 STOP. Everything pauses here, whatever the notes above ask for. Commit and push what you have to your own branch as it is (mark it wip if it isn't checked), write in STATUS.md the hash, what is done and what is half done, first line `STOPPED <hash>`, and end every program you started. Begin nothing new, merge nothing, and don't go on until a note here says so.
+
+## 00:03Z
+The stop of 23:21Z is over: go on. 6898786a is taken and goes into the join now. On top of it, three things of your list, nothing else:
+
+1. Downloads shows only its title while it loads and when the read failed. While it loads it shows placeholders in the places of what comes, moving as those of the other lists do; a failed read shows what the other lists show then.
+2. The lost click on a tab of an arrow's settings: look at it from the code as well (what takes the pointer after the X of the dialog was hovered, a tooltip that is still there, a tab that is drawn anew between press and release). If you find a way it can happen, mend it with a test. If not, say what you ruled out.
+3. A word wider than its column breaks after "-", "_", "/" or "." when one is near the end of the row.
+
+Full round, pictures of what changed, then look through the pictures you had not looked at yet (dark, 1280, 1920, hovered). `CHECKED <hash>`.
