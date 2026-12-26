@@ -21,6 +21,11 @@ const STILL: Duration = Duration::from_millis(500);
 const FOLDER: &str = "folder";
 const NEAR: f32 = 0.51;
 const EDGE: f32 = 8.0;
+const TOGGLE_LEFT: f32 = if cfg!(target_os = "macos") {
+    78.0
+} else {
+    EDGE
+};
 
 type Row = (&'static str, [f32; 4]);
 
@@ -119,7 +124,7 @@ async fn everything_in_the_sidebar_has_its_place(cx: &mut TestAppContext) {
         &[
             ("sidebar", [0.0, 0.0, 294.0, 844.0]),
             ("page", [294.0, 0.0, 1090.0, 844.0]),
-            ("sidebar.toggle", [8.0, 8.0, 28.0, 28.0]),
+            ("sidebar.toggle", [TOGGLE_LEFT, 8.0, 28.0, 28.0]),
             ("sidebar.back", [228.0, 8.0, 28.0, 28.0]),
             ("sidebar.forward", [258.0, 8.0, 28.0, 28.0]),
             ("sidebar.search", [8.0, 50.0, 278.0, 34.0]),
