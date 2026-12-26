@@ -104,22 +104,16 @@ impl SettingRow {
     }
 }
 
-fn quiet(
-    text: SharedString,
-    size: f32,
-    line: f32,
-    palette: &Palette,
-) -> TrackedText {
-    TrackedText::new(text, size, line, 0.0, palette.muted_foreground).wrap()
-}
-
 fn described(
     text: SharedString,
     palette: &Palette,
 ) -> Div {
     div()
         .mt(px(DESCRIPTION_ABOVE))
-        .child(quiet(text, DESCRIPTION, DESCRIPTION_LINE, palette))
+        .text_size(px(DESCRIPTION))
+        .line_height(px(DESCRIPTION_LINE))
+        .text_color(palette.muted_foreground)
+        .child(words(text))
 }
 
 fn beside(controls: Vec<AnyElement>) -> Div {
@@ -179,7 +173,9 @@ pub fn mono_value(
     text: impl Into<SharedString>,
     palette: &Palette,
 ) -> Div {
-    value(text, palette).font_family(FontFamily::Mono.family())
+    let text = TrackedText::new(text, VALUE, VALUE_LINE, 0.0, palette.muted_foreground);
+    let text = text.family(FontFamily::Mono.family()).wrap();
+    div().min_w_0().child(text)
 }
 
 pub fn value(
@@ -188,7 +184,9 @@ pub fn value(
 ) -> Div {
     div()
         .min_w_0()
-        .child(quiet(text.into(), VALUE, VALUE_LINE, palette))
+        .text_size(px(VALUE))
+        .text_color(palette.muted_foreground)
+        .child(words(text))
 }
 
 pub fn failed_line(

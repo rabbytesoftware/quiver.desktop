@@ -6,6 +6,8 @@ use crate::text::tabular::tabular_features;
 use crate::text::text_look::TextLook;
 use crate::text::wrapped_text::{rounded, WrappedText};
 
+const LINE_BREAK: char = '\n';
+
 #[derive(IntoElement, Clone)]
 pub struct TrackedText {
     text: SharedString,
@@ -125,7 +127,10 @@ impl TrackedText {
     }
 
     pub(super) fn words(&self) -> SharedString {
-        self.text.clone()
+        match self.text.contains(LINE_BREAK) {
+            true => self.text.replace(LINE_BREAK, " ").into(),
+            false => self.text.clone(),
+        }
     }
 
     pub(super) fn most_rows(
@@ -221,5 +226,18 @@ impl RenderOnce for TrackedText {
             .h(height)
             .child(line.size_full())
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_break_is_shown_as_a_space() {
+        for (text, shown) in [("one\ntwo\n", "one two "), ("one two", "one two")] {
+            let text = TrackedText::inherit_color(text, 14.0, 18.0, 0.0);
+            assert_eq!(text.words(), shown);
+        }
     }
 }

@@ -146,13 +146,14 @@ impl ShapedText {
         let baseline = baseline + down_to_the_nearest_pixel(baseline, window);
         for index in span {
             let (font, glyph) = &self.glyphs[index];
-            if glyph.is_emoji {
-                continue;
-            }
             let place = point(start + self.advance[index], baseline);
-            window
-                .paint_glyph(place, *font, glyph.id, look.size, look.style.color)
-                .ok();
+            let painted = match glyph.is_emoji {
+                true => window.paint_emoji(place, *font, glyph.id, look.size),
+                false => window.paint_glyph(place, *font, glyph.id, look.size, look.style.color),
+            };
+            if let Err(error) = painted {
+                log::warn!("a letter could not be drawn: {error}");
+            }
         }
     }
 
