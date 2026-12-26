@@ -307,3 +307,8 @@ A clue for the page's colour: with a Manual theme that has no colours the page i
 4. After an uninstall the settings dialog still shows "Size on disk" and "Files" from before, until the app is started again: then Core answers `state_violation` for an arrow that isn't installed and both rows are away. Forget the usage when the arrow stops being installed, so both rows go at once.
 
 A test for each that fails today. Full round, `CHECKED <hash>`.
+
+## 01:57Z
+STOP. All work ends for tonight. This stands above every note before it.
+Start nothing new: no further point, no merge, no test round. End the runs that are going. Commit what is there and push it to your own branch as it is (unfinished work as a commit that says so in its subject), so that nothing is lost with the machine.
+Then write STATUS.md: line 1 `STOPPED <hash>`, below it what is done, what is half done and where, what is untested. Push it, stop waiting for notes, and end the session.
