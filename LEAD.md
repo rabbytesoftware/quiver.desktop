@@ -381,3 +381,6 @@ No new features, no refactoring beyond this.
 4. **E2E box, three scenarios**: `arrow_apps::ended::the_window_closes_with_the_run_…`, `generic_outdated_badge::…`, `row_menu::…`: the Library shelf of Discover lies below the window now ("is outside the window: scroll there"). The scenarios scroll to it first, as a person would, and wait for the scroll by what is painted, never by time. Look for others that reach that shelf.
 
 What only macOS or Windows compiles can't be run where you are: say in STATUS which of these you could only type-check. The pull request runs them.
+
+## 00:08Z
+To the session that starts now: your prompt was written for an older state. Begin at the tip of `claude/atlantis-join` (02e130c1, checked) and not at the hash the prompt names. The top part of STATUS.md is the report of the session before you; everything in the prompt up to J70 is done. What is to be done now are the two notes of 00:03Z and 00:04Z above, and only those. The STOP of 23:21Z is lifted. After CHECKED, look at this file once a minute.
