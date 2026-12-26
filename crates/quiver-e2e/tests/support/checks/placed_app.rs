@@ -9,7 +9,7 @@ use crate::support::events::folder_events::FolderEvents;
 use crate::support::events::wait::{within, SHORT};
 use crate::support::home::Home;
 
-const OWNER: &str = "github.com/rabbytesoftware";
+const FOLDERS: &str = "namespaces/github.com/rabbytesoftware";
 const NAME: &str = "e2e-app";
 const ENTRY: &str = "e2e-app.desktop";
 const OPENS: &str = "Exec=";
@@ -26,7 +26,7 @@ impl PlacedApp {
         Self {
             entries: home.root.join(".local/share/applications"),
             commands: home.quiver().join("bin"),
-            folders: home.quiver().join("namespaces").join(OWNER),
+            folders: home.quiver().join(FOLDERS),
         }
     }
 
