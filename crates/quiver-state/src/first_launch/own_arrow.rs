@@ -7,6 +7,8 @@ const PICTURE_ENDS: &str = "</p>";
 const MANIFEST_BEGINS: &str = "```arrow";
 const MANIFEST_ENDS: &str = "```";
 const EVERY_PLATFORM: &str = "*";
+const LINE_ENDS_ON_WINDOWS: &str = "\r\n";
+const LINE_ENDS: &str = "\n";
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(super) struct OwnArrow {
@@ -61,8 +63,9 @@ impl OwnArrow {
         Self::of(SOURCE)
     }
 
-    fn of(source: &str) -> Self {
-        let (prose, rest) = source.split_once(MANIFEST_BEGINS).unwrap_or((source, ""));
+    fn of(shipped: &str) -> Self {
+        let source = shipped.replace(LINE_ENDS_ON_WINDOWS, LINE_ENDS);
+        let (prose, rest) = source.split_once(MANIFEST_BEGINS).unwrap_or((&source, ""));
         let (_, readme) = prose.split_once(PICTURE_ENDS).unwrap_or(("", prose));
         let manifest = rest.split(MANIFEST_ENDS).next().unwrap_or_default();
         let lines = ManifestLines::of(manifest);
@@ -117,6 +120,13 @@ mod tests {
             targets,
             ["linux", "darwin", "windows"].map(|os| (os, needs))
         );
+    }
+
+    #[test]
+    fn a_checkout_with_the_line_ends_of_windows_says_the_same() {
+        let as_written = SOURCE.replace(LINE_ENDS_ON_WINDOWS, LINE_ENDS);
+        let on_windows = as_written.replace(LINE_ENDS, LINE_ENDS_ON_WINDOWS);
+        assert_eq!(OwnArrow::of(&on_windows), OwnArrow::of(&as_written));
     }
 
     #[test]
