@@ -827,9 +827,9 @@ slides. The host rail, the Remote page and a swipe all ask `AppModel::go_to_host
 
 ## 2026-12-24 — Where a menu opens
 
-A menu opens at the pointer, or under what has the focus when a key asked for it. GPUI gives a key no place, so
-`OpenerBounds` keeps the bounds that were painted last. On macOS and Windows `muda` turns them into a place on the
-screen. On Linux GTK wants pixels of the whole screen divided by its own scale, which is a whole number, while GPUI's
+A right click opens its menu at the pointer, a key opens it under what has the focus, and a button that has a list opens it
+under itself, with both left edges in line. GPUI gives a key and a click of the mouse no place, so `OpenerBounds` keeps
+the bounds that were painted last. On macOS and Windows `muda` turns them into a place on the screen. On Linux GTK wants pixels of the whole screen divided by its own scale, which is a whole number, while GPUI's
 scale needn't be. On Wayland Quiver runs through XWayland, so it knows its place there too. What a compositor makes of it
 is only seen on a real one.
 
