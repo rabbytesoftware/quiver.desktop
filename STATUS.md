@@ -1,5 +1,5 @@
-CHECKED 392e4d48
-2026-12-26T00:28:27Z
+WORKING placeholders where the page comes
+2026-12-26T00:30:47Z
 
 ## The three points of 00:03Z
 1. **Downloads:** while the queue is read, placeholders stand in the places of the large card, its bar and three cards of the queue, moving as elsewhere. A failed read shows "Couldn't load this page" with Try again, as the other lists do; the button asks Core at once and doesn't wait for the next try of its own (up to 30 s). A queue that was read once stays when a later read fails.
