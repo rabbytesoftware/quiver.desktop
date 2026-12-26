@@ -8,7 +8,7 @@ use quiver_ui::{Input, InputLook, InputState};
 use crate::open;
 
 const LOOKS: [InputLook; 2] = [InputLook::Setting, InputLook::RowNumber];
-const AFTER_THE_TEXT: f32 = 16.0;
+const AFTER_THE_TEXT: f32 = 12.0;
 const ROUNDING: f32 = 2.0;
 
 struct Host {

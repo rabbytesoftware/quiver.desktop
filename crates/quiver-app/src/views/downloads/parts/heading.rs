@@ -15,6 +15,7 @@ pub(super) fn heading(
     cx: &App,
 ) -> Div {
     let ink = cx.quiver().palette.foreground;
+    let selector = format!("downloads.heading.{words}");
     let words = TrackedText::new(words, TEXT, LINE, TRACKING, ink)
         .weight(FontWeight::SEMIBOLD)
         .family(FontFamily::Display.family());
@@ -24,6 +25,6 @@ pub(super) fn heading(
         .justify_between()
         .mt(px(ABOVE))
         .mb(px(BELOW))
-        .child(words)
+        .child(div().debug_selector(move || selector).child(words))
         .children(action)
 }

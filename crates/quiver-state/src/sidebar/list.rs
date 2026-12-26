@@ -23,6 +23,12 @@ pub use sidebar_list::SidebarList;
 pub use sidebar_row::SidebarRow;
 
 fn build_list(input: &ListInput<'_>) -> SidebarList {
+    if input.status == ConnectionStatus::Disconnected {
+        return SidebarList {
+            is_unreachable: true,
+            ..SidebarList::default()
+        };
+    }
     let rows = input.tree.nodes.iter().filter_map(|node| match node {
         TreeNode::Arrow { namespace } => {
             let row = arrow_row(input, namespace, None)?;
@@ -30,10 +36,13 @@ fn build_list(input: &ListInput<'_>) -> SidebarList {
         }
         TreeNode::Folder(folder) => Some(SidebarRow::Folder(folder_row(input, folder))),
     });
+    let rows: Vec<SidebarRow> = rows.collect();
+    let is_unreachable = input.catalog == CatalogStatus::Error;
+    let is_waited_for = input.catalog == CatalogStatus::Loading && !is_unreachable;
     SidebarList {
-        rows: rows.collect(),
-        is_unreachable: input.catalog == CatalogStatus::Error
-            || input.status == ConnectionStatus::Disconnected,
+        is_unread: is_waited_for && rows.is_empty(),
+        rows,
+        is_unreachable,
     }
 }
 
@@ -207,6 +216,7 @@ mod tests {
             SidebarList {
                 rows: vec![SidebarRow::Folder(folder), arrow_row(row(&plain("a")))],
                 is_unreachable: false,
+                is_unread: false,
             }
         );
     }
@@ -279,9 +289,23 @@ mod tests {
                 SidebarList {
                     rows: vec![arrow_row(row(&plain("a")))],
                     is_unreachable,
+                    is_unread: false,
                 },
                 "{catalog:?}"
             );
+        }
+    }
+
+    #[test]
+    fn only_a_list_that_was_read_can_be_empty() {
+        for (catalog, is_unread, is_empty) in [
+            (CatalogStatus::Loading, true, false),
+            (CatalogStatus::Error, false, false),
+            (CatalogStatus::Ready, false, true),
+        ] {
+            let list = list(&[], &tree(Vec::new()), catalog);
+            let found = (list.is_unread, list.is_empty());
+            assert_eq!(found, (is_unread, is_empty), "{catalog:?}");
         }
     }
 }

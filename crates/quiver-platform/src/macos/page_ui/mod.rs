@@ -1,7 +1,3 @@
-mod dialog_answer;
-mod dialog_pace;
-mod dialog_text;
-mod dialog_turn;
 mod dialogs;
 mod every_dialog;
 mod open_dialog;

@@ -8,6 +8,7 @@ pub use gpui_component::input::{InputEvent, InputState};
 use quiver_theme::{FontFamily, Radius};
 
 use crate::fields::input_look::InputLook;
+use crate::fields::on_its_baseline::on_its_baseline;
 use crate::fields::one_line::one_line;
 use crate::fields::shown_in_focus::shown_in_focus;
 use crate::style::active_quiver::ActiveQuiver;
@@ -19,7 +20,6 @@ const TEXT: f32 = 13.0;
 const BORDER: f32 = 1.0;
 const SETTING_WIDTH: f32 = 96.0;
 const ROW_WIDTH: f32 = 220.0;
-const CARET_ROOM: f32 = 4.0;
 const EDITOR_ROOM: f32 = 10.0;
 
 #[derive(IntoElement)]
@@ -83,6 +83,8 @@ impl Input {
 }
 
 impl Input {
+    pub const HINT_OPACITY: f32 = 0.8;
+
     fn line(
         &self,
         palette: &Palette,
@@ -98,14 +100,21 @@ impl Input {
         self.look.line(palette)
     }
 
-    fn editor(&self) -> Editor {
-        Editor::new(&self.state)
+    fn editor(
+        &self,
+        window: &Window,
+        cx: &App,
+    ) -> Div {
+        let is_empty = self.state.read(cx).value().is_empty();
+        let editor = Editor::new(&self.state)
+            .when(is_empty, |editor| editor.opacity(Self::HINT_OPACITY))
             .appearance(false)
             .bordered(false)
             .focus_bordered(false)
             .disabled(self.is_disabled)
-            .px_0()
-            .h_full()
+            .text_size(px(TEXT))
+            .p_0();
+        on_its_baseline(Styled::h_full(editor), window).size_full()
     }
 }
 
@@ -122,7 +131,7 @@ impl RenderOnce for Input {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let (line, editor) = (self.line(&palette, window, cx), self.editor());
+        let (line, editor) = (self.line(&palette, window, cx), self.editor(window, cx));
         let selector = self.id.to_string();
         let shown = shown_in_focus(&self.id, &self.state, BORDER, window, cx);
         let field = one_line(div().id(self.id))
@@ -167,7 +176,7 @@ fn mono(field: Stateful<Div>) -> Stateful<Div> {
 
 fn against_the_right(
     field: Stateful<Div>,
-    editor: Editor,
+    editor: Div,
     state: &Entity<InputState>,
     look: InputLook,
     window: &Window,
@@ -190,10 +199,9 @@ fn against_the_right(
         .text_system()
         .shape_line(value, px(TEXT), &[run], None);
     let focused = state.clone();
-    let past_the_padding = EDITOR_ROOM - CARET_ROOM;
     mono(field)
         .w(px(SETTING_WIDTH))
-        .pr(px(look.padding() - BORDER - past_the_padding))
+        .pr(px(look.padding() - BORDER - EDITOR_ROOM))
         .justify_end()
         .on_click(move |_, window, cx| focused.update(cx, |state, cx| state.focus(window, cx)))
         .child(

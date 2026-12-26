@@ -4,6 +4,8 @@ use gpui::prelude::*;
 use gpui::{div, px, App, ElementId, FontWeight, MouseButton, SharedString, Window};
 
 use crate::inspect::{probe, Kind};
+use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::presses::is_a_press;
@@ -11,6 +13,7 @@ use crate::sidebar::small_buttons::small_button_look::SmallButtonLook;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::keyed_focus;
 use crate::style::focus_ring::FocusRing;
+use crate::text::cut_text::CutText;
 
 const HEIGHT: f32 = 24.0;
 const PADDING: f32 = 8.0;
@@ -83,6 +86,8 @@ impl RenderOnce for SmallButton {
         let ring = focus
             .is_focused(window)
             .then(|| FocusRing::around(palette.tint, RADIUS, 0.0).element());
+        let over = PointerGlide::over(&self.id, Pace::ROW_HOVER, window, cx);
+        let fill = over.color(paint.fill, paint.hover);
         let selector = self.id.to_string();
         let reported = probe(selector.clone(), Kind::Button, self.label.clone(), true, "");
         let (press, press_by_key) = (self.on_press.clone(), self.on_press);
@@ -102,8 +107,8 @@ impl RenderOnce for SmallButton {
             .text_color(paint.ink)
             .whitespace_nowrap()
             .cursor_pointer()
-            .when_some(paint.fill, |button, fill| button.bg(fill))
-            .hover(move |style| style.bg(paint.hover))
+            .bg(fill)
+            .child(over.watcher())
             .when(!self.is_still, |button| {
                 button.track_focus(&focus).tab_stop(true)
             })
@@ -120,7 +125,7 @@ impl RenderOnce for SmallButton {
                 press_by_key(window, cx);
             })
             .children(self.icon.map(|icon| Icon::new(icon).size(ICON)))
-            .child(self.label)
+            .child(CutText::new(self.label))
             .children(ring)
             .child(reported)
     }

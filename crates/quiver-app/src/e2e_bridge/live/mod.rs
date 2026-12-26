@@ -3,6 +3,9 @@ mod commands;
 mod driver;
 mod input;
 mod logs;
+#[cfg(any(test, not(target_os = "linux")))]
+mod no_os_mouse;
+#[cfg(target_os = "linux")]
 mod os_mouse;
 mod refusal;
 mod screenshot;
@@ -19,6 +22,8 @@ use tokio::sync::watch;
 
 pub use attach::attach;
 pub use logs::logged;
+#[cfg(not(target_os = "linux"))]
+use no_os_mouse as os_mouse;
 
 pub type StateSnapshot = Arc<dyn Fn() -> Value + Send + Sync>;
 

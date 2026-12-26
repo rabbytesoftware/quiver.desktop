@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 pub use field_error::FieldError;
 pub use field_kind::FieldKind;
-pub use form_field::{applies_from_next_start, form_fields, settable, FormField};
+pub use form_field::{form_fields, settable, FormField};
 pub use saved_changes::SavedChanges;
 pub use secret_state::SecretState;
 pub use variable_draft::VariableDraft;
@@ -97,14 +97,6 @@ pub fn invalid_fields(
         .iter()
         .filter_map(|v| validate(v, &shown_value(v, values)).map(|e| (v.name.clone(), e)))
         .collect()
-}
-
-pub fn format_number(n: f64) -> String {
-    if n.fract() == 0.0 && n.abs() < 1e15 {
-        format!("{n:.0}")
-    } else {
-        format!("{n}")
-    }
 }
 
 #[cfg(test)]
@@ -214,11 +206,5 @@ mod tests {
         assert_eq!(bad.len(), 2);
         assert_eq!(bad[0].0, "n");
         assert_eq!(bad[1].1, FieldError::BelowMin(5.0));
-    }
-
-    #[test]
-    fn whole_numbers_print_without_a_fraction() {
-        assert_eq!(format_number(3.0), "3");
-        assert_eq!(format_number(2.5), "2.5");
     }
 }

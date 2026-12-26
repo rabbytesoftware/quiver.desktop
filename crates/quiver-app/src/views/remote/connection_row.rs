@@ -5,7 +5,7 @@ use quiver_state::remote::{HostCommand, HostRow, HostStanding};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    ActiveQuiver, Button, ButtonTone, CutText, Icon, IconName, MenuPlace, Tag, TagTone,
+    words, ActiveQuiver, Button, ButtonTone, CutText, Icon, IconName, MenuPlace, Tag, TagTone,
 };
 
 use super::RemoteView;
@@ -23,6 +23,7 @@ const NAME_GAP: f32 = 8.0;
 const ICON: f32 = 18.0;
 const NAME: f32 = 13.0;
 const ADDRESS: f32 = 12.0;
+const ADDRESS_LINE: f32 = 16.0;
 const UNREACHABLE: f32 = 0.6;
 
 impl RemoteView {
@@ -42,6 +43,7 @@ impl RemoteView {
             .flex()
             .flex_wrap()
             .items_center()
+            .justify_end()
             .gap_x(px(COLUMN_GAP))
             .gap_y(px(LINE_GAP))
             .min_h(px(HEIGHT))
@@ -108,13 +110,14 @@ impl RemoteView {
         let address = div()
             .font_family(FontFamily::Mono.family())
             .text_size(px(ADDRESS))
+            .line_height(px(ADDRESS_LINE))
             .text_color(palette.muted_foreground)
             .child(CutText::new(address));
         let problem = host.problem.as_ref().map(|problem| {
             div()
                 .text_size(px(ADDRESS))
                 .text_color(palette.destructive)
-                .child(problem.text(&model.translator))
+                .child(words(problem.text(&model.translator)))
         });
         div()
             .flex()
@@ -145,7 +148,6 @@ impl RemoteView {
             .flex()
             .items_center()
             .gap(px(COLUMN_GAP))
-            .ml_auto()
             .children(switch)
             .children(remove)
     }

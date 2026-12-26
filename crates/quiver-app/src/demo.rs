@@ -1,10 +1,13 @@
 pub mod arrow;
 pub mod collections;
+mod condition;
 pub mod console;
 pub mod downloads;
 mod extensions;
 mod library;
-mod popular;
+mod opening;
+mod pictures;
+pub mod popular;
 pub mod route;
 mod scenario;
 pub mod screens;
@@ -18,12 +21,16 @@ use std::sync::Arc;
 
 use quiver_core_client::stores::MemorySecretStore;
 use quiver_core_client::LocalConfig;
-use quiver_state::domain::{ArrowState, RuntimeUpdate, LOCAL_CONNECTION_ID};
+use quiver_state::arrow_details::reading::ReadFailure;
+use quiver_state::domain::{ArrowDetail, ArrowState, RuntimeUpdate, LOCAL_CONNECTION_ID};
+use quiver_state::first_launch::DataFolder;
 use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
 use quiver_state::library::placement::{Dragged, Landing};
 use quiver_state::library::tree::TreeNode;
 
+pub use self::condition::Condition;
 use self::library::{generated_count, DemoLibrary};
+pub use self::opening::Opening;
 pub use self::scenario::Scenario;
 use crate::model::AppModel;
 use crate::services::{AppServices, KeyringSecrets, NativeReleaseSource, ServicesConfig};
@@ -38,6 +45,7 @@ pub fn services(
     std::fs::create_dir_all(folder).map_err(|e| crate::services::Error::Runtime(e.to_string()))?;
     let config = ServicesConfig {
         data_dir: folder.to_owned(),
+        data_folder: DataFolder::InUse,
         local: LocalConfig::new(folder.to_str(), None),
         secrets: Arc::new(MemorySecretStore::default()),
         arrow_secrets: Arc::new(KeyringSecrets::new(Arc::new(
@@ -101,9 +109,10 @@ pub fn apply_scenario(
 
 fn show_library(model: &AppModel) {
     let count = generated_count();
-    let boards = DemoLibrary::of_the_boards();
+    let boards = DemoLibrary::of_the_boards().and(DemoLibrary::of_extensions());
     if count == 0 {
-        return show(model, &boards);
+        let own = settings::own_rows(settings::CoreAnswer::from_environment());
+        return show(model, &boards.and(DemoLibrary::at_rest(own)));
     }
     let generated = DemoLibrary::generated(count);
     show(model, &boards.without_spinners().and(generated));
@@ -137,8 +146,35 @@ fn arrow_in(node: &TreeNode) -> Option<Dragged> {
     }
 }
 
+pub fn arrow_read(
+    services: &AppServices,
+    identity: &str,
+) -> (Option<ArrowDetail>, Option<ReadFailure>) {
+    match Condition::from_environment() {
+        Some(Condition::Loading) => return (None, None),
+        Some(Condition::Failed | Condition::Unreachable) => {
+            return (None, Some(ReadFailure::Refused));
+        }
+        Some(Condition::Empty) | None => {}
+    }
+    if route::never_answers() {
+        return (None, None);
+    }
+    let entry = services.arrows.entry(identity);
+    let detail = match entry {
+        Some(entry) => Some(arrow::detail(&entry)),
+        None => arrow::absent_detail(identity),
+    };
+    let failure = detail.is_none().then_some(ReadFailure::NotFound);
+    (detail, failure)
+}
+
 pub fn seed(model: &AppModel) {
     screens::seed(model);
+    if let Some(condition) = Condition::from_environment() {
+        condition.show(model);
+        return follow_library(model);
+    }
     show_library(model);
     downloads::seed(model);
     follow_library(model);

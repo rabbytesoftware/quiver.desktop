@@ -1,8 +1,9 @@
 use quiver_state::domain::{DiscoveryProvider, DiscoverySummary, SearchEntry};
+use quiver_state::namespace::name_in;
 use quiver_state::search::{matches_query, SearchAsk};
 use quiver_state::store::{SearchJob, SearchStore};
 
-use super::extensions;
+use super::{extensions, pictures, Condition};
 
 fn entry(
     namespace: &str,
@@ -12,13 +13,15 @@ fn entry(
     held: bool,
     stars: u64,
 ) -> SearchEntry {
+    let slug = name_in(namespace);
+    let is_pictured = namespace == extensions::APP;
     SearchEntry {
         namespace: namespace.into(),
         name: name.into(),
         description: description.into(),
         tags: tags.iter().map(|t| (*t).into()).collect(),
-        icon: None,
-        banner: (namespace == "github.com/rabbyte/minecraft").then(|| "demo".into()),
+        icon: is_pictured.then(|| pictures::worn_icon(slug)).flatten(),
+        banner: is_pictured.then(|| pictures::worn_banner(slug)),
         versions: vec!["v1".into()],
         compatible_os: vec![],
         provenance: None,
@@ -163,21 +166,35 @@ pub fn seed(
     if ask.extends.is_none() && ask.words.trim().is_empty() {
         return;
     }
-    let (held, open): (Vec<_>, Vec<_>) = pool()
-        .into_iter()
-        .chain(extensions::pool())
-        .filter(|entry| answers(ask, entry))
-        .partition(|entry| entry.installed);
+    let condition = Condition::from_environment();
+    if matches!(condition, Some(Condition::Failed | Condition::Unreachable)) {
+        return store.set_local_error();
+    }
+    let (held, open) = match condition {
+        Some(_) => (Vec::new(), Vec::new()),
+        None => found(ask),
+    };
     store.set_local(held.clone());
     store.begin_pass(SearchJob {
         id: "demo".into(),
         expires_at: "2099-01-01T00:00:00Z".into(),
     });
+    if condition == Some(Condition::Loading) {
+        return;
+    }
     for entry in open {
         store.receive(entry);
     }
     store.end_pass(summary(&ask.words));
     store.settle(held);
+}
+
+fn found(ask: &SearchAsk) -> (Vec<SearchEntry>, Vec<SearchEntry>) {
+    pool()
+        .into_iter()
+        .chain(extensions::pool())
+        .filter(|entry| answers(ask, entry))
+        .partition(|entry| entry.installed)
 }
 
 #[cfg(test)]

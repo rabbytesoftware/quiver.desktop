@@ -1,5 +1,3 @@
-//! The one error type of the services layer.
-
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]

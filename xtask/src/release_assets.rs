@@ -1,8 +1,3 @@
-//! `check-release-assets <dir> [--arrow ARROW.md]`: the assembled release must be installable by the
-//! updater: one asset per platform suffix `quiver-release` selects on (`.AppImage`, `.dmg`, `-setup.exe`), a
-//! `checksums.txt` that covers every bundle, and an `ARROW.md` that still takes the two variables the app
-//! supplies (`QUIVER_RELEASE_ASSET_URL`, `QUIVER_RELEASE_CHECKSUM`).
-
 use crate::args::Args;
 use crate::checksums::MANIFEST;
 use anyhow::{bail, Context, Result};
@@ -16,52 +11,66 @@ const PLATFORM_SUFFIXES: &[(&str, &str)] = &[
 ];
 const ARROW_VARIABLES: &[&str] = &["QUIVER_RELEASE_ASSET_URL", "QUIVER_RELEASE_CHECKSUM"];
 
-/// Problems found in a release made of `names` (file names) with the given checksum manifest and ARROW.md.
 pub fn problems(
     names: &[String],
     manifest: Option<&str>,
     arrow: Option<&str>,
 ) -> Vec<String> {
-    let mut found = Vec::new();
-    for (os, suffix) in PLATFORM_SUFFIXES {
-        let count = names
-            .iter()
-            .filter(|n| n.to_ascii_lowercase().ends_with(suffix))
-            .count();
-        if count == 0 {
-            found.push(format!("no *{suffix} asset for {os}"));
-        }
-    }
+    let mut found = missing_platforms(names);
     match manifest {
         None => found.push(format!("no {MANIFEST}")),
-        Some(text) => {
-            for name in names.iter().filter(|n| {
-                PLATFORM_SUFFIXES
-                    .iter()
-                    .any(|(_, s)| n.to_ascii_lowercase().ends_with(s))
-            }) {
-                let listed = text.lines().any(|l| {
-                    l.split_whitespace()
-                        .last()
-                        .is_some_and(|f| f.trim_start_matches("./") == name)
-                });
-                if !listed {
-                    found.push(format!("{MANIFEST} does not list {name}"));
-                }
-            }
-        }
+        Some(text) => found.extend(unlisted_installers(names, text)),
     }
     match arrow {
         None => found.push("ARROW.md not found".into()),
-        Some(text) => {
-            for var in ARROW_VARIABLES {
-                if !text.contains(var) {
-                    found.push(format!("ARROW.md no longer declares {var}"));
-                }
-            }
-        }
+        Some(text) => found.extend(undeclared_variables(text)),
     }
     found
+}
+
+fn missing_platforms(names: &[String]) -> Vec<String> {
+    let is_missing = |suffix: &str| !names.iter().any(|name| ends_with(name, suffix));
+    PLATFORM_SUFFIXES
+        .iter()
+        .filter(|(_, suffix)| is_missing(suffix))
+        .map(|(os, suffix)| format!("no *{suffix} asset for {os}"))
+        .collect()
+}
+
+fn unlisted_installers(
+    names: &[String],
+    manifest: &str,
+) -> Vec<String> {
+    let listed: Vec<&str> = manifest
+        .lines()
+        .filter_map(|line| line.split_whitespace().last())
+        .map(|file| file.trim_start_matches("./"))
+        .collect();
+    names
+        .iter()
+        .filter(|name| is_installer(name) && !listed.contains(&name.as_str()))
+        .map(|name| format!("{MANIFEST} does not list {name}"))
+        .collect()
+}
+
+fn undeclared_variables(arrow: &str) -> Vec<String> {
+    ARROW_VARIABLES
+        .iter()
+        .filter(|variable| !arrow.contains(**variable))
+        .map(|variable| format!("ARROW.md no longer declares {variable}"))
+        .collect()
+}
+
+fn is_installer(name: &str) -> bool {
+    let mut suffixes = PLATFORM_SUFFIXES.iter();
+    suffixes.any(|(_, suffix)| ends_with(name, suffix))
+}
+
+fn ends_with(
+    name: &str,
+    suffix: &str,
+) -> bool {
+    name.to_ascii_lowercase().ends_with(suffix)
 }
 
 pub fn run(raw: Vec<String>) -> Result<()> {

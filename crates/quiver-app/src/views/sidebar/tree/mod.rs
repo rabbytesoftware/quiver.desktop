@@ -7,6 +7,7 @@ mod picture;
 mod rows_in_view;
 #[cfg(test)]
 mod tests;
+mod unread;
 
 use gpui::prelude::*;
 use gpui::{div, AnyElement, App, Context, Div, SharedString, Stateful, Window};
@@ -86,7 +87,10 @@ fn rows_of(
     if library.list.is_unreachable {
         rows.add(1, || vec![unreachable(drawn, cx).into_any_element()]);
     }
-    if library.list.rows.is_empty() {
+    if library.list.is_unread {
+        rows.add(unread::ROWS, || vec![unread::unread().into_any_element()]);
+    }
+    if library.list.is_empty() {
         rows.add(1, || vec![empty_slot(drawn, cx).into_any_element()]);
     }
     for row in &library.list.rows {
@@ -100,7 +104,7 @@ fn always_drawn(
     cx: &App,
 ) -> [Option<Band>; 3] {
     let is_told = usize::from(library.list.is_unreachable);
-    let is_empty = usize::from(library.list.rows.is_empty());
+    let is_empty = usize::from(library.list.is_empty());
     let above = std::iter::repeat_n((false, 1), is_told + is_empty);
     let rows = library.list.rows.iter();
     let rows = above.chain(rows.flat_map(|row| holders_in(row, cx)));

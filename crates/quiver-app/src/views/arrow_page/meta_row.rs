@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, Context, Div};
+use gpui::{div, px, Context, Div, FontWeight};
 use quiver_state::arrow_details::page::{MetaRow, ParentLink};
 use quiver_state::arrow_details::settings_dialog::SettingsSection;
 use quiver_state::i18n::en::arrow_page::page as text;
@@ -15,6 +15,7 @@ const GAP: f32 = 10.0;
 const ICON: f32 = 14.0;
 const COUNT: f32 = 10.0;
 const COUNT_OPACITY: f32 = 0.6;
+const COUNT_BEFORE: f32 = 8.0;
 const AUTO_MADE: &str = "arrow.auto-made";
 const PARENT: &str = "arrow.parent";
 const SETTINGS: &str = "arrow.open-settings";
@@ -64,6 +65,8 @@ fn settings(
     let count = (row.variables > 0).then(|| {
         div()
             .font_family(FontFamily::Mono.family())
+            .font_weight(FontWeight::MEDIUM)
+            .ml(px(COUNT_BEFORE))
             .text_size(px(COUNT))
             .opacity(COUNT_OPACITY)
             .child(row.variables.to_string())
@@ -83,7 +86,7 @@ fn inspect(
     cx: &mut Context<ArrowPageView>,
 ) -> Option<Button> {
     row.can_inspect.then(|| {
-        button(INSPECT, tr.t(text::INSPECT), IconName::Layers)
+        button(INSPECT, tr.t(text::INSPECT), IconName::MagnifyingGlass)
             .on_click(cx.listener(|view, _, _, cx| inspect_dialog::open(&view.arrow, cx)))
     })
 }

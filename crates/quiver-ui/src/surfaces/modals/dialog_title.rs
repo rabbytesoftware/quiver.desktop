@@ -29,8 +29,10 @@ impl RenderOnce for DialogTitle {
         let color = cx.quiver().palette.foreground;
         let title = TrackedText::new(self.text, TEXT, LINE, TRACKING, color)
             .family(FontFamily::Display.family())
-            .weight(FontWeight::SEMIBOLD)
-            .wrap();
-        div().min_w_0().child(title)
+            .weight(FontWeight::SEMIBOLD);
+        div()
+            .debug_selector(|| "dialog-title".into())
+            .min_w_0()
+            .child(title)
     }
 }

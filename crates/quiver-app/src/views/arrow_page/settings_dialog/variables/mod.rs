@@ -8,16 +8,13 @@ use std::rc::Rc;
 use gpui::prelude::*;
 use gpui::{div, App, Context, Div, Entity, IntoElement, Render, Subscription, Window};
 use quiver_state::arrow_details::reading::{became, Stay};
-use quiver_state::arrow_details::variable_form::{
-    applies_from_next_start, form_fields, FormField, VariableDraft,
-};
-use quiver_state::i18n::en::arrow_page::{arrow_settings as keys, settings};
-use quiver_state::i18n::Translator;
+use quiver_state::arrow_details::variable_form::{form_fields, FormField, VariableDraft};
+use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
 use quiver_theme::FontFamily;
 use quiver_ui::{ActiveQuiver, Palette};
 
 use self::text_field::TextField;
-use super::rows::{failed_line, first_heading, line_above_rows, SettingRow};
+use super::rows::{failed_line, first_heading, SettingRow};
 use crate::bridge::follow_store;
 use crate::views::arrow_page::shown_arrow::ShownArrow;
 
@@ -190,17 +187,6 @@ impl VariablesSection {
         });
         div().child(row.drawn(palette)).children(failed)
     }
-
-    fn keeps_old_values(
-        &self,
-        tr: &Translator,
-        palette: &Palette,
-        cx: &App,
-    ) -> Option<Div> {
-        let detail = self.arrow.read(cx).detail()?;
-        let note = tr.t(settings::FROM_NEXT_START);
-        applies_from_next_start(detail.state).then(|| line_above_rows(note, palette))
-    }
 }
 
 impl Render for VariablesSection {
@@ -221,7 +207,6 @@ impl Render for VariablesSection {
             .collect();
         div()
             .child(first_heading(tr.t(keys::VARIABLES), &palette))
-            .children(self.keeps_old_values(&tr, &palette, cx))
             .children(rows)
     }
 }

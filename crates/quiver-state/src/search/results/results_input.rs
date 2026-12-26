@@ -25,6 +25,14 @@ impl ResultsInput<'_> {
         self.query.trim().is_empty()
     }
 
+    pub(super) fn is_asking(&self) -> bool {
+        let is_under_way = matches!(
+            self.phase,
+            SearchPhase::Idle | SearchPhase::Local | SearchPhase::Discovering
+        );
+        is_under_way && !self.has_no_words() && !self.local_error && !self.pass_failed
+    }
+
     pub(super) fn extensions(&self) -> Vec<ArrowEntry> {
         self.app_page
             .map(|page| page.extensions(self.library))

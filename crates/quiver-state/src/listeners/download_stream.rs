@@ -31,6 +31,7 @@ pub(super) fn open_downloads(
         api,
         host,
         connection_id: keeper.host().into(),
+        downloads: downloads.clone(),
     };
     let followed = FollowedDownloads {
         ws,
@@ -123,6 +124,7 @@ mod tests {
         stream.send_text(DOWNLOAD_QUEUE_EMPTY);
         let shown = wait(&rig.downloads, |d| d.queue.jobs.is_empty()).await;
         let empty = HostDownloads {
+            is_known: true,
             heard: shown.heard.clone(),
             ..HostDownloads::default()
         };
@@ -162,6 +164,20 @@ mod tests {
         let rig = open(api);
         wait(&rig.downloads, |d| !d.queue.jobs.is_empty()).await;
         assert_eq!(rig.api.calls_to(Method::Get, DOWNLOADS_PATH), 3);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_queue_that_could_not_be_read_is_asked_for_at_once_when_the_person_asks() {
+        let api = FakeCoreApi::new();
+        api.route_error(Method::Get, DOWNLOADS_PATH, SERVER_ERROR, "not yet");
+        let rig = open(api);
+        wait(&rig.downloads, |d| d.has_failed).await;
+        let example = serde_json::from_str(DOWNLOAD_QUEUE).unwrap();
+        rig.api.answer_downloads(&example);
+        let asked = tokio::time::Instant::now();
+        rig.downloads.try_again(LOCAL_CONNECTION_ID);
+        let shown = wait(&rig.downloads, |d| d.is_known).await;
+        assert_eq!((shown.has_failed, asked.elapsed().as_secs()), (false, 0));
     }
 
     #[tokio::test]

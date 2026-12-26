@@ -1,8 +1,13 @@
 use std::time::Duration;
 
-use gpui::{point, px, size, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
+use gpui::{
+    point, px, size, AssetSource as _, Entity, Modifiers, MouseButton, TestAppContext,
+    VisualTestContext,
+};
 use quiver_state::domain::ConnectionStatus;
-use quiver_state::first_launch::{CardPointer, DataFolder, FirstLaunch};
+use quiver_state::first_launch::{
+    CardPointer, DataFolder, FirstLaunch, QUIVER_BANNER, QUIVER_ICON,
+};
 use quiver_state::settings::RemoteControl;
 use quiver_theme::Mode;
 
@@ -313,4 +318,12 @@ async fn the_keyboard_never_reaches_the_sidebar(cx: &mut TestAppContext) {
     press(GET, cx);
     is_discover_with_nothing_behind(&app, cx);
     assert!(is_reached(cx), "all controls work then");
+}
+
+#[test]
+fn quiver_s_own_pictures_are_in_the_app() {
+    for picture in [QUIVER_BANNER, QUIVER_ICON] {
+        let found = quiver_ui::assets().load(picture).unwrap();
+        assert!(found.is_some(), "{picture}");
+    }
 }

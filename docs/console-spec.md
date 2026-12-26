@@ -9,7 +9,7 @@ The foot of the sidebar shows which builds are running, `core` over `app`. Click
 | Daemon (quiver.core)                                                   | Desktop (here)                                                                                               |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | The command grammar and which commands are reachable                   | Nothing. There is **no command list in this repo**: help and Tab completion read `GET /v0/console/commands`. |
-| Redacting secrets from log records                                     | Never logging frame contents to its own log (`run_exec` and the bridge log no payloads).                     |
+| Redacting secrets from log records                                     | Never logging frame contents to its own log (`run_exec` logs no payloads).                                    |
 | Limits on a command line, its output, its duration and its concurrency | Moving bytes, bounding its own memory, cancelling by closing the connection.                                 |
 | Auth (bearer token over TCP, trusted socket locally)                   | Using the active connection's transport, which already carries it.                                           |
 
@@ -58,7 +58,7 @@ Where the values come from:
 
 ## 4. Wire contract
 
-### 4.1 `GET /v0/console/logs` (WebSocket, through the generic bridge)
+### 4.1 `GET /v0/console/logs` (WebSocket)
 
 Opened with `level=debug` and, on reconnect, `since=<highest seq shown>`. Without `since` the daemon replays its last 500 records; with it, everything still in its ring (5000) after that seq. Frames, one JSON object each:
 

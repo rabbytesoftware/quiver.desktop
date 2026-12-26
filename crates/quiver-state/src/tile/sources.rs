@@ -67,6 +67,8 @@ impl TileInput {
             kind: TileKind::Collection,
             opens: item.namespace.clone(),
             description: item.description.clone(),
+            icon: item.media.icon.clone(),
+            banner: item.media.banner.clone(),
             version: name_in(&item.namespace).to_owned(),
             custom_badge: Some(count_label),
             ..Self::arrow(&item.namespace, &item.name)
@@ -77,7 +79,7 @@ impl TileInput {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::SearchProvenance;
+    use crate::domain::{CollectionMedia, SearchProvenance};
     use crate::downloads::HostDownloads;
     use crate::library::fixtures::entry;
     use crate::tile::{build_tile, CardButton, TileBadgeKind};
@@ -268,6 +270,7 @@ mod tests {
             tags: vec![],
             followed: true,
             arrow_count: 3,
+            media: CollectionMedia::default(),
         };
         let tile = build_tile(&TileInput::from_collection_item(&item, "3 arrows".into()));
         assert_eq!(

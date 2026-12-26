@@ -363,7 +363,6 @@ fn detail_preserves_active_run_surface_and_last_return_detail() {
     assert!(none.active_run.is_none() && none.last_return.is_none());
 }
 
-// Real quiver.core payloads (captured from a live daemon): see src/lib/core-store/dtos/v0/__fixtures__/live-core.
 #[test]
 fn maps_a_real_adopted_older_build_with_a_newer_release_available() {
     let dto: ArrowDetailDto = serde_json::from_value(json!({

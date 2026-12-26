@@ -37,16 +37,12 @@ fn bounds_of<const N: usize>(
 
 #[gpui::test]
 fn the_progress_bar_is_as_long_as_what_is_done(cx: &mut TestAppContext) {
-    let narrow = || ProgressBlock::new("Installing", "Unpacking", 0.25).into_any_element();
-    let wide = || {
-        ProgressBlock::new("Installing", "Unpacking", 0.5)
-            .over_the_info_button()
-            .into_any_element()
-    };
-    let builds: [(Build, f32, f32); 2] = [(narrow, 180.0, 45.0), (wide, 224.0, 112.0)];
-    for (build, width, done) in builds {
+    let quarter = || ProgressBlock::new("Installing", "Unpacking", 0.25).into_any_element();
+    let half = || ProgressBlock::new("Installing", "Unpacking", 0.5).into_any_element();
+    let builds: [(Build, f32); 2] = [(quarter, 56.0), (half, 112.0)];
+    for (build, done) in builds {
         let [block, bar] = bounds_of(cx, build, ["progress-block", "progress-done"]);
-        assert_eq!((block.size.width, bar.size.width), (px(width), px(done)));
+        assert_eq!((block.size.width, bar.size.width), (px(224.0), px(done)));
         assert_eq!(bar.bottom(), block.bottom());
     }
 }
@@ -112,7 +108,7 @@ fn beside_a_button(room: f32) -> AnyElement {
 fn a_sentence_has_all_the_room_up_to_the_button_and_takes_what_it_needs(cx: &mut TestAppContext) {
     let selectors = ["progress-block", "progress-verb", "button"];
     let [block, verb, button] = bounds_of(cx, || beside_a_button(900.0), selectors);
-    assert!(block.size.width > px(180.0));
+    assert!(block.size.width > px(224.0));
     assert_eq!(block.size.width, verb.size.width + px(32.0));
     assert_eq!(button.left(), block.right());
     let [block, verb, button] = bounds_of(cx, || beside_a_button(240.0), selectors);
@@ -158,7 +154,7 @@ fn a_notice_keeps_its_action_at_its_end_beside_a_long_text(cx: &mut TestAppConte
             .into_any_element()
     };
     let [held, action] = bounds_of(cx, build, ["held", "action"]);
-    assert_eq!(held.right() - action.right(), px(14.0));
+    assert_eq!(held.right() - action.right(), px(15.0));
     assert_eq!(action.size.width, px(24.0));
     assert!(held.size.height > px(36.0), "the text wraps: {held:?}");
 }
@@ -174,5 +170,5 @@ fn a_badge_makes_room_for_its_glyph(cx: &mut TestAppContext) {
     let [without] = bounds_of(cx, plain, ["held"]);
     let [with] = bounds_of(cx, marked, ["held"]);
     assert_eq!(without.size.height, px(22.0));
-    assert_eq!(with.size.width - without.size.width, px(22.0));
+    assert_eq!(with.size.width - without.size.width, px(18.0));
 }

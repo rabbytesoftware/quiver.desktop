@@ -40,12 +40,9 @@ impl Person {
             os: Os::current(),
             home: self.folder("home"),
             xdg_data_home: self.folder("share"),
-            xdg_cache_home: self.folder("cache"),
             xdg_state_home: self.folder("state"),
             appdata: self.folder("roaming"),
             local_appdata: self.folder("local"),
-            username: None,
-            quiver_home: self.folder("core"),
         };
         AppPaths::from_env(&env).map(|paths| paths.data_dir().to_path_buf())
     }
@@ -74,7 +71,7 @@ fn make_private(folder: &Path) -> io::Result<()> {
 }
 
 fn first(folder: &Path) -> Instance {
-    match claim_folder(folder) {
+    match claim_folder(folder).start {
         Start::First(Ok(instance)) => instance,
         other => panic!("nobody else is here: {other:?}"),
     }

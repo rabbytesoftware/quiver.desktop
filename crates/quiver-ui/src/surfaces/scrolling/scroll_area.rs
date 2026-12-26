@@ -1,9 +1,11 @@
 use gpui::prelude::*;
 use gpui::{
-    canvas, div, relative, AnyElement, App, Axis, Div, ElementId, Entity, ScrollHandle,
-    SharedString, Stateful, StyleRefinement, Window,
+    canvas, div, relative, AnyElement, App, Axis, Div, ElementId, Entity, ScrollHandle, Stateful,
+    StyleRefinement, Window,
 };
 
+use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::style::ids::child_id;
 use crate::style::reveal::revealing;
 use crate::style::style_merge;
@@ -15,6 +17,7 @@ use crate::surfaces::scrolling::scroll_thumb::ScrollThumb;
 pub struct ScrollArea {
     id: ElementId,
     is_horizontal: bool,
+    handle: Option<ScrollHandle>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
 }
@@ -24,9 +27,18 @@ impl ScrollArea {
         Self {
             id: id.into(),
             is_horizontal: false,
+            handle: None,
             children: Vec::new(),
             style: StyleRefinement::default(),
         }
+    }
+
+    pub fn tracked(
+        mut self,
+        handle: &ScrollHandle,
+    ) -> Self {
+        self.handle = Some(handle.clone());
+        self
     }
 
     pub fn horizontal(
@@ -59,16 +71,18 @@ impl RenderOnce for ScrollArea {
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let handle = window
+        let kept = window
             .use_keyed_state(child_id(&self.id, "handle"), cx, |_, _| ScrollHandle::new())
             .read(cx)
             .clone();
+        let handle = self.handle.unwrap_or(kept);
         let drag =
             window.use_keyed_state(child_id(&self.id, "drag"), cx, |_, _| ScrollDrag::default());
-        let group = SharedString::from(format!("scroll-{}", self.id));
+        let over = PointerGlide::over(&self.id, Pace::ROW_HOVER, window, cx);
+        let is_shown = over.is_there(cx);
         let thumb = |axis| ScrollThumb {
             area: self.id.clone(),
-            group: group.clone(),
+            is_shown,
             axis,
             handle: handle.clone(),
             drag: drag.clone(),
@@ -88,9 +102,10 @@ impl RenderOnce for ScrollArea {
         let mut area = div()
             .relative()
             .size_full()
+            .min_w_0()
             .min_h_0()
-            .group(group)
             .debug_selector(move || selector)
+            .child(over.watcher())
             .child(before)
             .child(viewport)
             .child(after)

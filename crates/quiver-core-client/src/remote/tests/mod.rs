@@ -1,0 +1,147 @@
+mod capturing_transport;
+mod stub_mode;
+mod stub_transport;
+
+use std::time::Duration;
+
+use super::probe::probe_within;
+use super::testing::{ok, TwoWayCore};
+use super::*;
+use crate::transport::http::test_authority::TestAuthority;
+use crate::Error;
+use capturing_transport::CapturingTransport;
+use stub_mode::StubMode;
+use stub_transport::StubTransport;
+
+#[tokio::test]
+async fn negotiate_version_picks_supported() {
+    let json = r#"{"success":true,"data":{"version":"1.0","build_id":"1","api":{"supported":["v0"],"latest":"v0","min_client_version":"1.0.0"}}}"#;
+    let transport = StubTransport::ok(json);
+    let v = negotiate_version(&transport).await.unwrap();
+    assert_eq!(v, "v0");
+}
+
+#[tokio::test]
+async fn negotiate_version_falls_back_on_404() {
+    let transport = StubTransport::not_found();
+    let v = negotiate_version(&transport).await.unwrap();
+    assert_eq!(v, "v0");
+}
+
+#[tokio::test]
+async fn negotiate_version_falls_back_when_the_peer_is_unreachable() {
+    let transport = StubTransport::unreachable();
+    let v = negotiate_version(&transport).await.unwrap();
+    assert_eq!(v, "v0");
+}
+
+#[tokio::test]
+async fn a_peer_that_answers_is_reachable() {
+    assert!(probe_health(&StubTransport::ok("{}")).await.is_ok());
+}
+
+#[tokio::test]
+async fn a_peer_that_answers_with_an_error_status_names_it() {
+    let err = probe_health(&StubTransport::not_found()).await.unwrap_err();
+    assert!(err.to_string().contains("404"), "got {err:?}");
+}
+
+#[tokio::test]
+async fn an_unreachable_peer_is_an_error() {
+    assert!(probe_health(&StubTransport::unreachable()).await.is_err());
+}
+
+#[tokio::test]
+async fn a_stalled_peer_ends_at_the_health_deadline_rather_than_never() {
+    let answer = probe_within(&StubTransport::stalls(), Duration::ZERO).await;
+    let wanted = "health check failed: timed out after 0ms";
+    assert_eq!(answer.unwrap_err().to_string(), wanted);
+}
+
+#[tokio::test]
+async fn finding_out_about_a_certificate_has_a_limit_of_its_own() {
+    let _serialised = crate::SOCKET_TESTS.lock().await;
+    let stranger = TwoWayCore::start(&TestAuthority::new(), |_| ok("{}")).await;
+    let refused = StubTransport {
+        mode: StubMode::BadCertificate(stranger.port()),
+    };
+    let answer = probe_within(&refused, Duration::ZERO).await;
+    assert!(matches!(answer, Err(Error::Certificate { host }) if host == "127.0.0.1"));
+    let version = negotiate_version(&refused).await;
+    assert!(matches!(version, Err(Error::Certificate { .. })));
+}
+
+#[tokio::test]
+async fn redeem_pairing_code_returns_the_token_on_success() {
+    let json = r#"{"success":true,"data":{"token":"tok_abc123"}}"#;
+    let token = redeem_pairing_code(
+        &StubTransport::ok(json),
+        "482913",
+        "device-1",
+        "Quiver Desktop",
+    )
+    .await
+    .expect("redeem must succeed");
+    assert_eq!(token, "tok_abc123");
+}
+
+#[tokio::test]
+async fn redeem_pairing_code_names_the_status_on_failure() {
+    let err = redeem_pairing_code(
+        &StubTransport::not_found(),
+        "482913",
+        "device-1",
+        "Quiver Desktop",
+    )
+    .await
+    .unwrap_err();
+    assert!(err.to_string().contains("404"), "got {err:?}");
+}
+
+#[tokio::test]
+async fn redeem_pairing_code_fails_when_the_peer_is_unreachable() {
+    let err = redeem_pairing_code(
+        &StubTransport::unreachable(),
+        "482913",
+        "device-1",
+        "Quiver Desktop",
+    )
+    .await
+    .unwrap_err();
+    assert!(!err.to_string().is_empty());
+}
+
+#[tokio::test]
+async fn redeem_pairing_code_fails_when_the_response_carries_no_token() {
+    let json = r#"{"success":true,"data":null}"#;
+    let err = redeem_pairing_code(
+        &StubTransport::ok(json),
+        "482913",
+        "device-1",
+        "Quiver Desktop",
+    )
+    .await
+    .unwrap_err();
+    assert!(!err.to_string().is_empty());
+}
+
+#[tokio::test]
+async fn redeem_pairing_code_sends_the_code_device_id_and_label() {
+    let transport = CapturingTransport::new();
+    redeem_pairing_code(&transport, "482913", "device-xyz", "Quiver Desktop")
+        .await
+        .expect("redeem must succeed");
+
+    let captured = transport
+        .captured
+        .lock()
+        .unwrap()
+        .take()
+        .expect("a request must have been captured");
+    assert_eq!(captured.method(), "POST");
+    assert_eq!(captured.uri().path(), "/v0/auth/pairing/redeem");
+    let body = String::from_utf8(captured.body().clone()).unwrap();
+    assert!(body.contains("\"code\":\"482913\""), "got {body}");
+    assert!(body.contains("\"device_id\":\"device-xyz\""), "got {body}");
+    assert!(body.contains("\"label\":\"Quiver Desktop\""), "got {body}");
+}

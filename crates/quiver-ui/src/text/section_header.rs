@@ -54,8 +54,10 @@ impl RenderOnce for SectionHeader {
     ) -> impl IntoElement {
         let p = cx.quiver().palette;
         let probe_id = format!("section.{}", self.id);
+        let selector = probe_id.clone();
         div()
             .id(self.id.clone())
+            .debug_selector(move || selector)
             .relative()
             .child(probe(probe_id, Kind::Other, self.title.clone(), true, ""))
             .w_full()

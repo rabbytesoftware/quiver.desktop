@@ -1,5 +1,4 @@
-use quiver_state::dto::arrow::ArrowEventDto;
-
+use super::arrow_event_dto::ArrowEventDto;
 use super::example::{assert_reads, Check};
 
 pub const CHECKS: &[Check] = &[

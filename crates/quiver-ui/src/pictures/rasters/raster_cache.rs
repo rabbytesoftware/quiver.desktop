@@ -27,6 +27,14 @@ impl RasterCache {
         cx.default_global::<Self>().latest.contains_key(source)
     }
 
+    pub(crate) fn has_failed(
+        source: &Resource,
+        cx: &mut App,
+    ) -> bool {
+        let mut states = cx.default_global::<Self>().states.iter();
+        states.any(|((of, _), state)| of == source && matches!(state, RasterState::Failed))
+    }
+
     pub(crate) fn latest(
         source: &Resource,
         cx: &mut App,
@@ -150,6 +158,7 @@ fn load(
         cx.default_global::<RasterCache>()
             .write(key, RasterState::Failed, now);
         RasterCache::forget_file(&key.0, cx);
+        draw_again(window, cx);
         return None;
     };
     let cache = cx.default_global::<RasterCache>();

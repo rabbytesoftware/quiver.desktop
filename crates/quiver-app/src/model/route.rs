@@ -73,6 +73,7 @@ impl Route {
             } => "/settings/developer".into(),
         }
     }
+
     pub fn screen(&self) -> &'static str {
         match self {
             Self::Home => "home",
@@ -87,6 +88,7 @@ impl Route {
             Self::Settings { .. } => "settings",
         }
     }
+
     pub fn is_on_the_page_of(
         &self,
         shown: &Self,
@@ -96,6 +98,14 @@ impl Route {
             (Self::Settings { .. }, Self::Settings { .. })
         );
         self == shown || both_settings
+    }
+
+    pub fn shows_what_core_has(&self) -> bool {
+        !matches!(self, Self::FirstLaunch | Self::Settings { .. })
+    }
+
+    pub fn has_a_way_back(&self) -> bool {
+        !matches!(self, Self::Home | Self::Downloads)
     }
 
     pub fn is_results(&self) -> bool {

@@ -14,7 +14,6 @@ pub(crate) const GROUND_DOT: Tone = [0x0000_001a, 0xffff_ff0d];
 pub(crate) const ICON_INK: Tone = [0x0000_00b3, 0xffff_ffe6];
 pub(crate) const HOVER_FILL: Tone = [0x0000_001a, 0xffff_ff1a];
 pub(crate) const DOT_RING: Tone = [0x0000_0000, 0x0000_001a];
-pub(crate) const SWATCH_SHADOW: Tone = [0x0000_001a, 0x0000_001a];
 pub(crate) const TRACK_FILL: Tone = [0x0000_001a, 0xffff_ff1a];
 pub(crate) const WAVE_STRONG: Tone = [0x5a5a_5aff, 0xa1a1_a1ff];
 pub(crate) const WAVE_FAINT: Tone = [0x4d4d_4d80, 0xa1a1_a180];

@@ -18,7 +18,7 @@ impl LocalConfig {
     ) -> Self {
         Self {
             host: local_host(dev_checkout),
-            dev_home: dev_checkout.and_then(|dir| dev_quiver_home(dir, true)),
+            dev_home: dev_checkout.map(dev_quiver_home),
             bundled_binary,
             started_by: StarterId::new(),
         }
@@ -37,6 +37,13 @@ impl LocalConfig {
     pub fn host(&self) -> &LocalHost {
         &self.host
     }
+
+    pub(super) fn host_arg(&self) -> String {
+        match self.dev_home {
+            Some(_) => self.host.address(),
+            None => self.host.address_core_would_take(),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -48,7 +55,7 @@ mod tests {
         let config = LocalConfig::new(None, None);
         assert_eq!(config.dev_home, None);
         #[cfg(unix)]
-        assert_eq!(config.host.host_arg(false), "unix://");
+        assert_eq!(config.host_arg(), "unix://");
     }
 
     #[test]
@@ -57,6 +64,6 @@ mod tests {
         assert_eq!(config.dev_home, Some(PathBuf::from("/work/quiver/.quiver")));
         assert_eq!(config.bundled_binary, Some(PathBuf::from("/opt/quiver")));
         #[cfg(unix)]
-        assert!(config.host.host_arg(true).starts_with("unix:///"));
+        assert!(config.host_arg().starts_with("unix:///"));
     }
 }

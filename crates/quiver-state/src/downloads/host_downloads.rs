@@ -6,6 +6,8 @@ use crate::domain::{DownloadJob, DownloadProgress, DownloadQueue, DownloadStage,
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HostDownloads {
+    pub is_known: bool,
+    pub has_failed: bool,
     pub queue: DownloadQueue,
     pub heard: HeardJobs,
     pub progress: Option<DownloadProgress>,

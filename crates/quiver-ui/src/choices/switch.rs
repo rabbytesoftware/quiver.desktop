@@ -3,6 +3,7 @@ use std::rc::Rc;
 use gpui::prelude::*;
 use gpui::{div, px, white, App, ClickEvent, ElementId, KeyboardButton, Window};
 
+use crate::motion::eased_color::between;
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
 use crate::style::active_quiver::ActiveQuiver;
@@ -72,10 +73,9 @@ impl RenderOnce for Switch {
         let position = f32::from(u8::from(self.is_on));
         let slide = (self.id.clone(), "slide");
         let shown = glided(slide, position, SLIDE, window, cx);
-        let track = match self.is_on {
-            true => palette.tint,
-            false => palette.soft_strong,
-        };
+        let colour = (self.id.clone(), "track");
+        let share = glided(colour, position, Pace::TRACK, window, cx);
+        let track = between(palette.soft_strong, palette.tint, share);
         let next = !self.is_on;
         let pressable = Pressable {
             id: self.id,

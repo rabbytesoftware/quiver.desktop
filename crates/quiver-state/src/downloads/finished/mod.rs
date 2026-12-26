@@ -10,6 +10,7 @@ use crate::arrow_details::invoke::StartRequest;
 use crate::arrow_details::job_failure::JobReason;
 use crate::domain::{ArrowEntry, DownloadJob, DownloadVerb};
 use crate::downloads::HostDownloads;
+use crate::extensions::parent_of;
 use crate::namespace::selector_of;
 use crate::tile::TileInput;
 
@@ -27,10 +28,14 @@ impl FinishedDownload {
         row: impl Fn(&str) -> Option<ArrowEntry>,
     ) -> Option<Self> {
         let name_of = |namespace: &str| row(namespace).map(|entry| entry.name);
-        let reason = || JobReason::of(job, downloads, name_of);
+        let entry = entry_of(job, &row);
+        let extends = entry.as_ref().and_then(|entry| entry.extends.as_ref());
+        let recorded = entry.as_ref().and_then(|entry| entry.parent.as_deref());
+        let parent = parent_of(recorded, extends);
+        let reason = || JobReason::of(job, downloads, parent, name_of);
         Some(Self {
             result: FinishedResult::of(job, reason)?,
-            tile: tile_of(job, entry_of(job, &row).as_ref()),
+            tile: tile_of(job, entry.as_ref()),
             job: job.clone(),
         })
     }

@@ -11,7 +11,6 @@ use quiver_state::domain::{
     ActiveRun, ArrowState, ArrowSurface, ConnectionStatus, RuntimeUpdate, SurfaceMode,
 };
 use quiver_state::persistence::ArrowCatalogRecord;
-use quiver_theme::gradient::Backing;
 use tokio::runtime::{EnterGuard, Handle};
 
 use super::super::testing::{fake_windows, FakeLauncher};
@@ -52,7 +51,7 @@ impl Setup {
             let deps = OwnWindowsDeps {
                 windows: windows.clone(),
                 find_parent: Rc::new(|_, _| Some(ParentHandle::nowhere())),
-                ..OwnWindowsDeps::of(&app, Backing::Opaque, cx)
+                ..OwnWindowsDeps::of(&app, cx)
             };
             OwnWindows::install(deps, cx);
             host_arrows(&app, cx);

@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, App, Context, Div, ElementId, Entity, SharedString};
+use gpui::{div, px, App, Context, Div, ElementId, Entity, SharedString, Window};
 use quiver_state::downloads::{share_of, DownloadCard, DropTarget, JobButton};
 use quiver_state::i18n::en::arrow_page::downloads as text;
 use quiver_state::namespace::bare_namespace;
@@ -28,9 +28,13 @@ pub(in crate::views::downloads) fn queue(
     let title = app.t(text::QUEUE);
     let places = page.places(&app.translator);
     let shown = cx.entity();
-    let height = |width| Tile::height(width, true);
     let count = page.waiting.len();
-    let own = page.clone();
+    let (own, measured, translator) = (page.clone(), page.clone(), app.translator);
+    let height = move |index: usize, width, window: &mut Window, _: &mut App| {
+        let card: &DownloadCard = &measured.waiting[index];
+        let line = Some(card.line(&translator).into());
+        Tile::height_with(width, line, card.waiting_text(&translator), window)
+    };
     let grid = CardGrid::new(count, COLUMNS, height, move |index, width, _, cx| {
         let (card, place) = (&page.waiting[index], places[index].clone());
         slot(&shown, card, place, width, cx).into_any_element()

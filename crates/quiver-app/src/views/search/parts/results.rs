@@ -13,6 +13,7 @@ use crate::views::search::{SearchView, SCREEN};
 use crate::views::tiles::Cards;
 
 const COLUMNS: usize = 3;
+const PLACEHOLDERS: usize = 6;
 const LABEL_ABOVE: f32 = 20.0;
 const LABEL_BELOW: f32 = 14.0;
 const NOTHING_ABOVE: f32 = 22.0;
@@ -37,16 +38,24 @@ pub(in crate::views::search) fn results(
             |results| &results.vault,
         ))
     });
-    let has_network = !model.network.is_empty() || model.discovering;
+    let has_network = !model.network.is_empty() || model.is_asking;
     let network = has_network.then(|| {
-        let waiting = model
-            .discovering
-            .then(|| placeholders(SCREEN, COLUMNS, COLUMNS));
         labelled("search.shelf.network", text::SHELF_NETWORK, view, cx)
             .child(cards(view, model.network.len(), |results| &results.network))
-            .children(waiting)
+            .children(awaited(model))
     });
     div().children(vault).children(network)
+}
+
+fn awaited(model: &ResultsModel) -> Option<Div> {
+    if !model.is_asking {
+        return None;
+    }
+    if model.network.is_empty() {
+        return Some(placeholders(SCREEN, PLACEHOLDERS, COLUMNS));
+    }
+    let next_row = placeholders(SCREEN, COLUMNS, COLUMNS);
+    Some(next_row.mt(px(CardGrid::ROW_GAP)))
 }
 
 fn cards(
@@ -78,6 +87,7 @@ fn labelled(
     let reported = probe(id, Kind::Other, title.clone(), true, "");
     div().child(
         div()
+            .debug_selector(|| id.into())
             .relative()
             .mt(px(LABEL_ABOVE))
             .mb(px(LABEL_BELOW))
@@ -117,6 +127,7 @@ fn words(
     let said = view.app.read(cx).t(key);
     let reported = probe(id, Kind::Other, said.clone(), true, "");
     div()
+        .debug_selector(|| id.into())
         .relative()
         .mt(px(NOTHING_ABOVE))
         .text_size(px(NOTHING_TEXT))

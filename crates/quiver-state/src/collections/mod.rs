@@ -1,9 +1,11 @@
 mod collections_page;
+mod media;
 
 use crate::domain::CollectionListItem;
 use crate::i18n::{en::design, Translator};
 
 pub use collections_page::{collection_cards, CollectionsPage};
+pub use media::KnownMedia;
 
 fn collection_badge_label(
     tr: &Translator,
@@ -21,6 +23,7 @@ pub fn sorted_collections(collections: &[CollectionListItem]) -> Vec<CollectionL
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::CollectionMedia;
 
     pub(super) fn item(name: &str) -> CollectionListItem {
         CollectionListItem {
@@ -30,6 +33,7 @@ mod tests {
             tags: vec![],
             followed: true,
             arrow_count: 1,
+            media: CollectionMedia::default(),
         }
     }
 

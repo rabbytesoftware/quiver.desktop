@@ -10,7 +10,7 @@ Quiver is a truly decentralized, cross-platform, open-source application store. 
 
 #### What's in this repo
 
-`quiver.desktop` is the visual interface for Quiver: a fully native Rust application on [GPUI](https://www.gpui.rs) that lets users browse, install, and manage Arrows, and remotely manage multiple hosts from a single window. The core engine lives in a separate repository. The architecture (crate graph, module mapping from the former Tauri app) is in [docs/architecture.md](docs/architecture.md).
+`quiver.desktop` is the visual interface for Quiver: a fully native Rust application on [GPUI](https://www.gpui.rs) that lets users browse, install, and manage Arrows, and remotely manage multiple hosts from a single window. The core engine lives in a separate repository. The architecture is in [docs/architecture.md](docs/architecture.md).
 
 ---
 
@@ -28,7 +28,7 @@ Windows (PowerShell):
 irm https://raw.githubusercontent.com/rabbytesoftware/quiver.desktop/develop/install.ps1 | iex
 ```
 
-Both scripts read the latest GitHub release, pick the right asset for your machine, and put it where `quiver.core` looks for it: the AppImage under `~/.local/share/Quiver` on Linux, `Quiver.app` in `/Applications` on macOS, and the per-user NSIS install under `%LOCALAPPDATA%\Quiver` on Windows. `ARROW.md` installs to exactly the same places, so it makes no difference which route you take.
+Both scripts read the latest GitHub release, pick the right asset for your machine, and put it where `quiver.core` looks for it: the AppImage under `~/.local/share/Quiver` on Linux, `Quiver.app` in `/Applications` on macOS, and the per-user NSIS install under `%LOCALAPPDATA%\Quiver` on Windows. `ARROW.md` installs to exactly the same places, so it makes no difference which route you take. [docs/installing.md](docs/installing.md) has the rest.
 
 ---
 
@@ -56,7 +56,7 @@ You need a stable Rust toolchain. On Linux install the GPUI system libraries lis
 Before opening a PR run `make gate`. Run `make help` for the rest.
 
 The crates below `quiver-ui` never depend on `gpui`; `cargo xtask check-deps` enforces it. Files stay under
-300 lines (500 is a hard limit, `cargo xtask check-layout`). See [CONTRIBUTING.md](CONTRIBUTING.md).
+300 lines (500 is a hard limit) with one type and no comments (`cargo xtask check-layout`). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 

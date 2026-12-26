@@ -1,7 +1,3 @@
-//! Wires the daemon's streams into the stores (`src/lib/core-store/listeners`): when core says
-//! `ready` the catalog and runtime streams start against the active connection; on `starting`
-//! everything is torn down and reset. Generations make sure a superseded start never lands.
-
 mod announce;
 mod announced_rows;
 mod catalog_stream;

@@ -1,11 +1,11 @@
 use gpui::prelude::*;
-use gpui::{div, px, AnyElement, Div, FontWeight, SharedString};
+use gpui::{div, px, relative, AnyElement, Div, FontWeight, SharedString};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ArrowIcon, CutText, Palette, TrackedText};
+use quiver_ui::{words, ArrowIcon, CutText, Palette, TrackedText};
 
 const HEADING: f32 = 20.0;
-const HEADING_LINE: f32 = 1.2 * HEADING;
+const HEADING_LINE: f32 = 1.1 * HEADING;
 const HEADING_TRACKING: f32 = -0.03 * HEADING;
 const HEADING_BELOW: f32 = 6.0;
 const FIRST_HEADING_ABOVE: f32 = 10.0;
@@ -14,6 +14,7 @@ const ROW_HEIGHT: f32 = 48.0;
 const DESCRIBED_PADDING: f32 = 8.0;
 const COLUMN_GAP: f32 = 16.0;
 const CONTROL_GAP: f32 = 8.0;
+const TEXTS_AT_LEAST: f32 = 1.0 / 3.0;
 const LABEL: f32 = 14.0;
 const LABEL_LINE: f32 = 18.0;
 const MONO_LABEL: f32 = 13.0;
@@ -21,7 +22,9 @@ const DESCRIPTION: f32 = 13.0;
 const DESCRIPTION_LINE: f32 = 1.45 * DESCRIPTION;
 const DESCRIPTION_ABOVE: f32 = 2.0;
 const ADDRESS: f32 = 11.5;
+const ADDRESS_LINE: f32 = 1.45 * ADDRESS;
 const VALUE: f32 = 13.0;
+const VALUE_LINE: f32 = 1.4 * VALUE;
 const ICON_GAP: f32 = 12.0;
 const FAILED: f32 = 11.5;
 const FAILED_LINE: f32 = 1.3 * FAILED;
@@ -78,15 +81,26 @@ impl SettingRow {
             _ => LABEL,
         };
         let is_described = self.description.is_some();
-        let label = div()
-            .font_family(self.family.family())
-            .text_size(px(size))
-            .line_height(px(LABEL_LINE))
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(self.label);
+        let selector = format!("{}.row", self.label);
+        let controls = format!("{}.controls", self.label);
+        let controls = beside(self.controls)
+            .debug_selector(move || controls)
+            .min_w_0()
+            .text_right();
+        let label = div().font_family(self.family.family()).child(
+            TrackedText::inherit_color(self.label, size, LABEL_LINE, 0.0)
+                .weight(FontWeight::SEMIBOLD)
+                .wrap(),
+        );
         let description = self.description.map(|text| described(text, palette));
-        let texts = div().flex_1().min_w_0().child(label).children(description);
-        framed(texts, self.controls).when(is_described, |row| row.py(px(DESCRIBED_PADDING)))
+        let texts = div()
+            .flex_1()
+            .min_w(relative(TEXTS_AT_LEAST))
+            .child(label)
+            .children(description);
+        framed(texts, controls)
+            .debug_selector(move || selector)
+            .when(is_described, |row| row.py(px(DESCRIBED_PADDING)))
     }
 }
 
@@ -99,20 +113,22 @@ fn described(
         .text_size(px(DESCRIPTION))
         .line_height(px(DESCRIPTION_LINE))
         .text_color(palette.muted_foreground)
-        .child(text)
+        .child(words(text))
+}
+
+fn beside(controls: Vec<AnyElement>) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .justify_end()
+        .gap(px(CONTROL_GAP))
+        .children(controls)
 }
 
 fn framed(
     texts: Div,
-    controls: Vec<AnyElement>,
+    controls: Div,
 ) -> Div {
-    let controls = div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .justify_end()
-        .gap(px(CONTROL_GAP))
-        .children(controls);
     div()
         .relative()
         .flex()
@@ -139,6 +155,7 @@ pub fn arrow_row(
         .mt(px(DESCRIPTION_ABOVE))
         .font_family(FontFamily::Mono.family())
         .text_size(px(ADDRESS))
+        .line_height(px(ADDRESS_LINE))
         .text_color(palette.muted_foreground)
         .child(CutText::new(address));
     let texts = div()
@@ -149,14 +166,16 @@ pub fn arrow_row(
         .gap(px(ICON_GAP))
         .child(icon)
         .child(div().flex_1().min_w_0().child(name).child(address));
-    framed(texts, controls).py(px(DESCRIBED_PADDING))
+    framed(texts, beside(controls).flex_none()).py(px(DESCRIBED_PADDING))
 }
 
 pub fn mono_value(
     text: impl Into<SharedString>,
     palette: &Palette,
 ) -> Div {
-    value(text, palette).font_family(FontFamily::Mono.family())
+    let text = TrackedText::new(text, VALUE, VALUE_LINE, 0.0, palette.muted_foreground);
+    let text = text.family(FontFamily::Mono.family()).wrap();
+    div().min_w_0().child(text)
 }
 
 pub fn value(
@@ -164,16 +183,10 @@ pub fn value(
     palette: &Palette,
 ) -> Div {
     div()
+        .min_w_0()
         .text_size(px(VALUE))
         .text_color(palette.muted_foreground)
-        .child(text.into())
-}
-
-pub fn line_above_rows(
-    text: impl Into<SharedString>,
-    palette: &Palette,
-) -> Div {
-    value(text, palette).pb(px(DESCRIBED_PADDING))
+        .child(words(text))
 }
 
 pub fn failed_line(
@@ -191,7 +204,7 @@ pub fn failed_line(
         .line_height(px(FAILED_LINE))
         .text_right()
         .text_color(palette.destructive)
-        .child(message.clone())
+        .child(words(message.clone()))
         .child(probe(id, Kind::Text, message, true, ""))
 }
 
@@ -199,6 +212,7 @@ fn heading(
     title: SharedString,
     palette: &Palette,
 ) -> Div {
+    let selector = format!("{title}.heading");
     let title = TrackedText::new(
         title,
         HEADING,
@@ -208,7 +222,10 @@ fn heading(
     )
     .family(FontFamily::Display.family())
     .weight(FontWeight::SEMIBOLD);
-    div().mb(px(HEADING_BELOW)).child(title)
+    div()
+        .debug_selector(move || selector)
+        .mb(px(HEADING_BELOW))
+        .child(title)
 }
 
 pub fn first_heading(

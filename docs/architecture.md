@@ -1,7 +1,8 @@
 # Architecture
 
 Quiver Desktop is a native Rust application on GPUI. Dependencies point one way; `cargo xtask check-deps`
-enforces it (CI runs it) and `cargo xtask check-layout` enforces the file-size and naming rules.
+enforces it (CI runs it) and `cargo xtask check-layout` enforces the size and naming rules, one type a
+file, and that no file carries a comment or silences a lint.
 
 ## Crate graph
 
@@ -9,7 +10,7 @@ enforces it (CI runs it) and `cargo xtask check-layout` enforces the file-size a
 quiver-theme      (tokens, contrast, the colours of art, what is painted behind the window; no internal deps)
 quiver-platform   (paths, settings files, keyring, fd limit, clock, menus, windows and where they open, the pages' native
                    views, the rule for links, names and places of downloads)
-quiver-core-client(transports, sidecar, remote, ConnectionManager, proxy, WS bridge, console exec, self-announce)
+quiver-core-client(transports, sidecar, remote, ConnectionManager, console exec, self-announce)
 quiver-arrow-host (arrow-app:// protocol, hosts, CSP, injection, sockets, a page's messages)  -> core-client
 quiver-release    (release resolution, build stamp)                                    -> core-client, platform
 quiver-state      (stores, queries, listeners, feature view-models, i18n)              -> core-client, release, arrow-host, platform, theme
@@ -20,7 +21,7 @@ xtask             (check-deps, check-layout, check-ids, gate)
 ```
 
 The no-GPUI crates (`theme`, `platform`, `core-client`, `arrow-host`, `release`, `state`) may not depend on
-`gpui` or `tauri`. `quiver-app` is the only crate that wires them to the UI.
+`gpui`. `quiver-app` is the only crate that wires them to the UI.
 
 ## Rules
 
@@ -29,23 +30,24 @@ The no-GPUI crates (`theme`, `platform`, `core-client`, `arrow-host`, `release`,
 - No `unwrap`/`expect` outside tests (workspace clippy lints).
 - Views hold no business logic: decisions live in `quiver-state`.
 
-## Module mapping (Tauri/React -> Rust)
+## Where things live
 
-| Old | New |
+| Subject | Place |
 | --- | --- |
-| `src-tauri/src/connection/*` (local, remote, manager, proxy, bridge, transports) | `quiver-core-client` |
-| `src-tauri/src/console.rs` | `quiver-core-client::console`, `quiver-state::console` |
-| `src-tauri/src/arrow_app/*` | `quiver-arrow-host` + `quiver-app/src/services/arrow_windows` + `quiver-app/src/arrow_windows` |
-| `src-tauri/src/release/*`, `build.rs` | `quiver-release` |
-| `src-tauri/src/fdlimit`, window config | `quiver-platform`, `quiver-app/src/window` |
-| `src-tauri/src/menu.rs` | `quiver-app/src/menu`, `quiver-app/src/services/native_menu` |
-| `src-tauri/src/lib.rs` (setup, shutdown, log) | `quiver-app/src/services/lifecycle/`, `main.rs`, `quiver-app/src/logging/` |
-| `src/lib/core-store/*`, `src/lib/*` data layer | `quiver-state` (`domain`, `dto`, `store`, `listeners`, `queries`, `persistence`) |
-| `src/index.css` tokens | `quiver-theme` |
-| `src/components/ui/*` (Coss) | `quiver-ui` |
-| `src/features/<name>` | `quiver-state/src/<name>` (model) + `quiver-app/src/views/<name>` (view) |
-| `src/arrow-shim/shim.js` | `quiver-arrow-host/assets/shim.js` |
-| `e2e/*` (WebdriverIO) | `quiver-e2e` bridge + `quiver-e2e/tests` |
+| Connections: local, remote, their transports | `quiver-core-client` |
+| The console of quiver.core | `quiver-core-client::console`, `quiver-state::console` |
+| Pages of arrows | `quiver-arrow-host`, `quiver-app/src/services/arrow_windows`, `quiver-app/src/arrow_windows` |
+| Quiver's own release and build stamp | `quiver-release` |
+| The limit of open files, places on disk, the keyring, menus as data | `quiver-platform` |
+| Windows | `quiver-app/src/window`, `quiver-platform::placement` |
+| Menus | `quiver-app/src/menu`, `quiver-app/src/services/native_menu` |
+| Start, end and log | `quiver-app/src/services/lifecycle/`, `main.rs`, `quiver-app/src/logging/` |
+| Answers and messages of quiver.core, and what is kept of them | `quiver-state` (`domain`, `dto`, `store`, `listeners`, `queries`, `persistence`) |
+| Colours, radii and sizes | `quiver-theme` |
+| Widgets | `quiver-ui` |
+| A feature | `quiver-state/src/<name>` (what it decides), `quiver-app/src/views/<name>` (what is drawn) |
+| The script every arrow's page gets | `quiver-arrow-host/assets/shim.js` |
+| End-to-end tests | `quiver-e2e` |
 
 Features: arrow-app, arrow-details, collection, collections, console, downloads, first-launch, home, library,
 recommended, remote, search, settings, shell, sidebar, theme.
@@ -57,7 +59,7 @@ recommended, remote, search, settings, shell, sidebar, theme.
 
 - A failure becomes an `ApiError` with the status, `code` and `detail`. `error` is for people and never decides
   anything. A status of 0 means no answer came. An older quiver.core sends no `code`.
-- Only a `GET` is retried, and only on a 502 or 504 that Desktop's own proxy marked.
+- Only a `GET` is retried, and only on a 502 or 504 that `TransportCoreApi` made itself because no answer came.
 - A body that isn't an envelope reads as no body. A 202 with an envelope keeps its data, such as a job's id.
 
 ### Contract examples
@@ -85,7 +87,7 @@ What the store keeps, and why:
 
 - The local answer can arrive after the network pass has begun. It fills its shelf and never takes the phase back.
 - The job's summary is kept in the store, because quiver.core forgets the job 30 seconds after the pass ends.
-- `submit_query` and `restore_query` carry the words, not a flag. The field and the page are siblings, and the words may
+- `submit_query` carries the words, not a flag. The field and the page are siblings, and the words may
   change between the request and the moment the page takes it.
 - Restoring a page isn't a new search. The local lane runs again, and the network isn't asked.
 - New words cancel both lanes. Enter cancels only the network pass, so the local answer that is on its way still counts.
@@ -93,11 +95,15 @@ What the store keeps, and why:
 - Closing the stream is how a pass is cancelled. quiver.core has no request for it.
 - Both lanes ask with this computer's platform. The local lane asks for quiver.core's largest `limit`, 100, because
   sorting and narrowing work on the answer Desktop holds.
+- A typed namespace that exists is opened, and nothing is searched. Quiver asks for the arrow and the collection of that
+  name at once. Core answers 500 and not 404 when an arrow's repository is asked for as a collection, so an arrow that
+  exists counts all the same. A namespace with a version is never asked for as a collection.
 - For one frame after the route changes, the store may still hold the answer to the words before. The page shows an
   answer only when its words are the store's.
 
-`SearchEntry.namespace` has no version, and `versions` carries them. `installed` means the library holds it. `known`
-also covers what the vault has seen. A `ListedArrow` puts the row of the library beside the result, and a card takes its
+`SearchEntry.namespace` has no version, and `versions` carries them. `installed` and `known` say what quiver.core knows of
+an arrow, which is more than the library has, so only a row of the library puts one under "In your library"; everything
+else is "From the network". A `ListedArrow` puts the row of the library beside the result, and a card takes its
 state and its version from that row.
 
 A `SearchPath` says what is searched: every arrow, or the extensions of one app. Both are the same page. An app's page
@@ -165,7 +171,8 @@ it.
 
 `FirstLaunch` has its stages, their times and what the library's place in the sidebar shows. `AppModel` turns it
 (`model/first_launch.rs`), `views/first_launch` draws the card and that place, and `sidebar/parts/first_launch.rs` the
-resting controls. Until it is over the page of an arrow reads nothing: `Shown::of` takes Quiver's own.
+resting controls. Until it is over the page of an arrow reads nothing from Core and has no way back: `Shown::of` takes
+Quiver's own, which `OwnArrow` reads from the `ARROW.md` that is built into the app.
 
 ## Notes for the views
 
@@ -226,7 +233,8 @@ Everything that moves goes through `quiver-ui/src/motion`, and no view asks by i
 - `glided`, `followed` and `entered` make the moment themselves. What the fingers hold follows them either way.
 - `Repeated` names what repeats and says which of it is essential: the spinner (`Spinner`) and the bar without a number
   (`UnknownProgress`) keep their steps, because they are the only sign that work goes on. The dots of a running arrow
-  (`RunningDots`) stand on their first frame. `repeating` and `SpinnerClock` ask it.
+  (`RunningDots`) stand on their first frame, and a placeholder (`Skeleton`) has no band of light. `repeating` and `SpinnerClock` ask it.
+- A `PointerGlide` eases what the pointer does to a control, in and out. Its `watcher` is a child of that control.
 - `HostPanes::slides_for` says how long a list that leaves is waited for.
 - A progress with a number shows each new number at once.
 - A card doesn't fly into its page nor back (`motion/flights`).
@@ -349,9 +357,13 @@ A run or an update of Quiver's own row also carries its release, which `OwnRelea
 
 - The side card stands beside the overview, and under it when the page is 760 px wide or less. An overview with neither
   a README nor requirements is left out.
+- What an arrow requires stands once: large under the README until the arrow is installed, in the side card after that.
 - The extensions of an installed app stand above the overview. Those of an app that isn't installed stand under it, and
-  show nothing until something is typed.
-- An installed app that takes more than one kind of extension shows a tab for each, also when it has none.
+  show no card until something is typed.
+- An installed app without extensions has no such section, unless something is typed or a kind is chosen, or while the
+  library isn't read yet.
+- An app that takes more than one kind of extension shows a tab for each, also when it has none. At most three cards
+  stand there; with more, a link under them says how many there are and opens the search in the app.
 - Settings and Inspect close when the arrow is gone. The page then says that it couldn't be loaded.
 - Settings also close when the arrow leaves the library, although Core still shows a preview of it, and when no section is
   left. What was typed goes, and nothing is saved for it any more. A question about removing an arrow ends when that arrow
@@ -524,19 +536,32 @@ connection, and the part isn't shown. A 404 with a `code` is about the arrow or 
 ### Socket tests in quiver-core-client
 
 Tests that open a socket take `SOCKET_TESTS` and run one at a time, because the deadlines they use are real and short.
-The test that counts open descriptors runs in a process of its own, so no other test changes the count.
+A test that waits for a stream to end has a time limit only so that a mistake fails and doesn't hang the run.
 
-- A test that resets a connection does so after the upgrade has finished on both sides. On Windows a reset also throws
-  away what was sent before it, and the dial would fail instead.
-- A test that waits for a stream to end has a time limit only so that a mistake fails and doesn't hang the run.
+### The Core of this computer
 
-### Answers through the local proxy
+- Its home is `QUIVER_HOME`, else `~/.quiver`, on Windows `C:\Users\<name>\Documents\.quiver`. Quiver follows Core's own
+  rule to the letter, because the Core that installed itself lies in `self/` below it.
+- Its address never depends on when it is asked for: the socket `~/.quiver/quiver.sock`, wherever
+  `QUIVER_HOME` points, or the pipe `quiver`. An address made anew at
+  every connection would start a Core each time and leave the last one running.
+- A debug build has a Core of its own. Its home is `.quiver` in the checkout, also for finding an installed Core. The
+  path of a socket may have about 104 bytes, which a checkout can exceed, so the socket lies in the folder for temporary
+  files, under a hash of the checkout's path. The pipe has the same hash in its name.
 
-- A failure of the proxy itself is marked with `x-quiver-proxy`. An error that quiver.core answered isn't marked.
-  `TransportCoreApi` goes without this proxy: it builds its own failures, tries only those again, and never takes the
-  header of an answer for one. Every answer exposes the header, because a page can't read it otherwise.
-- Every answer forbids being shown in a frame, so no web page can show quiver.core's answers inside itself.
-- `Host` isn't passed on, because it names the local proxy and not the remote host.
+### Open files
+
+Every request to quiver.core is a file of this process, and macOS starts an app with a limit of 256. When it is reached,
+Core looks as if it were down. So Quiver raises the limit first of all, as far as the system allows. On macOS that is
+`kern.maxfilesperproc`, although the hard limit says there is none. What it did is logged once there is a log.
+
+### Requests to quiver.core
+
+- `TransportCoreApi` answers with a 502 when quiver.core can't be reached and with a 504 when it doesn't answer within
+  `ANSWER_LIMIT`. Only these two are tried again. A 502 or 504 that a server sent is an answer like any other, whatever
+  its headers say.
+- `Host` isn't passed on, because it names `quiver://localhost`, the address every request is built with, and not the
+  remote host.
 
 ### Quiver's own row
 
@@ -565,7 +590,7 @@ menu: a page asks through a channel, and a native menu is given its light or dar
 touches a system directly in five places, because each needs a type of wry, muda or GTK:
 
 - `embedded/native/windows/`: WebView2, for the shortcuts, for a page that closes itself, to hear a page's
-  messages, and to free the text those calls return (`take_pwstr`).
+  messages, to answer its dialogs, and to free the text those calls return (`take_pwstr`).
 - `embedded/native/linux/`: GTK, gdkx11 and WebKitGTK.
 - `services/native_menu/`: the system's menu, through muda or GTK.
 - `services/motion/gtk_motion.rs`: whether GTK animates (`gtk-enable-animations`), read and followed on its thread.
@@ -589,6 +614,7 @@ second one ends. Whatever touches the data folder at a start comes after the cla
 | `backing.rs` | See-through on macOS and Windows, opaque on Linux |
 | `blur.rs` | macOS: the blur view, in the app's light or dark |
 | `placing/` | Size, place, screen and maximized, under `quiver-window` and `quiver-window:<namespace>` |
+| `placing/screen_spaces.rs` | What the system leaves of a screen, from `placement::space_of`, which each system has once |
 | `closing/` | One way to close a window, by the person or by Quiver, and one way out of Quiver |
 | `window_care.rs` | What a window needs while it is open: its place and its blur. Tells the watch of Core at every report of its bounds or its focus |
 | `window_buttons.rs` | macOS: the traffic lights in the middle of a header, 44 px or 46 px high, and none in full screen |

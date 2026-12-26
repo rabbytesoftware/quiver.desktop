@@ -18,7 +18,6 @@ name = "quiver"
 path = "src/main.rs"
 
 [features]
-# Debug-only control bridge. Never enabled in release builds (CI checks the artifact).
 e2e-bridge = ["quiver-ui/inspect", "dep:quiver-e2e"]
 
 [dependencies]

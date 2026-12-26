@@ -5,7 +5,7 @@ use gpui::{div, px, AnyElement, App, Div, FontWeight, SharedString, Window};
 use quiver_state::i18n::en::settings as keys;
 use quiver_state::i18n::Params;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{tooltip, ActiveQuiver, IconButton, IconButtonLook, IconName, KeepsPlace};
+use quiver_ui::{tooltip, words, ActiveQuiver, IconButton, IconButtonLook, IconName, KeepsPlace};
 
 use super::reset::Reset;
 use crate::model::app_model;
@@ -70,17 +70,27 @@ impl SettingRow {
         &self,
         cx: &App,
     ) -> Div {
+        let selector = format!("{}.label", self.id);
         let label = div()
+            .debug_selector(move || selector)
             .min_w_0()
             .text_size(px(LABEL))
             .line_height(px(LABEL_LINE))
             .font_weight(FontWeight::SEMIBOLD)
-            .child(self.label.clone());
+            .child(words(self.label.clone()));
         let reset = self.reset.as_ref().map(|reset| {
-            let slot = div().flex_none().size(px(RESET_ROOM));
-            slot.when(reset.is_possible, |slot| {
-                slot.child(self.reset_button(reset, cx))
-            })
+            let button = || {
+                div()
+                    .absolute()
+                    .top(px((LABEL_LINE - RESET_ROOM) / 2.0))
+                    .child(self.reset_button(reset, cx))
+            };
+            div()
+                .relative()
+                .flex_none()
+                .w(px(RESET_ROOM))
+                .h(px(LABEL_LINE))
+                .children(reset.is_possible.then(button))
         });
         div()
             .flex()
@@ -121,7 +131,7 @@ impl SettingRow {
             .text_size(px(DESCRIPTION))
             .line_height(px(DESCRIPTION_LINE))
             .text_color(cx.quiver().palette.muted_foreground)
-            .child(text.clone())
+            .child(words(text.clone()))
             .child(probe(id, Kind::Text, text, true, ""))
     }
 }
@@ -157,7 +167,9 @@ impl RenderOnce for SettingRow {
             .max_w_full()
             .gap(px(CONTROL_GAP))
             .children(controls);
+        let selector = format!("{}.row", self.id);
         div()
+            .debug_selector(move || selector)
             .keeps_place(self.id.clone(), window, cx)
             .relative()
             .flex()

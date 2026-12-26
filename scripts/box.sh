@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Run a command inside the native dev container (Rust + GPUI system deps + Xvfb).
-# Usage: scripts/box.sh cargo test -p quiver-theme
-# Cache volumes: target/ and the cargo registry survive between runs (a cold GPUI build is ~5 min).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IMAGE="${QUIVER_BOX_IMAGE:-quiver-native-dev}"

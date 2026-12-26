@@ -17,8 +17,8 @@ when it is built with the `e2e-bridge` feature.
 ## The box (`make test-e2e-box`)
 
 `docker/e2e` is a disposable Linux desktop: Xvfb + openbox on `:1`, Mesa lavapipe (software Vulkan), WebKitGTK
-for the pages of the arrows, ImageMagick/xdotool/scrot, Rust, and Go to build quiver.core. No browser driver, node or
-bun.
+for the pages of the arrows, ImageMagick/xdotool/scrot, Rust, and Go to build quiver.core. No browser driver and no
+node.
 
 ```
 QUIVER_CORE_DEV_PATH=../quiver.core make test-e2e-box               # all scenarios
@@ -41,18 +41,30 @@ docker compose -f docker/e2e/docker-compose.yml up --build                      
    fixture arrows; tests named `*generic_outdated_badge*` also get core release 2, `*arrow_apps*` and `*arrow_window*` get
    quiver.chat and the echo/short/static fixtures) and runs that one test with `--exact`.
 
-Environment the tests read (same names the WebDriver runner exported): `QUIVER_E2E_APP_BINARY` (the installed
+Environment the tests read: `QUIVER_E2E_APP_BINARY` (the installed
 `quiverdesktop`), `QUIVER_E2E_TMP`, `QUIVER_E2E_BUILD_CHANNEL`, `QUIVER_E2E_FIXTURE_NS`, `QUIVER_E2E_REQUIRED_NS`,
 `QUIVER_E2E_UPDATABLE_NS`, `QUIVER_E2E_VERSION_CHECK_TTL`, `QUIVER_E2E_RESULTS`, `QUIVER_E2E_UPSTREAM_STATE`,
 `QUIVER_E2E_UPSTREAM_LOG`, `QUIVER_E2E_CORE_MANIFEST`, `QUIVER_E2E_CORE_TAGS`, `QUIVER_E2E_CORE_ASSETS`,
 `QUIVER_E2E_CORE_ASSET`, `QUIVER_E2E_CHAT_NS`/`_MANIFEST`, `QUIVER_E2E_ECHO_NS`, `QUIVER_E2E_SHORT_NS`,
-`QUIVER_E2E_STATIC_NS`, `QUIVER_E2E_TCP_PORT`, `QUIVER_E2E_OLDER_RECORDS`, `QUIVER_E2E_TAG_RELEASE`, `QUIVER_E2E_ARROWS` (the folder of the fixture arrows); plus `QUIVER_E2E_TEST_NAME` (new). Results land in
+`QUIVER_E2E_STATIC_NS`, `QUIVER_E2E_TCP_PORT`, `QUIVER_E2E_OLDER_RECORDS`, `QUIVER_E2E_TAG_RELEASE`, `QUIVER_E2E_ARROWS` (the folder of the fixture arrows), and `QUIVER_E2E_TEST_NAME`. Results land in
 `docker/e2e/results/native/` (`SUMMARY.txt`, one `.log` and one directory per test, `upstream.log`, daemon logs, a
 final screenshot).
 
 The stand-in serves whatever sits in a release's directory at `releases/download/<tag>/<asset>` (including the
 `checksums.txt` quiver.core verifies against) and answers `releases/expanded_assets/<tag>`. Every tag has a commit of its
 own (`fixtures/tag-release.sh`, the same tag always the same commit), and `build.sh` stamps a Core with the commit of its tag.
+
+What the box takes care of:
+
+- The app is built in the release profile, because a debug build has a Core of its own in the checkout and the scenarios
+  are about the one of an installed Quiver. Core is stamped, because it doesn't file an unstamped build in its catalogue.
+- Nothing is built inside the checkouts, which belong to another system: what is built lies in volumes. The copy of Core's
+  sources is made anew each time, since one stale Go file fails the build.
+- Core and the app are the ones people get. Only the names of GitHub's hosts and one certificate authority are the box's.
+- `api.github.com` answers in several lines with nested objects, as the real one does, because `install.sh` reads it
+  without `jq`. A file `.nodigest` beside a release takes its digests away.
+- The keyring is written unlocked before the start: to make one, the Secret Service would open a dialog.
+- WebKitGTK can't start its own sandbox under docker's seccomp profile, so the box switches both off.
 
 `queue`, `update_running`, `dependency_job`, `port_added` and `version_picker` need a Core with the
 download queue. A Core without `/v0/download` fails the first three with "this Core has no queue".
@@ -64,14 +76,27 @@ maps, `e2e-plain-theme` and `e2e-small-map` are one of each, and two later manif
 install themes another way. The stand-in answers GitHub's search for a topic with the repositories listed in
 `topics/<topic>` of its state, and refuses every other search.
 
-Not ported from the WebDriver era: shell scenarios 2 (sideload), 3 (desktop update) and the quit-lifecycle one
-clicked the Tauri window with xdotool and read pixels (`find-button.py`); they, and `demo-up.sh`, were deleted and
-are expected as Rust tests over the bridge. The first one, a Core without an app that updates itself, is
-`headless_update`.
+No scenario covers sideloading yet, nor the update of the desktop itself.
+`headless_update` is a Core without an app that updates itself.
 
 The chat scenario needs a checkout of quiver.chat, from `QUIVER_CHAT_DEV_PATH` (`../quiver.chat` if unset), with its
 interface built once: `npm ci && npm run build` in its `frontend`. The box has no node. Without the
 checkout compose stops and names the missing folder; without the built interface only that scenario fails.
+
+## Pictures of the app and the gallery
+
+These run in the dev container and leave their pictures in `target/pictures/`, or in the folder `OUT` names:
+
+```
+scripts/box.sh bash crates/quiver-app/capture.sh home home-scrolled:scroll=800
+scripts/box.sh bash crates/quiver-app/capture_boards.sh light
+scripts/box.sh bash crates/quiver-ui/capture.sh actions:light overlays:dark:dialog
+```
+
+`capture.sh` of the app starts `--demo` and takes the client area for each `name[:action...]`. The actions are
+`scroll=<px>`, `click=<x>,<y>`, `rclick=<x>,<y>`, `hover=<x>,<y>`, `key=<xdotool key>` and `resize=<w>,<h>`.
+`capture_boards.sh` takes every screen in `light`, `dark` or `both`, each from a start of its own. The gallery's takes
+`page:mode[:open]`. `QUIVER_BOX_SLOT` gives a build folder of its own to whoever builds beside another.
 
 ## Writing a scenario (`crates/quiver-e2e/tests/`)
 
@@ -87,7 +112,7 @@ not copy it):
 | `env` | `Env::load("name")`: reads the `QUIVER_E2E_*` names the box exports. Fails when `QUIVER_E2E_APP_BINARY` is unset or no file. `required(NAME)` / `optional(NAME)` read the other variables. |
 | `home` | `Home::fresh(&env, name)`: a wiped `$QUIVER_E2E_TMP/<name>` (HOME; `QUIVER_HOME` is `<HOME>/.quiver`), with the version-check TTL config; `socket()`, `self_binary()`, `daemon_log()`, `env()`, `stand_in(program, script)` for a program Quiver would start. When it goes, also after a failure, it ends every process that lives in it, keeps Core's logs beside the pictures and removes the folder. |
 | `headless_core` | `HeadlessCore::on_its_socket(&env, name, binary)` / `on_a_port(..)`: a Core without the app, on a home of its own; `printed()` is what it wrote. |
-| `app` | `App::launch(&env, &home)` starts the app with the bridge env and connects; `wait_ready()`, `signal`, `route`, `node`, `matching(filter)`, `gone`, `until_state(what, holds)`, `find`, `click`, `enter_text`, `with_prefix`, `shot(name)` (PNG into `$QUIVER_E2E_RESULTS/<test>/`). All waits are bridge signals, `wait.node` or `wait.state`. |
+| `app` | `App::launch(&env, &home)` starts the app with the bridge env and connects; `wait_ready()`, `signal`, `route`, `node`, `matching(filter)`, `gone`, `until_state(what, holds)`, `find`, `click`, `scroll_to(id, screen)` (one notch at a time until the element, which has to be painted already, is whole in sight), `enter_text`, `with_prefix`, `shot(name)` (PNG into `$QUIVER_E2E_RESULTS/<test>/`). All waits are bridge signals, `wait.node` or `wait.state`. |
 | `daemon` | `Daemon::unix(socket)` / `Daemon::tcp(port)` (+ `with_bearer`): plain HTTP to a quiver.core, not through the app. `until(what, limit, check)` looks once, and again after every message of Core's WebSocket channels (`core_events`). |
 | `arrows` | the arrow API of a daemon: `arrow`, `wait_arrow`, `channels`, `library`, `check_now`, `add`, `runtime`. |
 | `upstream` | the GitHub stand-in: `Upstream::load()`, `publish_core_release(tag)`, `publish_repo_tag(repo, tag)`, `publish_manifest(repo, tag, file)`, `hits(path)`, `core_tags()`. `hold(repo, tag, asset)` gives a `Gate`: every download of that file stops in its middle, `reached()` waits until one does and `open()` lets them go on. Core gives up on a download after 30 seconds without a byte. |
@@ -196,6 +221,19 @@ Source of truth: `crates/quiver-e2e/src/protocol.rs` and `server.rs`.
 
 Unknown method: `-32601`. Tests never sleep: they wait on `wait.signal` / `wait.node`.
 
+### On Windows
+
+The bridge has the mouse and the keys of the system on Linux only, by way of `xdotool`.
+
+- **Work on Windows**: `app.ping`, `ui.tree`, `ui.find`, `wait.signal`, `wait.node`, `wait.state`, `state.dump`,
+  `logs.recent`, `window.resize`, `ui.type` without an `id`, `ui.key` with any chord but `enter`, and
+  `window.screenshot`, which is a picture of the whole primary screen there.
+- **Refused with error `-32000`**: `ui.click`, `ui.double_click`, `ui.right_click`, `ui.hover`, `ui.scroll`,
+  `ui.type` with an `id` (it clicks the field first), `ui.key` with `enter`, and `os.key`. The message names what was asked, for
+  example `no click at 12, 7 of "Quiver": the bridge has the mouse and the keys of the system on Linux only`.
+
+macOS refuses the same.
+
 ## The ids are checked
 
 `cargo xtask check-ids` (`make check-ids`, part of the gate) fails when a scenario asks for an id the app never reports.
@@ -246,7 +284,18 @@ home. On Linux without a display run it under `xvfb-run -a` with `ZED_ALLOW_EMUL
 | Variable | Values |
 | --- | --- |
 | `QUIVER_DEMO_ROUTE` | `first-launch` (its card), `first-launch:arrow` (the page of that card), `recommended`, `library`, `downloads`, `collections`, `collection:<namespace>`, `search:<query>`, `extensions:<namespace>` (an app's extensions), `settings[:appearance\|engine\|developer]`, `remote`, `arrow:<namespace>[:settings\|variables\|inspect]` (`settings` opens Settings at General, `variables` at its variables, `inspect` opens Inspect; an unknown namespace is the 404 state) |
-| `QUIVER_DEMO_THEME` | `light`, `dark`: the Manual theme in that scheme |
+| `QUIVER_DEMO_THEME` | `light`, `dark`: the Manual theme in that scheme. `auto-light`, `auto-dark`: the Auto theme on a system in that mode |
 | `QUIVER_DEMO_SIDEBAR` | `left\|right[:<width>]` |
 | `QUIVER_DEMO_FOLDER` | The name of a folder of the library, which gets its first three arrows |
+| `QUIVER_DEMO_STATE` | `empty`, `loading`, `failed`, `unreachable`: what every page and the sidebar have read |
+| `QUIVER_DEMO_STRIP` | `none`: the strip that says it is a demo is left out |
+| `QUIVER_DEMO_HOSTS` | any value: remote control is on, with a second host |
+| `QUIVER_DEMO_EXTENSIONS` | any value: the library has the extensions of Minecraft Server |
+| `QUIVER_DEMO_CORE` | What Settings read of Quiver Core: `current` or `outdated` (Quiver's own two arrows are installed, without or with an update), `changed`, `failed`, `waiting` |
+| `QUIVER_DEMO_OPEN` | `consent:<namespace>`, `removal:<namespace>`, `window:<namespace>` (the arrow's own window), `toast`, `toast-failed`, `toast-pinned`: what is open at the start |
 | `QUIVER_DEMO_CONSOLE` | any value: the console is open |
+| `QUIVER_DEMO_PICTURES` | An address that serves `icon.png` and `banner.png`: Minecraft Server wears them |
+| `QUIVER_DEMO_PICTURES_BY_NAME` | An address that serves `<slug>-icon.svg` and `<slug>-banner.svg` for the arrows that have pictures of their own |
+| `QUIVER_DEMO_FEATURED` | The slug of an arrow of the library that Discover's large card shows |
+| `QUIVER_DEMO_CURRENT` | `paused`, `installing`: how the large card of Downloads stands |
+| `QUIVER_DEMO_NO_ANSWER` | any value: the page of an arrow never gets its answer |

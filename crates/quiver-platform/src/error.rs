@@ -6,6 +6,10 @@ pub enum Error {
     Waking(String),
     #[error("cannot hear how much motion is wanted: {0}")]
     Motion(String),
+    #[error("cannot hear whether Windows draws its blur: {0}")]
+    Glass(String),
+    #[error("cannot keep a window unseen until its first picture: {0}")]
+    Cloak(String),
     #[error("settings file {path}: {source}")]
     Io {
         path: std::path::PathBuf,
@@ -35,6 +39,8 @@ pub enum Error {
     Question(String),
     #[error("the window's place: {0}")]
     WindowPlace(String),
+    #[error("the window's menu: {0}")]
+    WindowMenu(String),
     #[error("no home directory could be determined for this user")]
     NoHome,
 }

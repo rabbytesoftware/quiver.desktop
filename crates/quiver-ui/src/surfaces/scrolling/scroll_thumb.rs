@@ -1,7 +1,5 @@
 use gpui::prelude::*;
-use gpui::{
-    div, px, App, Axis, ElementId, Entity, MouseButton, ScrollHandle, SharedString, Window,
-};
+use gpui::{div, px, App, Axis, ElementId, Entity, MouseButton, ScrollHandle, Window};
 
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::ids::child_id;
@@ -14,7 +12,7 @@ const OPACITY: f32 = 0.2;
 #[derive(IntoElement)]
 pub(crate) struct ScrollThumb {
     pub area: ElementId,
-    pub group: SharedString,
+    pub is_shown: bool,
     pub axis: Axis,
     pub handle: ScrollHandle,
     pub drag: Entity<ScrollDrag>,
@@ -29,13 +27,16 @@ impl RenderOnce for ScrollThumb {
         let Some((length, place)) = ScrollTrack::of(&self.handle, self.axis).thumb() else {
             return div().into_any_element();
         };
+        let strength = match self.is_shown {
+            true => 1.0,
+            false => 0.0,
+        };
         let (length, start) = (px(length), px(MARGIN + place));
         let thumb = div()
             .absolute()
             .rounded_full()
             .bg(cx.quiver().palette.foreground.opacity(OPACITY))
-            .opacity(0.0)
-            .group_hover(self.group, |style| style.opacity(1.0));
+            .opacity(strength);
         let (thumb, name) = match self.axis {
             Axis::Vertical => (
                 thumb.right(px(MARGIN)).top(start).w(px(WIDTH)).h(length),

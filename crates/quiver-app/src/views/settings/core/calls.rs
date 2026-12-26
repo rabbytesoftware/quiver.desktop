@@ -28,7 +28,7 @@ impl CoreSettings {
         &mut self,
         cx: &mut Context<Self>,
     ) {
-        self.engine.loaded(Ok(demo::config()));
+        self.engine = demo::CoreAnswer::from_environment().engine();
         self.path.loaded(Ok(demo::path()));
         self.channels = Some(Ok(demo::channels()));
         self.engine_changed(cx);

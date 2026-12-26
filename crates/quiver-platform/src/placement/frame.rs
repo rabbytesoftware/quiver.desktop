@@ -27,15 +27,19 @@ impl Frame {
         self.width * self.height
     }
 
-    pub(crate) fn shared_area(
+    pub(crate) fn shared_with(
         &self,
         other: &Self,
-    ) -> f64 {
-        let left = self.x.max(other.x);
+    ) -> Self {
+        let (x, y) = (self.x.max(other.x), self.y.max(other.y));
         let right = (self.x + self.width).min(other.x + other.width);
-        let top = self.y.max(other.y);
         let bottom = (self.y + self.height).min(other.y + other.height);
-        (right - left).max(0.0) * (bottom - top).max(0.0)
+        Self {
+            x,
+            y,
+            width: (right - x).max(0.0),
+            height: (bottom - y).max(0.0),
+        }
     }
 
     pub(crate) fn resized(
@@ -49,15 +53,27 @@ impl Frame {
         }
     }
 
+    pub(crate) fn moved_into(
+        self,
+        room: &Self,
+    ) -> Self {
+        Self {
+            x: self.x.min(room.x + room.width - self.width).max(room.x),
+            y: self.y.min(room.y + room.height - self.height).max(room.y),
+            ..self
+        }
+    }
+
     pub(crate) fn centred(
         &self,
         size: Size,
     ) -> Self {
-        Self {
+        let centred = Self {
             x: self.x + (self.width - size.width) / 2.0,
             y: self.y + (self.height - size.height) / 2.0,
             width: size.width,
             height: size.height,
-        }
+        };
+        centred.moved_into(self)
     }
 }

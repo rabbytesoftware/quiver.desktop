@@ -1,4 +1,5 @@
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui::prelude::*;
 use gpui::{
@@ -10,6 +11,11 @@ use crate::buttons::banner_role::BannerRole;
 use crate::buttons::face::Face;
 use crate::buttons::icon_button_look::IconButtonLook;
 use crate::buttons::plate::Plate;
+use crate::motion::cubic_bezier::CubicBezier;
+use crate::motion::easing::Easing;
+use crate::motion::glide::glided;
+use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::sidebar::hosts::host_icon::HostIcon;
@@ -18,11 +24,16 @@ use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
 use crate::style::focus::keyed_focus;
 use crate::style::focus_ring::FocusRing;
+use crate::style::ids::child_id;
 use crate::style::pressable::{ClickFn, Pressable};
 use crate::surfaces::tooltips::tip::Tip;
 use crate::surfaces::tooltips::tip_ext::TipExt;
 
 const OFF_OPACITY: f32 = 0.3;
+const MIRROR: Pace = Pace {
+    span: Duration::from_millis(200),
+    curve: Easing::Bezier(CubicBezier::DEFAULT),
+};
 const SEAM: Pixels = px(1.0);
 const SEAM_OPACITY: f32 = 0.14;
 
@@ -45,6 +56,8 @@ pub struct IconButton {
 }
 
 impl IconButton {
+    pub(crate) const BANNER_WIDTH: f32 = 44.0;
+
     pub fn new(
         id: impl Into<ElementId>,
         icon: IconName,
@@ -155,10 +168,11 @@ impl IconButton {
     fn picture(
         &self,
         size: f32,
+        mirrored: f32,
     ) -> AnyElement {
         let Some(status) = self.status else {
             let icon = Icon::new(self.icon).size(size);
-            return icon.mirrored(self.is_mirrored).into_any_element();
+            return icon.mirrored(mirrored).into_any_element();
         };
         HostIcon::new(self.icon, status).into_any_element()
     }
@@ -205,12 +219,21 @@ impl RenderOnce for IconButton {
         let (shape, corners) = (self.look.shape(), self.corners(self.look.shape().radius));
         let attached = self.attached_role();
         let (rest, hover) = self.look.faces(&palette);
-        let picture = self.picture(shape.icon);
+        let side = f32::from(u8::from(self.is_mirrored));
+        let mirrored = glided(child_id(&self.id, "mirror"), side, MIRROR, window, cx);
+        let picture = self.picture(shape.icon, mirrored);
         let background = match self.is_selected {
             true => self.look.selected(&palette),
             false => rest.background,
         };
         let is_enabled = !self.is_disabled && !self.is_still;
+        let over =
+            is_enabled.then(|| PointerGlide::over(&self.id, Pace::CONTROL_HOVER, window, cx));
+        let rest = Face { background, ..rest };
+        let face = match &over {
+            Some(over) => rest.under(hover, over),
+            None => rest,
+        };
         let own_focus = || keyed_focus(&self.id, window, cx);
         let focus = self.focus.clone().unwrap_or_else(own_focus);
         let pressable = Pressable {
@@ -221,11 +244,9 @@ impl RenderOnce for IconButton {
         };
         let (element, ring) = pressable.apart_through(&focus, window, cx);
         let plate = Plate {
-            rest: Face { background, ..rest },
-            hover,
+            face,
             corners,
             border: borders(px(shape.border), attached),
-            is_enabled,
             children: ring
                 .into_iter()
                 .chain(seam(attached))
@@ -238,7 +259,7 @@ impl RenderOnce for IconButton {
             .justify_center()
             .w(px(shape.side))
             .h(px(self.height.unwrap_or(shape.side)))
-            .text_color(rest.text)
+            .text_color(face.text)
             .when(self.is_disabled, |element| element.opacity(OFF_OPACITY));
         let element = match self.look {
             IconButtonLook::Banner(..) => plate.under(element),
@@ -251,6 +272,7 @@ impl RenderOnce for IconButton {
         };
         element
             .child(picture)
+            .children(over.map(|over| over.watcher()))
             .children(self.children)
             .when_some(self.tooltip.filter(|_| !self.is_still), |element, tip| {
                 element.tip(tip)

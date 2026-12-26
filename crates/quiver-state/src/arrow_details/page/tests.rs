@@ -1,4 +1,5 @@
 mod lost_process;
+mod not_accepted;
 
 use std::collections::BTreeSet;
 
@@ -11,7 +12,7 @@ use crate::arrow_details::tries::{ClosedRun, FailedTry, Tried, TryFailure};
 use crate::arrow_details::variable_form::FieldError;
 use crate::domain::{
     example_step, AcceptedType, ArrowDetail, ArrowEntry, ArrowOrigin, ArrowRequirement, ArrowState,
-    ConnectionStatus, DownloadStage, DownloadVerb, Extends, LastReturn, Outcome, StepStatus,
+    DownloadStage, DownloadVerb, Extends, LastReturn, Outcome, StepStatus,
 };
 use crate::downloads::HostDownloads;
 use crate::i18n::en::arrow_page::page;
@@ -45,7 +46,6 @@ fn input<'a>(
         entries: &[],
         downloads,
         platform: PLATFORM,
-        status: ConnectionStatus::Ready,
         failed_try: None,
         closed_runs: &NONE_CLOSED,
     }
@@ -307,28 +307,6 @@ fn no_failure_from_before_shows_while_a_job_is_under_way() {
 }
 
 #[test]
-fn a_core_that_is_away_is_said_first_and_cannot_be_closed_away() {
-    let detail = ArrowDetail {
-        last_return: Some(failed("_execute", None)),
-        ..game(S::Ready)
-    };
-    let downloads = HostDownloads::default();
-    for (status, is_away) in [
-        (ConnectionStatus::Disconnected, true),
-        (ConnectionStatus::Starting, false),
-    ] {
-        let notice = page_of(&PageInput {
-            status,
-            ..input(&detail, &downloads)
-        })
-        .notice
-        .unwrap();
-        assert_eq!(notice.source == NoticeSource::CoreAway, is_away);
-        assert_eq!(notice.can_be_closed(), !is_away);
-    }
-}
-
-#[test]
 fn the_row_under_the_banner_has_only_what_applies() {
     let entries = [ArrowEntry {
         namespace: format!("{APP}@stable"),
@@ -400,11 +378,13 @@ fn requirements_are_told_only_when_they_are_written() {
 }
 
 #[test]
-fn requirements_are_large_only_before_the_arrow_is_installed() {
+fn requirements_stand_once_large_until_the_arrow_is_installed_and_then_beside() {
     for (state, is_large) in [
         (S::Absent, true),
         (S::Installing, true),
+        (S::Removed, true),
         (S::Ready, false),
+        (S::Updating, false),
         (S::Running, false),
     ] {
         let mut detail = game(state);
@@ -412,7 +392,11 @@ fn requirements_are_large_only_before_the_arrow_is_installed() {
         let page = page_of(&input(&detail, &HostDownloads::default()));
         let beside = page.side.requirements.len();
         let large = page.requirements.len();
-        assert_eq!((beside, large > 0), (3, is_large), "{state:?}");
+        let expected = match is_large {
+            true => (0, 3),
+            false => (3, 0),
+        };
+        assert_eq!((beside, large), expected, "{state:?}");
     }
 }
 

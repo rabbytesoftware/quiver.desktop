@@ -43,7 +43,7 @@ fn state_of(
 ) -> PageState {
     match home {
         None => PageState::unread(has_failed),
-        Some(home) if is_empty && home.refreshing => PageState::Loading,
+        Some(home) if is_empty && home.is_filling() => PageState::Loading,
         Some(_) if is_empty => PageState::Empty,
         Some(_) => PageState::Shown,
     }
@@ -83,7 +83,7 @@ mod tests {
             shelves: vec![HomeShelf {
                 id: "p".into(),
                 title: "Popular".into(),
-                refreshed_at: None,
+                refreshed_at: Some("2026-12-25T00:00:00Z".into()),
                 arrows,
             }],
             refreshing: false,

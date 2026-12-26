@@ -1,7 +1,3 @@
-//! App state and actions (what the Zustand store did): one module per domain. No GPUI.
-
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
-
 pub mod arrow_app;
 pub mod arrow_details;
 pub mod collection;

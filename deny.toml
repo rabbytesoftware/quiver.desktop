@@ -3,8 +3,6 @@ all-features = false
 
 [advisories]
 version = 2
-# Every ignore is an "unmaintained" notice (no vulnerability) for a crate that only arrives through
-# GPUI / wry / keyring. We cannot replace them without forking those; re-check on each GPUI bump.
 ignore = [
   "RUSTSEC-2025-0052", "RUSTSEC-2025-0057", "RUSTSEC-2024-0384", "RUSTSEC-2024-0436", "RUSTSEC-2026-0441",
   "RUSTSEC-2024-0370", "RUSTSEC-2026-0173", "RUSTSEC-2025-0134", "RUSTSEC-2026-0206",

@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, App, Context, Div, ElementId, Entity, SharedString};
+use gpui::{div, App, Context, Div, ElementId, Entity, SharedString, Window};
 use quiver_state::downloads::{Clock, FinishedDownload, FinishedResult};
 use quiver_state::i18n::en::app::CRASH_RETRY;
 use quiver_state::i18n::en::arrow_page::downloads as text;
@@ -31,9 +31,13 @@ pub(in crate::views::downloads) fn finished(
         .child(probe(CLEAR, Kind::Button, label, true, ""))
         .on_click(cx.listener(|view, _, _, cx| view.clear_finished(cx)));
     let (shown, clock) = (view.app.clone(), view.clock);
-    let height = |width| Tile::height(width, true);
     let count = page.finished.len();
-    let own = page.clone();
+    let (own, measured, translator) = (page.clone(), page.clone(), app.translator);
+    let height = move |index: usize, width, window: &mut Window, _: &mut App| {
+        let card: &FinishedDownload = &measured.finished[index];
+        let line = Some(card.line(&translator).into());
+        Tile::height_with(width, line, card.outcome_text(&clock, &translator), window)
+    };
     let grid = CardGrid::new(count, COLUMNS, height, move |index, width, _, cx| {
         tile(&page.finished[index], &clock, width, &shown, cx).into_any_element()
     });

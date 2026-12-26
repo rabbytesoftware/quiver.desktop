@@ -24,7 +24,7 @@ jobs:
             issue_number: context.issue.number,
             owner: context.repo.owner,
             repo: context.repo.repo,
-            body: `⚠️ **Draft PR Reminder**\n\nHey @${context.payload.pull_request.user.login}!\n\nBe sure to run the command \`make pr-checks\` before opening this PR. Thanks!\n\n> **Note:** CI won't run on draft PRs to optimize [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Mark as ready for review when you're done! 🚀`
+            body: `⚠️ **Draft PR Reminder**\n\nHey @${context.payload.pull_request.user.login}!\n\nBe sure to run the command \`make gate\` before opening this PR. Thanks!\n\n> **Note:** CI won't run on draft PRs to optimize [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Mark as ready for review when you're done! 🚀`
           });
 
   validate-branch:
@@ -135,9 +135,6 @@ jobs:
       with:
         toolchain: ${{ env.RUST_VERSION }}
 
-    # installer/core-channels.json holds a CHANNEL NAME, not a tag, so it cannot be handed to `gh` as-is.
-    # This gate always tracks the CURRENT newest stable release: there is no compatibility range, this
-    # build/test run is the gate. cargo xtask resolve-core-version fails on an empty result.
     - name: Validate CORE_VERSION resolves to a real quiver.core release
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -150,8 +147,6 @@ jobs:
           || { echo "quiver.core release ${CORE_VERSION} not found."; exit 1; }
         echo "quiver.core release ${CORE_VERSION} exists"
 
-  # Everything `make gate` runs except clippy/test (which need the GPUI system libraries, see `test` below).
-  # cargo xtask compiles only xtask. setup-rust-toolchain caches ~/.cargo and target/ keyed on Cargo.lock.
   lint:
     name: Lint - fmt, deny, audit, machete, structure
     runs-on: ubuntu-latest
@@ -177,8 +172,6 @@ jobs:
     - run: cargo xtask check-layout
     - run: cargo xtask check-ids
 
-  # GPUI needs a Vulkan device (lavapipe) and a display for the rendering tests: Xvfb + Mesa software Vulkan,
-  # as in the dev container.
   test:
     name: Test - clippy, test (ubuntu)
     runs-on: ubuntu-latest
@@ -201,9 +194,6 @@ jobs:
       run: cargo clippy -p quiver-app --all-targets --features e2e-bridge -- -D warnings
     - run: env -u WAYLAND_DISPLAY xvfb-run -a -s '-screen 0 1280x1024x24 -noreset' cargo test --workspace --no-fail-fast
 
-  # The per-platform arms (cfg(windows), cfg(target_os = "macos")) that no Linux job builds: a release build of
-  # the app plus the workspace tests. UNVERIFIED on GitHub: the rendering tests need a GPU session; if the
-  # hosted runners lack one, restrict the test step to the crates that do not open a window.
   build:
     name: Build - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -222,8 +212,12 @@ jobs:
 
     - run: cargo build --release -p quiver-app
     - run: cargo test --workspace --no-fail-fast
+    - name: The app with the e2e bridge, warnings are errors
+      if: matrix.os == 'windows-latest'
+      run: cargo check -p quiver-app --all-targets --features e2e-bridge
+      env:
+        RUSTFLAGS: -D warnings
 
-  # The bridge must never ship: build the way release-native.yml does (no e2e-bridge), then scan the binaries.
   release-artifact:
     name: Release build has no e2e bridge
     runs-on: ubuntu-latest
@@ -240,7 +234,6 @@ jobs:
     - run: make build
     - run: make check-release
 
-  # Builds the app WITH the bridge inside docker/e2e and runs `cargo test -p quiver-e2e --test scenarios`.
   e2e-box:
     name: E2E box
     runs-on: ubuntu-latest

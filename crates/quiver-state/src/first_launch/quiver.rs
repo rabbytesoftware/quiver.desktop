@@ -1,6 +1,9 @@
-use super::{FirstLaunch, INSTALL_STEPS};
+use super::own_arrow::OwnArrow;
+use super::{FirstLaunch, INSTALL_STEPS, QUIVER_BANNER, QUIVER_ICON};
 use crate::arrow_details::banner::{Action, ActionRow, ProgressBlock};
-use crate::domain::{ArrowDetail, ArrowEntry, ArrowState, QUIVER_DESKTOP_NAMESPACE};
+use crate::arrow_details::page::MetaRow;
+use crate::domain::{ArrowDetail, ArrowEntry, ArrowMedia, ArrowState, QUIVER_DESKTOP_NAMESPACE};
+use crate::downloads::JobStep;
 use crate::i18n::{
     en::{design, home as text},
     Translator,
@@ -15,6 +18,8 @@ impl FirstLaunch {
             namespace: QUIVER_DESKTOP_NAMESPACE.into(),
             name: tr.t(text::FIRST_LAUNCH_NAME),
             description: tr.t(text::FIRST_LAUNCH_ABOUT),
+            icon: Some(QUIVER_ICON.into()),
+            banner: Some(QUIVER_BANNER.into()),
             state: match self {
                 Self::Waiting => ArrowState::Absent,
                 Self::Installing { .. } => ArrowState::Installing,
@@ -29,11 +34,24 @@ impl FirstLaunch {
         tr: &Translator,
     ) -> ArrowDetail {
         let entry = self.entry(tr);
+        let own = OwnArrow::shipped();
         ArrowDetail {
             namespace: entry.namespace,
             name: entry.name,
             description: entry.description,
             state: entry.state,
+            media: ArrowMedia {
+                icon: entry.icon,
+                banner: entry.banner,
+            },
+            resolved_ref: tr.t(text::FIRST_LAUNCH_VERSION),
+            readme: Some(own.readme),
+            tags: own.tags,
+            license: own.license,
+            url: own.url,
+            maintainers: own.maintainers,
+            variables: own.variables,
+            targets: own.targets,
             ..ArrowDetail::default()
         }
     }
@@ -49,6 +67,17 @@ impl FirstLaunch {
         }
     }
 
+    pub fn meta_row(
+        self,
+        whole: MetaRow,
+    ) -> MetaRow {
+        MetaRow {
+            has_settings: whole.has_settings && self != Self::Waiting,
+            can_inspect: false,
+            ..whole
+        }
+    }
+
     fn progress(
         self,
         tr: &Translator,
@@ -56,12 +85,19 @@ impl FirstLaunch {
         let Self::Installing { steps_done } = self else {
             return None;
         };
-        let step = INSTALL_STEPS.get(steps_done).or(INSTALL_STEPS.last())?;
+        let total = INSTALL_STEPS.len();
+        let index = steps_done.min(total - 1);
+        let step = JobStep {
+            number: index + 1,
+            total,
+            title: tr.t(INSTALL_STEPS[index]),
+        };
+        let line = step.text(tr);
         Some(ProgressBlock {
             verb: tr.t(design::VERB_INSTALLING),
-            line: tr.t(*step),
-            details: tr.t(*step),
-            share: Some(steps_done as f32 / INSTALL_STEPS.len() as f32),
+            details: line.clone(),
+            line,
+            share: Some(steps_done as f32 / total as f32),
             ..ProgressBlock::default()
         })
     }
@@ -93,19 +129,44 @@ mod tests {
             (FirstLaunch::Waiting, install),
             (
                 FirstLaunch::Installing { steps_done: 0 },
-                step("Fetch release", 0.0),
+                step("1/4 - Fetch release", 0.0),
+            ),
+            (
+                FirstLaunch::Installing { steps_done: 1 },
+                step("2/4 - Verify checksum", 0.25),
             ),
             (
                 FirstLaunch::Installing { steps_done: 3 },
-                step("Register", 0.75),
+                step("4/4 - Register", 0.75),
             ),
             (
                 FirstLaunch::Installing { steps_done: 4 },
-                step("Register", 1.0),
+                step("4/4 - Register", 1.0),
             ),
             (FirstLaunch::Over, ActionRow::default()),
         ] {
             assert_eq!(now.action_row(&tr), expected, "{now:?}");
+        }
+    }
+
+    #[test]
+    fn settings_come_with_the_install_and_nothing_can_be_inspected() {
+        let whole = MetaRow {
+            tags: vec!["quiver".into()],
+            has_settings: true,
+            can_inspect: true,
+            ..MetaRow::default()
+        };
+        for (now, has_settings) in [
+            (FirstLaunch::Waiting, false),
+            (FirstLaunch::Installing { steps_done: 0 }, true),
+        ] {
+            let expected = MetaRow {
+                has_settings,
+                can_inspect: false,
+                ..whole.clone()
+            };
+            assert_eq!(now.meta_row(whole.clone()), expected, "{now:?}");
         }
     }
 
@@ -118,6 +179,8 @@ mod tests {
             name: "Quiver".into(),
             description: "A truly decentralized, cross-platform, open-source application store."
                 .into(),
+            icon: Some(QUIVER_ICON.into()),
+            banner: Some(QUIVER_BANNER.into()),
             state: ArrowState::Installing,
             ..ArrowEntry::default()
         };

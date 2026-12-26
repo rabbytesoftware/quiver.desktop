@@ -1,6 +1,10 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use super::*;
 use crate::local::{Computer, Socket};
+use crate::manager::testing::Hand;
 use crate::manager::testing::{HeldConnection, Scripted, Tick};
+use crate::Error;
 
 type Switched = Result<Option<JoinHandle<()>>>;
 

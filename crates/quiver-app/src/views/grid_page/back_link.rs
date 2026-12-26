@@ -1,4 +1,5 @@
 use gpui::{AnyElement, App, Entity, IntoElement, SharedString};
+use quiver_state::arrow_details::reading::identity_of;
 use quiver_state::domain::CollectionListItem;
 use quiver_state::i18n::en::{design, home, nav};
 use quiver_state::namespace::name_in;
@@ -82,11 +83,39 @@ fn arrow(
     namespace: &str,
     app: &AppModel,
 ) -> (AnyElement, String) {
-    let row = app.services.arrows.row_named(namespace);
+    let arrows = &app.services.arrows;
+    let row = arrows.entry(&identity_of(arrows, namespace));
     let card = match &row {
         Some(row) => TileInput::from_arrow_entry(row),
         None => TileInput::arrow(namespace, name_in(namespace)),
     };
     let picture = tiles::icon_of(&card).size(BackLink::ARROW_ICON);
     (picture.into_any_element(), card.name)
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+
+    use super::*;
+    use crate::views::sidebar::testing::record;
+    use crate::views::starting::testing::core_app;
+
+    const STABLE: &str = "github.com/acme/game@stable";
+    const NIGHTLY: &str = "github.com/acme/game@nightly";
+
+    #[gpui::test]
+    async fn the_way_back_to_a_version_that_was_switched_has_the_arrow_s_name(
+        cx: &mut TestAppContext
+    ) {
+        let (app, _core) = core_app(cx).await;
+        app.read_with(cx, |app, _| {
+            let arrows = &app.services.arrows;
+            arrows.set_catalog(&[record(STABLE, "The Game")]);
+            assert_eq!(arrow(STABLE, app).1, "The Game");
+            arrows.follow_replacement(STABLE, NIGHTLY);
+            arrows.set_catalog(&[record(NIGHTLY, "The Game")]);
+            assert_eq!(arrow(STABLE, app).1, "The Game");
+        });
+    }
 }

@@ -1,5 +1,4 @@
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
-
+pub mod behind_windows;
 pub mod clock;
 mod colour;
 mod dialog_words;
@@ -14,6 +13,7 @@ pub mod linux;
 pub mod macos;
 pub mod menu;
 pub mod motion;
+pub mod page_dialogs;
 mod page_speaker;
 pub mod paths;
 pub mod placement;

@@ -24,6 +24,7 @@ use crate::services::{gtk_thread, tone_of, X11Windows};
 
 type Reply = Rc<RefCell<Option<oneshot::Sender<gtk::ResponseType>>>>;
 
+const WARNING: gtk::MessageType = gtk::MessageType::Warning;
 const DESTRUCTIVE: &str = "destructive-action";
 const SUGGESTED: &str = "suggested-action";
 const ACCESS_KEYS: &str = "use-underline";
@@ -121,7 +122,7 @@ async fn response_to(
     let (reply, answer) = oneshot::channel();
     let posted = gtk_thread::post(Box::new(move || {
         gtk_thread::wear(tone);
-        show(&dialog(), parent, reply);
+        show_over(&dialog(), parent, reply);
     }));
     if let Err(error) = posted {
         log::warn!("no thread to show an alert on: {error}");
@@ -130,7 +131,7 @@ async fn response_to(
     answer.await.ok()
 }
 
-fn show(
+pub(in crate::services) fn show_over(
     dialog: &gtk::MessageDialog,
     parent: Option<u32>,
     reply: oneshot::Sender<gtk::ResponseType>,
@@ -221,27 +222,30 @@ fn is_elsewhere(parent: u32) -> bool {
 }
 
 fn dialog_for(request: &AlertRequest) -> gtk::MessageDialog {
-    let dialog = dialog_saying(&request.title);
+    let dialog = dialog_saying(&request.title, WARNING);
     dialog.set_secondary_text(Some(&request.message));
-    add(&dialog, &request.cancel, gtk::ResponseType::Cancel);
-    let go = add(&dialog, &request.go, gtk::ResponseType::Accept);
+    add_button(&dialog, &request.cancel, gtk::ResponseType::Cancel);
+    let go = add_button(&dialog, &request.go, gtk::ResponseType::Accept);
     go.style_context().add_class(look_of(request.role));
     dialog.set_default_response(default_of(request.role));
     dialog
 }
 
 fn dialog_telling(notice: &AlertNotice) -> gtk::MessageDialog {
-    let dialog = dialog_saying(&notice.line);
-    add(&dialog, &notice.agree, gtk::ResponseType::Accept);
+    let dialog = dialog_saying(&notice.line, WARNING);
+    add_button(&dialog, &notice.agree, gtk::ResponseType::Accept);
     dialog.set_default_response(gtk::ResponseType::Accept);
     dialog
 }
 
-fn dialog_saying(line: &str) -> gtk::MessageDialog {
+pub(in crate::services) fn dialog_saying(
+    line: &str,
+    kind: gtk::MessageType,
+) -> gtk::MessageDialog {
     let dialog = gtk::MessageDialog::new(
         None::<&gtk::Window>,
         gtk::DialogFlags::MODAL,
-        gtk::MessageType::Warning,
+        kind,
         gtk::ButtonsType::None,
         line,
     );
@@ -249,7 +253,7 @@ fn dialog_saying(line: &str) -> gtk::MessageDialog {
     dialog
 }
 
-fn add(
+pub(in crate::services) fn add_button(
     dialog: &gtk::MessageDialog,
     label: &str,
     response: gtk::ResponseType,
@@ -324,7 +328,7 @@ mod tests {
         gtk_thread::post(Box::new(move || {
             let dialog = dialog_telling(&notice);
             come_forward_until_let_go(asked, &dialog);
-            show(&dialog, None, reply);
+            show_over(&dialog, None, reply);
         }))
         .unwrap();
         forward.send(()).unwrap();
@@ -357,8 +361,8 @@ mod tests {
             let shown = [other, parent].map(|focused| {
                 let focus = InputFocus::connect().unwrap();
                 focus.give_to(focused).unwrap();
-                let dialog = dialog_saying("Couldn't save a.txt");
-                show(&dialog, Some(parent), oneshot::channel().0);
+                let dialog = dialog_saying("Couldn't save a.txt", WARNING);
+                show_over(&dialog, Some(parent), oneshot::channel().0);
                 dialog.display().sync();
                 let has_it = focus.is_inside(x_window(&dialog)).unwrap();
                 let look = (dialog.is_modal(), dialog.gets_focus_on_map(), has_it);
@@ -405,8 +409,8 @@ mod tests {
         let (tell, seen) = oneshot::channel();
         let (reply, response) = oneshot::channel();
         gtk_thread::post(Box::new(move || {
-            let dialog = dialog_saying("Couldn't save a.txt");
-            show(&dialog, None, reply);
+            let dialog = dialog_saying("Couldn't save a.txt", WARNING);
+            show_over(&dialog, None, reply);
             let response = RefCell::new(response);
             let answer = RefCell::new(None);
             let has_answered = || {

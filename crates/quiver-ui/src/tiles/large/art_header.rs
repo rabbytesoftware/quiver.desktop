@@ -17,7 +17,7 @@ use crate::style::pressable::ClickFn;
 use crate::text::tracked_text::TrackedText;
 use crate::text::wrapped_text::wrapping_box;
 use crate::tiles::large::ground::ground;
-use crate::tiles::large::large_art::LargeArt;
+use crate::tiles::large::large_art::{own_color, LargeArt};
 use crate::tiles::large::large_card::{naming, LargeCard};
 use crate::tiles::large::large_card_fit::LargeCardFit;
 use crate::tiles::tile_art::TileArt;
@@ -113,13 +113,14 @@ impl RenderOnce for ArtHeader {
         let fit = LargeCardFit::header(self.art_width);
         let ink = LargeCard::ink(self.surface.as_ref());
         let is_drawn = self.art.is_drawn(cx);
-        let (palette, corner) = (cx.quiver().palette, Radius::CONTROL);
-        let ground = ground(self.surface.as_ref(), is_drawn, fit, corner, &palette);
+        let own = own_color(&self.art, cx.quiver().drawn);
+        let ground = ground(self.surface.as_ref(), is_drawn, fit, Radius::CONTROL, own);
         let title = self.title(fit.title, ink);
+        let gap = px(fit.gap);
         let art = LargeArt {
             art: self.art,
             corners: Corners {
-                top_right: px(corner),
+                top_right: px(Radius::CONTROL),
                 ..Corners::default()
             },
         };
@@ -131,16 +132,26 @@ impl RenderOnce for ArtHeader {
             .min_w_0()
             .px(px(fit.padding_x))
             .py(px(fit.padding_y))
-            .gap(px(fit.gap))
             .child(
                 wrapping_box()
+                    .debug_selector(|| "art-header.source".into())
                     .w_full()
                     .mb_auto()
                     .child(naming(self.source, ink)),
             )
-            .child(wrapping_box().w_full().child(title))
-            .children(self.controls)
-            .child(div().mt_auto());
+            .child(
+                wrapping_box()
+                    .debug_selector(|| "art-header.name".into())
+                    .w_full()
+                    .mt(gap)
+                    .child(title),
+            )
+            .children(
+                self.controls
+                    .into_iter()
+                    .map(|control| div().mt(gap).child(control)),
+            )
+            .child(div().mt_auto().pt(gap));
         let picture = div()
             .relative()
             .flex_none()
@@ -207,5 +218,42 @@ mod tests {
         assert!(art.contains(&cross.center()));
         window.simulate_click(cross.center(), Modifiers::none());
         assert_eq!(closed.get(), 1);
+    }
+
+    struct Inspecting;
+
+    impl Render for Inspecting {
+        fn render(
+            &mut self,
+            _: &mut Window,
+            _: &mut Context<Self>,
+        ) -> impl IntoElement {
+            const ABOVE_THE_CONTROL: f32 = 6.0;
+            let art = TileArt::new("Minecraft Server", "rabbyte", "M", 255.0);
+            let control = div()
+                .debug_selector(|| "control".into())
+                .mt(px(ABOVE_THE_CONTROL))
+                .h(px(28.0));
+            let header = ArtHeader::new(300.0, art, None)
+                .source("github.com/rabbyte/minecraft-with-a-long-name@v1.21.4")
+                .child(control);
+            div().w(px(700.0)).child(header)
+        }
+    }
+
+    #[gpui::test]
+    fn the_name_has_as_much_room_above_it_as_there_is_below_the_control(cx: &mut TestAppContext) {
+        let (mode, backing) = (Mode::Light, Backing::Opaque);
+        cx.update(|cx| crate::install(cx, mode, backing, &Tokens::neutral(mode, backing)));
+        let (_, window) = cx.add_window_view(|_, _| Inspecting);
+        let mut row = |part| {
+            let bounds = window.debug_bounds(part).unwrap();
+            [bounds.origin.y, bounds.size.height].map(f32::from)
+        };
+        let found = ["art-header.source", "art-header.name", "control"].map(&mut row);
+        let wanted = [[14.0, 30.8], [52.4, 36.0], [100.4, 28.0]];
+        for (found, wanted) in found.iter().flatten().zip(wanted.iter().flatten()) {
+            assert!((found - wanted).abs() <= 0.5, "{found} for {wanted}");
+        }
     }
 }

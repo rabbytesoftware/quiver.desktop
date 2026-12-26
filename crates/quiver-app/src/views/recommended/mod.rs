@@ -11,8 +11,8 @@ use quiver_state::tile::TileInput;
 use crate::bridge::{follow_store, observe_store};
 use crate::model::AppModel;
 use crate::views::grid_page::{
-    below_the_header, below_the_way_back, failed_read, notice, page, page_header, placeholders,
-    tag_chips,
+    below_the_header, below_the_way_back, failed_read, notice, page, page_header, placeholder_tags,
+    placeholders, tag_chips,
 };
 use crate::views::tiles::Cards;
 
@@ -115,7 +115,15 @@ impl Render for RecommendedView {
         let title = app.t(design::POPULAR_TITLE);
         let body = match self.model.state {
             PageState::Failed => return page(SCREEN, &self.app, self.failed(cx), cx),
-            PageState::Loading => below_the_header(placeholders(SCREEN, PLACEHOLDERS, COLUMNS)),
+            PageState::Loading => {
+                div()
+                    .child(placeholder_tags())
+                    .child(below_the_header(placeholders(
+                        SCREEN,
+                        PLACEHOLDERS,
+                        COLUMNS,
+                    )))
+            }
             PageState::Empty => notice("recommended.empty", app.t(text::EMPTY), None),
             PageState::Shown => self.shown(cx),
         };

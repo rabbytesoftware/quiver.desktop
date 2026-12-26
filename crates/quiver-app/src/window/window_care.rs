@@ -1,13 +1,15 @@
 use std::rc::Rc;
 
 use gpui::{Context, Subscription, Window};
+use quiver_platform::behind_windows::Glass;
 use quiver_platform::placement::SavedWindow;
 use quiver_platform::presence::Comeback;
 use quiver_ui::{ActiveQuiver as _, QuiverTheme};
 
+use super::backing::background_of;
 use super::blur::blur_behind;
 use super::placing::{after, Standing};
-use super::{WindowMemory, WindowPlan};
+use super::{Behind, WindowMemory, WindowPlan};
 use crate::services::tone_of;
 
 pub(super) struct WindowCare {
@@ -25,7 +27,7 @@ impl WindowCare {
     ) -> Self {
         let WindowPlan {
             memory,
-            backing,
+            mut backing,
             pages,
             on_comeback,
             ..
@@ -34,8 +36,9 @@ impl WindowCare {
         blur_behind(window, backing, tone);
         let mut scale = window.scale_factor();
         let on_focus = on_comeback.clone();
-        let focused = cx.observe_window_activation(window, move |_, window, _| {
+        let focused = cx.observe_window_activation(window, move |_, window, cx| {
             if window.is_window_active() {
+                Behind::hear(Glass::now(), cx);
                 on_focus(Comeback::Focused);
             }
         });
@@ -53,10 +56,14 @@ impl WindowCare {
         });
         let recoloured = cx.observe_global_in::<QuiverTheme>(window, move |_, window, cx| {
             window.refresh();
-            if tone == tone_of(cx.quiver().mode) {
+            let worn = (tone_of(cx.quiver().mode), cx.quiver().backing);
+            if (tone, backing) == worn {
                 return;
             }
-            tone = tone_of(cx.quiver().mode);
+            if backing != worn.1 {
+                window.set_background_appearance(background_of(worn.1));
+            }
+            (tone, backing) = worn;
             blur_behind(window, backing, tone);
         });
         Self {

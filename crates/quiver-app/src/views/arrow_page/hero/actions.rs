@@ -1,6 +1,8 @@
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context, Div, SharedString};
-use quiver_state::arrow_details::banner::{Action, ProgressBlock as Progress, StepPreview};
+use quiver_state::arrow_details::banner::{
+    Action, ActionRow, ProgressBlock as Progress, StepPreview,
+};
 use quiver_state::arrow_details::page::ArrowPage;
 use quiver_state::first_launch::CardPointer;
 use quiver_state::i18n::en::arrow_page::page as text;
@@ -16,7 +18,6 @@ use crate::views::banner_controls::{action_icon, BannerControls};
 const AROUND_THE_INSTALL: &str = "arrow.first-install";
 const PROGRESS: &str = "arrow.progress";
 const INFO_WIDTH: f32 = 44.0;
-const JOB_GAP: f32 = 10.0;
 
 pub(super) fn id_of(action: &Action) -> SharedString {
     format!("arrow.action.{}", action.id()).into()
@@ -50,7 +51,8 @@ fn info_button(
 ) -> IconButton {
     let label = view.app.read(cx).t(text::PREVIEW);
     controls
-        .icon_only(INFO, IconName::Info, label)
+        .icon_only(INFO, IconName::Info, label.clone())
+        .tooltip(tooltip(label).not_while_open(view.preview.is_open()))
         .look(IconButtonLook::Banner(role_of(action), controls.ink))
         .attached()
         .on_click(cx.listener(|view, _, window, cx| view.toggle_preview(window, cx)))
@@ -64,7 +66,7 @@ fn main(
     cx: &mut Context<ArrowPageView>,
 ) -> Div {
     let button = main_button(view, action, controls, cx);
-    let row = div().relative().flex().flex_none();
+    let row = div().relative().flex().min_w_0();
     let Some(info) = info else {
         return row.child(button);
     };
@@ -75,6 +77,7 @@ fn main(
     row.child(button.joined())
         .child(
             div()
+                .flex_none()
                 .w(px(INFO_WIDTH))
                 .capture_any_mouse_down(cx.listener(|view, _, _, _| view.preview.press()))
                 .child(info_button(view, action, controls, cx)),
@@ -98,21 +101,16 @@ fn icon(
 
 fn progress(
     block: &Progress,
-    is_alone: bool,
     controls: BannerControls,
 ) -> ProgressBlock {
     let (verb, line) = (block.verb.clone(), block.line.clone());
     let reported = probe(PROGRESS, Kind::Other, verb.clone(), true, line.clone());
-    let shown = ProgressBlock::new(verb, line, block.share.unwrap_or_default())
+    ProgressBlock::new(verb, line, block.share.unwrap_or_default())
         .keeping_end(block.kept_end.clone())
         .ink(controls.ink)
         .height(controls.height)
         .tooltip(PROGRESS, tooltip(block.details.clone()))
-        .child(reported);
-    match is_alone {
-        true => shown.over_the_info_button(),
-        false => shown,
-    }
+        .child(reported)
 }
 
 fn lighting_the_slot(
@@ -129,6 +127,22 @@ fn lighting_the_slot(
     })
 }
 
+fn first(
+    view: &ArrowPageView,
+    row: &ActionRow,
+    controls: BannerControls,
+    cx: &mut Context<ArrowPageView>,
+) -> Option<AnyElement> {
+    if let Some(block) = &row.block {
+        return Some(progress(block, controls).into_any_element());
+    }
+    let main = main(view, row.main.as_ref()?, row.info.as_ref(), controls, cx);
+    Some(match view.app.read(cx).first_launch.is_over() {
+        true => main.into_any_element(),
+        false => lighting_the_slot(main, view).into_any_element(),
+    })
+}
+
 pub(super) fn actions(
     view: &ArrowPageView,
     page: &ArrowPage,
@@ -136,15 +150,9 @@ pub(super) fn actions(
     cx: &mut Context<ArrowPageView>,
 ) -> Vec<AnyElement> {
     let row = &page.row;
-    let mut shown: Vec<AnyElement> = Vec::new();
-    if let Some(action) = &row.main {
-        let main = main(view, action, row.info.as_ref(), controls, cx);
-        shown.push(match view.app.read(cx).first_launch.is_over() {
-            true => main.into_any_element(),
-            false => lighting_the_slot(main, view).into_any_element(),
-        });
-    }
-    for action in &row.icons {
+    let beside_the_block = row.main.iter().filter(|_| row.block.is_some());
+    let mut shown = Vec::from_iter(first(view, row, controls, cx));
+    for action in beside_the_block.chain(&row.icons) {
         let button = icon(view, action, controls, cx);
         shown.extend(button.map(IntoElement::into_any_element));
     }
@@ -152,18 +160,7 @@ pub(super) fn actions(
         shown.push(more_menu(view, controls, cx).into_any_element());
     }
     if let Some(block) = &row.block {
-        let shown_progress = progress(block, row.main.is_none(), controls);
-        shown.push(match block.buttons.is_empty() {
-            true => shown_progress.into_any_element(),
-            false => div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap(px(JOB_GAP))
-                .child(shown_progress)
-                .children(job_buttons(view, block, controls, cx))
-                .into_any_element(),
-        });
+        shown.extend(job_buttons(view, block, controls, cx));
     }
     shown
 }

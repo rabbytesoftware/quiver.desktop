@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Brings up the virtual X display, a window manager, VNC, and noVNC's
-# websocket bridge, then execs whatever the container was told to run (the
-# scenario driver script, or an interactive shell for manual poking), so the
-# real driving work happens as the container's own foreground process rather
-# than racing it in the background. Adapted from Crowbar's docker/dev-linux
-# start.sh.
 set -euo pipefail
 
 READY="$(mktemp -u)"

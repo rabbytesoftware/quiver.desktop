@@ -1,7 +1,9 @@
+use std::ops::Range;
+
 use gpui::prelude::*;
 use gpui::{
     div, point, px, size, App, AvailableSpace, Bounds, Div, Element, ElementId, GlobalElementId,
-    InspectorElementId, IntoElement, LayoutId, Pixels, Size, Style, Window,
+    InspectorElementId, IntoElement, LayoutId, Pixels, Size, Style, TextAlign, Window,
 };
 
 use crate::text::shaped_text::ShapedText;
@@ -24,9 +26,13 @@ impl WrappedText {
         let spans = shaped.rows(Some(width));
         let most = self.0.most_rows(spans.len());
         let is_cut = most < spans.len();
-        let mut rows: Vec<_> = spans.into_iter().take(most).map(TextRow::whole).collect();
+        let room = width - ShapedText::ellipsis(look, window).width();
+        let within = |span: Range<usize>| match shaped.width_of(&span) > width {
+            true => shaped.cut_from(span.start, room),
+            false => TextRow::whole(span),
+        };
+        let mut rows: Vec<_> = spans.into_iter().take(most).map(within).collect();
         if let Some(last) = rows.last_mut().filter(|_| is_cut) {
-            let room = width - ShapedText::ellipsis(look, window).width();
             *last = shaped.cut_from(last.span.start, room);
         }
         rows
@@ -111,9 +117,15 @@ impl Element for WrappedText {
         let look = self.0.look(window);
         let shaped = ShapedText::of(self.0.words(), &look, window);
         let rows = self.rows(rounded(bounds.size.width), &shaped, &look, window);
+        let ellipsis = ShapedText::ellipsis(&look, window).width();
+        let row_width = |row: &TextRow| match row.is_cut {
+            true => shaped.width_of(&row.span) + ellipsis,
+            false => shaped.width_of(&row.span),
+        };
         for (index, row) in rows.into_iter().enumerate() {
             let above = look.line_height * index as f32;
-            let corner = bounds.origin + point(px(0.0), above);
+            let left = before(look.style.text_align, bounds.size.width - row_width(&row));
+            let corner = bounds.origin + point(left, above);
             shaped.paint_row(row, corner, &look, window);
         }
     }
@@ -123,8 +135,20 @@ pub(crate) fn wrapping_box() -> Div {
     div().flex().flex_col().min_w_0()
 }
 
-fn rounded(width: Pixels) -> Pixels {
+pub(super) fn rounded(width: Pixels) -> Pixels {
     width + ROUNDING
+}
+
+fn before(
+    align: TextAlign,
+    left_over: Pixels,
+) -> Pixels {
+    let left_over = left_over.max(px(0.0));
+    match align {
+        TextAlign::Left => px(0.0),
+        TextAlign::Center => left_over / 2.0,
+        TextAlign::Right => left_over,
+    }
 }
 
 fn offered(
@@ -302,5 +326,13 @@ mod tests {
                 assert_eq!(seen, (painted, painted), "{name} at {size}");
             }
         }
+    }
+
+    #[test]
+    fn a_row_stands_where_the_text_is_aligned() {
+        let seen = [TextAlign::Left, TextAlign::Center, TextAlign::Right]
+            .map(|align| [8.0, -0.5].map(|left_over| before(align, px(left_over))));
+        let expected = [[0.0, 0.0], [4.0, 0.0], [8.0, 0.0]];
+        assert_eq!(seen, expected.map(|row| row.map(px)));
     }
 }

@@ -19,7 +19,9 @@ the working agreement. `make gate` is what CI enforces.
 ## Rules the gate checks
 
 - Dependencies point one way. Nothing below `quiver-ui` imports `gpui` (`cargo xtask check-deps`).
-- Files under 300 lines, 500 is a hard limit; no `utils`/`helpers`/`common`/`misc` modules (`cargo xtask check-layout`).
+- Files under 300 lines, 500 is a hard limit; no `utils`/`helpers`/`common`/`misc` modules; at most 15 source files in a
+  folder; one type a file; no `allow` or `expect` attribute; no comments in any file, except
+  what a program reads (`cargo xtask check-layout`). A reason belongs in `docs/`.
 - `cargo fmt --check`, `cargo clippy -D warnings` with `unwrap_used` and `expect_used` denied.
 - One `thiserror` error enum per library crate; `anyhow` only in `quiver-app` and `xtask`.
 - `cargo deny`, `cargo audit`, `cargo machete`.

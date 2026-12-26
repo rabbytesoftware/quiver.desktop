@@ -26,7 +26,9 @@ use crate::tiles::caption_words::CaptionWords;
 use crate::tiles::flying::flying_art::FlyingArt;
 use crate::tiles::tile_action::TileAction;
 use crate::tiles::tile_art::{TileArt, AFTER_THE_MARK};
-use crate::tiles::tile_caption::TileCaption;
+use crate::tiles::tile_caption::{
+    TileCaption, GAP as CAPTION_GAP, LINE as CAPTION_LINE, TOP as CAPTION_ABOVE,
+};
 use crate::tiles::tile_lift::lifted;
 use crate::tiles::tile_strip::{TileStrip, HEIGHT as STRIP};
 
@@ -181,11 +183,26 @@ impl Tile {
         self
     }
 
-    pub fn height(
+    pub const CAPTION_ABOVE: f32 = CAPTION_ABOVE;
+    pub const CAPTION_LINE: f32 = CAPTION_LINE;
+    pub const CAPTION_GAP: f32 = CAPTION_GAP;
+
+    pub fn height(width: f32) -> f32 {
+        width / 2.0 + TileCaption::HEIGHT
+    }
+
+    pub fn height_with(
         width: f32,
-        has_heading: bool,
+        heading: Option<SharedString>,
+        caption: impl Into<SharedString>,
+        window: &Window,
     ) -> f32 {
-        width / 2.0 + TileCaption::height(has_heading)
+        let words = CaptionWords {
+            heading,
+            text: caption.into(),
+            ..CaptionWords::default()
+        };
+        width / 2.0 + TileCaption::measured(&words, width, window)
     }
 }
 
@@ -243,7 +260,11 @@ impl RenderOnce for Tile {
             .top(px(-lift))
             .size_full()
             .overflow_hidden()
-            .child(self.art.naming(is_raised.then_some(self.source)))
+            .child(
+                self.art
+                    .fitting(self.width)
+                    .naming(is_raised.then_some(self.source)),
+            )
             .children(actions);
         let art = Perched::new(art, self.perch, in_flight).overlay(overlay);
         let picture = div()

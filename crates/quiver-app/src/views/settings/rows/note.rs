@@ -2,7 +2,7 @@ mod note_tone;
 
 use gpui::prelude::*;
 use gpui::{div, px, App, SharedString, Window};
-use quiver_ui::ActiveQuiver;
+use quiver_ui::{words, ActiveQuiver};
 
 pub use note_tone::NoteTone;
 
@@ -44,6 +44,6 @@ impl RenderOnce for Note {
             .text_size(px(TEXT))
             .line_height(px(LINE))
             .text_color(ink)
-            .child(self.text)
+            .child(words(self.text))
     }
 }

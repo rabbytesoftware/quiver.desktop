@@ -1,9 +1,9 @@
 use gpui::{App, AsyncWindowContext, PromptButton, PromptLevel, Window};
 use quiver_platform::windows::{ask_over, QuestionEnd};
 use quiver_ui::{AlertAnswer, AlertNotice, AlertRequest, AlertSight, OpenAlert, SightFn};
-use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 use super::question::question_of;
+use crate::window::Win32Windows;
 
 pub(super) fn ask(
     request: AlertRequest,
@@ -26,7 +26,9 @@ async fn answer_to(
     end: QuestionEnd,
     cx: &mut AsyncWindowContext,
 ) -> Option<AlertAnswer> {
-    let parent = cx.update(|window, _| win32_window(window)).ok()??;
+    let parent = cx
+        .update(|window, cx| Win32Windows::of(window, cx))
+        .ok()??;
     let question = question_of(request);
     let asking = cx
         .background_executor()
@@ -38,13 +40,6 @@ async fn answer_to(
             log::warn!("{error}");
             None
         }
-    }
-}
-
-fn win32_window(window: &Window) -> Option<isize> {
-    match HasWindowHandle::window_handle(window).ok()?.as_raw() {
-        RawWindowHandle::Win32(handle) => Some(handle.hwnd.get()),
-        _ => None,
     }
 }
 

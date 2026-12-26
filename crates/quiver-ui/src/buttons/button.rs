@@ -2,26 +2,27 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, AnyElement, App, ClickEvent, Corners, Div, Edges, ElementId, Pixels, SharedString,
-    Stateful, Window,
+    div, px, AnyElement, App, ClickEvent, Corners, Div, Edges, ElementId, Hsla, Pixels,
+    SharedString, Stateful, Window,
 };
 use quiver_theme::Radius;
 
-use crate::buttons::button_look::ButtonLook;
 use crate::buttons::button_metrics::ButtonMetrics;
 use crate::buttons::button_size::ButtonSize;
 use crate::buttons::button_tone::ButtonTone;
 use crate::buttons::plate::Plate;
+use crate::motion::pace::Pace;
+use crate::motion::pointer_glide::PointerGlide;
 use crate::spinners::flicker_spinner::FlickerSpinner;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable, DISABLED_OPACITY};
 use crate::surfaces::tooltips::tip::Tip;
 use crate::surfaces::tooltips::tip_ext::TipExt;
+use crate::text::words::words;
 
 const BORDER: f32 = 1.0;
 const GAP: f32 = 8.0;
-const BANNER_WIDTH: f32 = 180.0;
 const BANNER_PADDING: f32 = 16.0;
 
 #[derive(IntoElement)]
@@ -40,6 +41,8 @@ pub struct Button {
 }
 
 impl Button {
+    pub(crate) const BANNER_WIDTH: f32 = 180.0;
+
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
@@ -121,7 +124,7 @@ impl Button {
         self,
         text: impl Into<SharedString>,
     ) -> Self {
-        self.child(text.into())
+        self.child(words(text))
     }
 
     pub fn on_click(
@@ -170,6 +173,12 @@ impl RenderOnce for Button {
         let look = self.tone.look(&cx.quiver().palette);
         let (metrics, is_banner) = (self.metrics(), self.is_on_a_banner());
         let is_enabled = !self.is_disabled && !self.is_loading;
+        let over =
+            is_enabled.then(|| PointerGlide::over(&self.id, Pace::CONTROL_HOVER, window, cx));
+        let face = match &over {
+            Some(over) => look.rest.under(look.hover, over),
+            None => look.rest,
+        };
         let spinner = self
             .is_loading
             .then(|| FlickerSpinner::new((self.id.clone(), "spinner")));
@@ -181,15 +190,14 @@ impl RenderOnce for Button {
         };
         let (element, ring) = pressable.apart(window, cx);
         let plate = Plate {
-            rest: look.rest,
-            hover: look.hover,
+            face,
             corners: corners(self.is_joined),
             border: Edges::all(px(BORDER)),
-            is_enabled,
             children: ring.map(Div::into_any_element).into_iter().collect(),
         };
-        dressed(plate.under(element), look, metrics)
-            .when(is_banner, |element| element.w(px(BANNER_WIDTH)))
+        dressed(plate.under(element), face.text, metrics)
+            .children(over.map(|over| over.watcher()))
+            .when(is_banner, |element| element.w(px(Self::BANNER_WIDTH)))
             .when_some(self.width, |element, width| element.w(px(width)).px_0())
             .when(self.is_disabled, |element| {
                 element.opacity(DISABLED_OPACITY)
@@ -213,7 +221,7 @@ fn corners(is_joined: bool) -> Corners<Pixels> {
 
 fn dressed(
     element: Stateful<Div>,
-    look: ButtonLook,
+    ink: Hsla,
     metrics: ButtonMetrics,
 ) -> Stateful<Div> {
     element
@@ -223,7 +231,7 @@ fn dressed(
         .gap(px(GAP))
         .h(px(metrics.height))
         .px(px(metrics.padding))
-        .text_color(look.rest.text)
+        .text_color(ink)
         .text_size(px(metrics.text))
         .font_weight(metrics.weight)
         .whitespace_nowrap()

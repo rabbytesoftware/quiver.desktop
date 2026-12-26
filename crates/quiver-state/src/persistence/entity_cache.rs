@@ -4,20 +4,17 @@ use std::sync::{Arc, Mutex, PoisonError};
 use super::key_value::KeyValueStore;
 use super::schemas::ArrowCatalogRecord;
 
-/// Where the snapshot lives in the key-value store.
 pub const SNAPSHOT_KEY: &str = "quiver:entity-cache:arrows";
 
 type Key = (String, String);
 
-/// The catalog cache: rows per connection, keyed by `(connection_id, namespace)`. Held in memory;
-/// after every write a snapshot goes to the [`KeyValueStore`] on a best-effort basis (a failed
-/// write costs persistence, never correctness), and the snapshot seeds the cache on creation.
 pub struct EntityCache {
     rows: Mutex<BTreeMap<Key, ArrowCatalogRecord>>,
     persistence: Option<Arc<dyn KeyValueStore>>,
 }
 
 impl EntityCache {
+    #[cfg(any(test, feature = "testing"))]
     pub fn in_memory() -> Self {
         Self {
             rows: Mutex::default(),
@@ -25,14 +22,12 @@ impl EntityCache {
         }
     }
 
-    /// Loads whatever snapshot is readable; an unreadable or corrupt one reads as empty.
     pub fn with_persistence(store: Arc<dyn KeyValueStore>) -> Self {
-        let rows = store
-            .get(SNAPSHOT_KEY)
-            .ok()
-            .flatten()
-            .and_then(|raw| serde_json::from_str::<Vec<ArrowCatalogRecord>>(&raw).ok())
-            .unwrap_or_default()
+        let saved = load(store.as_ref()).unwrap_or_else(|err| {
+            log::debug!("entity-cache: snapshot not read: {err}");
+            Vec::new()
+        });
+        let rows = saved
             .into_iter()
             .map(|r| ((r.connection_id.clone(), r.namespace.clone()), r))
             .collect();
@@ -48,14 +43,21 @@ impl EntityCache {
     ) {
         let mut rows = self.rows.lock().unwrap_or_else(PoisonError::into_inner);
         f(&mut rows);
-        if let Some(store) = &self.persistence {
-            let snapshot: Vec<&ArrowCatalogRecord> = rows.values().collect();
-            if let Ok(raw) = serde_json::to_string(&snapshot) {
-                if let Err(err) = store.set(SNAPSHOT_KEY, &raw) {
-                    log::debug!("entity-cache: snapshot not saved: {err}");
-                }
-            }
+        if let Err(err) = self.save(&rows) {
+            log::debug!("entity-cache: snapshot not saved: {err}");
         }
+    }
+
+    fn save(
+        &self,
+        rows: &BTreeMap<Key, ArrowCatalogRecord>,
+    ) -> Result<(), String> {
+        let Some(store) = &self.persistence else {
+            return Ok(());
+        };
+        let snapshot: Vec<&ArrowCatalogRecord> = rows.values().collect();
+        let raw = serde_json::to_string(&snapshot).map_err(|err| err.to_string())?;
+        store.set(SNAPSHOT_KEY, &raw)
     }
 
     pub fn upsert(
@@ -101,10 +103,16 @@ impl EntityCache {
         });
     }
 
-    /// Drops every row of every connection.
     pub fn wipe(&self) {
         self.mutate(BTreeMap::clear);
     }
+}
+
+fn load(store: &dyn KeyValueStore) -> Result<Vec<ArrowCatalogRecord>, String> {
+    let Some(raw) = store.get(SNAPSHOT_KEY)? else {
+        return Ok(Vec::new());
+    };
+    serde_json::from_str(&raw).map_err(|err| err.to_string())
 }
 
 #[cfg(test)]

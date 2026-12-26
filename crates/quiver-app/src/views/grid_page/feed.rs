@@ -13,6 +13,12 @@ use crate::services::AppServices;
 
 pub struct Feed(tokio::task::JoinHandle<()>);
 
+impl From<tokio::task::JoinHandle<()>> for Feed {
+    fn from(task: tokio::task::JoinHandle<()>) -> Self {
+        Self(task)
+    }
+}
+
 impl Drop for Feed {
     fn drop(&mut self) {
         self.0.abort();

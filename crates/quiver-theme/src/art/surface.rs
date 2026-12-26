@@ -8,7 +8,7 @@ use crate::contrast::{ink_on, NEAR_BLACK};
 use crate::oklch::Oklch;
 use crate::tint::Tint;
 
-const ONE_COLOR_SHARE: f32 = 0.4;
+const ONE_COLOR_SHARE: f32 = 0.7;
 const LIT_LUMINANCE: f32 = 0.3;
 const FOOT_BAR_CHROMA: f32 = 0.15;
 const FOOT_BAR_ON_LIGHT: f32 = 0.52;
@@ -110,11 +110,15 @@ mod tests {
     }
 
     #[test]
-    fn one_colour_over_forty_percent_of_the_edge_is_the_whole_side() {
-        let flat = rows(|y| if y < 45 { [33, 3, 63] } else { stripes(y) });
-        let surface = Surface::of(&picture(&flat)).expect("a surface");
-        assert_eq!(surface.side(), Side::Flat(Color::from_bytes([33, 3, 63])));
-        assert_eq!(surface.ink(), Color::WHITE);
+    fn one_colour_over_seventy_percent_of_the_edge_is_the_whole_side() {
+        const PURPLE: [u8; 3] = [33, 3, 63];
+        for (share, is_flat) in [(40, false), (64, false), (74, true), (100, true)] {
+            let edge = rows(|y| if y < share { PURPLE } else { stripes(y) });
+            let surface = Surface::of(&picture(&edge)).expect("a surface");
+            let flat = Side::Flat(Color::from_bytes(PURPLE));
+            assert_eq!(surface.side() == flat, is_flat, "{share}");
+            assert_eq!(surface.ink(), Color::WHITE);
+        }
     }
 
     #[test]

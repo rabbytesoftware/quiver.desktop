@@ -4,6 +4,7 @@ use quiver_theme::Radius;
 use crate::buttons::banner_role::BannerRole;
 use crate::buttons::button_tone::ButtonTone;
 use crate::buttons::face::Face;
+use crate::buttons::icon_button::IconButton;
 use crate::buttons::icon_button_shape::IconButtonShape;
 use crate::style::palette::Palette;
 
@@ -31,7 +32,7 @@ impl IconButtonLook {
             Self::Corner => [24.0, 14.0, Radius::BADGE, 0.0],
             Self::Art => [ART_SIDE, 16.0, ART_SIDE / 2.0, 0.0],
             Self::Small => [20.0, 12.0, Radius::BADGE, 0.0],
-            Self::Banner(..) => [44.0, 18.0, Radius::CONTROL, 1.0],
+            Self::Banner(..) => [IconButton::BANNER_WIDTH, 18.0, Radius::CONTROL, 1.0],
         };
         IconButtonShape {
             side,

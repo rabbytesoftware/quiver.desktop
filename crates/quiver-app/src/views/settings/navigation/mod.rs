@@ -5,7 +5,7 @@ use gpui::prelude::*;
 use gpui::{div, px, App, Context, Div, Entity, SharedString, Subscription, Window};
 use quiver_state::i18n::en::settings as keys;
 use quiver_state::settings::{tab_groups, tab_shown, SettingsTab, TabGroup};
-use quiver_ui::{ActiveQuiver, IconName, InputEvent, InputState, NavRow, SearchInput, Tag};
+use quiver_ui::{words, ActiveQuiver, IconName, InputEvent, InputState, NavRow, SearchInput, Tag};
 
 use super::SettingsView;
 use crate::model::{AppModel, Route};
@@ -13,7 +13,7 @@ use crate::views::caption::caption;
 
 const SEARCH: &str = "settings.search";
 const CLEAR: &str = "settings.search.clear";
-const ROW_GAP: f32 = 2.0;
+const STRIP_GAP: f32 = 2.0;
 const BELOW_THE_SEARCH: f32 = 4.0;
 const HEADING_HEIGHT: f32 = 20.0;
 const HEADING_GAP: f32 = 6.0;
@@ -88,7 +88,6 @@ pub(super) fn rail(
         div()
             .flex()
             .flex_col()
-            .gap(px(ROW_GAP))
             .child(heading(view, group, cx).mt(px(above)).mb(px(HEADING_GAP)))
             .children(group.tabs.iter().map(|tab| row(view, *tab, cx)))
     });
@@ -109,7 +108,7 @@ pub(super) fn strip(
         .flex()
         .flex_wrap()
         .items_center()
-        .gap(px(ROW_GAP))
+        .gap(px(STRIP_GAP))
         .children(tabs.map(|tab| row(view, *tab, cx)));
     div()
         .flex()
@@ -132,7 +131,9 @@ fn heading(
     cx: &App,
 ) -> Div {
     let label = view.app.read(cx).t(group.group.label());
+    let selector = format!("{label}.group");
     div()
+        .debug_selector(move || selector)
         .flex()
         .items_center()
         .justify_between()
@@ -179,12 +180,12 @@ fn nothing(
     if !view.navigation.groups.is_empty() {
         return None;
     }
-    let words = view.app.read(cx).t(keys::SEARCH_NONE);
+    let told = words(view.app.read(cx).t(keys::SEARCH_NONE));
     let line = div()
         .mt(px(ABOVE_THE_FIRST))
         .px(px(NOTHING_PADDING))
         .text_size(px(NOTHING_TEXT))
         .text_color(cx.quiver().palette.muted_foreground)
-        .child(words);
+        .child(told);
     Some(line)
 }

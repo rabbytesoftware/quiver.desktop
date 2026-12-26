@@ -25,6 +25,7 @@ impl BuildDescriptor {
         };
         let channel = self.channel.name();
         match detail {
+            Some(detail) if detail.starts_with(channel) => detail,
             Some(detail) => format!("{channel} {detail}"),
             None => channel.to_owned(),
         }
@@ -76,6 +77,11 @@ mod tests {
             (Hotfix, Some("26.5-2"), "hotfix 26.5 #2"),
             (Beta, Some("weird"), "beta weird"),
             (Stable, None, "stable"),
+            (
+                Stable,
+                Some("stable-2026-10-13-598-g42d87"),
+                "stable-2026-10-13-598-g42d87",
+            ),
             (Nightly, None, "nightly 10-04 14:02"),
             (Dev, Some("26.5.1"), "dev"),
         ] {

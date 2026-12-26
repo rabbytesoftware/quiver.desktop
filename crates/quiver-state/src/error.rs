@@ -65,6 +65,10 @@ impl Error {
     pub fn is_not_found(&self) -> bool {
         matches!(self, Error::Api(e) if e.is_not_found())
     }
+
+    pub fn is_not_ready(&self) -> bool {
+        matches!(self, Error::Api(e) if e.is_not_ready())
+    }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

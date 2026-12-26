@@ -160,15 +160,20 @@ mod tests {
     }
 
     #[test]
-    fn a_host_that_is_away_keeps_its_folders_and_rows() {
+    fn a_host_that_is_away_has_no_rows_and_has_them_all_when_it_is_back() {
         let rig = Rig::new();
-        rig.arrows.reset();
-        for days in 1..4 {
-            rig.library.enter(HERE);
-            let list = rig.list(HERE, ConnectionStatus::Disconnected);
-            assert_eq!(told(&list), rows(HERE, "a", false), "after {days} days");
-            assert!(list.is_unreachable);
+        rig.arrows.set_catalog(&[record(HERE, "a")]);
+        let before = rig.library.store().snapshot();
+        for _ in 0..2 {
+            let away = SidebarList {
+                is_unreachable: true,
+                ..SidebarList::default()
+            };
+            assert_eq!(rig.list(HERE, ConnectionStatus::Disconnected), away);
+            let back = rig.list(HERE, ConnectionStatus::Ready);
+            assert_eq!(told(&back), rows(HERE, "a", true));
         }
+        assert_eq!(rig.library.store().snapshot(), before);
     }
 
     #[test]
@@ -183,9 +188,13 @@ mod tests {
     }
 
     #[test]
-    fn a_host_without_a_saved_library_has_an_empty_list() {
+    fn a_host_without_a_saved_library_has_a_list_nobody_read() {
         let list = Rig::new().list("new", ConnectionStatus::Ready);
-        assert_eq!(list, SidebarList::default());
+        let unread = SidebarList {
+            is_unread: true,
+            ..SidebarList::default()
+        };
+        assert_eq!(list, unread);
     }
 
     #[test]

@@ -1,5 +1,3 @@
-//! Whether an entry is what the query names.
-
 use crate::domain::SearchEntry;
 
 fn is_separator(c: char) -> bool {
@@ -22,11 +20,6 @@ fn tokens(query: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether every word of the query appears in what names the arrow. Separators are ignored on both
-/// sides, so `quiver.chat`, `quiver-chat` and `quiver chat` all find `quiver.chat`.
-///
-/// Descriptions are left out on purpose: core's text index matches them, and that is how a followed
-/// collection answered "Quiver.chat" with every arrow whose blurb mentions Quiver.
 pub fn matches_query(
     entry: &SearchEntry,
     query: &str,
@@ -41,10 +34,6 @@ pub fn matches_query(
     words.iter().all(|word| haystack.contains(word.as_str()))
 }
 
-/// Narrows the local lane to what the query names. Core matches that lane loosely (its text index reads
-/// descriptions, and a followed collection would otherwise fill the screen with arrows nobody asked
-/// for), so it is filtered here. Only the local lane: a streamed entry is a network result, ranked by
-/// core's discovery and kept whole.
 pub fn relevant_local(
     local: &[SearchEntry],
     query: &str,

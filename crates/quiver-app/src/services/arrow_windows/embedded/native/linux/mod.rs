@@ -1,14 +1,17 @@
+mod dialogs;
 mod downloads;
 mod keyboard;
 mod navigation;
 mod page_focus;
 
 use std::cell::Cell;
+use std::rc::Rc;
 
 use gtk::gdk;
 use gtk::glib::prelude::{ObjectExt as _, ToValue as _};
 use gtk::glib::Value;
 use quiver_platform::Colour;
+use raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
 use webkit2gtk::{UserContentManagerExt as _, WebViewExt as _};
 use wry::dpi::{PhysicalPosition, PhysicalSize};
 use wry::{Rect, WebView, WebViewBuilder, WebViewExtUnix as _};
@@ -19,6 +22,7 @@ use crate::services::arrow_windows::embedded::page::look::{PageLook, BLANK_PAGE}
 use crate::services::arrow_windows::embedded::page::{DownloadDesk, PageGate};
 use crate::services::arrow_windows::embedded::parent::ParentHandle;
 use crate::services::gtk_thread;
+use dialogs::Dialogs;
 use downloads::hear_downloads;
 use keyboard::Keyboard;
 use navigation::steer;
@@ -30,6 +34,7 @@ pub(in super::super) struct NativePage {
     view: WebView,
     drawn: Cell<bool>,
     keyboard: Option<Keyboard>,
+    dialogs: Rc<Dialogs>,
 }
 
 impl NativePage {
@@ -54,11 +59,13 @@ impl NativePage {
         let keyboard = Keyboard::of(&web);
         hear_messages(&web, gate.clone());
         steer(&web, gate.clone());
+        let dialogs = Dialogs::on(&web, x11_window_of(parent), gate.speaker());
         web.connect_close(move |_| gate.has_closed());
         let page = Self {
             view,
             drawn: Cell::new(false),
             keyboard,
+            dialogs,
         };
         page.wear(look);
         Ok(page)
@@ -118,6 +125,19 @@ impl NativePage {
         self.view
             .webview()
             .set_background_color(&gdk::RGBA::new(red, green, blue, 1.0));
+    }
+}
+
+impl Drop for NativePage {
+    fn drop(&mut self) {
+        self.dialogs.end();
+    }
+}
+
+fn x11_window_of(parent: &ParentHandle) -> Option<u32> {
+    match parent.window_handle().ok()?.as_raw() {
+        RawWindowHandle::Xlib(window) => u32::try_from(window.window).ok(),
+        _ => None,
     }
 }
 

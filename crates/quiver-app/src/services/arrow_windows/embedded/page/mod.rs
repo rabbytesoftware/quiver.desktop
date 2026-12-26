@@ -97,6 +97,14 @@ impl Page {
         }
     }
 
+    #[cfg(windows)]
+    pub fn answer_dialog(
+        &self,
+        given: Option<String>,
+    ) {
+        self.native.answer_dialog(given);
+    }
+
     pub fn run(
         &self,
         script: &str,

@@ -4,7 +4,7 @@ use quiver_state::arrow_details::inspect::{Inspected, MethodGroup, RowIcon, Step
 use quiver_state::i18n::en::arrow_page::inspect as keys;
 use quiver_state::i18n::Translator;
 use quiver_theme::FontFamily;
-use quiver_ui::{Icon, IconName, Palette, Tag, TrackedText};
+use quiver_ui::{words, Icon, IconName, Palette, Tag, TrackedText};
 
 const TITLE: f32 = 21.0;
 const TITLE_TRACKING: f32 = -0.03 * TITLE;
@@ -65,7 +65,7 @@ fn step(
         .gap(px(TEXT_GAP))
         .text_size(px(TEXT))
         .font_weight(FontWeight::MEDIUM)
-        .child(div().min_w_0().child(row.title.clone()))
+        .child(div().min_w_0().child(words(row.title.clone())))
         .children(admin);
     let line = row.line.clone().map(|line| {
         div()
@@ -74,9 +74,11 @@ fn step(
             .text_size(px(LINE))
             .line_height(px(LINE_HEIGHT))
             .text_color(palette.muted_foreground)
-            .child(line)
+            .child(words(line))
     });
+    let selector = format!("{}.step", row.title);
     div()
+        .debug_selector(move || selector)
         .flex()
         .gap(px(ROW_GAP))
         .py(px(ROW_PADDING))
@@ -89,6 +91,7 @@ fn group(
     tr: &Translator,
     palette: &Palette,
 ) -> Div {
+    let selector = format!("{}.group", group.title);
     let title = TrackedText::new(
         group.title.clone(),
         TITLE,
@@ -103,7 +106,7 @@ fn group(
             .font_family(FontFamily::Mono.family())
             .text_size(px(NOTE))
             .text_color(palette.muted_foreground)
-            .child(tr.t(keys::EXTRA))
+            .child(words(tr.t(keys::EXTRA)))
     });
     let available = group.available.clone().map(|available| {
         div()
@@ -111,7 +114,7 @@ fn group(
             .mb(px(TITLE_BELOW))
             .text_size(px(AVAILABLE))
             .text_color(palette.muted_foreground)
-            .child(available)
+            .child(words(available))
     });
     let rows = group.rows.iter().map(|row| step(row, tr, palette));
     div()
@@ -121,7 +124,7 @@ fn group(
                 .items_baseline()
                 .gap(px(TITLE_GAP))
                 .mb(px(TITLE_BELOW))
-                .child(title)
+                .child(div().debug_selector(move || selector).child(title))
                 .children(extra),
         )
         .children(available)
@@ -145,7 +148,7 @@ pub(super) fn what_it_does(
         .border_color(palette.line)
         .text_size(px(NOTE))
         .text_color(palette.muted_foreground)
-        .children(inspected.foot.clone());
+        .children(inspected.foot.iter().cloned().map(words));
     div()
         .child(
             div()

@@ -20,30 +20,26 @@ use crate::style::palette::hsla;
 use crate::style::pressable::{ClickFn, Pressable};
 use crate::style::tab_place::keeps_place::KeepsPlace;
 use crate::text::tracked_text::TrackedText;
-use crate::text::wrapped_text::wrapping_box;
 use crate::tiles::flying::flying_art::FlyingArt;
 use crate::tiles::large::banner_notice::BannerNotice;
+use crate::tiles::large::card_words::{acting, CardWords, TITLE_ICON};
 use crate::tiles::large::ground::ground;
-use crate::tiles::large::large_art::LargeArt;
+use crate::tiles::large::large_art::{own_color, LargeArt};
 use crate::tiles::large::large_card_fit::LargeCardFit;
 use crate::tiles::tile_art::TileArt;
 
 const SQUARE: f32 = 0.0;
-const SOURCE: f32 = 11.0;
-const SOURCE_LINE: f32 = 1.4 * SOURCE;
+pub(super) const SOURCE: f32 = 11.0;
+pub(super) const SOURCE_LINE: f32 = 1.4 * SOURCE;
 const SOURCE_OPACITY: f32 = 0.75;
-const TITLE_LINE: f32 = 0.95;
+pub(super) const TITLE_LINE: f32 = 0.95;
 const TITLE_TRACKING: f32 = -0.045;
-const TITLE_ICON: f32 = 1.05;
 const TITLE_ICON_RADIUS: f32 = 0.2;
-const TITLE_ICON_GAP: f32 = 0.3;
-const DESCRIPTION_LINE: f32 = 1.45;
-const DESCRIPTION_LINES: usize = 2;
-const DESCRIPTION_WIDTH: f32 = 400.0;
+pub(super) const DESCRIPTION_LINE: f32 = 1.45;
+pub(super) const DESCRIPTION_LINES: usize = 2;
 const DESCRIPTION_OPACITY: f32 = 0.86;
-const ACTIONS_GAP: f32 = 10.0;
-const ACTIONS_ABOVE: f32 = 14.0;
-const DETAILS_BEFORE: f32 = 6.0;
+const NOTES_GAP: f32 = 8.0;
+const NOTES_ABOVE: f32 = 2.0;
 
 #[derive(IntoElement)]
 pub struct LargeCard {
@@ -154,26 +150,17 @@ impl LargeCard {
         self
     }
 
-    fn title(
+    fn name(
         &self,
         ink: Hsla,
-    ) -> Div {
+    ) -> TrackedText {
         let size = self.fit.title;
         let (line, tracking) = (TITLE_LINE * size, TITLE_TRACKING * size);
-        let name = TrackedText::new(self.art.name.clone(), size, line, tracking, ink)
+        TrackedText::new(self.art.name.clone(), size, line, tracking, ink)
             .weight(FontWeight::SEMIBOLD)
             .family(FontFamily::Display.family())
-            .wrap();
-        let icon = self.icon.clone().map(|icon| {
-            icon.size(TITLE_ICON * size)
-                .radius(TITLE_ICON_RADIUS * size)
-        });
-        div()
-            .flex()
-            .items_center()
-            .gap(px(TITLE_ICON_GAP * size))
-            .children(icon)
-            .child(marked(&self.id, "name").child(name))
+            .keeping_words()
+            .wrap()
     }
 
     fn words(
@@ -182,39 +169,32 @@ impl LargeCard {
         cx: &mut App,
     ) -> Div {
         let (fit, ink) = (self.fit, Self::ink(self.surface.as_ref()));
-        let title = self.title(ink);
-        let id = self.id.clone();
-        let selector = format!("{id}.actions");
-        let acting = acting(self.actions, self.details)
-            .debug_selector(move || selector)
-            .keeps_place(child_id(&self.id, "actions"), window, cx);
+        let name = self.name(ink).into_any_element();
+        let details = self.details.map(IntoElement::into_any_element);
+        let acting = acting(&self.id, self.actions, details, fit.gap).keeps_place(
+            child_id(&self.id, "actions"),
+            window,
+            cx,
+        );
+        let icon = self.icon.map(|icon| {
+            icon.size(TITLE_ICON * fit.title)
+                .radius(TITLE_ICON_RADIUS * fit.title)
+                .into_any_element()
+        });
         let description = match self.notice {
             Some(notice) => notice.into_any_element(),
             None => describing(self.description, fit.description, ink).into_any_element(),
         };
-        div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w_0()
-            .when(fit.is_stacked, |words| words.w(px(fit.banner_width)))
-            .px(px(fit.padding_x))
-            .py(px(fit.padding_y))
-            .gap(px(fit.gap))
-            .child(
-                marked(&id, "source")
-                    .mb_auto()
-                    .child(naming(self.source, ink)),
-            )
-            .child(title)
-            .child(
-                marked(&id, "description")
-                    .max_w(px(DESCRIPTION_WIDTH))
-                    .child(description),
-            )
-            .children(self.notes)
-            .child(acting)
-            .child(div().mt_auto())
+        let words = CardWords {
+            id: self.id,
+            source: naming(self.source, ink).into_any_element(),
+            icon,
+            name,
+            description,
+            notes: noting(self.notes),
+            acting: acting.into_any_element(),
+        };
+        words.laid_out(fit)
     }
 
     fn still(
@@ -295,7 +275,7 @@ impl RenderOnce for LargeCard {
             is_drawn,
             fit,
             SQUARE,
-            &cx.quiver().palette,
+            own_color(&self.art, cx.quiver().drawn),
         );
         let card = div()
             .id(self.id.clone())
@@ -313,14 +293,6 @@ impl RenderOnce for LargeCard {
     }
 }
 
-fn marked(
-    id: &ElementId,
-    part: &'static str,
-) -> Div {
-    let selector = format!("{id}.{part}");
-    wrapping_box().debug_selector(move || selector)
-}
-
 pub(super) fn naming(
     source: SharedString,
     ink: Hsla,
@@ -328,6 +300,7 @@ pub(super) fn naming(
     let faded = ink.opacity(SOURCE_OPACITY);
     TrackedText::new(source, SOURCE, SOURCE_LINE, 0.0, faded)
         .family(FontFamily::Mono.family())
+        .breaking_after('/')
         .wrap()
 }
 
@@ -341,19 +314,15 @@ fn describing(
     TrackedText::new(description, size, line, 0.0, faded).max_lines(DESCRIPTION_LINES)
 }
 
-fn acting(
-    actions: Vec<AnyElement>,
-    details: Option<RoundButton>,
-) -> Div {
-    let details = details.map(|button| div().flex_none().ml(px(DETAILS_BEFORE)).child(button));
-    div()
+fn noting(notes: Vec<AnyElement>) -> Option<Div> {
+    if notes.is_empty() {
+        return None;
+    }
+    let row = div()
         .flex()
-        .flex_none()
         .flex_wrap()
-        .items_center()
-        .gap(px(ACTIONS_GAP))
-        .mt_auto()
-        .pt(px(ACTIONS_ABOVE))
-        .children(actions)
-        .children(details)
+        .gap(px(NOTES_GAP))
+        .pt(px(NOTES_ABOVE))
+        .children(notes);
+    Some(row)
 }

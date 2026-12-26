@@ -16,4 +16,5 @@ pub struct SettingsInput<'a> {
     pub has_allowed: bool,
     pub is_leaving: bool,
     pub removals: &'a BTreeMap<String, Removal>,
+    pub offset_ms: fn(i64) -> i64,
 }

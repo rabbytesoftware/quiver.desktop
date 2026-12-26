@@ -2,8 +2,11 @@ use gpui::prelude::*;
 use gpui::{canvas, div, px, App, Bounds, FontWeight, Hsla, Pixels, SharedString, Window};
 
 use crate::text::shaped_text::ShapedText;
+use crate::text::tabular::tabular_features;
 use crate::text::text_look::TextLook;
-use crate::text::wrapped_text::WrappedText;
+use crate::text::wrapped_text::{rounded, WrappedText};
+
+const LINE_BREAK: char = '\n';
 
 #[derive(IntoElement, Clone)]
 pub struct TrackedText {
@@ -16,6 +19,9 @@ pub struct TrackedText {
     family: Option<SharedString>,
     wrap: bool,
     max_lines: Option<usize>,
+    breaks_after: Option<char>,
+    keeps_words: bool,
+    is_tabular: bool,
 }
 
 impl TrackedText {
@@ -36,6 +42,9 @@ impl TrackedText {
             family: None,
             wrap: false,
             max_lines: None,
+            breaks_after: None,
+            keeps_words: false,
+            is_tabular: false,
         }
     }
 
@@ -55,6 +64,9 @@ impl TrackedText {
             family: None,
             wrap: false,
             max_lines: None,
+            breaks_after: None,
+            keeps_words: false,
+            is_tabular: false,
         }
     }
 
@@ -74,8 +86,34 @@ impl TrackedText {
         self
     }
 
+    pub fn line(
+        mut self,
+        height: f32,
+    ) -> Self {
+        self.line_height = height;
+        self
+    }
+
+    pub(crate) fn tabular(mut self) -> Self {
+        self.is_tabular = true;
+        self
+    }
+
     pub fn wrap(mut self) -> Self {
         self.wrap = true;
+        self
+    }
+
+    pub(crate) fn keeping_words(mut self) -> Self {
+        self.keeps_words = true;
+        self
+    }
+
+    pub(crate) fn breaking_after(
+        mut self,
+        mark: char,
+    ) -> Self {
+        self.breaks_after = Some(mark);
         self
     }
 
@@ -89,7 +127,10 @@ impl TrackedText {
     }
 
     pub(super) fn words(&self) -> SharedString {
-        self.text.clone()
+        match self.text.contains(LINE_BREAK) {
+            true => self.text.replace(LINE_BREAK, " ").into(),
+            false => self.text.clone(),
+        }
     }
 
     pub(super) fn most_rows(
@@ -107,11 +148,16 @@ impl TrackedText {
         style.font_family = self.family.clone().unwrap_or(style.font_family);
         style.font_weight = self.weight;
         style.color = self.color.unwrap_or(style.color);
+        if self.is_tabular {
+            style.font_features = tabular_features();
+        }
         TextLook {
             style,
             size: px(self.size),
             line_height: px(self.line_height),
             tracking: px(self.tracking),
+            breaks_after: self.breaks_after,
+            keeps_words: self.keeps_words,
         }
     }
 
@@ -131,6 +177,16 @@ impl TrackedText {
         let shaped = ShapedText::of(self.words(), &self.look(window), window);
         let rows = shaped.rows(Some(px(width))).len();
         self.most_rows(rows) < rows
+    }
+
+    pub(crate) fn rows_at(
+        &self,
+        width: f32,
+        window: &Window,
+    ) -> usize {
+        let shaped = ShapedText::of(self.words(), &self.look(window), window);
+        let rows = shaped.rows(Some(rounded(px(width)))).len();
+        self.most_rows(rows).max(1)
     }
 
     fn paint(
@@ -170,5 +226,18 @@ impl RenderOnce for TrackedText {
             .h(height)
             .child(line.size_full())
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_break_is_shown_as_a_space() {
+        for (text, shown) in [("one\ntwo\n", "one two "), ("one two", "one two")] {
+            let text = TrackedText::inherit_color(text, 14.0, 18.0, 0.0);
+            assert_eq!(text.words(), shown);
+        }
     }
 }

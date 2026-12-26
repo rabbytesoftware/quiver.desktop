@@ -31,8 +31,9 @@ pub struct Computer {
     ours: Mutex<StandIn>,
 }
 
+#[async_trait::async_trait]
 impl StartsCore for Computer {
-    fn start(&self) -> crate::Result<Box<dyn CoreProcess>> {
+    async fn start(&self) -> crate::Result<Box<dyn CoreProcess>> {
         self.started.fetch_add(1, Ordering::SeqCst);
         *self.ours.lock().unwrap() = StandIn::default();
         self.now(*self.opens.lock().unwrap());

@@ -16,7 +16,7 @@ use crate::style::ids::child_id;
 use crate::style::palette::Palette;
 use crate::style::pressable::{ClickFn, Pressable};
 
-const INSET: f32 = 12.0;
+const FROM_THE_RIGHT: f32 = 12.0;
 const PADDING: f32 = 2.0;
 const RADIUS: f32 = 4.0;
 const GLYPH: f32 = 14.0;
@@ -32,22 +32,26 @@ pub(super) struct Close {
     label: SharedString,
     act: ClickFn,
     focus: FocusHandle,
+    from_the_top: f32,
 }
 
 impl Close {
     pub const CLEARANCE: f32 = 24.0;
+    pub const SIDE: f32 = GLYPH + 2.0 * PADDING;
 
     pub fn new(
         id: SharedString,
         label: SharedString,
         focus: FocusHandle,
         act: ClickFn,
+        from_the_top: f32,
     ) -> Self {
         Self {
             id,
             label,
             act,
             focus,
+            from_the_top,
         }
     }
 }
@@ -81,8 +85,8 @@ impl RenderOnce for Close {
         element
             .children(ring)
             .absolute()
-            .top(px(INSET))
-            .right(px(INSET))
+            .top(px(self.from_the_top))
+            .right(px(FROM_THE_RIGHT))
             .p(px(PADDING))
             .rounded(px(RADIUS))
             .bg(palette.soft_strong.opacity(level))

@@ -12,10 +12,10 @@ use super::section;
 const BUILD_MATCH: &str = "arrow.build-match";
 const WARNING_TEXT: f32 = 12.5;
 const WARNING_LINE: f32 = 1.4 * WARNING_TEXT;
-const WARNING_ABOVE: f32 = 10.0;
+const WARNING_ABOVE: f32 = 6.0;
+const WARNING_HEIGHT: f32 = 22.0;
 const WARNING_GAP: f32 = 8.0;
 const WARNING_ICON: f32 = 14.0;
-const ICON_ABOVE: f32 = 2.0;
 
 fn level_of(confidence: InferenceConfidence) -> (Level, Key) {
     match confidence {
@@ -31,16 +31,17 @@ fn warning(
 ) -> Div {
     let icon = Icon::new(IconName::WarningCircle)
         .size(WARNING_ICON)
-        .color(palette.muted_foreground);
+        .color(palette.level_warning);
     div()
         .flex()
-        .items_start()
+        .items_center()
+        .min_h(px(WARNING_HEIGHT))
         .gap(px(WARNING_GAP))
         .mt(px(WARNING_ABOVE))
         .text_size(px(WARNING_TEXT))
         .line_height(px(WARNING_LINE))
         .font_weight(FontWeight::MEDIUM)
-        .child(div().flex_none().mt(px(ICON_ABOVE)).child(icon))
+        .child(div().flex_none().child(icon))
         .child(div().min_w_0().child(words))
 }
 

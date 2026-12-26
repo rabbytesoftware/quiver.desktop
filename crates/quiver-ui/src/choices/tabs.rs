@@ -8,6 +8,7 @@ use gpui::{
 use quiver_theme::FontFamily;
 
 use crate::choices::tab_item::TabItem;
+use crate::choices::tabs_look::TabsLook;
 use crate::inspect::{probe, Kind};
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::keyed_focus;
@@ -15,10 +16,10 @@ use crate::style::focus_ring::FocusRing;
 use crate::style::ids::child_id;
 use crate::style::palette::Palette;
 use crate::style::pressable::{ClickFn, Pressable};
+use crate::text::words::words;
 
 const GAP: f32 = 18.0;
 const TEXT: f32 = 13.0;
-const PADDING: f32 = 8.0;
 const LINE: f32 = 2.0;
 const COUNT_TEXT: f32 = 10.0;
 const COUNT_GAP: f32 = 3.0;
@@ -31,6 +32,7 @@ pub struct Tabs {
     id: ElementId,
     tabs: Vec<TabItem>,
     selected: usize,
+    look: TabsLook,
     on_change: Option<ChangeFn>,
 }
 
@@ -40,6 +42,7 @@ impl Tabs {
             id: id.into(),
             tabs: Vec::new(),
             selected: 0,
+            look: TabsLook::default(),
             on_change: None,
         }
     }
@@ -57,6 +60,14 @@ impl Tabs {
         index: usize,
     ) -> Self {
         self.selected = index;
+        self
+    }
+
+    pub fn look(
+        mut self,
+        look: TabsLook,
+    ) -> Self {
+        self.look = look;
         self
     }
 
@@ -84,6 +95,7 @@ impl RenderOnce for Tabs {
             })
             .collect();
         let handles: Rc<[FocusHandle]> = ids.iter().map(|id| keyed_focus(id, window, cx)).collect();
+        let padding = self.look.padding();
         let mut row = div().flex().gap(px(GAP)).text_size(px(TEXT));
         for (index, (tab, id)) in self.tabs.into_iter().zip(ids).enumerate() {
             let pressable = Pressable {
@@ -95,7 +107,12 @@ impl RenderOnce for Tabs {
             let element = pressable
                 .element(window, cx)
                 .on_key_down(walking(handles.clone(), index));
-            row = row.child(face(element, tab, index == self.selected, &palette));
+            row = row.child(face(
+                element.py(px(padding)),
+                tab,
+                index == self.selected,
+                &palette,
+            ));
         }
         row
     }
@@ -134,12 +151,11 @@ fn face(
             .font_weight(FontWeight::MEDIUM)
             .text_size(px(COUNT_TEXT))
             .opacity(COUNT_OPACITY)
-            .child(count.to_string())
+            .child(words(count.to_string()))
     });
     element
         .flex()
-        .items_center()
-        .py(px(PADDING))
+        .items_baseline()
         .border_b(px(LINE))
         .border_color(transparent_black())
         .text_color(palette.muted_foreground)
@@ -149,7 +165,7 @@ fn face(
                 .text_color(palette.foreground)
                 .font_weight(FontWeight::SEMIBOLD)
         })
-        .child(tab.label.clone())
+        .child(words(tab.label.clone()))
         .children(count)
         .children(tab.id.map(|id| reported(id, tab.label, is_selected)))
 }

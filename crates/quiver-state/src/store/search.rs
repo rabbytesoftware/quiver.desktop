@@ -25,10 +25,6 @@ impl SearchStore {
         self.store.snapshot()
     }
 
-    pub fn phase(&self) -> SearchPhase {
-        self.store.read(|s| s.phase)
-    }
-
     pub fn set_query(
         &self,
         ask: impl Into<SearchAsk>,
@@ -70,9 +66,6 @@ impl SearchStore {
         });
     }
 
-    /// Dedup on the bare namespace within the streamed band only. A namespace `local` also holds is
-    /// kept: whether the local copy is on screen is the screen's call (it filters that lane to the
-    /// query), and dropping the streamed copy here would lose the arrow when it is not.
     pub fn receive(
         &self,
         entry: SearchEntry,
@@ -97,9 +90,6 @@ impl SearchStore {
         });
     }
 
-    /// Local is a replacement; `streamed` is left whole (arrival order). Some probed results are
-    /// deliberately never indexed, so the re-query alone would erase them, and one it does return
-    /// may be filtered out of the local band by the screen -- which then still needs the streamed copy.
     pub fn settle(
         &self,
         local: Vec<SearchEntry>,
@@ -110,8 +100,6 @@ impl SearchStore {
         });
     }
 
-    /// Holds the phase and keeps both bands: clearing them would delete results the user can see,
-    /// to recover from a failed re-query.
     pub fn settle_failed(&self) {
         self.store.update(|s| {
             s.phase = SearchPhase::Settling;
@@ -207,7 +195,7 @@ pub(crate) mod tests {
     fn moves_to_local_when_lane_a_answers_even_with_no_hits() {
         let s = SearchStore::default();
         s.set_local(vec![]);
-        assert_eq!(s.phase(), SearchPhase::Local);
+        assert_eq!(s.snapshot().phase, SearchPhase::Local);
     }
 
     #[test]
@@ -215,11 +203,11 @@ pub(crate) mod tests {
         let s = SearchStore::default();
         s.set_local(vec![held("github.com/a/one")]);
         s.begin_pass(job());
-        assert_eq!(s.phase(), SearchPhase::Discovering);
+        assert_eq!(s.snapshot().phase, SearchPhase::Discovering);
         s.end_pass(summary(0, 0));
-        assert_eq!(s.phase(), SearchPhase::Settling);
+        assert_eq!(s.snapshot().phase, SearchPhase::Settling);
         s.settle(vec![held("github.com/a/one")]);
-        assert_eq!(s.phase(), SearchPhase::Settled);
+        assert_eq!(s.snapshot().phase, SearchPhase::Settled);
     }
 
     #[test]
@@ -265,7 +253,7 @@ pub(crate) mod tests {
             vec!["github.com/a/fletcher-1", "github.com/a/fletcher-2"]
         );
         assert_eq!(s.snapshot().local.len(), 2);
-        assert_eq!(s.phase(), SearchPhase::Settled);
+        assert_eq!(s.snapshot().phase, SearchPhase::Settled);
     }
 
     #[test]
@@ -322,7 +310,7 @@ pub(crate) mod tests {
         assert_eq!(snap.query, "other");
         s.set_local(vec![]);
         s.set_query("");
-        assert_eq!(s.phase(), SearchPhase::Idle);
+        assert_eq!(s.snapshot().phase, SearchPhase::Idle);
     }
 
     #[test]
@@ -330,8 +318,8 @@ pub(crate) mod tests {
         let s = SearchStore::default();
         s.begin_pass(job());
         s.set_local(vec![]);
-        assert_eq!(s.phase(), SearchPhase::Discovering);
+        assert_eq!(s.snapshot().phase, SearchPhase::Discovering);
         s.set_local_error();
-        assert_eq!(s.phase(), SearchPhase::Discovering);
+        assert_eq!(s.snapshot().phase, SearchPhase::Discovering);
     }
 }

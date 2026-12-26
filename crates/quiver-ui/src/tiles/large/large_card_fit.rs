@@ -99,7 +99,7 @@ impl LargeCardFit {
         let is_stacked = width <= STACKED_UNTIL;
         let banner_width = match is_stacked {
             true => width,
-            false => (width * BANNER_SHARE).min(WIDEST_BANNER),
+            false => (width * BANNER_SHARE).min(WIDEST_BANNER).round(),
         };
         let roomy = Self {
             is_stacked,
@@ -139,7 +139,7 @@ mod tests {
             (800.0, false, 448.0, 34.0),
             (900.0, false, 504.0, 34.0),
             (1100.0, false, 616.0, 44.0),
-            (1240.0, false, 694.4, 44.0),
+            (1240.0, false, 694.0, 44.0),
             (1400.0, false, 720.0, 44.0),
         ];
         for (width, is_stacked, banner, control) in cases {

@@ -5,8 +5,9 @@ use quiver_state::arrow_details::settings_dialog::SettingsSection;
 use quiver_state::arrow_details::steps::StepLine;
 use quiver_state::i18n::en::arrow_page::page as text;
 use quiver_state::i18n::Params;
+use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Palette, Popover, WordButton};
+use quiver_ui::{ActiveQuiver, Palette, Popover, TrackedText, WordButton};
 
 use crate::views::arrow_page::ArrowPageView;
 
@@ -21,8 +22,10 @@ const SMALL: f32 = 12.0;
 const SMALL_LINE: f32 = 1.4 * SMALL;
 const UNDER_THE_TITLE: f32 = -10.0;
 const STEP_GAP: f32 = 10.0;
-const STEP_LINE: f32 = 1.35 * TITLE;
+const TITLE_TRACKING: f32 = -0.02 * TITLE;
 const NUMBER_WIDTH: f32 = 18.0;
+const NUMBER_GAP: f32 = 10.0;
+const USES_GAP: f32 = 12.0;
 
 fn step(
     number: usize,
@@ -34,7 +37,7 @@ fn step(
         .flex_none()
         .w(px(NUMBER_WIDTH))
         .text_size(px(SMALL))
-        .line_height(px(STEP_LINE))
+        .line_height(px(SMALL_LINE))
         .text_color(quiet)
         .child(number.to_string());
     let line = (!step.line.is_empty()).then(|| {
@@ -51,13 +54,14 @@ fn step(
         .min_w_0()
         .child(
             div()
-                .text_size(px(TITLE))
-                .line_height(px(STEP_LINE))
+                .text_size(px(SMALL))
+                .line_height(px(SMALL_LINE))
                 .font_weight(FontWeight::MEDIUM)
+                .text_color(quiet)
                 .child(step.title.clone()),
         )
         .children(line);
-    div().flex().child(number).child(words)
+    div().flex().gap(px(NUMBER_GAP)).child(number).child(words)
 }
 
 fn uses(
@@ -83,11 +87,11 @@ fn uses(
         .flex()
         .items_center()
         .justify_between()
-        .gap(px(STEP_GAP))
+        .gap(px(USES_GAP))
         .text_size(px(SMALL))
         .text_color(palette.muted_foreground)
         .child(div().min_w_0().child(tr.t_with(text::USES, &named)))
-        .child(configure.underlined());
+        .child(configure);
     Some(row)
 }
 
@@ -109,11 +113,15 @@ pub(super) fn preview(
     let steps = steps.map(|(index, line)| step(index + 1, line, &palette));
     let card = Popover::new(POPOVER, WIDTH, &view.preview.focus, dismiss)
         .child(
-            div()
-                .text_size(px(TITLE))
-                .line_height(px(TITLE_LINE))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(title.clone()),
+            TrackedText::new(
+                title.clone(),
+                TITLE,
+                TITLE_LINE,
+                TITLE_TRACKING,
+                palette.foreground,
+            )
+            .weight(FontWeight::SEMIBOLD)
+            .family(FontFamily::Sans.family()),
         )
         .child(
             div()

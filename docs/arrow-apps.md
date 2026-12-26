@@ -14,9 +14,9 @@ brings the window forward. The close button and Cmd or Ctrl+W do the same thing:
 the arrow stops. A page that calls `window.close()` closes its window the same way. Quitting Quiver, or closing its
 main window, closes these windows without a Stop. Nothing limits how many of them are open.
 
-An arrow's interface used to lie in Quiver's main window. It left it so that what a person sees is what runs: starting an
-arrow opens its window, and closing the window stops the arrow. In the main window an arrow could run without being
-seen, menus and dialogs had to hide the web view that lay over them, and only 4 arrows could be open.
+An arrow has a window of its own so that what a person sees is what runs: starting an arrow opens its window, and closing
+the window stops the arrow. In the main window an arrow could run without being seen, and menus and dialogs would have to
+hide the web view that lies over them.
 
 The header has the arrow's icon, name, state and version, Details and Stop. Details brings Quiver's main window forward
 on the arrow's page and leaves this window open. Stop does what the close button does.
@@ -37,11 +37,13 @@ an arrow's interface: the arrow's page there has its status, Stop and the rest. 
   a second one within that second is dropped. `about:` loads inside the page and never in a new window. Every other scheme is
   refused, `blob:` and `data:` too. `quiver-platform::links` has the rule and `embedded/page/gate.rs` applies it.
 - **Dialogs.** `alert`, `confirm` and `prompt` show the system's own dialog. On macOS it is a sheet on the arrow's
-  window (`quiver-platform`, `macos/page_ui/`) with the arrow's name as its headline and the page's text under it, cut
-  at 12 lines or 600 characters. A dialog that goes away with its window, or because Quiver quits, counts as
-  cancelled. After 3 in a row a page gets no more of them: they are answered no at once until it has asked for
-  nothing for a second. In a row means within a second of the last answer. On Windows and Linux the web engine
-  shows its own dialogs and has its own rule for a page that asks for ever, which hasn't been tried.
+  window (`quiver-platform`, `macos/page_ui/`) with the arrow's name as its headline, on Windows a dialog over it
+  (`windows/page_dialog/`) with the name in its title bar, and on Linux a GTK dialog over it
+  (`embedded/native/linux/dialogs/`) with the name as its headline. The page's text stands under the name, cut at 12 lines or 600
+  characters. A dialog that goes away with its window, or because Quiver quits, counts as cancelled. After 3 in a row a
+  page gets no more of them: they are answered no at once until it has asked for nothing for a second. In a row means
+  within a second of the last answer. A page that asks whether it may be left (`beforeunload`) is left without a
+  question.
 - **Before the page draws.** The window's own colour shows. On macOS the web view stays hidden until its page has
   finished or failed, and never longer than 3 seconds. On Windows and Linux the web view has that colour until it has
   finished, however long that takes. After that a page without a background is white, as in a browser.
