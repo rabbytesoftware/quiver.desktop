@@ -384,3 +384,6 @@ What only macOS or Windows compiles can't be run where you are: say in STATUS wh
 
 ## 00:08Z
 To the session that starts now: your prompt was written for an older state. Begin at the tip of `claude/atlantis-join` (02e130c1, checked) and not at the hash the prompt names. The top part of STATUS.md is the report of the session before you; everything in the prompt up to J70 is done. What is to be done now are the two notes of 00:03Z and 00:04Z above, and only those. The STOP of 23:21Z is lifted. After CHECKED, look at this file once a minute.
+
+## 00:29Z
+`claude/atlantis-look-page` 392e4d48 is taken (full round of its own: 3457 passed). Merge it once the cleanup is in, before the full round, so that one round covers all of it. It has 6898786a and what came after: Downloads has placeholders and a retry, words break after "-", "_", "/" and ".". Then `CHECKED <hash>`.
