@@ -16,13 +16,14 @@ use quiver_state::domain::{
 use quiver_state::extensions::ExtensionsSection;
 use quiver_state::namespace::namespace_segment;
 use quiver_state::queries::keys::arrow_detail_key;
-use quiver_ui::install_menu;
+use quiver_ui::{install_menu, MenuPlace};
 use serde_json::json;
 
 use super::testing::{only_for_windows, page_of, page_shown, path_of, serve, PageRig};
 use crate::model::{AppModel, ArrowDialog, Route};
 use crate::views::arrow_page::inspect_dialog::INSPECT;
 use crate::views::arrow_page::settings_dialog::SETTINGS;
+use crate::views::menus::testing::MenuInHand;
 use crate::views::starting::testing::{
     core_app, press, press_key, wait_for, PicksTheLast, GAME, START_GAME, STOP_GAME,
 };
@@ -112,6 +113,16 @@ async fn the_menu_of_a_running_arrow_restarts_it(cx: &mut TestAppContext) {
     turn_to(&mut rig, ArrowState::Running);
     press(rig.window, "arrow.more");
     rig.core.wait_call(Method::Post, STOP_GAME).await;
+}
+
+#[gpui::test]
+async fn the_menu_of_an_arrow_opens_under_its_button(cx: &mut TestAppContext) {
+    let mut rig = page_shown(&ALONE, json!({}), cx).await;
+    let menu = rig.window.update(|_, cx| MenuInHand::install(cx));
+    turn_to(&mut rig, ArrowState::Running);
+    press(rig.window, "arrow.more");
+    let button = rig.window.debug_bounds("arrow.more").unwrap();
+    assert_eq!(menu.place(), MenuPlace::Under(button));
 }
 
 #[gpui::test]

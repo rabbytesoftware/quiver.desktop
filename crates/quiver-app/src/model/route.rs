@@ -100,12 +100,12 @@ impl Route {
         self == shown || both_settings
     }
 
-    pub fn shows_what_core_has(&self) -> bool {
-        !matches!(self, Self::FirstLaunch | Self::Settings { .. })
+    pub fn needs_core(&self) -> bool {
+        !matches!(self, Self::Settings { .. })
     }
 
     pub fn has_a_way_back(&self) -> bool {
-        !matches!(self, Self::Home | Self::Downloads)
+        !matches!(self, Self::Home | Self::Downloads | Self::FirstLaunch)
     }
 
     pub fn is_results(&self) -> bool {

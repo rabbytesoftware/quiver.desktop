@@ -1,7 +1,6 @@
 use gpui::prelude::*;
 use gpui::{div, px, App, Div, Entity, FontWeight};
 use quiver_state::i18n::en::{app, design, remote, sidebar};
-use quiver_state::settings::SettingsTab;
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, TrackedText};
@@ -9,7 +8,7 @@ use quiver_ui::{ActiveQuiver, TrackedText};
 use super::back_link;
 use super::layout::page_in_place_of;
 use super::reported_button::reported_button;
-use crate::model::{AppModel, Route};
+use crate::model::AppModel;
 use crate::views::caption::caption;
 
 const AROUND: f32 = 90.0;
@@ -71,10 +70,7 @@ fn why_it_is_empty(
     let engine = reported_button(
         format!("{screen}.error.engine"),
         model.t(design::ENGINE_SETTINGS),
-        move |cx| {
-            let tab = SettingsTab::Engine;
-            opens.update(cx, |app, cx| app.navigate(Route::Settings { tab }, cx));
-        },
+        move |cx| opens.update(cx, AppModel::check_the_engine),
     );
     div()
         .relative()

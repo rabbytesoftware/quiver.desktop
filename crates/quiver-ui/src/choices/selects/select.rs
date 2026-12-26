@@ -190,7 +190,7 @@ impl RenderOnce for Select {
             id: self.id,
             enabled: !self.is_disabled,
             ring: FocusRing::over_the_border(face.text, Radius::CONTROL, BORDER),
-            on_click: Some(clicking(open.clone())),
+            on_click: Some(opening(open.clone(), bounds.clone())),
         };
         let trigger = dressed(pressable.element(window, cx), shape)
             .bg(face.background)
@@ -198,7 +198,7 @@ impl RenderOnce for Select {
             .text_color(face.text)
             .child(div().flex_1().min_w_0().child(CutText::new(label)))
             .child(caret)
-            .child(bounds.follow());
+            .child(on_the_border().child(bounds.follow()));
         let Some(over) = over else {
             return trigger.opacity(DISABLED_OPACITY);
         };
@@ -227,8 +227,21 @@ fn picking(
     }
 }
 
-fn clicking(open: OpenFn) -> ClickFn {
-    Rc::new(move |click, window, cx| open(MenuPlace::of(click), window, cx))
+fn opening(
+    open: OpenFn,
+    bounds: OpenerBounds,
+) -> ClickFn {
+    Rc::new(move |_, window, cx| open(bounds.place(), window, cx))
+}
+
+fn on_the_border() -> Div {
+    let outside = px(-BORDER);
+    div()
+        .absolute()
+        .top(outside)
+        .left(outside)
+        .right(outside)
+        .bottom(outside)
 }
 
 fn dressed(

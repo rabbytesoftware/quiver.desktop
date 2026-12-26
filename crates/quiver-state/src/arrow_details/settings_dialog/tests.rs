@@ -1,3 +1,5 @@
+mod version_and_size;
+
 use std::collections::BTreeMap;
 
 use super::*;

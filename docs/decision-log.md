@@ -827,9 +827,9 @@ slides. The host rail, the Remote page and a swipe all ask `AppModel::go_to_host
 
 ## 2026-12-24 — Where a menu opens
 
-A menu opens at the pointer, or under what has the focus when a key asked for it. GPUI gives a key no place, so
-`OpenerBounds` keeps the bounds that were painted last. On macOS and Windows `muda` turns them into a place on the
-screen. On Linux GTK wants pixels of the whole screen divided by its own scale, which is a whole number, while GPUI's
+A right click opens its menu at the pointer, a key opens it under what has the focus, and a button that has a list opens it
+under itself, with both left edges in line. GPUI gives a key and a click of the mouse no place, so `OpenerBounds` keeps
+the bounds that were painted last. On macOS and Windows `muda` turns them into a place on the screen. On Linux GTK wants pixels of the whole screen divided by its own scale, which is a whole number, while GPUI's
 scale needn't be. On Wayland Quiver runs through XWayland, so it knows its place there too. What a compositor makes of it
 is only seen on a real one.
 
@@ -1197,6 +1197,9 @@ dashed place of an empty library.
 - The page of the card is drawn from what Quiver knows itself, not from quiver.core. So no answer can be missing.
 - It is a route of its own. When it ends, the history starts again at Discover, so nothing leads back to it.
 - `AppModel::navigate` opens only the card and its page until then, because a menu command or a key could lead elsewhere.
+- While Core is away it says so like every other page. Without that, Install played its steps to the end and only
+  Discover said that there is no Core. The button to the engine's settings puts the first launch off: the window works as
+  usual from there, and the next start begins with the first launch again.
 - The scenarios of the end-to-end tests start in a home that says it was seen.
 
 ## 2026-12-24 — What the streams of the local socket and the feeds take care of
@@ -1355,10 +1358,10 @@ window and quitting act on the window with everything in it and stay. Behind a q
 ## 2026-12-25 — A page while Core is away
 
 `AppModel::is_core_missing_on_the_page` is the one place that decides it: the connection is `Disconnected` and the page
-shows what Core has, which is every page but Settings and the first launch. The shell then draws the disconnected page
-in the place of the page. The page itself stays alive behind it, and its scroll position lies in the model, because GPUI
-forgets the state of an element that isn't drawn. So it comes back as it was. A short break never says `Disconnected`
-and changes nothing. A page that failed while Core is there says so itself.
+needs Core, which is every page but Settings. The shell then draws the disconnected page in the place of the page. The
+page itself stays alive behind it, and its scroll position lies in the model, because GPUI forgets the state of an
+element that isn't drawn. So it comes back as it was. A short break never says `Disconnected` and changes nothing. A
+page that failed while Core is there says so itself.
 
 The sidebar has the notice and no rows meanwhile. What was known of them may be wrong, and nothing can be done with
 them. The library on the disk isn't touched.
@@ -1392,3 +1395,28 @@ off (`AreDefaultScriptDialogsEnabled`), and `script-dialog` of the other.
   keeps its `ScriptDialog`, and a page that goes is answered no first.
 - With the engine's dialogs off, `beforeunload` comes to Quiver as well. It is accepted at once, which is what WebKit
   does on macOS when nobody asks.
+
+## 2026-12-26 — See-through colours over each other
+
+GPUI 0.2.2 adds the alphas of what it paints up. Its Metal and Direct3D renderers mix a colour with what is below it, but
+sum the two alphas, up to 1. The system lays the window over its glass by that sum. So a wash of alpha `a` over a ground of
+alpha `d` takes `a × d` of the glass's light too much, and nothing takes its place. The page over the wash of the window
+was the large case: no glass at all came through it, and it was 36 of 255 too dark. An opaque window loses nothing, so
+the look on Linux doesn't show any of this.
+
+- **One layer.** On a see-through window `WindowPaint` joins the veil with the fill, and the pane with both
+  (`WindowCoat::with_the_page`). It paints the first beside the page and the second in the place of the page, so no dot
+  of the window has both. The edges lie on whole pixels. `AppFrame` says where the page is, also while the hosts
+  move it aside. In a round corner two shapes meet, each with the colour of the middle of the corner. Where their
+  smoothed edges share a pixel, that pixel can be up to 24 of 255 darker.
+- **A wash over the sidebar** is painted with another colour and strength than its token has (`SidebarGlass::wash`), so that
+  the result is right over the glass the inks are solved for, and nearly right over others. White can't be painted
+  brighter than white, so in the dark the wash is right only for that glass. A sidebar that floats has an opaque ground
+  and keeps its tokens, the rail of the hosts beside it doesn't. A button on a selected row keeps its tokens too.
+- **What is off.** Over glass of the usual light, the page less than 1 of 255 and a wash up to 4. A wash in the
+  dark over a white desktop is up to 35 too dark on Windows, whose glass has no tint, and in the light over a black one up
+  to 10 too bright.
+  A wash on a wash is worked out as if it lay on the bare ground, which adds a little to that.
+  A white wash over the bright light of a light window can't be made up for. It keeps its strength and is up to 10 too
+  dark.
+- **What still loses glass:** washes and lines on the page, shadows, and the texture of a Manual theme.

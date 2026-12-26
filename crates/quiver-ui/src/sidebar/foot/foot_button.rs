@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, px, App, ClickEvent, ElementId, FontWeight, SharedString, Window};
+use gpui::{div, px, App, ClickEvent, ElementId, FontWeight, Hsla, SharedString, Window};
 use quiver_theme::Radius;
 
 use crate::inspect::{probe, Kind};
@@ -27,6 +27,7 @@ pub struct FootButton {
     icon: IconName,
     icon_size: f32,
     gap: f32,
+    wash: Option<Hsla>,
     is_enabled: bool,
     on_click: ClickFn,
 }
@@ -44,6 +45,7 @@ impl FootButton {
             icon,
             icon_size: ICON,
             gap: GAP,
+            wash: None,
             is_enabled: true,
             on_click: Rc::new(act),
         }
@@ -54,6 +56,14 @@ impl FootButton {
         is_enabled: bool,
     ) -> Self {
         self.is_enabled = is_enabled;
+        self
+    }
+
+    pub(crate) fn wash(
+        mut self,
+        wash: Hsla,
+    ) -> Self {
+        self.wash = Some(wash);
         self
     }
 
@@ -75,7 +85,7 @@ impl RenderOnce for FootButton {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let wash = hover_wash(&palette);
+        let wash = self.wash.unwrap_or_else(|| hover_wash(&palette));
         let over = PointerGlide::over(&self.id, Pace::ROW_HOVER, window, cx);
         let said = self.id.to_string();
         let button = Pressable {

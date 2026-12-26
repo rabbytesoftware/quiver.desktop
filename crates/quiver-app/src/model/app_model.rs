@@ -144,9 +144,7 @@ impl AppModel {
     }
 
     pub fn is_core_missing_on_the_page(&self) -> bool {
-        self.first_launch.is_over()
-            && self.route().shows_what_core_has()
-            && self.services.status.status() == ConnectionStatus::Disconnected
+        self.route().needs_core() && self.services.status.status() == ConnectionStatus::Disconnected
     }
 
     pub fn t(

@@ -1,6 +1,6 @@
-use gpui::{App, Context, Entity, Window};
+use gpui::{App, Context, Entity, ParentElement, Window};
 use quiver_state::i18n::en::arrow_page::page as text;
-use quiver_ui::{open_menu, IconButton, IconName, MenuLine, MenuPlace};
+use quiver_ui::{open_menu, IconButton, IconName, MenuLine, MenuPlace, OpenerBounds};
 
 use crate::views::arrow_page::ArrowPageView;
 use crate::views::banner_controls::BannerControls;
@@ -13,10 +13,11 @@ pub(super) fn more_menu(
     cx: &mut Context<ArrowPageView>,
 ) -> IconButton {
     let label = view.app.read(cx).t(text::MORE);
-    let page = cx.entity();
+    let (page, bounds) = (cx.entity(), OpenerBounds::default());
     controls
         .icon_only(MORE, IconName::DotsThree, label)
-        .on_click(move |click, window, cx| open_more(&page, MenuPlace::of(click), window, cx))
+        .child(bounds.follow())
+        .on_click(move |_, window, cx| open_more(&page, bounds.place(), window, cx))
 }
 
 fn open_more(

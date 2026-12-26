@@ -9,6 +9,7 @@ use quiver_state::core_api::{ApiError, FakeCoreApi, Method};
 use quiver_state::domain::{
     DownloadFailure, DownloadJob, DownloadQueue, DownloadStage, DownloadVerb, LOCAL_CONNECTION_ID,
 };
+use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::theme::NamedArt;
 use quiver_ui::install_menu;
 use serde_json::json;
@@ -87,6 +88,38 @@ fn carry(
     window.simulate_mouse_move(lifted, left, Modifiers::none());
     window.simulate_mouse_move(to, left, Modifiers::none());
     window.run_until_parked();
+}
+
+#[gpui::test]
+async fn a_version_that_is_gone_is_drawn_as_the_one_that_is_there(cx: &mut TestAppContext) {
+    let (app, _) = with_downloads(cx).await;
+    let (view, window) = open(cx, app.clone());
+    let namespace = "github.com/acme/game@gone";
+    let job = DownloadJob {
+        id: "gone".into(),
+        namespace: namespace.into(),
+        stage: DownloadStage::Done,
+        ..DownloadJob::default()
+    };
+    app.read_with(window, |app, _| {
+        let services = &app.services;
+        let queue = DownloadQueue {
+            paused: false,
+            jobs: vec![job],
+        };
+        services.downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+        services.arrows.set_catalog(&[ArrowCatalogRecord {
+            namespace: GAME.into(),
+            name: "The Game".into(),
+            ..ArrowCatalogRecord::default()
+        }]);
+    });
+    window.run_until_parked();
+    let drawn = view.read_with(window, |view, _| view.page.finished[0].tile.clone());
+    assert_eq!(
+        (drawn.name.as_str(), drawn.namespace.as_str()),
+        ("The Game", namespace)
+    );
 }
 
 #[gpui::test]
