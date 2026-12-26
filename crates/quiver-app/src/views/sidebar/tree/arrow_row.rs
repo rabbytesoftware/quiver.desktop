@@ -122,7 +122,7 @@ fn arrow_row(
     };
     match arrow.extensions.is_empty() {
         true => row,
-        false => row.trailing(caret(sidebar, arrow, cx)),
+        false => row.trailing(caret(sidebar, arrow, cx).on_a_row(look)),
     }
 }
 

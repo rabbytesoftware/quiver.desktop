@@ -1,13 +1,15 @@
 use std::time::Duration;
 
 use gpui::prelude::*;
-use gpui::{div, px, AnyElement, App, Div, ElementId, Window};
+use gpui::{div, px, transparent_black, AnyElement, App, Div, ElementId, Hsla, Window};
 use quiver_theme::gradient::SidebarSide;
 
 use crate::motion::cubic_bezier::CubicBezier;
 use crate::motion::easing::Easing;
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
+use crate::painted_window::page_cut::PageCut;
+use crate::painted_window::window_paint::WindowPaint;
 use crate::sidebar::frame::frame_sides::{
     corners_of, from_side, page_corners, rounded, PAGE_RADIUS,
 };
@@ -42,6 +44,7 @@ pub struct AppFrame {
     sidebar: AnyElement,
     grip: SidebarGrip,
     page: AnyElement,
+    paint: Option<WindowPaint>,
     rail: Option<AnyElement>,
     overview: f32,
 }
@@ -62,6 +65,7 @@ impl AppFrame {
             sidebar: sidebar.into_any_element(),
             grip,
             page: page.into_any_element(),
+            paint: None,
             rail: None,
             overview: 0.0,
         }
@@ -83,6 +87,14 @@ impl AppFrame {
         self
     }
 
+    pub fn paint(
+        mut self,
+        paint: Option<WindowPaint>,
+    ) -> Self {
+        self.paint = paint;
+        self
+    }
+
     pub fn rail(
         mut self,
         rail: impl IntoElement,
@@ -99,6 +111,23 @@ impl AppFrame {
     ) -> f32 {
         let SidebarMeasure { width, inset } = self.measure;
         inset - (width + CARD_CLEARS_THE_EDGE_BY) * (1.0 - shown)
+    }
+
+    fn page_cut(&self) -> PageCut {
+        let opened = self.overview * HostRail::WIDTH;
+        let docked = match self.place {
+            SidebarPlace::Docked => self.measure.width,
+            SidebarPlace::Hidden | SidebarPlace::Peeking => 0.0,
+        };
+        let (left, right) = match self.side {
+            SidebarSide::Left => (opened + docked, -opened),
+            SidebarSide::Right => (-opened, opened + docked),
+        };
+        PageCut {
+            left,
+            right,
+            corners: page_corners(self.side, self.place),
+        }
     }
 
     fn grip_distance(
@@ -125,7 +154,13 @@ impl RenderOnce for AppFrame {
         let (side, place) = (self.side, self.place);
         let SidebarMeasure { width, inset } = self.measure;
         let (card_distance, grip_distance) = (self.card_distance(shown), self.grip_distance(shown));
-        let page = page_card(self.page, side, place, cx);
+        let cut = self.page_cut();
+        let paint = self.paint.map(|paint| paint.around(cut));
+        let pane = match paint.as_ref().is_some_and(WindowPaint::has_the_page) {
+            true => transparent_black(),
+            false => palette.pane,
+        };
+        let page = page_card(self.page, pane, side, place, cx);
         let grip = grip_strip(self.grip.beside(side, place), place);
         let row = div()
             .size_full()
@@ -178,6 +213,7 @@ impl RenderOnce for AppFrame {
             .relative()
             .size_full()
             .overflow_hidden()
+            .children(paint)
             .children(rail)
             .child(from_side(shell, side, opened))
     }
@@ -223,6 +259,7 @@ fn grip_strip(
 
 fn page_card(
     page: AnyElement,
+    background: Hsla,
     side: SidebarSide,
     place: SidebarPlace,
     cx: &App,
@@ -233,7 +270,7 @@ fn page_card(
         .flex()
         .flex_col()
         .overflow_hidden()
-        .bg(palette.pane)
+        .bg(background)
         .child(page);
     let outline = div()
         .absolute()
@@ -242,7 +279,7 @@ fn page_card(
         .left(px(-PAGE_LINE))
         .right(px(-PAGE_LINE))
         .border(px(PAGE_LINE))
-        .border_color(palette.line);
+        .border_color(palette.on_glass(palette.line));
     div()
         .debug_selector(|| "page".into())
         .tab_index(THEN_THE_PAGE)
@@ -256,4 +293,40 @@ fn page_card(
             outline,
             corners_of(side, place, PAGE_RADIUS + PAGE_LINE),
         ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MEASURE: SidebarMeasure = SidebarMeasure {
+        width: 260.0,
+        inset: 8.0,
+    };
+
+    #[test]
+    fn the_window_is_cut_where_the_page_stands() {
+        const DOCKED: SidebarPlace = SidebarPlace::Docked;
+        const OPEN: f32 = HostRail::WIDTH;
+        for (side, place, opening, left, right) in [
+            (SidebarSide::Left, DOCKED, 0.0, 260.0, 0.0),
+            (SidebarSide::Right, DOCKED, 0.0, 0.0, 260.0),
+            (SidebarSide::Left, DOCKED, 1.0, OPEN + 260.0, -OPEN),
+            (SidebarSide::Right, DOCKED, 1.0, -OPEN, OPEN + 260.0),
+            (SidebarSide::Left, SidebarPlace::Hidden, 0.0, 0.0, 0.0),
+            (SidebarSide::Right, SidebarPlace::Peeking, 1.0, -OPEN, OPEN),
+        ] {
+            let grip = SidebarGrip::new("grip", "Resize", |_, _, _| {}, |_, _, _| {});
+            let frame = AppFrame::new("frame", MEASURE, div(), grip, div())
+                .side(side)
+                .place(place)
+                .rail(div(), opening);
+            let wanted = PageCut {
+                left,
+                right,
+                corners: page_corners(side, place),
+            };
+            assert_eq!(frame.page_cut(), wanted, "{side:?} {place:?} {opening}");
+        }
+    }
 }

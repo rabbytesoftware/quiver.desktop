@@ -16,10 +16,12 @@ pub struct VersionPanel {
     pub older: Option<String>,
 }
 
-fn following(detail: &ArrowDetail) -> String {
-    let (version, selector) = (&detail.resolved_ref, &detail.selector);
+fn version_and_selector(
+    version: &str,
+    selector: &str,
+) -> String {
     if version.is_empty() || version == selector {
-        return selector.clone();
+        return selector.to_owned();
     }
     format!("{version}{SEPARATOR}{selector}")
 }
@@ -36,10 +38,11 @@ impl VersionPanel {
             .selector()
             .filter(|selector| can_pick && *selector != detail.selector);
         let note = target.as_ref().map(|to| {
-            let named = |selector: &str| format!("{} {selector}", detail.name);
+            let named = |version: &str| format!("{} {version}", detail.name);
+            let version = picked.selected_version().unwrap_or_default();
             let params = Params::new()
                 .with("from", named(&detail.selector))
-                .with("to", named(to));
+                .with("to", named(&version_and_selector(version, to)));
             tr.t_with(keys::SWITCH_NOTE, &params)
         });
         let is_older = target.is_some()
@@ -47,7 +50,7 @@ impl VersionPanel {
                 .selected_version()
                 .is_some_and(|version| is_older(picked.channels(), version, &detail.resolved_ref));
         Self {
-            following: following(detail),
+            following: version_and_selector(&detail.resolved_ref, &detail.selector),
             can_pick,
             target,
             note,

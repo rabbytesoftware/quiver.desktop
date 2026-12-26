@@ -6,6 +6,7 @@ use gpui::{
     BoxShadow, ClickEvent, Div, ElementId, SharedString, Window,
 };
 use quiver_theme::gradient::SidebarSide;
+use quiver_theme::Tokens;
 
 use crate::pictures::icon_name::IconName;
 use crate::sidebar::foot::foot_button::FootButton;
@@ -84,7 +85,8 @@ impl RenderOnce for HostRail {
             self.back,
             move |event, window, cx| on_back(event, window, cx),
         )
-        .spaced(BACK_ICON, BACK_GAP);
+        .spaced(BACK_ICON, BACK_GAP)
+        .wash(palette.on_the_rail(ink.opacity(Tokens::ROW_WASH)));
         div()
             .relative()
             .flex()

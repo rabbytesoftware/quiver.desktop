@@ -1,7 +1,7 @@
 use gpui::prelude::*;
 use gpui::{App, Context, Entity, Window, WindowAppearance};
 use quiver_theme::gradient::Conditions;
-use quiver_theme::{conditions, Mode};
+use quiver_theme::{conditions, Mode, SidebarGlass};
 use quiver_ui::{Moment, TintGlide, WindowPaint};
 
 use super::painted_side::painted;
@@ -149,12 +149,21 @@ impl WindowLook {
     ) {
         let now = Moment::of(cx);
         let mode = self.mode(cx);
-        let theme = &self.app.read(cx).theme;
+        let app = self.app.read(cx);
         let (tint, conditions) = (self.glide.tint(now), self.conditions(cx));
+        let tokens = app.theme.tokens(tint, mode, conditions);
+        let coat = app
+            .theme
+            .coat(tint, conditions)
+            .with_the_page(tokens.pane, conditions.backing());
+        let is_docked = app.shell.sidebar.is_docked();
+        let rail_glass = SidebarGlass::behind(&coat, conditions);
         let worn = Some(Worn {
             mode,
-            tokens: theme.tokens(tint, mode, conditions),
-            coat: theme.coat(tint, conditions),
+            tokens,
+            coat,
+            sidebar_glass: rail_glass.filter(|_| is_docked),
+            rail_glass,
         });
         if self.worn != worn {
             self.worn = worn;
@@ -173,6 +182,7 @@ impl WindowLook {
     ) {
         if let Some(worn) = &self.worn {
             quiver_ui::install(cx, worn.mode, Behind::wanted(cx), &worn.tokens);
+            quiver_ui::put_on_glass(cx, worn.sidebar_glass, worn.rail_glass);
             window.refresh();
         }
     }
@@ -196,6 +206,7 @@ mod tests {
     use gpui::http_client::http::HeaderValue;
     use gpui::http_client::{self, AsyncBody, HttpClient, Request, Response, Url};
     use gpui::{div, TestAppContext, VisualTestContext};
+    use quiver_state::shell::SidebarPresence;
     use quiver_state::theme::{NamedArt, PageArt, Scheme, ThemeMode};
     use quiver_state::tile::hue_for;
     use quiver_theme::gradient::{pages, Backing};
@@ -365,6 +376,26 @@ mod tests {
     }
 
     #[gpui::test]
+    async fn only_a_docked_sidebar_stands_on_the_glass(cx: &mut TestAppContext) {
+        let (app, look, cx) = open(cx).await;
+        for (sidebar, is_on_glass) in [
+            (SidebarPresence::Docked, true),
+            (SidebarPresence::Hidden, false),
+            (SidebarPresence::Peeking, false),
+        ] {
+            app.update(cx, |app, cx| {
+                app.shell.sidebar = sidebar;
+                cx.notify();
+            });
+            cx.run_until_parked();
+            let worn = look.read_with(cx, |look, _| look.worn.clone()).unwrap();
+            assert!(worn.rail_glass.is_some(), "{sidebar:?}");
+            let wanted = worn.rail_glass.filter(|_| is_on_glass);
+            assert_eq!(worn.sidebar_glass, wanted, "{sidebar:?}");
+        }
+    }
+
+    #[gpui::test]
     async fn manual_takes_the_window_from_the_art_at_once(cx: &mut TestAppContext) {
         let (app, look, cx) = open(cx).await;
         app.update(cx, |app, cx| {
@@ -380,7 +411,8 @@ mod tests {
         let worn = look.read_with(cx, |look, _| look.worn.clone()).unwrap();
         assert_eq!(worn.mode, Mode::Dark);
         assert_eq!(worn.tokens, painted_tokens(&made, conditions));
-        assert_eq!(worn.coat, WindowCoat::painted(&made, conditions));
+        let coat = WindowCoat::painted(&made, conditions);
+        assert_eq!(worn.coat, coat.with_the_page(worn.tokens.pane, BACKING));
         assert_eq!(cx.update(|_, cx| cx.quiver().mode), Mode::Dark);
     }
 }

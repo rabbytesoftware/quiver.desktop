@@ -3,6 +3,7 @@ use std::time::Duration;
 use gpui::{Context, Task};
 use quiver_state::domain::QUIVER_DESKTOP_NAMESPACE;
 use quiver_state::first_launch::{CardPointer, FirstLaunch, InstallFrom};
+use quiver_state::settings::SettingsTab;
 
 use super::{AppModel, History, Route};
 use crate::services::AppServices;
@@ -76,6 +77,24 @@ impl AppModel {
                 log::debug!("Quiver closed during its first launch");
             }
         })
+    }
+
+    pub fn check_the_engine(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.first_launch.is_over() {
+            self.put_off_first_launch();
+        }
+        let tab = SettingsTab::Engine;
+        self.navigate(Route::Settings { tab }, cx);
+    }
+
+    fn put_off_first_launch(&mut self) {
+        self.first_launch = FirstLaunch::Over;
+        self.install_step = None;
+        self.history = History::default();
+        self.asked_dialog = None;
     }
 
     fn leave_first_launch(&mut self) {

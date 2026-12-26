@@ -1,15 +1,18 @@
 use gpui::prelude::*;
-use gpui::{canvas, div, App, ContentMask, Div, ElementId, Window};
+use gpui::{canvas, div, App, Bounds, ContentMask, Div, ElementId, Entity, Pixels, Window};
 use quiver_theme::gradient::{Fill, TextureKind};
 use quiver_theme::WindowCoat;
 
+use crate::painted_window::corners::paint_corners;
 use crate::painted_window::grain::Grain;
-use crate::painted_window::wash::{color_of, Wash};
+use crate::painted_window::page_cut::PageCut;
+use crate::painted_window::wash::Wash;
 
 #[derive(IntoElement)]
 pub struct WindowPaint {
     id: ElementId,
     coat: WindowCoat,
+    cut: Option<PageCut>,
 }
 
 impl WindowPaint {
@@ -20,7 +23,20 @@ impl WindowPaint {
         Self {
             id: id.into(),
             coat,
+            cut: None,
         }
+    }
+
+    pub(crate) fn around(
+        mut self,
+        cut: PageCut,
+    ) -> Self {
+        self.cut = Some(cut);
+        self
+    }
+
+    pub(crate) fn has_the_page(&self) -> bool {
+        self.coat.page.is_some()
     }
 }
 
@@ -31,17 +47,31 @@ impl RenderOnce for WindowPaint {
         cx: &mut App,
     ) -> impl IntoElement {
         let WindowCoat {
-            veil,
             fill,
+            page,
             texture,
         } = self.coat;
-        let veil = veil.map(|veil| sheet().bg(color_of(veil)));
-        let washed = washed((self.id.clone(), "wash"), fill, window, cx);
-        let grained = grained((self.id, "grain"), texture.kind(), window, cx);
+        let (id, kind) = (self.id, texture.kind());
+        let grain = window.use_keyed_state((id.clone(), "grain"), cx, |_, _| Grain::default());
+        let wash = window.use_keyed_state((id.clone(), "wash"), cx, |_, _| Wash::default());
+        let opacity = texture.opacity() as f32;
+        let Some((cut, page)) = self.cut.zip(page) else {
+            let all = |bounds, _: f32| vec![bounds];
+            return sheet()
+                .child(washed(wash, fill, all))
+                .child(grained(grain, kind, all).opacity(opacity));
+        };
+        let page_wash = window.use_keyed_state((id, "page"), cx, |_, _| Wash::default());
+        let beside = move |bounds, scale| cut.pieces(bounds, scale).beside.to_vec();
+        let inside = move |bounds, scale| cut.pieces(bounds, scale).inside.to_vec();
+        let on_page = move |bounds, scale| vec![cut.pieces(bounds, scale).page];
+        let page_opacity = page.texture_opacity as f32;
         sheet()
-            .children(veil)
-            .child(washed)
-            .child(grained.opacity(texture.opacity() as f32))
+            .child(washed(wash, fill.clone(), beside))
+            .child(washed(page_wash, page.fill.clone(), inside))
+            .child(rounded_off(cut, fill, page.fill))
+            .child(grained(grain.clone(), kind, beside).opacity(opacity))
+            .child(grained(grain, kind, on_page).opacity(page_opacity))
     }
 }
 
@@ -50,37 +80,54 @@ fn sheet() -> Div {
 }
 
 fn washed(
-    id: impl Into<ElementId>,
+    wash: Entity<Wash>,
     fill: Fill,
-    window: &mut Window,
-    cx: &mut App,
+    places: impl Fn(Bounds<Pixels>, f32) -> Vec<Bounds<Pixels>> + 'static,
 ) -> Div {
-    let wash = window.use_keyed_state(id, cx, |_, _| Wash::default());
-    let paint = canvas(
-        |_, _, _| (),
-        move |bounds, (), window, cx| {
-            window.with_content_mask(Some(ContentMask { bounds }), |window| {
-                wash.update(cx, |wash, _| wash.paint(&fill, bounds, window));
-            });
-        },
-    );
-    sheet().child(paint.size_full())
+    painted_in(places, move |bounds, window, cx| {
+        wash.update(cx, |wash, _| wash.paint(&fill, bounds, window));
+    })
 }
 
 fn grained(
-    id: impl Into<ElementId>,
+    grain: Entity<Grain>,
     kind: TextureKind,
-    window: &mut Window,
-    cx: &mut App,
+    places: impl Fn(Bounds<Pixels>, f32) -> Vec<Bounds<Pixels>> + 'static,
 ) -> Div {
-    let grain = window.use_keyed_state(id, cx, |_, _| Grain::default());
-    let paint = canvas(
+    painted_in(places, move |bounds, window, cx| {
+        grain.update(cx, |grain, _| grain.paint(kind, bounds, window));
+    })
+}
+
+fn painted_in(
+    places: impl Fn(Bounds<Pixels>, f32) -> Vec<Bounds<Pixels>> + 'static,
+    paint: impl Fn(Bounds<Pixels>, &mut Window, &mut App) + 'static,
+) -> Div {
+    let painted = canvas(
         |_, _, _| (),
-        move |bounds, (), window, cx| {
-            window.with_content_mask(Some(ContentMask { bounds }), |window| {
-                grain.update(cx, |grain, _| grain.paint(kind, bounds, window));
-            });
+        move |whole, (), window, cx| {
+            let places = places(whole, window.scale_factor()).into_iter();
+            for bounds in places.filter(|place| !place.is_empty()) {
+                window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                    paint(whole, window, cx)
+                });
+            }
         },
     );
-    sheet().child(paint.size_full())
+    sheet().child(painted.size_full())
+}
+
+fn rounded_off(
+    cut: PageCut,
+    outside: Fill,
+    page: Fill,
+) -> Div {
+    let painted = canvas(
+        |_, _, _| (),
+        move |whole, (), window, _| {
+            let pieces = cut.pieces(whole, window.scale_factor());
+            paint_corners(&pieces, [&outside, &page], whole, window);
+        },
+    );
+    sheet().child(painted.size_full())
 }

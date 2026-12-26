@@ -1,4 +1,4 @@
-use super::tile::tile_of;
+use super::tile::{entry_of, tile_of};
 use super::{job_buttons, share_of, CardJob, DownloadFacts, HostDownloads, JobButton, JobStep};
 use crate::domain::{ArrowEntry, DownloadJob};
 use crate::tile::TileInput;
@@ -22,18 +22,20 @@ impl DownloadCard {
     pub fn of(
         job: &DownloadJob,
         downloads: &HostDownloads,
-        entry: Option<&ArrowEntry>,
+        row: impl Fn(&str) -> Option<ArrowEntry>,
         name_of: impl Fn(&str) -> String,
     ) -> Self {
         let paused = downloads.is_paused(job);
         let card_job = CardJob::of(job, paused, name_of);
+        let entry = entry_of(job, &row);
         let run = entry
+            .as_ref()
             .and_then(|entry| entry.active_run.as_ref())
             .filter(|_| card_job.has_started() && card_job.waits_for.is_none());
         Self {
             job_id: job.id.clone(),
             namespace: job.namespace.clone(),
-            tile: tile_of(job, entry),
+            tile: tile_of(job, entry.as_ref(), row),
             version: job.target_ref.clone(),
             job: card_job,
             facts: DownloadFacts::of(job, downloads.progress.as_ref(), paused),
@@ -72,7 +74,7 @@ mod tests {
                 stage,
                 ..DownloadJob::default()
             };
-            let card = DownloadCard::of(&job, &HostDownloads::default(), None, str::to_owned);
+            let card = DownloadCard::of(&job, &HostDownloads::default(), |_| None, str::to_owned);
             assert_eq!(card.can_be_moved(), can_be_moved, "{stage:?}");
         }
     }

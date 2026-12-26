@@ -232,9 +232,7 @@ async fn install_on_the_page_takes_its_four_steps(cx: &mut TestAppContext) {
     press(CARD, cx);
     assert_eq!(now(&app, cx), (FirstLaunch::Waiting, Route::arrow(QUIVER)));
     app.read_with(cx, |app, _| {
-        app.services
-            .status
-            .set_status(ConnectionStatus::Disconnected);
+        app.services.status.set_status(ConnectionStatus::Starting);
     });
     cx.run_until_parked();
     press(INSTALL, cx);

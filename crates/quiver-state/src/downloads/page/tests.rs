@@ -1,3 +1,5 @@
+mod version_that_is_gone;
+
 use serde_json::json;
 
 use super::*;
