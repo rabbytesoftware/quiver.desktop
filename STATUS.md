@@ -1,5 +1,10 @@
-CHECKED b4857d32
-2026-12-26T01:52:24Z
+STOPPED b4857d32
+2026-12-26T01:58:36Z
+
+- **Done:** both notes, 01:04Z and 01:34Z. b4857d32 is the checked state, reported below. Everything is pushed.
+- **Half done:** nothing.
+- **Untested:** macOS and Windows, where the see-through layers and the place of the menus have to be looked at, and the 48 E2E scenarios of the box. No test holds that each control of the hosts' rail uses the rail's glass.
+- The open questions below still stand.
 
 Goes on from claude/atlantis-join 2bbcaa80 (merged as ffba048b).
 
