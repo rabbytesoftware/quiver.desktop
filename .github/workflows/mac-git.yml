@@ -12,7 +12,7 @@ jobs:
     - uses: actions/checkout@v4
       with:
         repository: rabbytesoftware/quiver.core
-        ref: 1004327a08a293e7d971ce0f98ca0f25f05020bd
+        ref: b2233c6908c7e4908c4b38f639ae4f5688f58ecb
     - uses: actions/setup-go@v5
       with:
         go-version-file: go.mod
