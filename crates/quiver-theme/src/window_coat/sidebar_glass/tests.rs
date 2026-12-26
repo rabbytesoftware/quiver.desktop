@@ -1,6 +1,6 @@
 use super::*;
 use crate::gradient::test_support::blended;
-use crate::gradient::{pages, Backing, SpaceTheme};
+use crate::gradient::{pages, Backing, Scheme, SpaceTheme};
 use crate::mode::Mode;
 use crate::painted::{conditions, painted_tokens};
 use crate::tint::Tint;
@@ -203,6 +203,16 @@ fn an_opaque_window_has_no_glass_and_no_page_of_its_own() {
             assert_eq!(coat.page, None);
         }
     }
+}
+
+#[test]
+fn a_wash_that_glass_cannot_carry_keeps_its_own_strength() {
+    let glass = SidebarGlass {
+        ground: Color::rgba(0.2, 0.2, 0.2, 0.55),
+        light: opaque(nominal_under(Scheme::Light)),
+    };
+    let wash = Color::WHITE.with_alpha(Tokens::ROW_WASH);
+    assert_eq!(glass.wash(wash), wash);
 }
 
 #[test]

@@ -1417,4 +1417,6 @@ the look on Linux doesn't show any of this.
   dark over a white desktop is up to 35 too dark on Windows, whose glass has no tint, and in the light over a black one up
   to 10 too bright.
   A wash on a wash is worked out as if it lay on the bare ground, which adds a little to that.
+  A white wash over the bright light of a light window can't be made up for. It keeps its strength and is up to 10 too
+  dark.
 - **What still loses glass:** washes and lines on the page, shadows, and the texture of a Manual theme.

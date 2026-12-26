@@ -50,7 +50,7 @@ impl SidebarGlass {
         });
         let strength = lit.map(reachable).into_iter().fold(clear, f32::max);
         let a = wanted.a * strength;
-        if a.min(wanted.a) >= clear {
+        if a >= clear {
             return self.wash_that_hides_the_glass(wanted);
         }
         let [r, g, b] = lit.map(|(change, full)| (full + change / strength).clamp(0.0, 1.0));
