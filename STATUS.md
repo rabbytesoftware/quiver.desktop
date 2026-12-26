@@ -1,5 +1,28 @@
-WORKING pictures of 85b707ef
-2026-12-26T00:17:17Z
+CHECKED 392e4d48
+2026-12-26T00:28:27Z
+
+## The three points of 00:03Z
+1. **Downloads:** while the queue is read, placeholders stand in the places of the large card, its bar and three cards of the queue, moving as elsewhere. A failed read shows "Couldn't load this page" with Try again, as the other lists do; the button asks Core at once and doesn't wait for the next try of its own (up to 30 s). A queue that was read once stays when a later read fails.
+2. **The lost click was the picture tool, not the app.** The window manager holds each press until it has passed it on; the tool moved the pointer away right after the click. With the window manager stopped for a moment, 6 of 6 clicks that should have changed the tab were lost when the pointer moved away, and none when it stayed. It now waits before it moves the pointer. Ruled out from the code: a tooltip or a new drawing between press and release takes no click (press and release are kept by the id of the tab). Nothing in the app was changed for it.
+3. **A word wider than its column** breaks after "-", "_", "/" or "." in the last third of its row. It applies to the app's own text: addresses of banners, dialogs and cards, and the names and versions in an arrow's settings.
+   - **One exception, mine:** not when it would cost a row more. The header of Inspect has a fixed height, and one more row of the address pushes the platforms out of it. So two addresses still break inside a word: the very long one in the banner at 1280 ("every-versi/on") and in Inspect.
+   - Descriptions in an arrow's settings and the README keep the text of GPUI, which breaks such a word where the room ends.
+   - Emoji are drawn in the app's own text now; before they were left out.
+
+## Checks of 392e4d48
+Workspace tests 3457 passed, 0 failed, 48 ignored (the scenarios of the box, not run); clippy, fmt, check-layout, check-deps, check-ids clean. Two second readers read the commits; what they found (line breaks and emoji in descriptions, an ask that was left over, one level of indentation) is mended.
+
+## Pictures
+- **What changed:** after/50dd26b9 (bc679ea3 of the -pictures branch), 177 pictures. 392e4d48 only moves lines into a function after it. Compared with 6898786a by pixel: only the points above differ, and the date of finished downloads, because midnight passed.
+- **The rest of 6898786a** (dark, 1280, 1920, hovered) is looked through now, as overview sheets and enlarged where something looked tight. Nothing is cut or overlaps.
+
+## Seen, not changed
+- A hovered card rises 30 px. In the first row of Collections it ends about 4 px under the page's title, in Library over the lower edge of the chips.
+- A line of a README that starts with several spaces, in a room where only its first word fits, breaks that word.
+- Code in an item with a box is still Inter 14.
+- Windows and macOS: nobody has looked.
+
+---
 
 The STOP of 23:21Z was read late, at the end of the pictures: between it and now this session looked at LEAD.md too seldom. After it only pictures were taken and looked at; the last commit of the code is older. Every app, display and build is ended; only the command that looks for a new note here once a minute goes on.
 
