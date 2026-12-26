@@ -1,5 +1,5 @@
-STOPPED 6898786a
-2026-12-25T23:44:36Z
+WORKING the three points of 00:03Z
+2026-12-26T00:05:03Z
 
 The STOP of 23:21Z was read late, at the end of the pictures: between it and now this session looked at LEAD.md too seldom. After it only pictures were taken and looked at; the last commit of the code is older. Every app, display and build is ended; only the command that looks for a new note here once a minute goes on.
 
