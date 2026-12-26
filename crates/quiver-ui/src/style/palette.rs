@@ -1,5 +1,5 @@
 use gpui::{Hsla, Rgba};
-use quiver_theme::{Color, Signals, Tokens};
+use quiver_theme::{Color, SidebarGlass, Signals, Tokens};
 
 pub(crate) fn hsla(color: Color) -> Hsla {
     Rgba {
@@ -11,12 +11,18 @@ pub(crate) fn hsla(color: Color) -> Hsla {
     .into()
 }
 
+fn color_of(paint: Hsla) -> Color {
+    let Rgba { r, g, b, a } = paint.into();
+    Color::rgba(r, g, b, a)
+}
+
 macro_rules! palette {
     (tokens: $($token:ident),+; signals: $($signal:ident),+ $(;)?) => {
         #[derive(Debug, Clone, Copy, PartialEq)]
         pub struct Palette {
             $(pub $token: Hsla,)+
             $(pub $signal: Hsla,)+
+            pub(crate) glass: Option<SidebarGlass>,
         }
 
         impl Palette {
@@ -25,6 +31,7 @@ macro_rules! palette {
                 Self {
                     $($token: hsla(tokens.$token),)+
                     $($signal: hsla(signals.$signal),)+
+                    glass: None,
                 }
             }
         }
@@ -40,3 +47,13 @@ palette!(
     signals: destructive, attention, warning, positive, negative, dot_ok, dot_off, dot_warn, dot_attention, notice,
         level_low, level_medium, level_high, level_warning;
 );
+
+impl Palette {
+    pub(crate) fn on_glass(
+        &self,
+        wash: Hsla,
+    ) -> Hsla {
+        self.glass
+            .map_or(wash, |glass| hsla(glass.wash(color_of(wash))))
+    }
+}

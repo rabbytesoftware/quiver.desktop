@@ -1,7 +1,7 @@
 use gpui::prelude::*;
 use gpui::{App, Context, Entity, Window, WindowAppearance};
 use quiver_theme::gradient::Conditions;
-use quiver_theme::{conditions, Mode};
+use quiver_theme::{conditions, Mode, SidebarGlass};
 use quiver_ui::{Moment, TintGlide, WindowPaint};
 
 use super::painted_side::painted;
@@ -149,12 +149,22 @@ impl WindowLook {
     ) {
         let now = Moment::of(cx);
         let mode = self.mode(cx);
-        let theme = &self.app.read(cx).theme;
+        let app = self.app.read(cx);
         let (tint, conditions) = (self.glide.tint(now), self.conditions(cx));
+        let tokens = app.theme.tokens(tint, mode, conditions);
+        let coat = app
+            .theme
+            .coat(tint, conditions)
+            .with_the_page(tokens.pane, conditions.backing());
+        let is_docked = app.shell.sidebar.is_docked();
+        let glass = is_docked
+            .then(|| SidebarGlass::behind(&coat, conditions))
+            .flatten();
         let worn = Some(Worn {
             mode,
-            tokens: theme.tokens(tint, mode, conditions),
-            coat: theme.coat(tint, conditions),
+            tokens,
+            coat,
+            glass,
         });
         if self.worn != worn {
             self.worn = worn;
@@ -173,6 +183,7 @@ impl WindowLook {
     ) {
         if let Some(worn) = &self.worn {
             quiver_ui::install(cx, worn.mode, Behind::wanted(cx), &worn.tokens);
+            quiver_ui::put_on_glass(cx, worn.glass);
             window.refresh();
         }
     }
@@ -380,7 +391,8 @@ mod tests {
         let worn = look.read_with(cx, |look, _| look.worn.clone()).unwrap();
         assert_eq!(worn.mode, Mode::Dark);
         assert_eq!(worn.tokens, painted_tokens(&made, conditions));
-        assert_eq!(worn.coat, WindowCoat::painted(&made, conditions));
+        let coat = WindowCoat::painted(&made, conditions);
+        assert_eq!(worn.coat, coat.with_the_page(worn.tokens.pane, BACKING));
         assert_eq!(cx.update(|_, cx| cx.quiver().mode), Mode::Dark);
     }
 }

@@ -47,7 +47,7 @@ impl IconButtonLook {
         palette: &Palette,
     ) -> Hsla {
         match self {
-            Self::Sidebar => palette.sidebar_soft_strong,
+            Self::Sidebar => palette.on_glass(palette.sidebar_soft_strong),
             Self::Art => black().opacity(ART_HOVERED_WASH),
             Self::Header | Self::Dialog | Self::Corner | Self::Small | Self::Banner(..) => {
                 palette.soft_strong
@@ -75,7 +75,7 @@ impl IconButtonLook {
                 };
                 (
                     inked(transparent_black()),
-                    inked(palette.sidebar_soft_strong),
+                    inked(palette.on_glass(palette.sidebar_soft_strong)),
                 )
             }
             Self::Dialog => (rest, rest),

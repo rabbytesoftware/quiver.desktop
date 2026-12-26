@@ -2,7 +2,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::prelude::*;
-use gpui::{div, px, relative, App, Div, ElementId, FontWeight, Stateful, Window};
+use gpui::{div, px, relative, App, Div, ElementId, FontWeight, Hsla, Stateful, Window};
 use quiver_theme::{Radius, Tokens};
 
 use crate::inspect::{probe, Kind};
@@ -106,10 +106,12 @@ impl ModeBar {
             .w(px(self.pitch() - INSET))
             .h(px(TAB_HEIGHT))
             .rounded(px(Radius::ROW))
-            .bg(quiver.palette.sidebar_tab)
+            .bg(quiver.palette.on_glass(quiver.palette.sidebar_tab))
             .when(!quiver.is_dark(), |pill| {
-                pill.shadow(elevation::pill())
-                    .child(Edge::hairline(quiver.palette.sidebar_line, Radius::ROW))
+                pill.shadow(elevation::pill()).child(Edge::hairline(
+                    quiver.palette.on_glass(quiver.palette.sidebar_line),
+                    Radius::ROW,
+                ))
             })
     }
 }
@@ -124,7 +126,7 @@ impl RenderOnce for ModeBar {
         let palette = quiver.palette;
         let pill = self.selected.map(|index| self.pill(index, window, cx));
         let (selected, width) = (self.selected, self.width);
-        let resting = palette.sidebar_foreground.opacity(Tokens::RESTING_TAB_INK);
+        let resting = palette.on_glass(palette.sidebar_foreground.opacity(Tokens::RESTING_TAB_INK));
         let tabs: Vec<_> = self
             .tabs
             .into_iter()
@@ -157,7 +159,7 @@ impl RenderOnce for ModeBar {
             .h(px(HEIGHT))
             .p(px(INSET))
             .rounded(px(Radius::FIELD))
-            .bg(palette.sidebar_foreground.opacity(Tokens::BAR_WASH))
+            .bg(palette.on_glass(palette.sidebar_foreground.opacity(Tokens::BAR_WASH)))
             .children(pill)
             .children(tabs)
     }
@@ -183,6 +185,11 @@ fn tab_face(
         true => "selected",
         false => "",
     };
+    let wash = palette.sidebar_foreground.opacity(BAR_WASH);
+    let track = match is_selected {
+        true => wash,
+        false => palette.on_glass(wash),
+    };
     base.flex()
         .flex_1()
         .min_w_0()
@@ -198,7 +205,10 @@ fn tab_face(
         .when(is_labelled, |face| {
             face.child(CutText::new(tab.label.clone()))
         })
-        .children(tab.progress.map(|fraction| bar(fraction, palette)))
+        .children(
+            tab.progress
+                .map(|fraction| bar(fraction, track, palette.tint)),
+        )
         .child(probe(tab.probe, Kind::Tab, tab.label, true, state))
 }
 
@@ -211,7 +221,8 @@ fn is_labelled(
 
 fn bar(
     fraction: f32,
-    palette: &Palette,
+    track: Hsla,
+    done: Hsla,
 ) -> Div {
     div()
         .absolute()
@@ -221,8 +232,8 @@ fn bar(
         .h(px(BAR_HEIGHT))
         .overflow_hidden()
         .rounded_full()
-        .bg(palette.sidebar_foreground.opacity(BAR_WASH))
-        .child(div().h_full().w(relative(fraction)).bg(palette.tint))
+        .bg(track)
+        .child(div().h_full().w(relative(fraction)).bg(done))
 }
 
 #[cfg(test)]

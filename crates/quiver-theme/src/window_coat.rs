@@ -1,14 +1,18 @@
-use crate::gradient::{fill, Backing, Conditions, Fill, Rgba, SpaceTheme, Strength, Texture};
-use crate::painted::mode_of;
+mod page_coat;
+mod sidebar_glass;
+
+use crate::color::Color;
+use crate::gradient::{fill, Backing, Conditions, Fill, SpaceTheme, Strength, Texture};
+use crate::painted::{mode_of, rgba_of};
 use crate::tint::Tint;
 
-const CHANNEL_MAX: f64 = 255.0;
-const OPAQUE: f64 = 1.0;
+pub use page_coat::PageCoat;
+pub use sidebar_glass::SidebarGlass;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowCoat {
-    pub veil: Option<Rgba>,
     pub fill: Fill,
+    pub page: Option<PageCoat>,
     pub texture: Texture,
 }
 
@@ -18,8 +22,8 @@ impl WindowCoat {
         conditions: Conditions,
     ) -> Self {
         Self {
-            veil: conditions.veil(),
-            fill: fill(theme, conditions),
+            fill: over_the_veil(fill(theme, conditions), conditions),
+            page: None,
             texture: theme.texture(),
         }
     }
@@ -34,27 +38,49 @@ impl WindowCoat {
         }
         let backing = conditions.backing();
         let ground = tint.tokens(mode_of(conditions), backing).ground;
-        let channels =
-            [ground.r, ground.g, ground.b].map(|channel| f64::from(channel) * CHANNEL_MAX);
+        let painted = Fill::Solid(rgba_of(ground.with_alpha(ground_alpha(backing))));
         Self {
-            fill: Fill::Solid(Rgba::new(channels, ground_alpha(backing))),
+            fill: over_the_veil(painted, conditions),
             ..plain
         }
     }
+
+    #[must_use]
+    pub fn with_the_page(
+        self,
+        pane: Color,
+        backing: Backing,
+    ) -> Self {
+        let page = backing.is_see_through().then(|| PageCoat {
+            fill: self.fill.clone().under(rgba_of(pane)),
+            texture_opacity: self.texture.opacity() * f64::from(Color::OPAQUE - pane.a),
+        });
+        Self { page, ..self }
+    }
 }
 
-fn ground_alpha(backing: Backing) -> f64 {
-    if !backing.is_see_through() {
-        return OPAQUE;
+fn over_the_veil(
+    fill: Fill,
+    conditions: Conditions,
+) -> Fill {
+    match conditions.veil() {
+        Some(veil) => fill.over(veil),
+        None => fill,
     }
-    Strength::of(SpaceTheme::default().opacity(), backing).window_alpha()
+}
+
+fn ground_alpha(backing: Backing) -> f32 {
+    if !backing.is_see_through() {
+        return Color::OPAQUE;
+    }
+    Strength::of(SpaceTheme::default().opacity(), backing).window_alpha() as f32
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::color::Color;
     use crate::contrast::contrast;
+    use crate::gradient::Rgba;
     use crate::mode::Mode;
     use crate::oklch::Oklch;
     use crate::painted::{color_of, conditions};
@@ -83,7 +109,7 @@ mod tests {
 
     #[test]
     fn auto_paints_the_art_s_ground_as_strongly_as_a_picked_colour() {
-        const CASES: [(Backing, f64); 3] = [
+        const CASES: [(Backing, f32); 3] = [
             (Backing::Translucent, 0.454),
             (Backing::Untinted, 0.454),
             (Backing::Opaque, 1.0),
@@ -91,10 +117,13 @@ mod tests {
         for (tint, mode) in hues().flat_map(|tint| MODES.map(|mode| (tint, mode))) {
             for (backing, alpha) in CASES {
                 let painted = solid(&WindowCoat::tinted(tint, conditions(mode, backing)));
-                let ground = tint.tokens(mode, backing).ground;
-                assert!((painted.alpha() - alpha).abs() < 1e-9, "{painted:?}");
-                let shown = color_of(painted).with_alpha(1.0);
-                assert!(is_same(shown, ground), "{mode:?} {backing:?}: {shown:?}");
+                let ground = tint.tokens(mode, backing).ground.with_alpha(alpha);
+                let veil = conditions(mode, backing).veil();
+                let wanted = veil.map_or(ground, |veil| color_of(rgba_of(ground).over(veil)));
+                assert!(
+                    is_same(color_of(painted), wanted),
+                    "{mode:?} {backing:?}: {painted:?}"
+                );
             }
         }
     }
@@ -110,8 +139,8 @@ mod tests {
         for (mode, backing, shade, alpha) in CASES {
             let look = conditions(mode, backing);
             let wanted = WindowCoat {
-                veil: None,
                 fill: Fill::Solid(Rgba::new([shade; 3], alpha)),
+                page: None,
                 texture: Texture::default(),
             };
             assert_eq!(WindowCoat::painted(&SpaceTheme::default(), look), wanted);
@@ -138,9 +167,8 @@ mod tests {
         ink: Color,
         wash: Color,
     ) -> f32 {
-        let veil = color_of(coat.veil.expect("a veil"));
         let over = |desktop: Color| {
-            let ground = wash.over(color_of(solid(coat)).over(veil.over(desktop)));
+            let ground = wash.over(color_of(solid(coat)).over(desktop));
             contrast(ink.over(ground), ground)
         };
         over(Color::BLACK).min(over(Color::WHITE))
@@ -189,9 +217,8 @@ mod tests {
     fn on_windows_the_sidebar_reads_over_a_black_and_a_white_desktop() {
         for mode in MODES {
             for (tokens, coat) in sidebar_looks(mode) {
-                let veil = color_of(coat.veil.expect("a veil"));
                 for desktop in [Color::BLACK, Color::WHITE] {
-                    let seen = color_of(solid(&coat)).over(veil.over(desktop));
+                    let seen = color_of(solid(&coat)).over(desktop);
                     let ratio = contrast(tokens.sidebar_foreground, seen);
                     assert!(ratio >= TEXT, "{mode:?} {coat:?} over {desktop:?}: {ratio}");
                 }

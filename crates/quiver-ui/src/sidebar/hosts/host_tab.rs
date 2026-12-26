@@ -110,8 +110,8 @@ impl RenderOnce for HostTab {
         let (ink, wash) = (palette.sidebar_foreground, hover_wash(&palette));
         let over = PointerGlide::over(&self.id, Pace::ROW_HOVER, window, cx);
         let rest = match self.is_selected {
-            true => ink.opacity(SELECTED_WASH),
-            false => ink.opacity(0.0),
+            true => palette.on_glass(ink.opacity(SELECTED_WASH)),
+            false => palette.on_glass(ink.opacity(0.0)),
         };
         let is_offline = self.status == Some(HostStatus::Offline);
         let own_focus = || keyed_focus(&self.id, window, cx);

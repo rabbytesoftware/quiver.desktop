@@ -19,6 +19,7 @@ const TOUCHING: Pixels = px(0.01);
 pub struct Skeleton {
     base: Div,
     corner: Pixels,
+    wash: Option<Hsla>,
 }
 
 impl Skeleton {
@@ -33,7 +34,16 @@ impl Skeleton {
                 .w(width.into())
                 .h(height.into()),
             corner: px(Radius::CONTROL),
+            wash: None,
         }
+    }
+
+    pub(crate) fn wash(
+        mut self,
+        wash: Hsla,
+    ) -> Self {
+        self.wash = Some(wash);
+        self
     }
 
     pub(crate) fn round(
@@ -84,7 +94,7 @@ impl RenderOnce for Skeleton {
             .size_full()
         });
         self.base
-            .bg(cx.quiver().palette.soft_strong)
+            .bg(self.wash.unwrap_or(quiver.palette.soft_strong))
             .rounded(corner)
             .children(sheen)
     }
