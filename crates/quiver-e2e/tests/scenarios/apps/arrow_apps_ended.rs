@@ -46,6 +46,7 @@ async fn the_window_closes_with_the_run_that_serves_it_and_start_opens_it_again(
     );
     app.node(&recent).await;
     app.node(&library).await;
+    app.scroll_to(&recent, "screen.home").await;
     app.bridge
         .hover(&recent)
         .await
@@ -58,6 +59,7 @@ async fn the_window_closes_with_the_run_that_serves_it_and_start_opens_it_again(
         !twin.state.contains("lifted"),
         "{library} lifted with {recent}: {twin:?}"
     );
+    app.scroll_to(&library, "screen.home").await;
     app.click(&library).await;
     app.node("screen.arrow").await;
 

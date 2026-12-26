@@ -12,6 +12,7 @@ use super::events::wait::{within, LONG};
 use super::home::Home;
 
 const MAIN_TITLE: &str = "Quiver";
+const ONE_NOTCH: f32 = 40.0;
 
 pub const WAIT_MS: u64 = 90_000;
 
@@ -176,6 +177,23 @@ impl App {
         }
     }
 
+    pub async fn scroll_to(
+        &mut self,
+        id: &str,
+        screen: &str,
+    ) {
+        loop {
+            let (node, page) = (self.node(id).await, self.node(screen).await);
+            let Some(notch) = notch_towards(&node, &page) else {
+                return;
+            };
+            if let Err(e) = self.bridge.scroll(screen, 0.0, notch).await {
+                self.fail(&format!("scroll {screen} to {id}: {e}")).await;
+            }
+            self.matching(moved_by(&node, notch)).await;
+        }
+    }
+
     pub async fn with_prefix(
         &mut self,
         prefix: &str,
@@ -229,6 +247,24 @@ impl App {
             std::fs::write(dir.join(format!("{name}.png")), png).expect("keep the picture");
         }
     }
+}
+
+fn notch_towards(
+    node: &Node,
+    page: &Node,
+) -> Option<f32> {
+    if node.y < page.y {
+        return Some(-ONE_NOTCH);
+    }
+    (node.y + node.h > page.y + page.h).then_some(ONE_NOTCH)
+}
+
+fn moved_by(
+    node: &Node,
+    notch: f32,
+) -> Value {
+    let side = if notch > 0.0 { "y_lt" } else { "y_gt" };
+    serde_json::json!({"id": node.id, side: node.y})
 }
 
 fn x_windows() -> String {
