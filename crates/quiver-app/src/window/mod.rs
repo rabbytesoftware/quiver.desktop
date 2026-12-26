@@ -33,5 +33,5 @@ pub use presenting::prepare;
 pub use window_buttons::{buttons_of, centred_in, ARROW_HEADER, MAIN_HEADER};
 pub use window_menu::open_the_window_menu_by_key;
 #[cfg(windows)]
-pub use window_menu::win32_window;
+pub use window_menu::Win32Windows;
 pub use window_plan::WindowPlan;
