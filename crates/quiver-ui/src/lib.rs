@@ -1,5 +1,3 @@
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
-
 mod badges;
 mod buttons;
 mod choices;
@@ -109,6 +107,7 @@ pub use sidebar::rows::row_button::RowButton;
 pub use sidebar::rows::row_field::RowField;
 pub use sidebar::rows::row_fold::RowFold;
 pub use sidebar::rows::row_look::RowLook;
+pub use sidebar::rows::row_placeholder::RowPlaceholder;
 pub use sidebar::rows::row_title::RowTitle;
 pub use sidebar::rows::row_tree::RowTree;
 pub use sidebar::rows::tree_row::TreeRow;
@@ -179,6 +178,7 @@ pub use tiles::large::art_header::ArtHeader;
 pub use tiles::large::banner_notice::BannerNotice;
 pub use tiles::large::large_card::LargeCard;
 pub use tiles::large::large_card_fit::LargeCardFit;
+pub use tiles::large::large_placeholder::LargePlaceholder;
 pub use tiles::level::Level;
 pub use tiles::level_meter::LevelMeter;
 pub use tiles::parent_badge::ParentBadge;

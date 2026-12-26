@@ -1,27 +1,17 @@
-//! Windows: the NSIS per-user installer `Quiver_<version>_x64-setup.exe` (the `*-setup.exe` the updater's
-//! asset selection picks), compiled with `makensis` from `installer/windows/quiver.nsi`.
-//!
-//! The installer embeds the Visual C++ redistributable (`installer/windows/windows-installer-hooks.nsh`):
-//! `QUIVER_VCREDIST_PATH` must name a `vc_redist.x64.exe` or the compile fails by design.
-//! Authenticode signing is not done here (the old Tauri build did not sign either).
-
 use super::command::run_with_paths;
 use super::inputs::{copy_pieces, Inputs, PRODUCT};
 use anyhow::{bail, Context, Result};
 use std::fs;
 use std::path::PathBuf;
 
+const MAJOR_MINOR_PATCH: usize = 3;
 const ICON: &str = "installer/icons/icon.ico";
 const SCRIPT: &str = "installer/windows/quiver.nsi";
 
-/// `1.2.3` -> `1.2.3` (NSIS wants a numeric `major.minor.patch`; the build tag is not part of it).
 pub fn nsis_version(version: &str) -> Result<String> {
     let numeric: Vec<&str> = version.split('.').collect();
-    if numeric.len() != 3
-        || numeric
-            .iter()
-            .any(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit()))
-    {
+    let is_digits = |part: &&str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    if numeric.len() != MAJOR_MINOR_PATCH || !numeric.iter().all(is_digits) {
         bail!("`{version}` is not a numeric major.minor.patch version");
     }
     Ok(version.to_string())

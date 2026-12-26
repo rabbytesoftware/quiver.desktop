@@ -1,10 +1,8 @@
 pub(crate) mod arrow_icon;
 pub(crate) mod assets;
 pub(crate) mod avatar;
-pub(crate) mod decode;
+pub(crate) mod decoding;
 pub(crate) mod dot_pattern;
-pub(crate) mod drawing;
-pub(crate) mod embedded;
 pub(crate) mod failed_pictures;
 pub(crate) mod icon;
 pub(crate) mod icon_name;

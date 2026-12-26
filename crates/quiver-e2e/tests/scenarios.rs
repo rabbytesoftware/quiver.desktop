@@ -1,6 +1,5 @@
+#![cfg(test)]
 #![cfg(target_os = "linux")]
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
 mod support;
 
 #[path = "scenarios/apps/arrow_apps.rs"]

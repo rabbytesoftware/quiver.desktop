@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod awaited;
 mod back_link;
 mod disconnected;
 mod failed;
@@ -20,7 +22,9 @@ pub use disconnected::disconnected;
 pub use failed::{failed, failed_read};
 pub use feed::{start_feed, Feed};
 pub use layout::{content_width, content_width_within, page, page_no_wider_than};
-pub use placeholders::{placeholder_banner, placeholder_chips, placeholder_tags, placeholders};
+pub use placeholders::{
+    placeholder_chips, placeholder_tags, placeholders, placeholders_with_headings,
+};
 pub use states::notice;
 pub use tag_chips::{chip_row, tag_chips};
 

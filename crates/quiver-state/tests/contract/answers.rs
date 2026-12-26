@@ -80,7 +80,7 @@ fn answer(
     let canned = Canned(RawResponse {
         status,
         status_text: "Status".into(),
-        proxy_error: false,
+        unanswered: false,
         body: body.into(),
     });
     let retry = RetryConfig::default();

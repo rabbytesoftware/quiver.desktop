@@ -29,13 +29,12 @@ impl RunningCore {
 
     async fn until_ended(&self) -> Option<ExitStatus> {
         loop {
-            match self.lock().try_wait() {
-                Ok(None) => {}
-                Ok(status) => return status,
-                Err(error) => {
-                    log::warn!("[local] the end of quiver.core is not known: {error}");
-                    return None;
-                }
+            let ended = self.lock().try_wait();
+            let unknown =
+                |error| log::warn!("[local] the end of quiver.core is not known: {error}");
+            let ended = ended.map_err(unknown).ok()?;
+            if ended.is_some() {
+                return ended;
             }
             sleep(LOOK_AGAIN).await;
         }
@@ -72,7 +71,8 @@ fn name_of(child: &Child) -> String {
     id.map_or_else(|| "(ended)".to_owned(), |id| format!("(pid {id})"))
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod tests {
     use std::process::Stdio;
 

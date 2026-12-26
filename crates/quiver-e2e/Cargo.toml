@@ -11,7 +11,7 @@ workspace = true
 
 [[bin]]
 name = "quiver-mcp"
-path = "src/bin/quiver_mcp.rs"
+path = "src/bin/quiver_mcp/main.rs"
 
 [dependencies]
 anyhow.workspace = true

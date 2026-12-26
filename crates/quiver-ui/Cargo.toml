@@ -20,7 +20,6 @@ resvg.workspace = true
 image = { version = "0.25", default-features = false }
 
 [features]
-# Element registry for the e2e control bridge; off in release builds.
 inspect = []
 
 [dev-dependencies]

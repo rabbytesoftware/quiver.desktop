@@ -241,6 +241,17 @@ mod tests {
     }
 
     #[test]
+    fn the_line_ends_of_windows_change_nothing() {
+        let source = "# Title\nwrapped\ntext `code`\n\n- one\n  more\n- [x] two\n\n\
+                      hard  \nbreak\\\nhere\n\n```sh\n# run\n\nnpm i\n```\n\n| a |\n| - |\n";
+        let on_windows = source.replace('\n', "\r\n");
+        assert_eq!(
+            ReadmeBlock::all_of(&on_windows),
+            ReadmeBlock::all_of(source)
+        );
+    }
+
+    #[test]
     fn a_very_long_readme_stays_in_one_piece() {
         let source = "word\n\n".repeat(LARGEST_IN_BLOCKS / 6 + 1);
         assert_eq!(texts(&source).len(), 1);

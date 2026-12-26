@@ -17,7 +17,6 @@ mod shell_state;
 mod toasts;
 
 use gpui::{AnyView, App, Entity, SharedString};
-use tokio::runtime::Handle;
 
 use app_handle::AppHandle;
 
@@ -55,8 +54,4 @@ pub fn close_modal(
     id: &str,
 ) {
     app_model(cx).update(cx, |model, cx| model.close_modal(id, cx));
-}
-
-pub fn handle(cx: &App) -> Handle {
-    app_model(cx).read(cx).handle().clone()
 }

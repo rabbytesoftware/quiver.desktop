@@ -29,11 +29,12 @@ pub fn hover(id: &str) -> Result<(), Refusal> {
     Ok(os_mouse::move_to(&shown(id)?)?)
 }
 
-pub fn click(
-    id: &str,
-    double: bool,
-) -> Result<(), Refusal> {
-    Ok(os_mouse::click(&shown(id)?, double)?)
+pub fn click(id: &str) -> Result<(), Refusal> {
+    Ok(os_mouse::click(&shown(id)?)?)
+}
+
+pub fn double_click(id: &str) -> Result<(), Refusal> {
+    Ok(os_mouse::double_click(&shown(id)?)?)
 }
 
 pub fn right_click(id: &str) -> Result<(), Refusal> {

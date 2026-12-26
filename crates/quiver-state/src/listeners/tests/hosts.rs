@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::*;
+use crate::saved_settings::SavedSettings;
 use crate::saved_settings::{MemorySecrets, MemorySettingsFile};
 use crate::store::CatalogStatus;
 

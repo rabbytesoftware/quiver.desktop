@@ -1,4 +1,8 @@
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+
+use tokio::sync::futures::Notified;
+use tokio::sync::Notify;
 
 use super::{HostDownloads, PendingMove};
 use crate::domain::{DownloadJob, DownloadProgress, DownloadQueue, DownloadStage, LastReturn};
@@ -7,6 +11,7 @@ use crate::observable::Store;
 #[derive(Clone, Default)]
 pub struct DownloadStore {
     store: Store<HashMap<String, HostDownloads>>,
+    asked_again: Arc<Notify>,
 }
 
 fn refreshed(
@@ -88,7 +93,34 @@ impl DownloadStore {
             downloads.heard.hear(&queue.jobs);
             downloads.queue = queue;
             downloads.is_known = true;
+            downloads.has_failed = false;
         });
+    }
+
+    pub fn read_began(
+        &self,
+        host: &str,
+    ) {
+        self.change(host, |downloads| downloads.has_failed = false);
+    }
+
+    pub fn read_failed(
+        &self,
+        host: &str,
+    ) {
+        self.change(host, |downloads| downloads.has_failed = true);
+    }
+
+    pub fn try_again(
+        &self,
+        host: &str,
+    ) {
+        self.read_began(host);
+        self.asked_again.notify_waiters();
+    }
+
+    pub(crate) fn asked_again(&self) -> Notified<'_> {
+        self.asked_again.notified()
     }
 
     pub fn set_progress(

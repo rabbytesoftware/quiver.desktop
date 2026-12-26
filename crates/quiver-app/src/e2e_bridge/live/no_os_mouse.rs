@@ -21,14 +21,12 @@ pub fn move_to(target: &Target) -> Result<(), String> {
     refused("pointer", target)
 }
 
-pub fn click(
-    target: &Target,
-    double: bool,
-) -> Result<(), String> {
-    match double {
-        true => refused("double click", target),
-        false => refused("click", target),
-    }
+pub fn click(target: &Target) -> Result<(), String> {
+    refused("click", target)
+}
+
+pub fn double_click(target: &Target) -> Result<(), String> {
+    refused("double click", target)
 }
 
 pub fn right_click(target: &Target) -> Result<(), String> {
@@ -60,8 +58,8 @@ mod tests {
         };
         let answers = [
             move_to(&target),
-            click(&target, false),
-            click(&target, true),
+            click(&target),
+            double_click(&target),
             right_click(&target),
             scroll(&target, 0.0, 40.0),
             key("Return"),

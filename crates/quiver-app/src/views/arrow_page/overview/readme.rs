@@ -8,7 +8,7 @@ use super::readme_list::list;
 use super::readme_text::ReadmeText;
 
 const README: &str = "arrow.readme";
-const ABOVE_A_BLOCK: f32 = 10.0;
+pub(in crate::views::arrow_page) const ABOVE_A_BLOCK: f32 = 10.0;
 const ABOVE_A_HEADING: f32 = 24.0;
 
 #[derive(Default)]

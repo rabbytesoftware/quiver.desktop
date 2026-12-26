@@ -13,6 +13,7 @@ pub(super) const LINE: f32 = 22.0;
 const FIRST_HEADING: f32 = 18.0;
 const SECOND_HEADING: f32 = 16.0;
 const HEADING_LINE: f32 = 1.25;
+pub(in crate::views::arrow_page) const FIRST_HEADING_HEIGHT: f32 = FIRST_HEADING * HEADING_LINE;
 const PADDED_UNDER_A_HEADING: f32 = 0.3;
 const TABLE: f32 = 12.5;
 const PADDED_UNDER_A_TABLE: f32 = 1.0;

@@ -1,18 +1,24 @@
 use anyhow::Context as _;
-use gpui::Window;
+use gpui::{App, Window};
 use quiver_platform::windows::Cloak;
 
-use super::win32_window;
+use super::Win32Windows;
 
-pub(super) fn show_with_its_first_picture(window: &Window) {
-    match cloaked(window) {
+pub(super) fn show_with_its_first_picture(
+    window: &Window,
+    cx: &App,
+) {
+    match cloaked(window, cx) {
         Ok(cloak) => take_off_once_drawn(cloak, window),
         Err(error) => log::warn!("the window is seen before its first picture: {error}"),
     }
 }
 
-fn cloaked(window: &Window) -> anyhow::Result<Cloak> {
-    let handle = win32_window(window).context("it is no window of Windows")?;
+fn cloaked(
+    window: &Window,
+    cx: &App,
+) -> anyhow::Result<Cloak> {
+    let handle = Win32Windows::of(window, cx).context("it is no window of Windows")?;
     Ok(Cloak::over(handle)?)
 }
 

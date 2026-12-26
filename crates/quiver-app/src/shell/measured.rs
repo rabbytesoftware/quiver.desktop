@@ -21,6 +21,11 @@ const STILL: Duration = Duration::from_millis(500);
 const FOLDER: &str = "folder";
 const NEAR: f32 = 0.51;
 const EDGE: f32 = 8.0;
+const TOGGLE_LEFT: f32 = if cfg!(target_os = "macos") {
+    78.0
+} else {
+    EDGE
+};
 
 type Row = (&'static str, [f32; 4]);
 
@@ -119,7 +124,7 @@ async fn everything_in_the_sidebar_has_its_place(cx: &mut TestAppContext) {
         &[
             ("sidebar", [0.0, 0.0, 294.0, 844.0]),
             ("page", [294.0, 0.0, 1090.0, 844.0]),
-            ("sidebar.toggle", [8.0, 8.0, 28.0, 28.0]),
+            ("sidebar.toggle", [TOGGLE_LEFT, 8.0, 28.0, 28.0]),
             ("sidebar.back", [228.0, 8.0, 28.0, 28.0]),
             ("sidebar.forward", [258.0, 8.0, 28.0, 28.0]),
             ("sidebar.search", [8.0, 50.0, 278.0, 34.0]),
@@ -273,8 +278,8 @@ async fn an_unread_library_shows_bars_and_not_its_empty_slot(cx: &mut TestAppCon
     });
     compare(
         &[
-            ("sidebar.unread.0", [12.0, 142.0, 202.5, 20.0]),
-            ("sidebar.unread.4", [12.0, 254.0, 162.0, 20.0]),
+            ("sidebar.unread.0", [6.0, 132.0, 282.0, 36.0]),
+            ("sidebar.unread.4", [6.0, 292.0, 282.0, 36.0]),
         ],
         cx,
     );

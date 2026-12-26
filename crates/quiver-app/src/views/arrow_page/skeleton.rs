@@ -1,56 +1,31 @@
 use gpui::prelude::*;
 use gpui::{div, px, relative, Div, Length};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{LargeCardFit, Skeleton};
+use quiver_ui::{LargeCardFit, LargePlaceholder, Skeleton};
 
+use super::overview::{ABOVE_A_BLOCK, FIRST_HEADING_HEIGHT};
 use super::{COLUMNS_ABOVE, COLUMNS_GAP, SIDE_WIDTH, STACKED_UNTIL};
 
 const LOADING: &str = "arrow.skeleton";
 const WHOLE: f32 = 1.0;
-const TITLE_SHARE: f32 = 0.6;
-const DESCRIPTION_SHARES: [f32; 2] = [WHOLE, 0.7];
-const DESCRIPTION_BAR: f32 = 14.0;
-const ACTION_WIDTH: f32 = 120.0;
 const FACTS_ABOVE: f32 = 14.0;
 const FACTS_HEIGHT: f32 = 28.0;
 const FACTS_GAP: f32 = 10.0;
 const TAGS: [f32; 3] = [56.0, 72.0, 48.0];
 const TAG_HEIGHT: f32 = 20.0;
-const BUTTONS: [f32; 2] = [96.0, 84.0];
+const BUTTONS: [f32; 2] = [92.0, 88.0];
 const HEADING_WIDTH: f32 = 180.0;
-const HEADING_HEIGHT: f32 = 22.0;
-const HEADING_BELOW: f32 = 16.0;
 const LINES: [f32; 5] = [WHOLE, WHOLE, WHOLE, WHOLE, 0.6];
 const LINE: f32 = 22.0;
 const LINE_BAR: f32 = 14.0;
 const SECTIONS: [f32; 3] = [92.0, 64.0, 120.0];
 const SECTION_GAP: f32 = 20.0;
 
-pub(in crate::views) fn hero(width: f32) -> Div {
-    let fit = LargeCardFit::page(width);
-    let words = div()
-        .flex()
-        .flex_col()
-        .flex_1()
-        .min_w_0()
-        .justify_center()
-        .gap(px(fit.gap))
-        .px(px(fit.padding_x))
-        .py(px(fit.padding_y))
-        .child(Skeleton::new(relative(TITLE_SHARE), px(fit.title)))
-        .children(DESCRIPTION_SHARES.map(|share| bar(share, DESCRIPTION_BAR)))
-        .child(Skeleton::new(px(ACTION_WIDTH), px(fit.control_height)));
-    let art = Skeleton::new(px(fit.banner_width), px(fit.banner_height()))
-        .square()
-        .debug_selector(|| "arrow.skeleton.art".into());
-    let card = div()
-        .debug_selector(|| "arrow.skeleton.hero".into())
-        .flex()
-        .w(px(width));
-    match fit.is_stacked {
-        true => card.flex_col().child(art).child(words),
-        false => card.child(words).child(art),
-    }
+pub(super) fn hero(width: f32) -> LargePlaceholder {
+    LargePlaceholder::new("arrow.hero.awaited", LargeCardFit::page(width))
+        .two_lines()
+        .joined_action()
+        .icon_action()
 }
 
 pub(super) fn below_the_hero(width: f32) -> Div {
@@ -97,7 +72,7 @@ fn text() -> Div {
         let line = div().flex().items_center().h(px(LINE));
         line.child(bar(share, LINE_BAR))
     });
-    let heading = Skeleton::new(px(HEADING_WIDTH), px(HEADING_HEIGHT)).mb(px(HEADING_BELOW));
+    let heading = Skeleton::new(px(HEADING_WIDTH), px(FIRST_HEADING_HEIGHT)).mb(px(ABOVE_A_BLOCK));
     div()
         .debug_selector(|| "arrow.skeleton.text".into())
         .flex()

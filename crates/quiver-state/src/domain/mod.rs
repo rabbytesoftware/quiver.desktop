@@ -1,6 +1,3 @@
-//! Plain domain types, ported from `src/domain/*.ts`. Wire-shaped (serde) because
-//! several of them travel through the daemon's JSON unchanged.
-
 pub mod arrow;
 mod arrow_state;
 pub mod collection;

@@ -40,12 +40,6 @@ pub enum Error {
     Secret(String),
     #[error("{0}")]
     Daemon(String),
-    #[error("ws connection {0} is closed")]
-    WsClosed(String),
-    #[error("no open ws connection {0}")]
-    NoSuchWs(String),
-    #[error("open ws {path}: {source}")]
-    OpenWs { path: String, source: Box<Error> },
     #[error("command is longer than {0} bytes")]
     LineTooLong(usize),
     #[error("{message} (status {status})")]
@@ -61,9 +55,6 @@ impl Error {
     pub fn without_what_core_said(&self) -> String {
         match self {
             Self::Api { status, .. } => answered(*status),
-            Self::OpenWs { path, source } => {
-                format!("open ws {path}: {}", source.without_what_core_said())
-            }
             told_by_quiver => told_by_quiver.to_string(),
         }
     }
@@ -98,13 +89,8 @@ mod tests {
 
     #[test]
     fn a_line_of_the_log_repeats_nothing_core_said() {
-        let opening = Error::OpenWs {
-            path: "/v0/runtime".into(),
-            source: Box::new(refused()),
-        };
         for (error, line) in [
             (refused(), "quiver.core answered 422"),
-            (opening, "open ws /v0/runtime: quiver.core answered 422"),
             (Error::Connect("refused".into()), "connect failed: refused"),
         ] {
             assert_eq!(error.without_what_core_said(), line);

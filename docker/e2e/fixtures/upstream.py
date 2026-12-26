@@ -1,64 +1,4 @@
 #!/usr/bin/env python3
-"""A local stand-in for the GitHub endpoints quiver.core actually talks to.
-
-WHY THIS EXISTS, AND WHY IT IS NOT A MOCK OF QUIVER'S OWN CODE.
-
-Every one of the three scenarios needs an "upstream" that can gain a new
-release mid-test. The real github.com cannot: quiver.desktop has zero
-published releases, and this branch's ARROW.md is not pushed anywhere. So the
-container resolves the three GitHub hostnames quiver.core reaches for to
-127.0.0.1 (see hosts-patch in scenarios/lib.sh) and this server answers them,
-behind a CA the container trusts.
-
-Nothing in quiver.core is stubbed, patched or rebuilt for this. The binary
-under test is byte-identical to a production build: it still derives
-`https://raw.githubusercontent.com/{user}/{repo}/{ref}/ARROW.md` from its own
-embedded metadata.yaml, still reads the repository's tags for its version
-check, and still runs the real fetch + sha256 verification on whatever comes back. Only
-the machine's name resolution and trust store differ, which is the same thing
-a corporate TLS-inspecting proxy does to every Go program on earth.
-
-Endpoints, matched on the Host header:
-
-  raw.githubusercontent.com
-    GET /{user}/{repo}/{ref}/{path...}
-        The manifest fetch path (resolvers/http.go -> host.RawFileURL).
-        Served from state/raw/{user}/{repo}/{ref}/{path}.
-
-  github.com
-    GET /{user}/{repo}/releases/latest
-        302 -> /{user}/{repo}/releases/tag/{latest}. What install.sh, the
-        app's own resolver and GitHub's own "latest" links follow.
-    GET /{user}/{repo}/releases/expanded_assets/{tag}
-        The asset list of a release, with each asset's digest beside it. What
-        quiver.core's host and the app's own resolver read. quiver.core's version check does
-        not: it reads the tags git smart-HTTP (below) advertises, so a
-        scenario publishes a new version with git_tag.
-    GET /{user}/{repo}/releases/download/{tag}/{asset}
-    GET /{user}/{repo}/releases/latest/download/{asset}
-        Release assets, and GitHub's own "always the newest release" alias
-        for one. Served from state/releases/{user}/{repo}/{tag}/{asset}.
-    GET  /{user}/{repo}/info/refs?service=git-upload-pack
-    POST /{user}/{repo}/git-upload-pack
-        Real git smart-HTTP, delegated to git's own http-backend CGI over
-        state/git/{user}/{repo}.git. Every selector (a channel, a globbed
-        constraint such as quiver.desktop's `tools:` edge on
-        quiver.core@stable-26.5*, a pin) is resolved by go-git's ls-remote
-        against the clone URL, with no host-specific shortcut.
-
-  api.github.com
-    GET /repos/{user}/{repo}/releases/latest
-    GET /repos/{user}/{repo}/releases/tags/{tag}
-        The releases API shape install.sh selects assets from. The app's own
-        resolver (src-tauri/src/release/mod.rs) does NOT read it: it reads
-        the release page below, and scenario 3 asserts it never asks this.
-        Pretty-printed, with a nested uploader object and a real per-asset
-        "digest", because that is what api.github.com sends.
-
-Every request is logged as one line of JSON to the results directory, so a
-scenario can prove after the fact that a download really was served from here
-rather than skipped, cached or short-circuited.
-"""
 
 import hashlib
 import http.server
@@ -113,16 +53,11 @@ def sha256_of(path):
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    # HTTP/1.1 so git's smart protocol and Go's client both get keep-alive and
-    # a Content-Length they can trust.
     protocol_version = "HTTP/1.1"
     server_version = "quiver-e2e-upstream/1.0"
 
-    # -- plumbing ---------------------------------------------------------
 
-    def log_message(self, fmt, *args):  # noqa: A003 - stdlib hook name
-        # Silenced: every request is already recorded structurally by
-        # log_event, and stderr noise drowns the scenario output.
+    def log_message(self, fmt, *args):  # noqa: A003
         pass
 
     def vhost(self):
@@ -154,9 +89,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_bytes(200, path.read_bytes(), content_type)
         return True
 
-    # -- routing ----------------------------------------------------------
 
-    def do_GET(self):  # noqa: N802 - stdlib hook name
+    def do_GET(self):  # noqa: N802
         self.route("GET")
 
     def do_HEAD(self):  # noqa: N802
@@ -183,7 +117,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             pass
         except (ssl.SSLEOFError, ssl.SSLZeroReturnError, ConnectionResetError) as exc:
             log_event(event="client.disconnected", host=host, path=self.path, detail=repr(exc))
-        except Exception as exc:  # noqa: BLE001 - a fixture must not die on one bad request
+        except Exception as exc:  # noqa: BLE001
             log_event(event="error", host=host, path=self.path, error=repr(exc))
             try:
                 self.send_text(500, f"upstream fixture error: {exc}")
@@ -202,7 +136,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def route_api(self, parsed):
         parts = [p for p in parsed.path.split("/") if p]
-        # /repos/{user}/{repo}/releases/{latest|tags/{tag}}
         if len(parts) < 5 or parts[0] != "repos" or parts[3] != "releases":
             self.send_text(404, "unsupported api path")
             return
@@ -218,9 +151,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         directory = STATE / "releases" / user / repo / tag
         assets = []
-        # A `.nodigest` marker in the tag's directory publishes the release the
-        # way an older GitHub did: assets without a digest. It is how a
-        # scenario provokes the no-published-digest failure for real.
         undigested = (directory / ".nodigest").exists()
         if directory.is_dir():
             for item in sorted(directory.iterdir()):
@@ -228,18 +158,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     continue
                 entry = {
                     "name": item.name,
-                    # Nested, exactly as the real document nests it. Not
-                    # decoration: install.sh parses this without jq, and a
-                    # nested object is what breaks a naive split on "{".
                     "uploader": {"login": "github-actions[bot]", "type": "Bot"},
                     "size": item.stat().st_size,
-                    # GitHub's own record of what it stored, reported per asset
-                    # since 2025 and populated for everything uploaded since.
-                    # This is what quiver.desktop's Update button verifies
-                    # against: this repository's release workflow publishes no
-                    # checksum manifest, so without it there is nothing to
-                    # check and the app refuses the update rather than
-                    # installing something it cannot verify.
                     "digest": "sha256:" + sha256_of(item),
                     "browser_download_url":
                         f"https://github.com/{user}/{repo}/releases/download/{tag}/{item.name}",
@@ -247,23 +167,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if undigested:
                     del entry["digest"]
                 assets.append(entry)
-        # Pretty-printed, because api.github.com pretty-prints. A fixture that
-        # answered on one line would hide every line-oriented parsing bug the
-        # real document can provoke.
         body = json.dumps(
             {"tag_name": tag, "name": tag, "assets": assets}, indent=2
         ).encode()
         self.send_bytes(200, body, "application/json")
 
     def expanded_assets(self, user, repo, tag):
-        """The fragment github.com serves for a release's asset list.
-
-        quiver.core resolves a release's assets by reading this page, not the
-        REST API, so this is what its release-bound variables are answered
-        from. The shape follows the real fragment: a list item per asset with
-        the download link and, beside it, the digest GitHub records. The
-        `.nodigest` marker (see route_api) leaves the digest out.
-        """
         directory = STATE / "releases" / user / repo / tag
         undigested = (directory / ".nodigest").exists()
         items = []
@@ -296,7 +205,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_text(404, "unsupported github path")
 
     def route_releases(self, user, repo, tail):
-        # /releases/latest                      -> the drift-check redirect
         if tail == ["latest"]:
             tag = latest_tag(user, repo)
             if tag is None:
@@ -307,20 +215,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_redirect(location)
             return
 
-        # /releases/expanded_assets/{tag}       -> the asset list quiver.core's
-        #                                          host reads for a release
         if len(tail) == 2 and tail[0] == "expanded_assets":
             self.send_bytes(200, self.expanded_assets(user, repo, tail[1]).encode(),
                             "text/html; charset=utf-8")
             log_event(event="assets.listed", user=user, repo=repo, tag=tail[1])
             return
 
-        # /releases/tag/{tag}                   -> the page the redirect lands on
         if len(tail) == 2 and tail[0] == "tag":
             self.send_text(200, f"release {tail[1]}")
             return
 
-        # /releases/latest/download/{asset}     -> GitHub's newest-release alias
         if len(tail) == 3 and tail[0] == "latest" and tail[1] == "download":
             tag = latest_tag(user, repo)
             if tag is None:
@@ -331,7 +235,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
             )
             return
 
-        # /releases/download/{tag}/{asset}
         if len(tail) == 3 and tail[0] == "download":
             tag, asset = tail[1], tail[2]
             path = asset_path(user, repo, tag, asset)
@@ -344,15 +247,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
         self.send_text(404, "unsupported releases path")
 
-    # -- git smart HTTP ---------------------------------------------------
 
     def route_git(self, method, parsed, user, repo, tail):
-        """Delegate to git's own http-backend CGI.
-
-        Reimplementing the pkt-line advertisement by hand would be a second
-        implementation of git's wire protocol to get wrong; http-backend is
-        the same program every git hosting box runs behind a web server.
-        """
         repo_dir = STATE / "git" / user / f"{repo}.git"
         if not repo_dir.is_dir():
             self.send_text(404, f"no such repository: {user}/{repo}")

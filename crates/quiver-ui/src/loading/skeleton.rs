@@ -36,6 +36,14 @@ impl Skeleton {
         }
     }
 
+    pub(crate) fn round(
+        mut self,
+        side: f32,
+    ) -> Self {
+        self.corner = px(side / 2.0);
+        self
+    }
+
     pub fn square(mut self) -> Self {
         self.corner = px(0.0);
         self

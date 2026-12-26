@@ -1,17 +1,17 @@
 #[cfg(windows)]
-mod win32_window;
+mod win32_windows;
 
 use gpui::{App, Keystroke, Modifiers, Window};
 
 #[cfg(windows)]
-pub use self::win32_window::win32_window;
+pub use self::win32_windows::Win32Windows;
 
 const OPENS_IT: &str = "space";
 
 pub fn open_the_window_menu_by_key(cx: &mut App) {
-    cx.observe_keystrokes(|event, window, _| {
+    cx.observe_keystrokes(|event, window, cx| {
         if asks_for_the_window_menu(&event.keystroke) {
-            open_window_menu(window);
+            open_window_menu(window, cx);
         }
     })
     .detach();
@@ -22,8 +22,11 @@ fn asks_for_the_window_menu(keystroke: &Keystroke) -> bool {
 }
 
 #[cfg(windows)]
-fn open_window_menu(window: &Window) {
-    let Some(handle) = win32_window(window) else {
+fn open_window_menu(
+    window: &Window,
+    cx: &App,
+) {
+    let Some(handle) = Win32Windows::of(window, cx) else {
         return;
     };
     if let Err(error) = quiver_platform::windows::open_window_menu(handle) {
@@ -32,7 +35,11 @@ fn open_window_menu(window: &Window) {
 }
 
 #[cfg(not(windows))]
-fn open_window_menu(_: &Window) {}
+fn open_window_menu(
+    _: &Window,
+    _: &App,
+) {
+}
 
 #[cfg(test)]
 mod tests {

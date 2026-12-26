@@ -388,7 +388,8 @@ async fn a_queue_with_nothing_in_it_says_so(cx: &mut TestAppContext) {
             .set_queue(LOCAL_CONNECTION_ID, nothing);
     });
     let (view, window) = open(cx, app);
-    assert!(view.read_with(window, |view, _| view.page.is_empty()));
+    let state = view.read_with(window, |view, _| view.page.state);
+    assert_eq!(state, PageState::Empty);
     assert!(!is_shown(window, "downloads.current"));
     assert!(!is_shown(window, "downloads.clear"));
 }
@@ -402,4 +403,27 @@ async fn a_host_without_downloads_leads_to_discover(cx: &mut TestAppContext) {
     let shown = app.clone();
     let (_, window) = open(cx, shown);
     assert_eq!(route(&app, window), Route::Home);
+}
+
+#[gpui::test]
+async fn a_queue_on_its_way_has_placeholders_and_a_failed_read_can_be_tried_again(
+    cx: &mut TestAppContext
+) {
+    let (app, _) = core_app(cx).await;
+    let store = app.read_with(cx, |app, _| app.services.downloads.clone());
+    let (view, window) = open(cx, app);
+    let state = |window: &VisualTestContext| view.read_with(window, |view, _| view.page.state);
+    assert_eq!(state(window), PageState::Loading);
+    assert!(is_shown(window, "downloads.current.awaited"));
+    assert!(!is_shown(window, "downloads.error.retry"));
+    store.read_failed(LOCAL_CONNECTION_ID);
+    window.run_until_parked();
+    assert_eq!(state(window), PageState::Failed);
+    click(window, "downloads.error.retry");
+    assert_eq!(state(window), PageState::Loading);
+    assert!(!is_shown(window, "downloads.empty"));
+    store.set_queue(LOCAL_CONNECTION_ID, DownloadQueue::default());
+    window.run_until_parked();
+    assert_eq!(state(window), PageState::Empty);
+    assert!(is_shown(window, "downloads.empty"));
 }

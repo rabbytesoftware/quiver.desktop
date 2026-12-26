@@ -1,10 +1,9 @@
 use gpui::prelude::*;
-use gpui::{div, px, relative, App, Div, Window};
+use gpui::{div, px, relative, App, Div, SharedString, Window};
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{CardGrid, Chip, LargeCardFit, Skeleton, Tile};
+use quiver_ui::{CardGrid, Chip, Skeleton, Tile};
 
 use super::tag_chips::chips_in_a_row;
-use crate::views::arrow_page::skeleton;
 
 const CAPTION_BAR: f32 = 12.0;
 const CAPTION_SHARES: [f32; 2] = [1.0, 0.7];
@@ -16,9 +15,33 @@ pub fn placeholders(
     columns: usize,
 ) -> Div {
     let height = |_, width, _: &mut Window, _: &mut App| Tile::height(width);
-    let grid = CardGrid::new(count, columns, height, |_, width, _, _| {
-        card(width).into_any_element()
+    let own = screen.to_owned();
+    let grid = CardGrid::new(count, columns, height, move |index, width, _, _| {
+        card(&own, index, width, 0.0).into_any_element()
     });
+    reported(screen, grid)
+}
+
+pub fn placeholders_with_headings(
+    screen: &str,
+    count: usize,
+    columns: usize,
+) -> Div {
+    let height = |_, width, window: &mut Window, _: &mut App| {
+        let nothing = SharedString::default();
+        Tile::height_with(width, Some(nothing.clone()), nothing, window)
+    };
+    let own = screen.to_owned();
+    let grid = CardGrid::new(count, columns, height, move |index, width, _, _| {
+        card(&own, index, width, Tile::CAPTION_GAP).into_any_element()
+    });
+    reported(screen, grid)
+}
+
+fn reported(
+    screen: &str,
+    grid: CardGrid,
+) -> Div {
     let id = format!("{screen}.skeleton");
     div()
         .relative()
@@ -35,12 +58,12 @@ pub fn placeholder_chips(widths: &[f32]) -> Div {
     chips_in_a_row().children(chips.map(|width| Skeleton::new(px(*width), px(Chip::HEIGHT))))
 }
 
-pub fn placeholder_banner(width: f32) -> Div {
-    let height = LargeCardFit::page(width).height();
-    div().min_h(px(height)).child(skeleton::hero(width))
-}
-
-fn card(width: f32) -> Div {
+fn card(
+    screen: &str,
+    index: usize,
+    width: f32,
+    gap: f32,
+) -> Div {
     let lines = CAPTION_SHARES.map(|share| {
         let bar = Skeleton::new(relative(share), px(CAPTION_BAR));
         div()
@@ -49,7 +72,16 @@ fn card(width: f32) -> Div {
             .h(px(Tile::CAPTION_LINE))
             .child(bar)
     });
-    let caption = div().mt(px(Tile::CAPTION_ABOVE)).children(lines);
+    let caption = div()
+        .flex()
+        .flex_col()
+        .gap(px(gap))
+        .mt(px(Tile::CAPTION_ABOVE))
+        .children(lines);
     let picture = Skeleton::new(px(width), px(width / 2.0)).square();
-    div().child(picture).child(caption)
+    let selector = format!("{screen}.awaited.{index}");
+    div()
+        .debug_selector(move || selector)
+        .child(picture)
+        .child(caption)
 }

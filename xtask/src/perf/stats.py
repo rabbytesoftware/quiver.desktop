@@ -9,7 +9,6 @@ def summary(values):
 
 
 def summarise_runs(runs):
-    """Median/min/max for every numeric leaf that appears in all runs."""
     keys = {}
     for run in runs:
         for k, v in run.items():

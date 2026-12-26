@@ -12,7 +12,7 @@ mod settings_dialog;
 mod shown;
 mod shown_arrow;
 mod side_card;
-pub(in crate::views) mod skeleton;
+mod skeleton;
 #[cfg(test)]
 pub(crate) mod testing;
 mod versions;

@@ -16,7 +16,7 @@ use crate::services::system_menu::NativeMenu;
 use crate::services::AppServices;
 use crate::shell::PointerWatch;
 #[cfg(windows)]
-use crate::window::follow_the_glass;
+use crate::window::{follow_the_glass, Win32Windows};
 use crate::window::{open_main_window, open_the_window_menu_by_key, Behind, ScreenSpaces};
 
 pub fn run(
@@ -54,6 +54,8 @@ fn launch(
     quiver_ui::install_menu(cx, NativeMenu);
     quiver_ui::install_alert(cx, NativeAlert);
     ScreenSpaces::install(cx, space_of);
+    #[cfg(windows)]
+    Win32Windows::install(cx);
     if cfg!(windows) {
         PointerWatch::install(cx, Window::is_window_hovered);
         open_the_window_menu_by_key(cx);

@@ -4,22 +4,22 @@ use quiver_ui::{ArrowIcon, LargeCard, LargeCardFit, Tag, TileArt};
 
 use crate::open;
 
-const ONE_LINE: &str = "short";
+pub(super) const ONE_LINE: &str = "short";
 const TWO_LINES: &str = "github.com/someone-with-a-name/and-a-repository-of-theirs/doom@stable";
 const NEAR: f32 = 1.0;
 
 #[derive(Clone, Copy)]
-struct Shown {
-    name: &'static str,
-    width: f32,
-    fit: fn(f32) -> LargeCardFit,
-    address: &'static str,
-    description: &'static str,
-    has_note: bool,
-    has_icon: bool,
+pub(super) struct Shown {
+    pub(super) name: &'static str,
+    pub(super) width: f32,
+    pub(super) fit: fn(f32) -> LargeCardFit,
+    pub(super) address: &'static str,
+    pub(super) description: &'static str,
+    pub(super) has_note: bool,
+    pub(super) has_icon: bool,
 }
 
-const PAGE: Shown = Shown {
+pub(super) const PAGE: Shown = Shown {
     name: "DOOM",
     width: 1002.0,
     fit: LargeCardFit::page,

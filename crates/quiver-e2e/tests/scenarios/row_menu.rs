@@ -56,7 +56,7 @@ async fn the_row_menu_is_the_os_menu_and_runs_what_the_page_offers() {
     }
 
     let tile = format!("home.library.tile.{SLOW}");
-    app.node(&tile).await;
+    app.scroll_to(&tile, "screen.home").await;
     if let Err(e) = app.bridge.hover(&tile).await {
         app.fail(&format!("hover {tile}: {e}")).await;
     }

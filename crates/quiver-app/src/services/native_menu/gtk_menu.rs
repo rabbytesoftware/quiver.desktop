@@ -65,7 +65,6 @@ fn show(
     record::opened(lines);
 }
 
-#[allow(deprecated)]
 fn pop_up(
     menu: &gtk::Menu,
     corner: Option<Point<f32>>,

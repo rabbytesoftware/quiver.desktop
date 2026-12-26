@@ -1,7 +1,4 @@
-//! End-to-end resolution against a local server standing in for github.com.
-
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
+#![cfg(test)]
 use quiver_release::{kind, resolve, DEFAULT_REPO};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -9,12 +6,8 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 const SUM_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const SUM_B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
-// ── the release page ─────────────────────────────────────────────────
-
 const REPO_PATH: &str = "/rabbytesoftware/quiver.desktop";
 
-/// An `expanded_assets` page: one list item per asset, the digest as text
-/// beside the link, and the two source archives GitHub always adds.
 fn page(
     tag: &str,
     assets: &[(&str, Option<&str>)],
@@ -106,8 +99,6 @@ async fn an_explicit_tag_never_asks_which_release_is_the_latest() {
     assert_eq!(server.received_requests().await.unwrap().len(), 1);
 }
 
-/// An asset without a digest on the page still verifies, off the manifest
-/// `install.sh` has always read.
 #[tokio::test]
 async fn a_digestless_asset_falls_back_to_the_published_manifest() {
     let server = serve(
@@ -132,8 +123,6 @@ async fn a_digestless_asset_falls_back_to_the_published_manifest() {
     assert_eq!(resolved.checksum.as_deref(), Some(SUM_B));
 }
 
-/// Resolution SUCCEEDS with no checksum; refusing to install is the
-/// caller's decision, not this function's.
 #[tokio::test]
 async fn a_release_with_no_checksum_anywhere_resolves_without_one() {
     let server = serve("t", page("t", &[("Quiver.AppImage", None)])).await;
@@ -144,9 +133,6 @@ async fn a_release_with_no_checksum_anywhere_resolves_without_one() {
     assert_eq!(resolved.checksum, None);
 }
 
-/// A manifest that is published but 404s, or carries no line for this
-/// asset, is the same as no manifest -- never a hard failure, and never a
-/// checksum invented to fill the hole.
 #[tokio::test]
 async fn an_unreadable_checksum_manifest_is_the_same_as_none() {
     let server = serve(
@@ -182,8 +168,6 @@ async fn no_asset_for_this_platform_is_reported_as_such() {
     assert_eq!(err.kind(), kind::NO_ASSET);
 }
 
-/// A repository whose only releases are pre-releases redirects `latest` to
-/// the releases list, which is no release to install.
 #[tokio::test]
 async fn a_repository_with_no_release_is_distinguished_from_a_dead_network() {
     let server = MockServer::start().await;
@@ -236,11 +220,6 @@ async fn a_throttled_release_page_is_distinguished_from_everything_else() {
     }
 }
 
-/// Everything that is neither a quota refusal nor a missing release: a
-/// 500, a 502 from something in front of GitHub, a 401 from a proxy. The
-/// UI has one sentence for all of them, but it must be THAT sentence and
-/// not "check your connection", which would send the user to fix
-/// something that is not broken.
 #[tokio::test]
 async fn any_other_bad_status_is_its_own_kind() {
     let server = MockServer::start().await;
@@ -265,12 +244,6 @@ async fn an_unknown_tag_is_a_missing_release() {
     assert_eq!(err.kind(), kind::NO_RELEASE);
 }
 
-/// No server at all. Port 1 is reserved and nothing binds it, so the
-/// connection is refused rather than merely unanswered -- which is the
-/// distinction that matters: a refusal must read as `offline`, not get
-/// mistaken for an HTTP answer. A dropped `MockServer`'s port is NOT a
-/// substitute; it is released back to the OS and can be reused, and this
-/// test caught exactly that by reporting `no_release`.
 #[tokio::test]
 async fn an_unreachable_origin_reports_offline() {
     let err = resolve(

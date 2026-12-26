@@ -14,7 +14,6 @@ use crate::style::active_quiver::ActiveQuiver;
 use crate::style::ids::child_id;
 use crate::text::tabular::Tabular;
 
-const HEIGHT: f32 = 52.0;
 const DOT_PITCH: f32 = 4.0;
 const DOT_WASH: f32 = 0.2;
 const FILLED_DOT_WASH: f32 = 0.34;
@@ -34,6 +33,8 @@ pub struct DotBar {
 }
 
 impl DotBar {
+    pub const HEIGHT: f32 = 52.0;
+
     pub fn new(
         id: impl Into<ElementId>,
         width: f32,
@@ -113,7 +114,7 @@ impl RenderOnce for DotBar {
             .relative()
             .flex_none()
             .w(px(self.width))
-            .h(px(HEIGHT))
+            .h(px(Self::HEIGHT))
             .border_b_1()
             .border_color(palette.line)
             .child(Split::new(filled, empty, reach, DOT_PITCH))

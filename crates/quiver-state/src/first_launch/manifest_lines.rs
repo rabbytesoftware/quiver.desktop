@@ -116,6 +116,12 @@ targets:
     }
 
     #[test]
+    fn the_line_ends_of_windows_change_nothing() {
+        let on_windows = MANIFEST.replace('\n', "\r\n");
+        assert_eq!(ManifestLines::of(&on_windows), ManifestLines::of(MANIFEST));
+    }
+
+    #[test]
     fn a_list_gives_its_items_without_their_quotes() {
         let items = ManifestLines::of(MANIFEST).under("variables").items();
         let read = |item: &ManifestLines<'_>| ["name", "default"].map(|key| item.text(key));

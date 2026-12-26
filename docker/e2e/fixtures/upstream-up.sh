@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Stands up the local GitHub stand-in and points the container's resolver at
-# it. Must run AFTER every build, because from this moment on nothing in the
-# container can reach the real github.com.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,15 +13,6 @@ DESK_SRC="${DESK_SRC:-/workspace/quiver.desktop}"
 
 mkdir -p "$STATE"/{raw,releases,git} "$RESULTS"
 
-# --- bare repositories the constraint resolver reads -----------------------
-#
-# A globbed dependency constraint (quiver.desktop's `tools:` edge on
-# quiver.core@stable-26.5*) is resolved by graph.resolveEdgeNs ->
-# manifold.ResolveConstraint -> go-git's ls-remote against the namespace's own
-# clone URL. There is no host API shortcut for that, so a real git remote has
-# to exist. Each repo carries its real committed ARROW.md so that a fallback
-# clone (the path a host quiver.core does not know would take) finds the same
-# manifest the raw endpoint serves.
 seed_repo() {
 	local repo="$1" manifest="$2" branch="$3"
 	local bare="$STATE/git/${repo}.git"
@@ -49,15 +37,11 @@ seed_repo() {
 seed_repo rabbytesoftware/quiver.core "$CORE_SRC/ARROW.md" develop
 seed_repo rabbytesoftware/quiver.desktop "$DESK_SRC/ARROW.md" develop
 
-# Small arrows the native scenarios (scenarios/run-native.sh) add to the
-# library: one to supervise, one with a required variable.
 for fixture in e2e-supervised e2e-required e2e-slow e2e-form e2e-echo-app e2e-short-app e2e-updatable \
 	e2e-live e2e-tool e2e-needs-tool e2e-server e2e-service e2e-needs-service e2e-methods e2e-broken e2e-links e2e-desktop; do
 	seed_repo "rabbytesoftware/$fixture" "$HERE/arrows/$fixture/ARROW.md" develop
 done
 
-# The arrow-apps spec opens several apps at once: the static app's manifest is
-# rendered once per copy into $STATE/fixtures, where run-native.sh publishes it.
 for n in 1 2 3 4; do
 	mkdir -p "$STATE/fixtures/e2e-static-app-$n"
 	sed "s/__N__/$n/g" "$HERE/arrows/e2e-static-app/ARROW.md" >"$STATE/fixtures/e2e-static-app-$n/ARROW.md"
@@ -70,13 +54,10 @@ for n in 1 2 3; do
 	seed_repo "rabbytesoftware/e2e-download-$n" "$STATE/fixtures/e2e-download-$n/ARROW.md" develop
 done
 
-# quiver.chat, the first arrow app, when its checkout is mounted.
 CHAT_CHECKOUT="${CHAT_CHECKOUT:-/workspace/quiver.chat}"
 if [ -f "$CHAT_CHECKOUT/ARROW.md" ]; then
 	seed_repo rabbytesoftware/quiver.chat "$CHAT_CHECKOUT/ARROW.md" develop
 fi
-
-# --- name resolution -------------------------------------------------------
 
 if ! grep -q "$HOSTS_MARK" /etc/hosts; then
 	cat >>/etc/hosts <<EOF
@@ -89,8 +70,6 @@ $HOSTS_MARK
 EOF
 	echo "[upstream] /etc/hosts now resolves the GitHub hostnames locally"
 fi
-
-# --- the server ------------------------------------------------------------
 
 if pgrep -f 'upstream\.py' >/dev/null 2>&1; then
 	echo "[upstream] already running"

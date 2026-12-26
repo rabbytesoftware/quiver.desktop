@@ -61,6 +61,7 @@ async fn an_outdated_self_arrow_gets_the_generic_outdated_badge() {
     check_now(&core, &identity).await;
     wait_arrow(&core, &identity, "outdated", |a| a.state == "outdated").await;
 
+    app.scroll_to("home.library.view-all", "screen.home").await;
     app.click("home.library.view-all").await;
     app.route("/library").await;
     let badge = |ns: &str| json!({"id": format!("tile.{ns}.badge"), "label_contains": "Update"});
