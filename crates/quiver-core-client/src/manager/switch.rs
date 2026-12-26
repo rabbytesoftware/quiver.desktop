@@ -170,10 +170,7 @@ impl ConnectionManager {
         connection: &Arc<dyn QuiverConnection>,
     ) -> Result<Arc<dyn QuiverConnection>> {
         let mut active = self.active.write().await;
-        let mut exchange = || {
-            self.deps.bridge.close_all();
-            mem::replace(&mut *active, Arc::clone(connection))
-        };
+        let mut exchange = || mem::replace(&mut *active, Arc::clone(connection));
         match connection.config().id.as_str() {
             LOCAL => Ok(exchange()),
             id => self.remotes.while_saved(id, |_saved| exchange()),

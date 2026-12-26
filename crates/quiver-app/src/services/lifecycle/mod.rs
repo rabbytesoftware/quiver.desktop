@@ -5,7 +5,6 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use quiver_arrow_host::ArrowHosts;
-use quiver_core_client::bridge::WsBridgeManager;
 use quiver_core_client::console::ConsoleExecManager;
 use quiver_core_client::self_announce::LocalSelfAnnounce;
 use quiver_core_client::{
@@ -50,7 +49,6 @@ const STATE_FILE: &str = "state.json";
 pub struct AppServices {
     pub manager: Arc<ConnectionManager>,
     presence: Presence,
-    pub events: Arc<ChannelEvents>,
     pub api: Arc<dyn CoreApi>,
     pub backend: Arc<dyn Backend>,
     pub arrows: ArrowStore,
@@ -129,7 +127,6 @@ impl AppServices {
             settings,
             secrets: config.secrets,
             events: events.clone(),
-            bridge: Arc::new(WsBridgeManager::new()),
             self_announce: Some(announce),
             is_seen: Arc::new(move || sight.is_seen()),
         }));
@@ -193,7 +190,6 @@ impl AppServices {
         Self {
             manager,
             presence,
-            events,
             api,
             backend,
             arrows,
@@ -248,7 +244,6 @@ impl AppServices {
             .unwrap_or_else(PoisonError::into_inner)
             .take();
         self.console.cancel_all();
-        self.manager.bridge().close_all();
         self.manager.shutdown().await;
         *done = true;
     }

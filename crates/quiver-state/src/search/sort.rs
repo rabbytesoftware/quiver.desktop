@@ -1,7 +1,3 @@
-//! Sorting the answer the client holds. Core exposes no ordering parameter (`GET /v0/search` takes `q`,
-//! `limit` and `os`), so relevance is the order core returned and the other two are client-side. That is
-//! honest only because the client asks for core's cap rather than its default.
-
 use crate::domain::SearchEntry;
 use crate::i18n::{en::search, Key};
 
@@ -26,7 +22,6 @@ impl SortKey {
     }
 }
 
-/// Case-insensitive name order (the reader-locale collation, English).
 fn by_name(
     a: &SearchEntry,
     b: &SearchEntry,
@@ -45,7 +40,6 @@ pub fn sort_entries(
     match sort {
         SortKey::Relevance => {}
         SortKey::Name => sorted.sort_by(by_name),
-        // Descending; the sort is stable, so ties keep the order core ranked them in.
         SortKey::Stars => sorted.sort_by_key(|a| std::cmp::Reverse(a.stars)),
     }
     sorted

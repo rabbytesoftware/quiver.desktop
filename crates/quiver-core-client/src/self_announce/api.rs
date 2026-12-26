@@ -1,6 +1,3 @@
-//! The slice of the daemon's JSON envelope API the announce needs (port of
-//! `apiRequest` / `apiFetch` in `src/lib/transport/api.ts`).
-
 use http::{Request, StatusCode};
 use serde::Deserialize;
 
@@ -111,7 +108,7 @@ mod tests {
             &self,
             path: &str,
         ) -> Result<WsStream> {
-            Err(Error::WsClosed(path.into()))
+            Err(Error::Protocol(path.into()))
         }
     }
 

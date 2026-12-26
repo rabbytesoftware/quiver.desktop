@@ -1,6 +1,3 @@
-use std::ffi::c_void;
-use std::ptr::NonNull;
-
 use objc2::rc::Retained;
 use objc2_app_kit::{NSAppearance, NSAppearanceCustomization as _, NSMenu};
 use objc2_foundation::NSString;
@@ -18,13 +15,16 @@ pub(super) fn appearance_of(tone: Tone) -> Option<Retained<NSAppearance>> {
     NSAppearance::appearanceNamed(&NSString::from_str(name))
 }
 
-#[expect(clippy::missing_safety_doc)]
-pub unsafe fn wear_menu(
-    menu: NonNull<c_void>,
-    tone: Tone,
-) {
-    let menu = unsafe { menu.cast::<NSMenu>().as_ref() };
-    dress(menu, appearance_of(tone).as_deref());
+#[repr(transparent)]
+pub struct SystemMenu(NSMenu);
+
+impl SystemMenu {
+    pub fn wear(
+        &self,
+        tone: Tone,
+    ) {
+        dress(&self.0, appearance_of(tone).as_deref());
+    }
 }
 
 fn dress(

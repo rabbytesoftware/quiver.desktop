@@ -16,13 +16,6 @@ pub struct RowReads {
 }
 
 impl RowReads {
-    pub fn of_another_visit(&self) -> Self {
-        Self {
-            newest: self.newest,
-            ..Self::default()
-        }
-    }
-
     pub fn begin(&mut self) -> u64 {
         self.newest += 1;
         self.newest

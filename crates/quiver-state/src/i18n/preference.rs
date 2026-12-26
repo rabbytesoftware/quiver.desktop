@@ -1,5 +1,3 @@
-//! The saved language choice: follow the system, or pin a shipped locale.
-
 use super::{detect, Locale, LOCALES};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -10,7 +8,6 @@ pub enum LocalePreference {
 }
 
 impl LocalePreference {
-    /// The value to persist: `"system"` or a locale tag.
     pub fn as_stored(self) -> &'static str {
         match self {
             Self::System => "system",
@@ -18,8 +15,6 @@ impl LocalePreference {
         }
     }
 
-    /// The locale in force. A forced locale (env override) beats everything; `detected` is
-    /// what the system asked for.
     pub fn resolve(
         self,
         detected: Locale,
@@ -35,8 +30,6 @@ impl LocalePreference {
     }
 }
 
-/// Reads a stored value back; anything that is not "system" or a shipped locale degrades to "system"
-/// (a saved language that no longer ships must not break the app).
 pub fn normalise_preference(value: Option<&str>) -> LocalePreference {
     match value {
         Some("system") | None => LocalePreference::System,

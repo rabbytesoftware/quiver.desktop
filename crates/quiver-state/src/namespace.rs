@@ -1,16 +1,9 @@
-//! Namespace identity helpers (`bare@selector`), shared by every layer.
-
-/// A namespace split at its first `@`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamespaceParts<'a> {
     pub head: &'a str,
-    /// Empty, or the selector including its leading `@`.
     pub tail: &'a str,
 }
 
-/// Splits at the FIRST `@`, the way quiver.core's `BareNamespace()`/`Ref()`
-/// do: a namespace path never carries one, while a selector may carry slashes
-/// or a `*` glob, so everything after the first `@` is the selector, whole.
 pub fn split_namespace(ns: &str) -> NamespaceParts<'_> {
     match ns.find('@') {
         Some(at) => NamespaceParts {
@@ -25,7 +18,6 @@ pub fn bare_namespace(ns: &str) -> &str {
     split_namespace(ns).head
 }
 
-/// The selector a catalog identity follows -- a channel, constraint, pinned ref or commit -- or `""` when refless.
 pub fn selector_of(ns: &str) -> &str {
     split_namespace(ns).tail.get(1..).unwrap_or("")
 }
@@ -67,7 +59,6 @@ pub fn with_selector(
     }
 }
 
-/// `encodeURIComponent`: everything but `A-Za-z0-9 - _ . ! ~ * ' ( )` is percent-encoded.
 pub fn encode_uri_component(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for byte in input.bytes() {
@@ -90,7 +81,6 @@ pub fn encode_uri_component(input: &str) -> String {
     out
 }
 
-/// The whole namespace as ONE path segment: slashes in the path and in the selector alike are percent-encoded.
 pub fn namespace_segment(ns: &str) -> String {
     encode_uri_component(ns)
 }

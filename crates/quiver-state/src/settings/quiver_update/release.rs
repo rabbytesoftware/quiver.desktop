@@ -7,6 +7,7 @@ pub struct Release {
 }
 
 impl Release {
+    #[cfg(any(test, feature = "testing"))]
     pub fn named(name: &str) -> Self {
         Self::at(name, "")
     }

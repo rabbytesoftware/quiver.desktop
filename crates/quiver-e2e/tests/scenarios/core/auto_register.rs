@@ -93,7 +93,7 @@ async fn only_the_local_daemon_learns_about_the_desktop() {
     app.click("remote.add.submit").await;
     if app
         .bridge
-        .wait_node("remote.add.code", false, 20_000)
+        .wait_gone("remote.add.code", 20_000)
         .await
         .is_err()
     {

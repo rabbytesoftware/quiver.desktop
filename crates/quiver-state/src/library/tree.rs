@@ -33,10 +33,6 @@ impl LibraryTree {
         }
     }
 
-    pub fn host(&self) -> &str {
-        &self.host
-    }
-
     pub fn load(
         store: &dyn KeyValueStore,
         host: &str,

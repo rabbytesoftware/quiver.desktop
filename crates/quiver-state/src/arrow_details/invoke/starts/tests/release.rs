@@ -45,3 +45,12 @@ async fn without_its_release_quiver_is_not_updated() {
     );
     assert_eq!(rig.posts(), []);
 }
+
+#[tokio::test]
+async fn another_arrow_needs_no_release_and_asks_nobody() {
+    let rig = rig();
+    for action in [Action::Install, Action::Reinstall, Action::Update] {
+        assert_eq!(rig.ask(action).await, StartAnswer::Sent);
+    }
+    assert!(rig.release.asked.lock().unwrap().is_empty());
+}

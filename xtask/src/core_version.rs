@@ -1,56 +1,49 @@
-//! Picking and reading quiver.core release tags (port of `resolve-core-version.mjs` and
-//! `extract-core-version.mjs`). Pure functions here; the `gh` calls live in `gh.rs`.
+use std::ops::RangeInclusive;
 
 use anyhow::{anyhow, bail, Result};
 
 const NIGHTLY_TAG: &str = "nightly-latest";
+const PLACES: usize = 4;
+const DIGITS_OF_A_DATE: [usize; 3] = [4, 2, 2];
+const YEARS: RangeInclusive<u32> = 2000..=2099;
 
-/// The four numbers a release version ranks by, in the order quiver.core's own channel ranking
-/// (and its release-tag.sh) uses: a calendar version `26.5.1` is 26.5.1.0, a date `2026-09-27.1` is
-/// 26.9.27.1. `None` for anything else, including a date that is not a real one.
-fn rank_key(version: &str) -> Option<[u32; 4]> {
+fn rank_key(version: &str) -> Option<[u32; PLACES]> {
     if let Some(key) = date_key(version) {
         return key;
     }
     let parts: Vec<&str> = version.split('.').collect();
-    if parts.len() > 4
-        || parts
-            .iter()
-            .any(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit()))
-    {
+    if parts.len() > PLACES || !parts.iter().all(|part| is_digits(part)) {
         return None;
     }
-    let mut key = [0u32; 4];
+    let mut key = [0; PLACES];
     for (slot, part) in key.iter_mut().zip(&parts) {
         *slot = part.parse().ok()?;
     }
     Some(key)
 }
 
-/// `Some(None)` = it is date-shaped but not a real date; `None` = not date-shaped at all.
-fn date_key(version: &str) -> Option<Option<[u32; 4]>> {
+fn date_key(version: &str) -> Option<Option<[u32; PLACES]>> {
     let (date, patch) = match version.split_once('.') {
         Some((d, p)) => (d, Some(p)),
         None => (version, None),
     };
     let fields: Vec<&str> = date.split('-').collect();
-    let shaped = fields.len() == 3
-        && fields[0].len() == 4
-        && fields[1].len() == 2
-        && fields[2].len() == 2
-        && fields.iter().all(|f| f.bytes().all(|b| b.is_ascii_digit()))
-        && patch.is_none_or(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
-    if !shaped {
+    let has_a_shape = fields.iter().map(|field| field.len()).eq(DIGITS_OF_A_DATE);
+    if !has_a_shape || !fields.iter().chain(&patch).all(|field| is_digits(field)) {
         return None;
     }
     let year: u32 = fields[0].parse().ok()?;
     let month: u32 = fields[1].parse().ok()?;
     let day: u32 = fields[2].parse().ok()?;
     let patch: u32 = patch.map_or(Some(0), |p| p.parse().ok())?;
-    if !(2000..=2099).contains(&year) || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+    if !YEARS.contains(&year) || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return Some(None);
     }
-    Some(Some([year - 2000, month, day, patch]))
+    Some(Some([year - YEARS.start(), month, day, patch]))
+}
+
+fn is_digits(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
 }
 
 fn highest(mut ranked: Vec<(String, Vec<u32>)>) -> String {
@@ -58,8 +51,6 @@ fn highest(mut ranked: Vec<(String, Vec<u32>)>) -> String {
     ranked.pop().map(|(tag, _)| tag).unwrap_or_default()
 }
 
-/// Picks the highest release tag on a quiver.core channel. `stable` and `beta` are open ranges: "whatever
-/// the channel currently calls newest". `nightly` is a single rolling pointer tag.
 pub fn resolve_channel(
     tags: &[String],
     channel: &str,
@@ -89,8 +80,6 @@ pub fn resolve_channel(
         }
         return Ok(highest(ranked));
     }
-    // beta tags are `beta-<series>[-<count>]`, the series a calendar version or a date ("beta-26.5-4",
-    // "beta-2026-09-27-1"). A tag of any other shape is an error rather than something silently sorted in.
     let mut ranked = Vec::new();
     for tag in candidates {
         let (series, count) = split_beta(&tag[prefix.len()..]).ok_or_else(|| malformed(tag))?;
@@ -105,13 +94,12 @@ fn malformed(tag: &str) -> anyhow::Error {
     anyhow!("malformed beta tag \"{tag}\"")
 }
 
-/// `26.5-4` -> (`26.5`, 4); `2026-09-27-1` -> (`2026-09-27`, 1); `26.5` -> (`26.5`, 0).
 fn split_beta(rest: &str) -> Option<(&str, u32)> {
     if rank_key(rest).is_some() {
         return Some((rest, 0));
     }
     let (series, count) = rest.rsplit_once('-')?;
-    if count.is_empty() || !count.bytes().all(|b| b.is_ascii_digit()) {
+    if !is_digits(count) {
         return None;
     }
     Some((series, count.parse().ok()?))
@@ -119,7 +107,6 @@ fn split_beta(rest: &str) -> Option<(&str, u32)> {
 
 const NOTES_MARKER: &str = "Built against quiver.core `";
 
-/// The quiver.core tag a desktop release's notes record in their "Built against quiver.core `...`" line.
 pub fn extract_core_version(notes: &str) -> Result<String> {
     let start = notes
         .find(NOTES_MARKER)

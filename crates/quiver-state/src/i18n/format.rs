@@ -1,14 +1,12 @@
 use super::CivilTime;
 
+const DIGITS_OF_A_GROUP: usize = 3;
+const PERCENT: f64 = 100.0;
+const NOON: i64 = 12;
+
 pub fn format_number(value: f64) -> String {
     if !value.is_finite() {
-        return if value.is_nan() {
-            "NaN".into()
-        } else if value > 0.0 {
-            "∞".into()
-        } else {
-            "-∞".into()
-        };
+        return not_a_finite_number(value).into();
     }
     let rounded = format!("{:.3}", value.abs());
     let (int_part, frac) = rounded.split_once('.').unwrap_or((&rounded, ""));
@@ -23,24 +21,18 @@ pub fn format_number(value: f64) -> String {
     }
 }
 
-pub fn format_number_fixed(
-    value: f64,
-    fraction_digits: usize,
-) -> String {
-    let text = format!("{:.*}", fraction_digits, value.abs());
-    let (int_part, frac) = text.split_once('.').unwrap_or((&text, ""));
-    let sign = if value < 0.0 { "-" } else { "" };
-    if frac.is_empty() {
-        format!("{sign}{}", group_thousands(int_part))
-    } else {
-        format!("{sign}{}.{frac}", group_thousands(int_part))
+fn not_a_finite_number(value: f64) -> &'static str {
+    match value {
+        f64::INFINITY => "∞",
+        f64::NEG_INFINITY => "-∞",
+        _ => "NaN",
     }
 }
 
 fn group_thousands(digits: &str) -> String {
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    let mut out = String::with_capacity(digits.len() + digits.len() / DIGITS_OF_A_GROUP);
     for (i, ch) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+        if i > 0 && (digits.len() - i).is_multiple_of(DIGITS_OF_A_GROUP) {
             out.push(',');
         }
         out.push(ch);
@@ -49,7 +41,7 @@ fn group_thousands(digits: &str) -> String {
 }
 
 pub fn format_percent(fraction: f64) -> String {
-    format!("{}%", format_number((fraction * 100.0).round()))
+    format!("{}%", format_number((fraction * PERCENT).round()))
 }
 
 pub fn format_ordinal(place: usize) -> String {
@@ -95,9 +87,9 @@ pub fn format_time(
     match (has_24_hours, hour) {
         (true, _) => format!("{hour:02}:{minute:02}"),
         (false, 0) => format!("12:{minute:02} AM"),
-        (false, 1..=11) => format!("{hour}:{minute:02} AM"),
-        (false, 12) => format!("12:{minute:02} PM"),
-        (false, _) => format!("{}:{minute:02} PM", hour - 12),
+        (false, 1..NOON) => format!("{hour}:{minute:02} AM"),
+        (false, NOON) => format!("12:{minute:02} PM"),
+        (false, _) => format!("{}:{minute:02} PM", hour - NOON),
     }
 }
 
@@ -132,7 +124,6 @@ mod tests {
         assert_eq!(format_number(1234.0), "1,234");
         assert_eq!(format_number(-1234567.0), "-1,234,567");
         assert_eq!(format_number(0.0), "0");
-        assert_eq!(format_number_fixed(0.5, 2), "0.50");
     }
 
     #[test]

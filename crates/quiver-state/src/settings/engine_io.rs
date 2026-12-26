@@ -27,7 +27,7 @@ pub async fn patch_config(
             status: Some(e.status).filter(|s| *s != 0),
             message: e.message,
         })?;
-    if response.proxy_error {
+    if response.unanswered {
         return Err(ActionFailure {
             status: Some(response.status),
             message: response.body,
@@ -107,7 +107,7 @@ mod tests {
             Ok(RawResponse {
                 status: self.0,
                 status_text: "x".into(),
-                proxy_error: self.0 == LOST,
+                unanswered: self.0 == LOST,
                 body: self.1.into(),
             })
         }
@@ -118,7 +118,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_core_that_cannot_be_reached_is_told_in_the_words_of_the_proxy() {
+    async fn a_core_that_cannot_be_reached_is_told_in_the_words_of_the_transport() {
         let answer = patch_config(&Canned(LOST, "no answer in time"), &json!({})).await;
         let failure = ActionFailure {
             status: Some(LOST),

@@ -29,21 +29,6 @@ impl Headers {
             .map(|(_, v)| v.as_str())
     }
 
-    pub fn contains(
-        &self,
-        name: &str,
-    ) -> bool {
-        self.get(name).is_some()
-    }
-
-    pub fn append(
-        &mut self,
-        name: impl Into<String>,
-        value: impl Into<String>,
-    ) {
-        self.0.push((name.into(), value.into()));
-    }
-
     pub fn set(
         &mut self,
         name: &str,
@@ -86,7 +71,7 @@ mod tests {
         headers.set("ACCEPT", "c");
         assert_eq!(headers.iter().collect::<Vec<_>>(), [("accept", "c")]);
         headers.remove("Accept");
-        assert!(!headers.contains("accept"));
+        assert_eq!(headers.get("accept"), None);
     }
 
     #[test]

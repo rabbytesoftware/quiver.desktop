@@ -8,7 +8,10 @@ pub type Reply = oneshot::Sender<Result<(), Refusal>>;
 pub enum Command {
     Click {
         id: String,
-        double: bool,
+        reply: Reply,
+    },
+    DoubleClick {
+        id: String,
         reply: Reply,
     },
     Hover {
@@ -63,7 +66,8 @@ fn execute(
     command: Command,
 ) {
     let (result, reply) = match command {
-        Command::Click { id, double, reply } => (input::click(&id, double), reply),
+        Command::Click { id, reply } => (input::click(&id), reply),
+        Command::DoubleClick { id, reply } => (input::double_click(&id), reply),
         Command::Hover { id, reply } => (input::hover(&id), reply),
         Command::RightClick { id, reply } => (input::right_click(&id), reply),
         Command::Type { text, reply } => (

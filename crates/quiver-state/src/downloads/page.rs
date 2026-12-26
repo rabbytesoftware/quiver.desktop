@@ -82,5 +82,4 @@ pub fn downloads_page(
 }
 
 #[cfg(test)]
-#[path = "page_tests.rs"]
 mod tests;

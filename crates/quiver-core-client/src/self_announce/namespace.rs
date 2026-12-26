@@ -1,8 +1,3 @@
-//! Catalog identities: `<namespace>@<selector>` (port of `src/lib/namespace.ts`).
-
-/// The namespace up to the first `@`, the way quiver.core's `BareNamespace()`
-/// does: a namespace path never carries one, while a selector may carry
-/// slashes or a `*` glob.
 pub(super) fn bare_namespace(ns: &str) -> &str {
     ns.split_once('@').map_or(ns, |(head, _)| head)
 }
@@ -19,8 +14,6 @@ pub(super) fn with_selector(
     }
 }
 
-/// The whole namespace as ONE path segment: slashes in the path and in the
-/// selector alike are percent-encoded (JavaScript's `encodeURIComponent`).
 pub(super) fn namespace_segment(ns: &str) -> String {
     let mut out = String::with_capacity(ns.len());
     for byte in ns.bytes() {

@@ -9,6 +9,7 @@ pub struct UnsavedValues {
 }
 
 impl UnsavedValues {
+    #[cfg(any(test, feature = "testing"))]
     pub fn is_empty(&self) -> bool {
         self.values.is_empty()
     }

@@ -77,6 +77,5 @@ fn disabled_buttons_are_skipped_by_tab(cx: &mut TestAppContext) {
     focus_first(cx);
     cx.simulate_keystrokes("tab tab");
     tap(cx, "enter");
-    // first, second, then wraps past the two inert buttons back to first.
     assert_eq!(host.read_with(cx, |h, _| h.clicks.clone()), vec!["first"]);
 }

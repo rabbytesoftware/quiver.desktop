@@ -48,10 +48,10 @@ async fn keeps_the_channel_open_while_subscribers_remain_and_closes_with_the_las
     let s1 = ws.subscribe("/e", cb1);
     let s2 = ws.subscribe("/e", cb2);
     let handle = api.wait_stream("/e", 0).await;
-    s1.unsubscribe();
+    drop(s1);
     handle.send_text("1");
     assert_eq!(rx2.recv().await.unwrap(), json!(1));
-    s2.unsubscribe();
+    drop(s2);
     handle.dropped().await;
 }
 
@@ -98,7 +98,7 @@ async fn does_not_resurrect_a_socket_nobody_listens_to() {
     let handle = api.wait_stream("/e", 0).await;
     handle.close(None);
     handle.dropped().await;
-    s.unsubscribe();
+    drop(s);
     tokio::time::advance(Duration::from_secs(60)).await;
     let _s = ws.subscribe("/e", |_| {});
     api.wait_stream("/e", 1).await;
@@ -109,7 +109,7 @@ async fn does_not_resurrect_a_socket_nobody_listens_to() {
 async fn whoever_comes_after_the_last_has_left_gets_a_stream_of_its_own() {
     let api = FakeCoreApi::new();
     let ws = WsManager::new(Arc::new(api.clone()));
-    ws.subscribe("/e", |_| {}).unsubscribe();
+    drop(ws.subscribe("/e", |_| {}));
     let (cb, mut rx) = collector();
     let _s = ws.subscribe("/e", cb);
     api.wait_stream("/e", 0).await.send_text("1");
@@ -121,7 +121,7 @@ async fn a_stream_that_was_left_tells_nothing_to_the_one_after_it() {
     let ws = WsManager::new(Arc::new(FakeCoreApi::new()));
     let left = ws.subscribe("/e", |_| {});
     let channel = left.listener;
-    left.unsubscribe();
+    drop(left);
     let (cb, mut rx) = collector();
     let after = ws.subscribe("/e", cb);
     ws.channels.tell("/e", channel, &json!("late"));
@@ -141,7 +141,7 @@ async fn a_listener_that_leaves_may_take_another_one_with_it() {
         api.wait_stream("/held", 0).await,
         api.wait_stream("/holder", 0).await,
     ];
-    holder.unsubscribe();
+    drop(holder);
     for stream in streams {
         stream.dropped().await;
     }

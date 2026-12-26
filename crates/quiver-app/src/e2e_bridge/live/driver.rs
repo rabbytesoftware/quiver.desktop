@@ -87,7 +87,7 @@ impl GpuiDriver {
         &self,
         id: &str,
     ) -> Result<(), String> {
-        self.click(id, false).await?;
+        self.click(id).await?;
         let mut frames = self.frames.clone();
         let focused = frames.wait_for(|_| has_focus(id));
         tokio::time::timeout(ANSWER_WITHIN, focused)
@@ -147,11 +147,20 @@ impl Driver for GpuiDriver {
     async fn click(
         &self,
         id: &str,
-        double: bool,
     ) -> Result<(), String> {
         self.once_painted(id, |reply| Command::Click {
             id: id.to_owned(),
-            double,
+            reply,
+        })
+        .await
+    }
+
+    async fn double_click(
+        &self,
+        id: &str,
+    ) -> Result<(), String> {
+        self.once_painted(id, |reply| Command::DoubleClick {
+            id: id.to_owned(),
             reply,
         })
         .await

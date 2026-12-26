@@ -6,17 +6,17 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use http::{header, Request};
+use quiver_core_client::transport::ANSWER_LIMIT;
 use quiver_core_client::ConnectionManager;
 use quiver_state::core_api::{ApiError, ApiResult, CoreApi, CoreStream, Method, PinnedApi};
 use quiver_state::transport::api::{
     api_request, core_is_reachable, RawFetch, RawResponse, RetryConfig,
 };
+use quiver_state::transport::http_status::{BAD_GATEWAY, GATEWAY_TIMEOUT};
 use serde_json::Value;
 
 use self::route::Route;
 use self::ws_core_stream::WsCoreStream;
-
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(300);
 
 pub struct TransportCoreApi {
     route: Route,
@@ -29,7 +29,7 @@ impl TransportCoreApi {
         Self {
             route: Route::Active(manager),
             retry: RetryConfig::default(),
-            timeout: REQUEST_TIMEOUT,
+            timeout: ANSWER_LIMIT,
         }
     }
 
@@ -54,7 +54,6 @@ fn http_method(method: Method) -> http::Method {
     match method {
         Method::Get => http::Method::GET,
         Method::Post => http::Method::POST,
-        Method::Put => http::Method::PUT,
         Method::Patch => http::Method::PATCH,
         Method::Delete => http::Method::DELETE,
     }
@@ -64,14 +63,14 @@ fn without_query(path: &str) -> &str {
     path.split_once('?').map_or(path, |(path, _)| path)
 }
 
-fn proxy_failure(
+fn unanswered(
     status: u16,
     body: String,
 ) -> RawResponse {
     RawResponse {
         status,
         status_text: String::new(),
-        proxy_error: true,
+        unanswered: true,
         body,
     }
 }
@@ -105,12 +104,12 @@ impl RawFetch for TransportCoreApi {
                     .canonical_reason()
                     .unwrap_or_default()
                     .to_string(),
-                proxy_error: false,
+                unanswered: false,
                 body: String::from_utf8_lossy(resp.body()).into_owned(),
             }),
-            Ok(Err(e)) => Ok(proxy_failure(502, format!("quiver proxy: {e}"))),
-            Err(_) => Ok(proxy_failure(
-                504,
+            Ok(Err(e)) => Ok(unanswered(BAD_GATEWAY, format!("quiver proxy: {e}"))),
+            Err(_) => Ok(unanswered(
+                GATEWAY_TIMEOUT,
                 "quiver.core did not answer in time".into(),
             )),
         }

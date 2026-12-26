@@ -1,5 +1,4 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
+#![cfg(test)]
 use std::sync::Arc;
 
 use quiver_core_client::{AddressBook, HttpsOnly, QuiverConnection, RemoteConnection};

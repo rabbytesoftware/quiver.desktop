@@ -1,4 +1,4 @@
-use quiver_core_client::bridge::FrameSink;
+use quiver_core_client::console::FrameSink;
 use tokio::sync::mpsc::UnboundedSender;
 
 pub(super) struct Lines(pub(super) UnboundedSender<String>);

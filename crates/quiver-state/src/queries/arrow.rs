@@ -12,10 +12,6 @@ use crate::dto::manifest::{
 use crate::namespace::{bare_namespace, namespace_segment};
 use crate::Result;
 
-pub fn is_enabled(namespace: &str) -> bool {
-    !namespace.is_empty()
-}
-
 fn or_on_not_found<T>(
     result: Result<T>,
     fallback: T,
@@ -82,17 +78,24 @@ pub async fn fetch_dependents_of(
     api: &dyn CoreApi,
     arrows: Vec<String>,
 ) -> BTreeMap<String, Vec<String>> {
-    let reads = arrows.into_iter().map(|arrow| async move {
-        match fetch_dependents(api, &arrow).await {
-            Ok(dependents) => Some((arrow, dependents)),
-            Err(err) => {
-                let reason = err.without_what_core_said();
-                log::warn!("{arrow}: what needs it could not be read: {reason}");
-                None
-            }
-        }
-    });
+    let reads = arrows
+        .into_iter()
+        .map(|arrow| readable_dependents(api, arrow));
     join_all(reads).await.into_iter().flatten().collect()
+}
+
+async fn readable_dependents(
+    api: &dyn CoreApi,
+    arrow: String,
+) -> Option<(String, Vec<String>)> {
+    match fetch_dependents(api, &arrow).await {
+        Ok(dependents) => Some((arrow, dependents)),
+        Err(err) => {
+            let reason = err.without_what_core_said();
+            log::warn!("{arrow}: what needs it could not be read: {reason}");
+            None
+        }
+    }
 }
 
 pub async fn fetch_last_return(
@@ -240,7 +243,7 @@ mod tests {
 
     #[tokio::test]
     async fn each_optional_read_falls_back_on_a_404_and_errors_on_anything_else() {
-        let api = api(); // no routes: every call 404s
+        let api = api();
         assert_eq!(fetch_readme(&api, NS).await.unwrap(), None);
         assert!(fetch_channels(&api, NS).await.unwrap().is_empty());
         assert!(fetch_dependencies(&api, NS).await.unwrap().is_empty());
@@ -265,12 +268,6 @@ mod tests {
         assert!(fetch_channels(&broken, NS).await.is_err());
         assert!(fetch_dependencies(&broken, NS).await.is_err());
         assert!(fetch_dependents(&broken, NS).await.is_err());
-    }
-
-    #[test]
-    fn an_empty_namespace_is_not_fetched() {
-        assert!(!is_enabled(""));
-        assert!(is_enabled("a"));
     }
 
     #[tokio::test]

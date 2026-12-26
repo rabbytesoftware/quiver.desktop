@@ -6,6 +6,7 @@ use quiver_platform::window::MAIN_WINDOW;
 use super::target::Target;
 
 const NO_DELAY: &str = "0";
+const PIXELS_OF_A_NOTCH: f32 = 40.0;
 const MEANS_MORE: &str = r"\.[]{}()*+?^$|";
 
 fn xdotool(args: &[&str]) -> Result<String, String> {
@@ -13,11 +14,10 @@ fn xdotool(args: &[&str]) -> Result<String, String> {
         .args(args)
         .output()
         .map_err(|e| format!("xdotool is required: {e}"))?;
-    if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-    } else {
-        Err(String::from_utf8_lossy(&out.stderr).into_owned())
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).into_owned());
     }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 fn window_info(id: &str) -> Result<HashMap<String, i32>, String> {
@@ -111,13 +111,14 @@ pub fn move_to(target: &Target) -> Result<(), String> {
     xdotool(&["mousemove", &sx, &sy]).map(drop)
 }
 
-pub fn click(
-    target: &Target,
-    double: bool,
-) -> Result<(), String> {
+pub fn click(target: &Target) -> Result<(), String> {
     move_to(target)?;
-    let repeat = if double { "2" } else { "1" };
-    xdotool(&["click", "--repeat", repeat, "--delay", NO_DELAY, "1"]).map(drop)
+    xdotool(&["click", "--delay", NO_DELAY, "1"]).map(drop)
+}
+
+pub fn double_click(target: &Target) -> Result<(), String> {
+    move_to(target)?;
+    xdotool(&["click", "--repeat", "2", "--delay", NO_DELAY, "1"]).map(drop)
 }
 
 pub fn right_click(target: &Target) -> Result<(), String> {
@@ -138,7 +139,7 @@ pub fn scroll(
 ) -> Result<(), String> {
     move_to(target)?;
     for (delta, negative, positive) in [(dy, "4", "5"), (dx, "6", "7")] {
-        let notches = (delta.abs() / 40.0).ceil() as u32;
+        let notches = (delta.abs() / PIXELS_OF_A_NOTCH).ceil() as u32;
         if notches == 0 {
             continue;
         }

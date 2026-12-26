@@ -21,10 +21,14 @@ impl Control {
         }
     }
 
-    pub(super) fn stop_pass(&mut self) {
+    pub(super) fn clear_safety(&mut self) {
         if let Some(timer) = self.safety.take() {
             timer.abort();
         }
+    }
+
+    pub(super) fn stop_pass(&mut self) {
+        self.clear_safety();
         if let Some((_, reader)) = self.socket.take() {
             reader.abort();
         }
@@ -46,5 +50,14 @@ impl Control {
         generation: u64,
     ) -> bool {
         !self.disposed && self.pass_generation == generation
+    }
+
+    pub(super) fn reads(
+        &self,
+        socket: u64,
+        generation: u64,
+    ) -> bool {
+        let is_the_same = self.socket.as_ref().is_some_and(|(id, _)| *id == socket);
+        is_the_same && self.is_current(generation)
     }
 }
