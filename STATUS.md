@@ -1,5 +1,36 @@
-WORKING the four points of 01:34Z are written, being tested
-2026-12-26T01:44:05Z
+CHECKED b4857d32
+2026-12-26T01:52:24Z
+
+Goes on from claude/atlantis-join 2bbcaa80 (merged as ffba048b).
+
+## Open questions
+- **Washes and lines on the page** (`crates/quiver-theme/src/tint.rs`, `soft`, `soft_strong`, `line`) and shadows still lose glass on macOS and Windows. By the arithmetic up to about 15 of 255 too dark on a bright desktop. Their tokens also stand on opaque cards, so they need a second place like the sidebar's. Not asked for, not done. I would do it if it shows on the Mac.
+- **The texture of a Manual theme** loses glass as well (`crates/quiver-ui/src/painted_window/window_paint.rs`).
+- **Quiver's own page in the first launch** also says that Core is away. A test had set `Disconnected` there and installed nevertheless; it now sets `Starting` (`crates/quiver-app/src/views/first_launch/tests.rs`, `install_on_the_page_takes_its_four_steps`). If Install should work there without a Core, say so.
+
+## See-through layers (01:04Z)
+1. **The page is one layer.** `WindowPaint` paints veil and fill as one beside the page, and veil, fill and pane as one in its place. `AppFrame` says where the page is: both sides, docked, hidden, floating, and with the hosts open. A gradient stays. Edges lie on whole pixels. In a round corner two shapes meet; where they share a pixel it can be up to 24 of 255 darker.
+   Checked on Linux with a see-through window forced in a build that is not committed: the alpha read from the window is 220 of 255 on the page (0.863) and 116 in the sidebar (0.455), so nothing lies under the page. Linux blends alpha the usual way, so the sum itself is only checked by the model.
+2. **Washes over the sidebar** go through `SidebarGlass::wash`: search field, mode bar, tabs, rows, lines, buttons, placeholders, the hosts' rail. A floating sidebar and a button on a selected row keep their tokens.
+3. **Tests** with a model of GPUI's blending: page at most 2 of 255 (also over black and white), each wash at most 4. Two tests hold that today's painting is over that. Looks: no colour, Auto with art, three presets, light and dark, both see-through backings.
+   The glass colours are ones near what the inks are solved for: light 184 to 250, dark 26 to 62. **Outside that a wash is not within 4:** in the dark over white up to 35 too dark on Windows and 30 on macOS, in the light over black up to 10 too bright. White can't be painted brighter than white.
+4. Opaque windows: pictures compared with those before. Moving signs, hover glides, scroll bars and menus differ; nothing else moved.
+
+## First launch without a Core
+The card's page said nothing. Install played its steps to the end, and only Discover said that there is no Core. Now the disconnected page stands in its place while Core is away, and only then. "Check Engine settings" puts the first launch off: the window works as usual from there and the next start begins with the first launch again. Without that the button would have led to a page with no way back.
+
+## The four of 01:34Z
+1. **Menus** of every `Select` and of the `...` of the banner open under their button, left edges in line, by mouse as by key. Right clicks stay at the pointer. How it looks on macOS isn't seen by me.
+2. **A card of a version that is gone** takes name, description, icon and banner of any row of the same arrow. Only those: with the whole row its menu and its running step would have been those of the other version.
+3. **The sentence** says "Game v1 becomes Game v2 · stable", the way the line above it writes both. A pinned version reads as before.
+4. **Size and files** go as soon as the arrow isn't installed, and what was measured is forgotten. They are measured again when the dialog is opened again.
+
+## Checks at b4857d32
+- Tests: 3458 passed, 0 failed, 48 ignored (the E2E scenarios of the box, never run here).
+- clippy with `-D warnings`, fmt, check-layout, check-deps, check-ids: clean.
+- Two second readers. Mended: the rail beside a floating sidebar, the track on a dark tab, a third level of indentation, the borrowed row of a download, a too strong wash. Not mended: no test holds that each control of the rail uses the rail's glass.
+- Pictures: after/891641ca at 491900bd (shell, first-launch-away, see-through). The two commits after 891641ca change only see-through washes and a card whose row is gone, which no picture shows. The see-through ones are from the build before the rail was mended.
+- Not run on macOS or Windows.
 
 claude/atlantis-join is merged at 02e130c1, the newest hash its STATUS called CHECKED.
 
