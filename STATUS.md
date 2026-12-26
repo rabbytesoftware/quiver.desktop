@@ -1,5 +1,37 @@
-WORKING placeholders where the page comes
-2026-12-26T00:30:47Z
+CHECKED c810727a
+2026-12-26T00:45:25Z
+
+claude/atlantis-join is merged at 02e130c1, the newest hash its STATUS called CHECKED.
+
+## Placeholders stand where the page comes (00:30Z)
+How far each was off, and what is so now. "Same" means: the same numbers lay out both, and a test compares the bounds.
+
+| placeholder | was | now |
+|---|---|---|
+| Large card (Downloads, Discover, an arrow's page, a collection) | no address; the words centred, so all of them off; two lines everywhere; one button of 120 | same: address, icon and name, one or two lines, buttons 180 (224 with the info button), 44, the round one of Discover |
+| Cards of Downloads | second line 3 px too high | same |
+| Cards of the lists | right | same |
+| Row of the sidebar | every 28 px instead of 40, no picture | same: picture and name, five rows |
+| An arrow's page opened from a card | the words moved when the buttons came | room for the buttons is kept |
+| README of an arrow's page | text 5.5 px too low under its heading | the heading's own height and the gap of the README |
+| Settings and Inspect under the banner | 4 px narrower each | 92 and 88, as they are without a number |
+
+- The layout of a large card's words has one home, tiles/large/card_words.rs; the card and LargePlaceholder both use it. LargeCardFit::height was needed by the old placeholder only and is gone with its test.
+- **Tests:** a large card and its placeholder, whole bounds of every part, at six widths, page and download (quiver-ui, tiles/awaited_banner.rs). In the app, the corners of both states at 800, 1000, 1280 and 1384: Downloads with its first card, Discover, the first card of the library, the first row of the sidebar (views/grid_page/awaited.rs). An arrow's page has no such test in the app; its pictures were laid over each other.
+- **What can't be known before the answer:** how many lines an address or a description has. An arrow and Discover take one line and two, Downloads and a collection one and one. A collection with "1 unresolved", or an address of two lines, still moves. On Discover the section Continue is there only once the library has something in it, and pushes Popular down.
+
+## 00:40Z
+`Awaited` and its test have a file of their own.
+
+## Checks
+- e6192637: workspace tests 3461 passed, 0 failed, 48 ignored (the scenarios of the box, not run); clippy, fmt, check-layout, check-deps, check-ids clean.
+- c810727a moves test code of quiver-ui into another file: its tests (407), clippy and the four checks ran again on it and are clean.
+- A second reader found no change in the real large card. Its other points are mended: the new widgets are in the gallery, the test isn't in the full folder shell/.
+
+## Pictures: after/1ba03804 (21daef6c of the -pictures branch), 74
+The loading states, light and dark, and the pages that come, to lay over each other. After it only tests and the gallery changed.
+
+---
 
 ## The three points of 00:03Z
 1. **Downloads:** while the queue is read, placeholders stand in the places of the large card, its bar and three cards of the queue, moving as elsewhere. A failed read shows "Couldn't load this page" with Try again, as the other lists do; the button asks Core at once and doesn't wait for the next try of its own (up to 30 s). A queue that was read once stays when a later read fails.
