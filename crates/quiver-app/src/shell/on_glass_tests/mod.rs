@@ -45,6 +45,7 @@ async fn what_stands_over_the_sidebar_is_painted_for_its_glass(cx: &mut TestAppC
         let look = shell.read_with(cx, |shell, _| shell.look.clone());
         let worn = look.read_with(cx, |look, _| look.worn.clone()).unwrap();
         assert_eq!(worn.sidebar_glass.is_some(), is_on_glass, "{sidebar:?}");
+        assert!(worn.rail_glass.is_some(), "{sidebar:?}");
         let ink = cx.update(|cx| cx.quiver().palette.sidebar_foreground);
 
         let (controls, cx) = rooted(cx, Controls::new);

@@ -16,10 +16,13 @@ use serde_json::json;
 
 use super::*;
 use crate::demo::downloads::seed;
+use crate::shell::AppShell;
+use crate::views::home::HomeView;
 use crate::views::showing::{
     click, is_shown, point_at, right_click, show_in_window, PicksFromTheMenu,
 };
 use crate::views::starting::testing::{core_app, press_key, wait_for, GAME};
+use crate::window::testing::rooted;
 
 const ACCEPTED: u16 = 202;
 const MOVE_POSTGRES: &str = "/v0/download/postgres/move";
@@ -429,13 +432,17 @@ async fn a_queue_with_nothing_in_it_says_so(cx: &mut TestAppContext) {
 
 #[gpui::test]
 async fn a_host_without_downloads_leads_to_discover(cx: &mut TestAppContext) {
-    let (app, _) = with_downloads(cx).await;
+    let (app, _) = core_app(cx).await;
     let host = app.read_with(cx, |app, _| app.services.host.clone());
     let unknown = async { Err::<(), _>(ApiError::new("404 page not found", 404).into()) };
     host.ask(NewRoute::Downloads, unknown).await.unwrap_err();
-    let shown = app.clone();
-    let (_, window) = open(cx, shown);
+    let model = app.clone();
+    let (shell, window) = rooted(cx, |window, cx| AppShell::new(model, window, cx));
+    app.update(window, |app, cx| app.navigate(Route::Downloads, cx));
+    window.run_until_parked();
     assert_eq!(route(&app, window), Route::Home);
+    let discover = shell.read_with(window, |shell, _| shell.shown::<HomeView>());
+    assert!(discover.is_some());
 }
 
 #[gpui::test]

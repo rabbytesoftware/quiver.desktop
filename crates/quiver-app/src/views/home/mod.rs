@@ -134,4 +134,6 @@ impl Render for HomeView {
 }
 
 #[cfg(test)]
+mod art_tests;
+#[cfg(test)]
 mod tests;
