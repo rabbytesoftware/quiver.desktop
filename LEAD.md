@@ -371,3 +371,13 @@ The stop of 23:21Z is over: go on. 02e130c1 is taken. Now:
 4. Full round. `CHECKED <hash>`. The look-page branch adds a few small things later; they are named here when they are ready.
 
 No new features, no refactoring beyond this.
+
+## 00:04Z
+4036b3e2 ran on the machines of the pull request. Linux is green; four things fail elsewhere. They go into the state you are joining now:
+
+1. **Windows, 22 tests of `arrow_windows`**: "Test Windows are not backed by a real platform window" (gpui `platform/test/window.rs:41`). `open_window` asks `window/window_menu/win32_window.rs` for the handle, and GPUI's test window panics there. Give the opening of a window a seam, so a test opens one without the system's handle; the product keeps asking for it. Not `catch_unwind`, and no test left out on Windows. Look for every other caller of `win32_window` that a test can reach.
+2. **Windows, `first_launch::own_arrow::tests::the_shipped_file_says_everything_the_page_shows`**: the checkout has CRLF, so `ARROW.md` in the binary has it too. Two parts: `.gitattributes` keeps text at LF in every checkout, and a README that comes with CRLF, of this or any arrow, is read as one with LF, in the reader of lines as well. Test with a CRLF text, which then fails on every system.
+3. **macOS, `shell::measured::everything_in_the_sidebar_has_its_place`**: `sidebar.toggle` is at 78 there, since the system's three buttons are left of it; the test wants 8. The place is right. The wanted value has to be the system's own.
+4. **E2E box, three scenarios**: `arrow_apps::ended::the_window_closes_with_the_run_…`, `generic_outdated_badge::…`, `row_menu::…`: the Library shelf of Discover lies below the window now ("is outside the window: scroll there"). The scenarios scroll to it first, as a person would, and wait for the scroll by what is painted, never by time. Look for others that reach that shelf.
+
+What only macOS or Windows compiles can't be run where you are: say in STATUS which of these you could only type-check. The pull request runs them.
