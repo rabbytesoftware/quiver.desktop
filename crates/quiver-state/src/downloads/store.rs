@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
+use tokio::sync::futures::Notified;
 use tokio::sync::Notify;
 
 use super::{HostDownloads, PendingMove};
@@ -115,11 +116,11 @@ impl DownloadStore {
         host: &str,
     ) {
         self.read_began(host);
-        self.asked_again.notify_one();
+        self.asked_again.notify_waiters();
     }
 
-    pub(crate) async fn wait_until_asked_again(&self) {
-        self.asked_again.notified().await;
+    pub(crate) fn asked_again(&self) -> Notified<'_> {
+        self.asked_again.notified()
     }
 
     pub fn set_progress(

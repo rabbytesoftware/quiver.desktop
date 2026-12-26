@@ -46,6 +46,7 @@ impl QueueAsker {
         let mut backoff = Backoff::default();
         self.downloads.read_began(&self.connection_id);
         loop {
+            let asked_again = self.downloads.asked_again();
             match self.read().await {
                 Ok(queue) => return Some(queue),
                 Err(_) if !self.host.supports(NewRoute::Downloads) => return None,
@@ -53,7 +54,10 @@ impl QueueAsker {
             }
             tokio::select! {
                 () = backoff.wait() => {}
-                () = self.downloads.wait_until_asked_again() => backoff.reset(),
+                () = asked_again => {
+                    backoff.reset();
+                    self.downloads.read_began(&self.connection_id);
+                }
             }
         }
     }
