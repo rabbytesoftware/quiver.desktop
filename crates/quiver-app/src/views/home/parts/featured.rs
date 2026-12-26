@@ -33,9 +33,10 @@ pub(super) fn card(
     let featured = Featured::of(listed, &downloads, name_of, &app.translator);
     let fit = LargeCardFit::page(content_width(app, window));
     let surface = view.banner.read(cx).surface();
+    let lines = featured.block.as_ref().map(Progress::lines);
     let controls = BannerControls {
         ink: LargeCard::ink(surface.as_ref()),
-        height: fit.control_height,
+        height: fit.control_height_beside(lines.unwrap_or_default()),
     };
     let input = TileInput::from_listed(listed);
     let art = tiles::art(&build_tile(&input));

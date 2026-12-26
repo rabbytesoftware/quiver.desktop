@@ -1,5 +1,7 @@
 use gpui::{px, TestAppContext};
 use quiver_state::core_api::Method;
+use quiver_state::domain::{DownloadJob, DownloadQueue, DownloadStage};
+use quiver_state::shell::SIDEBAR_DEFAULT;
 use quiver_ui::LargeCardFit;
 use serde_json::json;
 
@@ -67,5 +69,41 @@ async fn a_name_of_short_words_stays_on_one_line(cx: &mut TestAppContext) {
         let (card, words) = (bounds("arrow.hero"), bounds("arrow.hero.name"));
         let fit = LargeCardFit::page(f32::from(card.size.width));
         assert!(words.size.height < px(1.5 * fit.title), "{name} {width}");
+    }
+}
+
+#[gpui::test]
+async fn the_row_beside_a_job_is_as_high_as_its_block(cx: &mut TestAppContext) {
+    const AROUND_THE_PAGE: f32 = 88.0;
+    const ROW: [&str; 2] = ["progress-block", "arrow.job.cancel"];
+    let mut rig = page_shown(&[(GAME, None)], json!({}), cx).await;
+    for (card, total, height) in [
+        (761.0, Some(168_000_000), 44.0),
+        (761.0, None, 34.0),
+        (816.0, Some(168_000_000), 44.0),
+        (900.0, Some(168_000_000), 44.0),
+        (900.0, None, 34.0),
+        (901.0, None, 44.0),
+    ] {
+        let waiting = DownloadJob {
+            id: "job-1".into(),
+            namespace: GAME.into(),
+            stage: DownloadStage::Queued,
+            position: Some(0),
+            total,
+            ..DownloadJob::default()
+        };
+        let queue = DownloadQueue {
+            jobs: vec![waiting],
+            ..DownloadQueue::default()
+        };
+        rig.app.read_with(rig.window, |app, _| {
+            app.services.downloads.set_queue("local", queue);
+        });
+        rig.in_a_window_of(card + AROUND_THE_PAGE + SIDEBAR_DEFAULT as f32);
+        let hero = rig.window.debug_bounds("arrow.hero").unwrap();
+        assert_eq!(hero.size.width, px(card));
+        let row = ROW.map(|part| rig.window.debug_bounds(part).unwrap().size.height);
+        assert_eq!(row, [px(height); 2], "{total:?} at {card}");
     }
 }

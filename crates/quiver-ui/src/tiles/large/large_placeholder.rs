@@ -84,7 +84,7 @@ impl LargePlaceholder {
             name: line(NAME_SHARE, TITLE_LINE * fit.title, 1.0).into_any_element(),
             description: div().children(lines).into_any_element(),
             notes: None,
-            acting: acting(&id, actions.collect(), details, fit.gap).into_any_element(),
+            acting: acting(&id, actions.collect(), details, fit).into_any_element(),
             id,
         };
         words.laid_out(fit)

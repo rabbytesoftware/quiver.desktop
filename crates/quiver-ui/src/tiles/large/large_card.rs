@@ -171,7 +171,7 @@ impl LargeCard {
         let (fit, ink) = (self.fit, Self::ink(self.surface.as_ref()));
         let name = self.name(ink).into_any_element();
         let details = self.details.map(IntoElement::into_any_element);
-        let acting = acting(&self.id, self.actions, details, fit.gap).keeps_place(
+        let acting = acting(&self.id, self.actions, details, fit).keeps_place(
             child_id(&self.id, "actions"),
             window,
             cx,

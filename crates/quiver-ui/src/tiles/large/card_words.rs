@@ -78,9 +78,11 @@ pub(super) fn acting(
     id: &ElementId,
     actions: Vec<AnyElement>,
     details: Option<AnyElement>,
-    gap: f32,
+    fit: LargeCardFit,
 ) -> Div {
     let selector = format!("{id}.actions");
+    let above = ACTIONS_ABOVE + fit.gap;
+    let is_empty = actions.is_empty() && details.is_none();
     let mut actions = actions.into_iter();
     let first = actions
         .next()
@@ -94,7 +96,8 @@ pub(super) fn acting(
         .items_center()
         .gap(px(ACTIONS_GAP))
         .mt_auto()
-        .pt(px(ACTIONS_ABOVE + gap))
+        .pt(px(above))
+        .when(!is_empty, |row| row.h(px(above + fit.control_height)))
         .children(first)
         .children(others)
         .children(details)

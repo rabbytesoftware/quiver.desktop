@@ -8,6 +8,7 @@ mod preview;
 
 use gpui::prelude::*;
 use gpui::{div, px, Context, Window};
+use quiver_state::arrow_details::banner::ProgressBlock;
 use quiver_state::arrow_details::page::ArrowPage;
 use quiver_state::domain::ArrowDetail;
 use quiver_ui::{LargeCard, LargeCardFit};
@@ -31,9 +32,10 @@ pub(super) fn hero(
     let app = view.app.read(cx);
     let fit = LargeCardFit::page(content_width(app, window));
     let surface = view.arrow.read(cx).banner().read(cx).surface();
+    let lines = page.row.block.as_ref().map(ProgressBlock::lines);
     let controls = BannerControls {
         ink: LargeCard::ink(surface.as_ref()),
-        height: fit.control_height,
+        height: fit.control_height_beside(lines.unwrap_or_default()),
     };
     let perch = app.perch_of_banner(view.arrow.read(cx).asked());
     let art = art_of(&page.hero, detail);

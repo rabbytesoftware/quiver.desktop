@@ -13,6 +13,7 @@ const TIGHT_PADDING_Y: f32 = 12.0;
 const TIGHT_GAP: f32 = 4.0;
 const TIGHT_DESCRIPTION: f32 = 13.0;
 const TIGHT_CONTROL_HEIGHT: f32 = 34.0;
+const LINES_THAT_FIT_TIGHT: usize = 1;
 
 const HEADER_PADDING_X: f32 = 26.0;
 const HEADER_PADDING_Y: f32 = 14.0;
@@ -86,6 +87,16 @@ impl LargeCardFit {
         }
     }
 
+    pub fn control_height_beside(
+        &self,
+        lines: usize,
+    ) -> f32 {
+        if lines > LINES_THAT_FIT_TIGHT {
+            return CONTROL_HEIGHT;
+        }
+        self.control_height
+    }
+
     pub fn banner_height(&self) -> f32 {
         self.banner_width / 2.0
     }
@@ -149,6 +160,21 @@ mod tests {
                 assert!((fit.banner_width - banner).abs() < 0.01, "at {width}");
                 assert!((fit.banner_height() * 2.0 - banner).abs() < 0.01);
             }
+        }
+    }
+
+    #[test]
+    fn a_block_of_two_lines_has_its_full_height_on_a_tight_card_too() {
+        for (width, least) in [
+            (760.0, 44.0),
+            (761.0, 34.0),
+            (816.0, 34.0),
+            (900.0, 34.0),
+            (901.0, 44.0),
+        ] {
+            let fit = LargeCardFit::page(width);
+            let heights = [0, 1, 2].map(|lines| fit.control_height_beside(lines));
+            assert_eq!(heights, [least, least, 44.0], "at {width}");
         }
     }
 

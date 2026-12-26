@@ -5,4 +5,5 @@ mod card_grid;
 mod large_card;
 mod long_name;
 mod one_name;
+mod tight_row;
 mod tile;
