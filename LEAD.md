@@ -272,3 +272,6 @@ Full round, pictures of what changed, then look through the pictures you had not
 - the button 180 by 44 at y 284 (now 120 by 44 at 253), and the small one beside it, 44 by 44 at x 562.
 
 Take the places from the same numbers the real banner is laid out with, so they can't drift apart, and let a test compare the bounds of the two states. Check the same for the other placeholders at the same time: the arrow's page, the large card of Discover, a card of the lists, a row of the sidebar. Where one is more than 2 px off what comes, mend it the same way; say in STATUS what you found. Merge `claude/atlantis-join` first if it names a newer CHECKED hash by then. Pictures of the loading states only. `CHECKED <hash>`.
+
+## 00:40Z
+1ba03804: crates/quiver-ui/tests/behaviour/tiles/banner_lines.rs now declares two types, `Shown` (line 12) and `Awaited` (line 227). One type a file, tests too: give `Awaited` and its test a file of their own beside it.
