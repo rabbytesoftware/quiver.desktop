@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use quiver_theme::Color;
+
 use super::named_art::hue_of;
 use super::reading::Reading;
 use super::{ArtColors, NamedArt, PageArt, ShownArt};
@@ -76,6 +78,9 @@ impl ArtCache {
         &self,
         art: &PageArt,
     ) -> Option<ShownArt> {
+        if let Some(edge) = self.edge_of(art) {
+            return Some(ShownArt::Colored(edge));
+        }
         let pictures = [art.banner.as_deref(), art.icon.as_deref()];
         if pictures.into_iter().flatten().any(|it| self.is_waiting(it)) {
             return None;
@@ -85,9 +90,15 @@ impl ArtCache {
             let hue = hue_of(&art.namespace);
             return Some(ShownArt::NoPicture { hue });
         }
-        let edge = banner.and_then(|colors| colors.edge);
-        let color = edge.or_else(|| icon.and_then(|colors| colors.dominant));
+        let color = icon.and_then(|colors| colors.dominant);
         Some(color.map_or(ShownArt::Grey, ShownArt::Colored))
+    }
+
+    fn edge_of(
+        &self,
+        art: &PageArt,
+    ) -> Option<Color> {
+        self.colors(art.banner.as_deref()?)?.edge
     }
 
     fn colors(
@@ -110,8 +121,6 @@ impl ArtCache {
 
 #[cfg(test)]
 mod tests {
-    use quiver_theme::Color;
-
     use super::*;
 
     const RED: Color = Color::rgba(1.0, 0.0, 0.0, 1.0);
@@ -180,12 +189,18 @@ mod tests {
     }
 
     #[test]
-    fn nothing_is_said_until_both_pictures_are_read() {
+    fn nothing_is_said_until_a_picture_settles_the_colour() {
         let mut cache = ArtCache::default();
         let named = NamedArt::Shown(art());
         assert_eq!(cache.shown(&named), None, "not asked");
         cache.keep("banner", Some(GREY));
         cache.mark_asked("icon");
         assert_eq!(cache.shown(&named), None, "the icon is on its way");
+        let edged = ArtColors {
+            edge: Some(RED),
+            ..GREY
+        };
+        cache.keep("banner", Some(edged));
+        assert_eq!(cache.shown(&named), Some(ShownArt::Colored(RED)));
     }
 }
