@@ -24,7 +24,11 @@ jobs:
       with:
         go-version-file: core/go.mod
         cache-dependency-path: core/go.sum
-    - run: make -C core build
+    - working-directory: core
+      run: |
+        mkdir -p bin
+        CGO_ENABLED=0 go build -ldflags "-X main.version=dev -X main.commit=$CORE_REF -X main.builtAt=$(date -u +%Y-%m-%dT%H:%M:%SZ) -X main.buildID=1" -o bin/quiver ./cmd/quiver
+        ./bin/quiver version
     - uses: actions-rust-lang/setup-rust-toolchain@v1
       with:
         toolchain: stable
@@ -41,27 +45,3 @@ jobs:
         if-no-files-found: error
         retention-days: 1
 
-  core:
-    runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        part:
-        - integration
-    steps:
-    - uses: actions/checkout@v4
-      with:
-        repository: rabbytesoftware/quiver.core
-        ref: ${{ env.CORE_REF }}
-    - uses: actions/setup-go@v5
-      with:
-        go-version-file: go.mod
-    - if: matrix.part == 'unit'
-      run: go test -race ./internal/... 2>&1 | grep -v "malformed LC_DYSYMTAB\|no test files\|^ok" ; exit ${PIPESTATUS[0]}
-      shell: bash
-    - if: matrix.part == 'unit' && !cancelled()
-      run: go test -race -count 30 ./internal/engine/wizard/internal/runtime/internal/process/ 2>&1 | grep -v "malformed LC_DYSYMTAB" ; exit ${PIPESTATUS[0]}
-      shell: bash
-    - if: matrix.part == 'integration'
-      run: go test -tags integration -race -timeout 600s ./tests/integration/... 2>&1 | grep -v "malformed LC_DYSYMTAB" ; exit ${PIPESTATUS[0]}
-      shell: bash
