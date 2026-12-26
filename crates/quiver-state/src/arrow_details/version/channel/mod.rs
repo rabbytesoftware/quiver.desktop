@@ -1,10 +1,12 @@
 mod channel_facts;
 mod channel_kind;
 mod channel_selection;
+mod newest_beside_the_pin;
 
 pub use channel_facts::ChannelFacts;
 pub use channel_kind::ChannelKind;
 pub use channel_selection::ChannelSelection;
+pub use newest_beside_the_pin::newest_beside_the_pin;
 
 fn default_version(channel: &ChannelFacts) -> String {
     match channel.kind {

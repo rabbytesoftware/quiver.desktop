@@ -23,6 +23,7 @@ pub const UPDATES: Key = Key::new("arrowDialog.updates");
 pub const STATUS: Key = Key::new("arrowDialog.status");
 pub const UP_TO_DATE: Key = Key::new("arrowDialog.upToDate");
 pub const UPDATE_AVAILABLE: Key = Key::new("arrowDialog.updateAvailable");
+pub const VERSION_AVAILABLE: Key = Key::new("arrowDialog.versionAvailable");
 pub const UPDATE: Key = Key::new("arrowDialog.update");
 pub const FOLLOWING: Key = Key::new("arrowDialog.following");
 pub const USED_BY: Key = Key::new("arrowDialog.usedBy");
@@ -80,6 +81,7 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (STATUS, Message::Text("Status")),
     (UP_TO_DATE, Message::Text("Up to date")),
     (UPDATE_AVAILABLE, Message::Text("Update available")),
+    (VERSION_AVAILABLE, Message::Text("{version} available")),
     (UPDATE, Message::Text("Update")),
     (FOLLOWING, Message::Text("Following")),
     (USED_BY, Message::Text("Used by")),

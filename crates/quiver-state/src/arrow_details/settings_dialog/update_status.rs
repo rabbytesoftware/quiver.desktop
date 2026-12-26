@@ -1,11 +1,13 @@
 use crate::arrow_details::banner::Situation;
+use crate::arrow_details::version::channel::newest_beside_the_pin;
 use crate::domain::{ArrowDetail, DownloadJob};
 use crate::i18n::en::arrow_page::arrow_settings as keys;
-use crate::i18n::Key;
+use crate::i18n::{Key, Params, Translator};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpdateStatus {
     pub label: Key,
+    pub version: Option<String>,
     pub can_update: bool,
 }
 
@@ -23,14 +25,30 @@ impl UpdateStatus {
         detail: &ArrowDetail,
         job: Option<&DownloadJob>,
     ) -> Self {
-        let has_update = detail.has_update();
-        Self {
-            label: match has_update {
-                true => keys::UPDATE_AVAILABLE,
-                false => keys::UP_TO_DATE,
-            },
-            can_update: has_update && is_accepted_now(detail, job),
+        if detail.has_update() {
+            return Self {
+                label: keys::UPDATE_AVAILABLE,
+                version: None,
+                can_update: is_accepted_now(detail, job),
+            };
         }
+        let version = newest_beside_the_pin(detail);
+        Self {
+            label: match version {
+                Some(_) => keys::VERSION_AVAILABLE,
+                None => keys::UP_TO_DATE,
+            },
+            version,
+            can_update: false,
+        }
+    }
+
+    pub fn text(
+        &self,
+        tr: &Translator,
+    ) -> String {
+        let version = self.version.clone().unwrap_or_default();
+        tr.t_with(self.label, &Params::new().with("version", version))
     }
 }
 
@@ -38,11 +56,12 @@ impl UpdateStatus {
 mod tests {
     use super::*;
     use crate::arrow_details::banner::example_game::{game, job, run, with_update, GAME};
-    use crate::domain::{ArrowState as S, DownloadStage, DownloadVerb};
+    use crate::domain::{ArrowChannel, ArrowState as S, ChannelKind, DownloadStage, DownloadVerb};
 
     fn newer(can_update: bool) -> UpdateStatus {
         UpdateStatus {
             label: keys::UPDATE_AVAILABLE,
+            version: None,
             can_update,
         }
     }
@@ -72,6 +91,7 @@ mod tests {
             }
             let current = UpdateStatus {
                 label: keys::UP_TO_DATE,
+                version: None,
                 can_update: false,
             };
             assert_eq!(UpdateStatus::of(&game(state), None), current, "{state:?}");
@@ -117,5 +137,33 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_pin_names_the_newer_version_and_is_offered_no_update() {
+        let held = |selector: &str| ArrowDetail {
+            selector: selector.into(),
+            resolved_ref: selector.into(),
+            channels: vec![ArrowChannel {
+                name: "stable".into(),
+                kind: ChannelKind::Ordered,
+                latest: "v2".into(),
+                count: None,
+                members: Some(vec!["v2".into(), "v1".into()]),
+            }],
+            ..game(S::Ready)
+        };
+        let told = |detail: &ArrowDetail| {
+            let status = UpdateStatus::of(detail, None);
+            (status.text(&Translator::default()), status.can_update)
+        };
+        assert_eq!(told(&held("v1")), ("v2 available".into(), false));
+        assert_eq!(told(&held("v2")), ("Up to date".into(), false));
+        let behind = ArrowDetail {
+            channels: held("v1").channels,
+            selector: "v1".into(),
+            ..with_update(S::Ready)
+        };
+        assert_eq!(told(&behind), ("Update available".into(), true));
     }
 }

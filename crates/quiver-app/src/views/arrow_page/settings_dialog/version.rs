@@ -9,6 +9,7 @@ use quiver_state::arrow_details::settings_dialog::{UpdateStatus, VersionPanel};
 use quiver_state::arrow_details::version::switch::switch_affordance;
 use quiver_state::i18n::en::arrow_page::{arrow_settings as keys, page};
 use quiver_state::i18n::Translator;
+use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, Palette, SelectLook};
 
 use super::row_button::RowButton;
@@ -20,6 +21,7 @@ use crate::views::arrow_page::versions::VersionPickers;
 use crate::views::starting::{self, AskedFrom};
 
 const PICKERS: &str = "arrow.settings.version";
+const STATUS: &str = "arrow.settings.status";
 const NOTE_ABOVE: f32 = 8.0;
 
 pub struct VersionSection {
@@ -134,7 +136,7 @@ impl VersionSection {
 
     fn updates(
         &self,
-        status: UpdateStatus,
+        status: &UpdateStatus,
         tr: &Translator,
         palette: &Palette,
         cx: &mut Context<Self>,
@@ -144,8 +146,10 @@ impl VersionSection {
                 .drawn(format!("{SETTINGS}.update"), tr.t(keys::UPDATE), None)
                 .on_click(cx.listener(|section, _, _, cx| section.start(Action::Update, cx)))
         });
-        let mut row =
-            SettingRow::new(tr.t(keys::STATUS)).control(value(tr.t(status.label), palette));
+        let told = status.text(tr);
+        let reported = probe(STATUS, Kind::Other, told.clone(), true, "");
+        let told = value(told, palette).relative().child(reported);
+        let mut row = SettingRow::new(tr.t(keys::STATUS)).control(told);
         if let Some(update) = update {
             row = row.control(update);
         }
@@ -215,7 +219,7 @@ impl Render for VersionSection {
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
         let tr = self.arrow.read(cx).app().read(cx).translator;
-        let Some(status) = self.status else {
+        let Some(status) = &self.status else {
             return div();
         };
         self.updates(status, &tr, &palette, cx)
@@ -234,7 +238,7 @@ mod tests {
     use super::*;
     use crate::views::arrow_page::settings_dialog::testing::{dialog_of, turn_to, ALONE, APPLY};
     use crate::views::arrow_page::settings_dialog::SettingsSection;
-    use crate::views::arrow_page::testing::{shown, Rig};
+    use crate::views::arrow_page::testing::{shown, shown_pinned, Rig};
     use crate::views::starting::testing::{press, wait_for, PicksTheLast};
 
     const SWITCH_GAME: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable/switch";
@@ -244,6 +248,36 @@ mod tests {
         dialog.read_with(rig.window, |dialog, cx| {
             dialog.version.read(cx).panel.clone()
         })
+    }
+
+    fn status_of(rig: &Rig<'_>) -> String {
+        let dialog = dialog_of(rig);
+        dialog.read_with(rig.window, |dialog, cx| {
+            let status = dialog.version.read(cx).status.clone();
+            status.unwrap().text(&Translator::default())
+        })
+    }
+
+    #[gpui::test]
+    async fn a_pin_hears_of_a_newer_version_and_a_pick_changes_nothing_in_that(
+        cx: &mut TestAppContext
+    ) {
+        let held = json!({"selector_kind": "pin", "resolved_ref": "v1"});
+        let mut rig = shown_pinned("github.com/acme/game@v1", held, cx).await;
+        turn_to(&mut rig, SettingsSection::Version).await;
+        assert_eq!(status_of(&rig), "v2 available");
+        let version = dialog_of(&rig).read_with(rig.window, |dialog, _| dialog.version.clone());
+        for channel in ["stable", "nightly"] {
+            version.update(rig.window, |section, cx| {
+                section.picked.select_channel(channel);
+                section.built_again(cx);
+            });
+            rig.window.run_until_parked();
+            assert!(version.read_with(rig.window, |section, _| section.is_changed()));
+            assert_eq!(status_of(&rig), "v2 available", "{channel}");
+        }
+        let status = version.read_with(rig.window, |section, _| section.status.clone());
+        assert!(!status.unwrap().can_update);
     }
 
     #[gpui::test]

@@ -205,6 +205,17 @@ pub async fn shown_by_name<'a>(
     rig_of(app, core, asked, cx).await
 }
 
+pub async fn shown_pinned<'a>(
+    pinned: &str,
+    extra: Value,
+    cx: &'a mut TestAppContext,
+) -> Rig<'a> {
+    let rows = [(pinned, None)];
+    let (app, core) = app_with(in_memory_settings(), &rows, json!({}), cx).await;
+    serve(&core, pinned, extra);
+    rig_of(app, core, pinned, cx).await
+}
+
 async fn rig_of<'a>(
     app: Entity<AppModel>,
     core: FakeCoreApi,
