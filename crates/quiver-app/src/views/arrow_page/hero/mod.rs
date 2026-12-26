@@ -7,7 +7,7 @@ mod open_preview;
 mod preview;
 
 use gpui::prelude::*;
-use gpui::{Context, Window};
+use gpui::{div, px, Context, Window};
 use quiver_state::arrow_details::page::ArrowPage;
 use quiver_state::domain::ArrowDetail;
 use quiver_ui::{LargeCard, LargeCardFit};
@@ -62,6 +62,7 @@ pub(super) fn before_it_is_read(
         .perch(app.perch_of_banner(&card.opens))
         .source(card.address.clone())
         .description(card.description.clone())
+        .child(div().h(px(fit.control_height)))
 }
 
 #[cfg(test)]

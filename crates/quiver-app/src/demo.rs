@@ -7,7 +7,7 @@ mod extensions;
 mod library;
 mod opening;
 mod pictures;
-mod popular;
+pub mod popular;
 pub mod route;
 mod scenario;
 pub mod screens;

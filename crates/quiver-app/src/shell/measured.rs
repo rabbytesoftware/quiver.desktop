@@ -278,8 +278,8 @@ async fn an_unread_library_shows_bars_and_not_its_empty_slot(cx: &mut TestAppCon
     });
     compare(
         &[
-            ("sidebar.unread.0", [12.0, 142.0, 202.5, 20.0]),
-            ("sidebar.unread.4", [12.0, 254.0, 162.0, 20.0]),
+            ("sidebar.unread.0", [6.0, 132.0, 282.0, 36.0]),
+            ("sidebar.unread.4", [6.0, 292.0, 282.0, 36.0]),
         ],
         cx,
     );

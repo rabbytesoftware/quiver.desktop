@@ -1,10 +1,10 @@
 use gpui::prelude::*;
 use gpui::{div, Context, Div, Window};
-use quiver_ui::LargeCardFit;
+use quiver_ui::{LargeCardFit, LargePlaceholder};
 
 use super::members::under_the_heading;
 use crate::views::collection::{CollectionView, COLUMNS, SCREEN};
-use crate::views::grid_page::{content_width, placeholder_banner, placeholders};
+use crate::views::grid_page::{content_width, placeholders};
 
 const PLACEHOLDERS: usize = 8;
 
@@ -16,6 +16,9 @@ pub(in crate::views::collection) fn loading(
     let width = content_width(view.app.read(cx), window);
     let cards = placeholders(SCREEN, PLACEHOLDERS, COLUMNS);
     div()
-        .child(placeholder_banner(LargeCardFit::page(width), width))
+        .child(LargePlaceholder::new(
+            "collection.awaited",
+            LargeCardFit::page(width),
+        ))
         .child(under_the_heading(cards, view, cx))
 }
