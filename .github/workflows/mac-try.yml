@@ -1,0 +1,51 @@
+name: macOS try
+
+on:
+  push:
+    branches: [ claude/atlantis-mac-try ]
+
+permissions:
+  contents: read
+
+env:
+  CORE_REF: 6f8ea55eb0bd6c6d4bf94a8be99ab831fdbf3184
+
+jobs:
+  app:
+    runs-on: macos-26
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/checkout@v4
+      with:
+        repository: rabbytesoftware/quiver.core
+        ref: ${{ env.CORE_REF }}
+        path: core
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: core/go.mod
+        cache-dependency-path: core/go.sum
+    - working-directory: core
+      run: |
+        mkdir -p bin
+        CGO_ENABLED=0 go build -ldflags "-X main.version=dev -X main.commit=$CORE_REF -X main.builtAt=$(date -u +%Y-%m-%dT%H:%M:%SZ) -X main.buildID=1" -o bin/quiver ./cmd/quiver
+    - uses: actions/upload-artifact@v4
+      with:
+        name: mac-core
+        path: core/bin/quiver
+        retention-days: 1
+    - uses: actions-rust-lang/setup-rust-toolchain@v1
+      with:
+        toolchain: stable
+        rustflags: ''
+    - run: |
+        mkdir -p target/sidecar/aarch64-apple-darwin
+        cp core/bin/quiver target/sidecar/aarch64-apple-darwin/quiver
+    - run: cargo build --locked --release -p quiver-app
+    - run: cargo xtask package macos --version 0.1.0
+    - uses: actions/upload-artifact@v4
+      with:
+        name: mac-app
+        path: target/bundle/*.dmg
+        if-no-files-found: error
+        retention-days: 1
+
