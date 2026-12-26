@@ -40,6 +40,8 @@ mod generic_outdated_badge;
 mod glyphs;
 #[path = "scenarios/core/headless_update.rs"]
 mod headless_update;
+#[path = "scenarios/versions/held_at_one.rs"]
+mod held_at_one;
 #[path = "scenarios/method_beside.rs"]
 mod method_beside;
 #[path = "scenarios/modals.rs"]
