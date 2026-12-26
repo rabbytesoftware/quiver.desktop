@@ -158,11 +158,17 @@ impl DownloadsView {
         &self,
         cx: &mut Context<Self>,
     ) {
-        self.app.update(cx, |app, cx| {
-            if *app.route() == Route::Downloads {
-                app.replace(Route::Home, cx);
-            }
-        });
+        let app = self.app.clone();
+        cx.defer(move |cx| app.update(cx, show_discover_instead));
+    }
+}
+
+fn show_discover_instead(
+    app: &mut AppModel,
+    cx: &mut Context<AppModel>,
+) {
+    if *app.route() == Route::Downloads {
+        app.replace(Route::Home, cx);
     }
 }
 
