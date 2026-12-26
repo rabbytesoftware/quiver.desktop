@@ -157,14 +157,13 @@ impl WindowLook {
             .coat(tint, conditions)
             .with_the_page(tokens.pane, conditions.backing());
         let is_docked = app.shell.sidebar.is_docked();
-        let glass = is_docked
-            .then(|| SidebarGlass::behind(&coat, conditions))
-            .flatten();
+        let rail_glass = SidebarGlass::behind(&coat, conditions);
         let worn = Some(Worn {
             mode,
             tokens,
             coat,
-            glass,
+            sidebar_glass: rail_glass.filter(|_| is_docked),
+            rail_glass,
         });
         if self.worn != worn {
             self.worn = worn;
@@ -183,7 +182,7 @@ impl WindowLook {
     ) {
         if let Some(worn) = &self.worn {
             quiver_ui::install(cx, worn.mode, Behind::wanted(cx), &worn.tokens);
-            quiver_ui::put_on_glass(cx, worn.glass);
+            quiver_ui::put_on_glass(cx, worn.sidebar_glass, worn.rail_glass);
             window.refresh();
         }
     }
@@ -207,6 +206,7 @@ mod tests {
     use gpui::http_client::http::HeaderValue;
     use gpui::http_client::{self, AsyncBody, HttpClient, Request, Response, Url};
     use gpui::{div, TestAppContext, VisualTestContext};
+    use quiver_state::shell::SidebarPresence;
     use quiver_state::theme::{NamedArt, PageArt, Scheme, ThemeMode};
     use quiver_state::tile::hue_for;
     use quiver_theme::gradient::{pages, Backing};
@@ -373,6 +373,26 @@ mod tests {
         cx.run_until_parked();
         let installed = cx.update(|_, cx| *cx.quiver());
         assert_eq!((installed.mode, installed.backing), (Mode::Dark, BACKING));
+    }
+
+    #[gpui::test]
+    async fn only_a_docked_sidebar_stands_on_the_glass(cx: &mut TestAppContext) {
+        let (app, look, cx) = open(cx).await;
+        for (sidebar, is_on_glass) in [
+            (SidebarPresence::Docked, true),
+            (SidebarPresence::Hidden, false),
+            (SidebarPresence::Peeking, false),
+        ] {
+            app.update(cx, |app, cx| {
+                app.shell.sidebar = sidebar;
+                cx.notify();
+            });
+            cx.run_until_parked();
+            let worn = look.read_with(cx, |look, _| look.worn.clone()).unwrap();
+            assert!(worn.rail_glass.is_some(), "{sidebar:?}");
+            let wanted = worn.rail_glass.filter(|_| is_on_glass);
+            assert_eq!(worn.sidebar_glass, wanted, "{sidebar:?}");
+        }
     }
 
     #[gpui::test]

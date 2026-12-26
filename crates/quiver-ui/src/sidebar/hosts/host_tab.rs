@@ -4,14 +4,13 @@ use gpui::prelude::*;
 use gpui::{
     div, px, AnyElement, App, ClickEvent, ElementId, FocusHandle, FontWeight, SharedString, Window,
 };
-use quiver_theme::Radius;
+use quiver_theme::{Radius, Tokens};
 
 use crate::motion::pace::Pace;
 use crate::motion::pointer_glide::PointerGlide;
 use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::sidebar::hosts::host_status::HostStatus;
-use crate::sidebar::rows::row_look::hover_wash;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::keyed_focus;
 use crate::style::focus_ring::FocusRing;
@@ -107,11 +106,12 @@ impl RenderOnce for HostTab {
         cx: &mut App,
     ) -> impl IntoElement {
         let palette = cx.quiver().palette;
-        let (ink, wash) = (palette.sidebar_foreground, hover_wash(&palette));
+        let ink = palette.sidebar_foreground;
+        let wash = palette.on_the_rail(ink.opacity(Tokens::ROW_WASH));
         let over = PointerGlide::over(&self.id, Pace::ROW_HOVER, window, cx);
         let rest = match self.is_selected {
-            true => palette.on_glass(ink.opacity(SELECTED_WASH)),
-            false => palette.on_glass(ink.opacity(0.0)),
+            true => palette.on_the_rail(ink.opacity(SELECTED_WASH)),
+            false => palette.on_the_rail(ink.opacity(0.0)),
         };
         let is_offline = self.status == Some(HostStatus::Offline);
         let own_focus = || keyed_focus(&self.id, window, cx);

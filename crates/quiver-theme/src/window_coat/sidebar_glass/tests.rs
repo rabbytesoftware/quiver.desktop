@@ -204,3 +204,20 @@ fn an_opaque_window_has_no_glass_and_no_page_of_its_own() {
         }
     }
 }
+
+#[test]
+fn a_sidebar_on_the_right_stands_on_the_colour_of_that_side() {
+    let theme = &themes()[1];
+    let [left, right] = [SidebarSide::Left, SidebarSide::Right].map(|side| {
+        let look = conditions(Mode::Light, Backing::Translucent).with_sidebar(side);
+        let coat = WindowCoat::painted(theme, look);
+        let at = match side {
+            SidebarSide::Left => 130.0,
+            SidebarSide::Right => WINDOW[0] - 130.0,
+        };
+        let ground = SidebarGlass::behind(&coat, look).expect("glass").ground;
+        assert_eq!(ground, color_of(coat.fill.sample([at, 450.0], WINDOW)));
+        ground
+    });
+    assert_ne!(left, right);
+}

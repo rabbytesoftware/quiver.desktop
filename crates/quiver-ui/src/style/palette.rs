@@ -22,7 +22,8 @@ macro_rules! palette {
         pub struct Palette {
             $(pub $token: Hsla,)+
             $(pub $signal: Hsla,)+
-            pub(crate) glass: Option<SidebarGlass>,
+            pub(crate) sidebar_glass: Option<SidebarGlass>,
+            pub(crate) rail_glass: Option<SidebarGlass>,
         }
 
         impl Palette {
@@ -31,7 +32,8 @@ macro_rules! palette {
                 Self {
                     $($token: hsla(tokens.$token),)+
                     $($signal: hsla(signals.$signal),)+
-                    glass: None,
+                    sidebar_glass: None,
+                    rail_glass: None,
                 }
             }
         }
@@ -53,7 +55,51 @@ impl Palette {
         &self,
         wash: Hsla,
     ) -> Hsla {
-        self.glass
-            .map_or(wash, |glass| hsla(glass.wash(color_of(wash))))
+        on(self.sidebar_glass, wash)
+    }
+
+    pub(crate) fn on_the_rail(
+        &self,
+        wash: Hsla,
+    ) -> Hsla {
+        on(self.rail_glass, wash)
+    }
+}
+
+fn on(
+    glass: Option<SidebarGlass>,
+    wash: Hsla,
+) -> Hsla {
+    glass.map_or(wash, |glass| hsla(glass.wash(color_of(wash))))
+}
+
+#[cfg(test)]
+mod tests {
+    use quiver_theme::gradient::{Backing, SpaceTheme};
+    use quiver_theme::{conditions, Mode, WindowCoat};
+
+    use super::*;
+
+    #[test]
+    fn a_wash_changes_only_where_it_stands_on_glass() {
+        let look = conditions(Mode::Dark, Backing::Translucent);
+        let coat = WindowCoat::painted(&SpaceTheme::default(), look);
+        let glass = SidebarGlass::behind(&coat, look);
+        let tokens = Tokens::neutral(Mode::Dark, Backing::Translucent);
+        let floating = Palette {
+            rail_glass: glass,
+            ..Palette::of(&tokens)
+        };
+        let docked = Palette {
+            sidebar_glass: glass,
+            ..floating
+        };
+        let wash = floating.sidebar_line;
+        let on_glass = hsla(glass.unwrap().wash(color_of(wash)));
+        assert_ne!(on_glass, wash);
+        for (palette, sidebar) in [(floating, wash), (docked, on_glass)] {
+            let washes = (palette.on_glass(wash), palette.on_the_rail(wash));
+            assert_eq!(washes, (sidebar, on_glass));
+        }
     }
 }

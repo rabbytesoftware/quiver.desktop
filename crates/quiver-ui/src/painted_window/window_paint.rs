@@ -108,8 +108,9 @@ fn painted_in(
         move |whole, (), window, cx| {
             let places = places(whole, window.scale_factor()).into_iter();
             for bounds in places.filter(|place| !place.is_empty()) {
-                let mask = ContentMask { bounds };
-                window.with_content_mask(Some(mask), |window| paint(whole, window, cx));
+                window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                    paint(whole, window, cx)
+                });
             }
         },
     );

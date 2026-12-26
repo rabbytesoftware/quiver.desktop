@@ -43,9 +43,12 @@ pub fn install(
 
 pub fn put_on_glass(
     cx: &mut App,
-    glass: Option<SidebarGlass>,
+    sidebar: Option<SidebarGlass>,
+    rail: Option<SidebarGlass>,
 ) {
-    cx.global_mut::<QuiverTheme>().palette.glass = glass;
+    let palette = &mut cx.global_mut::<QuiverTheme>().palette;
+    palette.sidebar_glass = sidebar;
+    palette.rail_glass = rail;
 }
 
 fn component_mode(mode: Mode) -> ThemeMode {

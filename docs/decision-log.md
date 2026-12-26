@@ -1358,9 +1358,10 @@ window and quitting act on the window with everything in it and stay. Behind a q
 ## 2026-12-25 — A page while Core is away
 
 `AppModel::is_core_missing_on_the_page` is the one place that decides it: the connection is `Disconnected` and the page
-needs Core, which is every page but Settings. The shell then draws the disconnected page in the place of the page. The page itself stays alive behind it, and its scroll position lies in the model, because GPUI
-forgets the state of an element that isn't drawn. So it comes back as it was. A short break never says `Disconnected`
-and changes nothing. A page that failed while Core is there says so itself.
+needs Core, which is every page but Settings. The shell then draws the disconnected page in the place of the page. The
+page itself stays alive behind it, and its scroll position lies in the model, because GPUI forgets the state of an
+element that isn't drawn. So it comes back as it was. A short break never says `Disconnected` and changes nothing. A
+page that failed while Core is there says so itself.
 
 The sidebar has the notice and no rows meanwhile. What was known of them may be wrong, and nothing can be done with
 them. The library on the disk isn't touched.
@@ -1411,8 +1412,9 @@ the look on Linux doesn't show any of this.
 - **A wash over the sidebar** is painted with another colour and strength than its token has (`SidebarGlass::wash`), so that
   the result is right over the glass the inks are solved for, and nearly right over others. White can't be painted
   brighter than white, so in the dark the wash is right only for that glass. A sidebar that floats has an opaque ground
-  and keeps its tokens, and so does a button on a selected row.
+  and keeps its tokens, the rail of the hosts beside it doesn't. A button on a selected row keeps its tokens too.
 - **What is off.** Over glass of the usual light, the page less than 1 of 255 and a wash up to 4. A wash in the
   dark over a white desktop is up to 35 too dark on Windows, whose glass has no tint, and in the light over a black one up
   to 10 too bright.
+  A wash on a wash is worked out as if it lay on the bare ground, which adds a little to that.
 - **What still loses glass:** washes and lines on the page, shadows, and the texture of a Manual theme.

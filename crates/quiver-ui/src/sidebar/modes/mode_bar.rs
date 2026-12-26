@@ -186,7 +186,8 @@ fn tab_face(
         false => "",
     };
     let wash = palette.sidebar_foreground.opacity(BAR_WASH);
-    let track = match is_selected {
+    let is_on_a_solid_tab = is_selected && palette.sidebar_tab.is_opaque();
+    let track = match is_on_a_solid_tab {
         true => wash,
         false => palette.on_glass(wash),
     };

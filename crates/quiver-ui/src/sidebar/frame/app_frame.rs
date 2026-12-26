@@ -294,3 +294,39 @@ fn page_card(
             corners_of(side, place, PAGE_RADIUS + PAGE_LINE),
         ))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MEASURE: SidebarMeasure = SidebarMeasure {
+        width: 260.0,
+        inset: 8.0,
+    };
+
+    #[test]
+    fn the_window_is_cut_where_the_page_stands() {
+        const DOCKED: SidebarPlace = SidebarPlace::Docked;
+        const OPEN: f32 = HostRail::WIDTH;
+        for (side, place, opening, left, right) in [
+            (SidebarSide::Left, DOCKED, 0.0, 260.0, 0.0),
+            (SidebarSide::Right, DOCKED, 0.0, 0.0, 260.0),
+            (SidebarSide::Left, DOCKED, 1.0, OPEN + 260.0, -OPEN),
+            (SidebarSide::Right, DOCKED, 1.0, -OPEN, OPEN + 260.0),
+            (SidebarSide::Left, SidebarPlace::Hidden, 0.0, 0.0, 0.0),
+            (SidebarSide::Right, SidebarPlace::Peeking, 1.0, -OPEN, OPEN),
+        ] {
+            let grip = SidebarGrip::new("grip", "Resize", |_, _, _| {}, |_, _, _| {});
+            let frame = AppFrame::new("frame", MEASURE, div(), grip, div())
+                .side(side)
+                .place(place)
+                .rail(div(), opening);
+            let wanted = PageCut {
+                left,
+                right,
+                corners: page_corners(side, place),
+            };
+            assert_eq!(frame.page_cut(), wanted, "{side:?} {place:?} {opening}");
+        }
+    }
+}

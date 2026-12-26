@@ -5,5 +5,6 @@ pub(super) struct Worn {
     pub mode: Mode,
     pub tokens: Tokens,
     pub coat: WindowCoat,
-    pub glass: Option<SidebarGlass>,
+    pub sidebar_glass: Option<SidebarGlass>,
+    pub rail_glass: Option<SidebarGlass>,
 }
