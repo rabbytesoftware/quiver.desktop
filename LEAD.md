@@ -218,3 +218,8 @@ The whole Desktop is `claude/atlantis-join` 2bbcaa80, the whole Core is `claude/
 A small change of the look comes to the join later (colours of see-through windows, where a dropdown opens, a sentence of the version dialog). It is no reason to wait.
 
 STATUS.md: `CHECKED <hash>` when all is done, then wait for notes.
+
+## 01:57Z
+STOP. All work ends for tonight. This stands above every note before it.
+Start nothing new: no further point, no merge, no test round. End the runs that are going. Commit what is there and push it to your own branch as it is (unfinished work as a commit that says so in its subject), so that nothing is lost with the machine.
+Then write STATUS.md: line 1 `STOPPED <hash>`, below it what is done, what is half done and where, what is untested. Push it, stop waiting for notes, and end the session.
