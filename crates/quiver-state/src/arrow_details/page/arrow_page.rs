@@ -24,10 +24,10 @@ impl ArrowPage {
     ) -> Self {
         let detail = input.detail;
         let readme = detail.readme.clone();
-        let side = SideCard::of(detail, input.platform);
+        let mut side = SideCard::of(detail, input.platform);
         let requirements = match detail.state.is_installed() {
             true => Vec::new(),
-            false => side.requirements.clone(),
+            false => std::mem::take(&mut side.requirements),
         };
         Self {
             hero: Hero::of(detail),

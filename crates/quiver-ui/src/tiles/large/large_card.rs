@@ -24,7 +24,7 @@ use crate::text::wrapped_text::wrapping_box;
 use crate::tiles::flying::flying_art::FlyingArt;
 use crate::tiles::large::banner_notice::BannerNotice;
 use crate::tiles::large::ground::ground;
-use crate::tiles::large::large_art::LargeArt;
+use crate::tiles::large::large_art::{own_color, LargeArt};
 use crate::tiles::large::large_card_fit::LargeCardFit;
 use crate::tiles::tile_art::TileArt;
 
@@ -37,6 +37,7 @@ const TITLE_TRACKING: f32 = -0.045;
 const TITLE_ICON: f32 = 1.05;
 const TITLE_ICON_RADIUS: f32 = 0.2;
 const TITLE_ICON_GAP: f32 = 0.3;
+const TITLE_ICON_BELOW: f32 = 0.06;
 pub(super) const DESCRIPTION_LINE: f32 = 1.45;
 pub(super) const DESCRIPTION_LINES: usize = 2;
 const DESCRIPTION_WIDTH: f32 = 400.0;
@@ -44,6 +45,8 @@ const DESCRIPTION_OPACITY: f32 = 0.86;
 const ACTIONS_GAP: f32 = 10.0;
 pub(super) const ACTIONS_ABOVE: f32 = 14.0;
 const DETAILS_BEFORE: f32 = 6.0;
+const NOTES_GAP: f32 = 8.0;
+const NOTES_ABOVE: f32 = 2.0;
 
 #[derive(IntoElement)]
 pub struct LargeCard {
@@ -163,6 +166,7 @@ impl LargeCard {
         let name = TrackedText::new(self.art.name.clone(), size, line, tracking, ink)
             .weight(FontWeight::SEMIBOLD)
             .family(FontFamily::Display.family())
+            .keeping_words()
             .wrap();
         let icon = self.icon.clone().map(|icon| {
             icon.size(TITLE_ICON * size)
@@ -172,8 +176,9 @@ impl LargeCard {
             .flex()
             .items_center()
             .gap(px(TITLE_ICON_GAP * size))
+            .when(icon.is_some(), |row| row.pb(px(TITLE_ICON_BELOW * size)))
             .children(icon)
-            .child(marked(&self.id, "name").child(name))
+            .child(marked(&self.id, "name").flex_1().child(name))
     }
 
     fn words(
@@ -185,7 +190,9 @@ impl LargeCard {
         let title = self.title(ink);
         let id = self.id.clone();
         let selector = format!("{id}.actions");
-        let acting = acting(self.actions, self.details)
+        let gap = px(fit.gap);
+        let notes = noting(self.notes).map(|notes| notes.mt(gap));
+        let acting = acting(self.actions, self.details, fit.gap)
             .debug_selector(move || selector)
             .keeps_place(child_id(&self.id, "actions"), window, cx);
         let description = match self.notice {
@@ -200,21 +207,21 @@ impl LargeCard {
             .when(fit.is_stacked, |words| words.w(px(fit.banner_width)))
             .px(px(fit.padding_x))
             .py(px(fit.padding_y))
-            .gap(px(fit.gap))
             .child(
                 marked(&id, "source")
                     .mb_auto()
                     .child(naming(self.source, ink)),
             )
-            .child(title)
+            .child(title.mt(gap))
             .child(
                 marked(&id, "description")
+                    .mt(gap)
                     .max_w(px(DESCRIPTION_WIDTH))
                     .child(description),
             )
-            .children(self.notes)
+            .children(notes)
             .child(acting)
-            .child(div().mt_auto())
+            .child(div().h(gap).mt_auto())
     }
 
     fn still(
@@ -295,7 +302,7 @@ impl RenderOnce for LargeCard {
             is_drawn,
             fit,
             SQUARE,
-            &cx.quiver().palette,
+            own_color(&self.art, cx.quiver().drawn),
         );
         let card = div()
             .id(self.id.clone())
@@ -328,6 +335,7 @@ pub(super) fn naming(
     let faded = ink.opacity(SOURCE_OPACITY);
     TrackedText::new(source, SOURCE, SOURCE_LINE, 0.0, faded)
         .family(FontFamily::Mono.family())
+        .breaking_after('/')
         .wrap()
 }
 
@@ -341,19 +349,38 @@ fn describing(
     TrackedText::new(description, size, line, 0.0, faded).max_lines(DESCRIPTION_LINES)
 }
 
+fn noting(notes: Vec<AnyElement>) -> Option<Div> {
+    if notes.is_empty() {
+        return None;
+    }
+    let row = div()
+        .flex()
+        .flex_wrap()
+        .gap(px(NOTES_GAP))
+        .pt(px(NOTES_ABOVE))
+        .children(notes);
+    Some(row)
+}
+
 fn acting(
     actions: Vec<AnyElement>,
     details: Option<RoundButton>,
+    gap: f32,
 ) -> Div {
+    let mut actions = actions.into_iter();
+    let first = actions
+        .next()
+        .map(|action| div().flex().min_w_0().child(action));
+    let others = actions.map(|action| div().flex_none().child(action));
     let details = details.map(|button| div().flex_none().ml(px(DETAILS_BEFORE)).child(button));
     div()
         .flex()
         .flex_none()
-        .flex_wrap()
         .items_center()
         .gap(px(ACTIONS_GAP))
         .mt_auto()
-        .pt(px(ACTIONS_ABOVE))
-        .children(actions)
+        .pt(px(ACTIONS_ABOVE + gap))
+        .children(first)
+        .children(others)
         .children(details)
 }

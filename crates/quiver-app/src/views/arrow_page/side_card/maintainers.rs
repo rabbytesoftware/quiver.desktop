@@ -57,6 +57,7 @@ pub(super) fn maintainers(
     let rows = names.iter().map(|name| maintainer(name, cx));
     let label = tr.t(text::MAINTAINERS);
     let shown = section(text::MAINTAINERS, tr, cx)
+        .debug_selector(|| MAINTAINERS.into())
         .relative()
         .child(div().flex().flex_col().gap(px(BETWEEN)).children(rows))
         .child(probe(

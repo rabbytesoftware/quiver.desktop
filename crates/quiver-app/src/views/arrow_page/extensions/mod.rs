@@ -7,11 +7,11 @@ use gpui::{
     div, px, Context, Div, Entity, FontWeight, KeyDownEvent, SharedString, Subscription, Window,
 };
 use quiver_state::arrow_details::page::ExtensionShelf;
-use quiver_state::i18n::en::arrow_page::page as text;
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    ActiveQuiver, InputEvent, InputState, SearchInput, TabItem, Tabs, TrackedText, WordButton,
+    ActiveQuiver, IconName, InputEvent, InputState, SearchInput, TabItem, Tabs, TrackedText,
+    WordButton,
 };
 
 use super::shown_arrow::ShownArrow;
@@ -96,6 +96,7 @@ impl Extensions {
                 let words = field.read(cx).value().trim().to_owned();
                 self.look_for(words, cx);
             }
+            InputEvent::PressEnter { .. } if self.words.is_empty() => {}
             InputEvent::PressEnter { .. } => self.open_in_search(cx),
             InputEvent::Focus | InputEvent::Blur => {}
         }
@@ -228,16 +229,15 @@ impl Extensions {
         &self,
         cx: &mut Context<Self>,
     ) -> Option<Div> {
-        let label = self.app.read(cx).t(text::OPEN_IN_SEARCH);
-        self.shelf.goes_on.then(|| {
-            let open = cx.listener(|section, _, _, cx| section.open_in_search(cx));
-            let link = WordButton::new(OPEN_IN_SEARCH, label, open).weight(FontWeight::SEMIBOLD);
-            div()
-                .flex()
-                .mt(px(LINK_ABOVE))
-                .text_size(px(LINK_TEXT))
-                .child(link)
-        })
+        let label = self.shelf.link.clone()?;
+        let ink = cx.quiver().palette.foreground;
+        let open = cx.listener(|section, _, _, cx| section.open_in_search(cx));
+        let link = WordButton::new(OPEN_IN_SEARCH, label, open)
+            .weight(FontWeight::SEMIBOLD)
+            .icon(IconName::ArrowRight)
+            .text(LINK_TEXT)
+            .ink(ink);
+        Some(div().flex().mt(px(LINK_ABOVE)).child(link))
     }
 }
 
@@ -247,6 +247,9 @@ impl Render for Extensions {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        if !self.shelf.is_shown {
+            return div();
+        }
         let shelf = self.shelf.clone();
         let app = self.app.clone();
         let cards = self

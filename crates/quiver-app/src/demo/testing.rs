@@ -54,6 +54,11 @@ pub async fn demo_app(cx: &mut TestAppContext) -> Entity<AppModel> {
     })
 }
 
+pub fn add_extensions(model: &AppModel) {
+    let extensions = super::DemoLibrary::at_rest(super::extensions::records());
+    super::show(model, &super::DemoLibrary::of_the_boards().and(extensions));
+}
+
 pub fn fill_library(
     model: &AppModel,
     count: usize,

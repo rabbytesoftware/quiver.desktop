@@ -13,8 +13,7 @@ use crate::surfaces::tooltips::tip_ext::TipExt;
 use crate::text::cut_text::CutText;
 
 const HEIGHT: f32 = 44.0;
-const WIDTH: f32 = 180.0;
-const WIDTH_WITH_INFO: f32 = 224.0;
+const WIDTH: f32 = 224.0;
 const PADDING: f32 = 16.0;
 const TEXT: f32 = 14.0;
 const LINE: f32 = 1.2;
@@ -30,7 +29,6 @@ pub struct ProgressBlock {
     step: SharedString,
     fraction: f32,
     ink: Hsla,
-    width: f32,
     height: f32,
     tooltip: Option<(ElementId, Tip)>,
     children: Vec<AnyElement>,
@@ -48,7 +46,6 @@ impl ProgressBlock {
             step: step.into(),
             fraction,
             ink: white(),
-            width: WIDTH,
             height: HEIGHT,
             tooltip: None,
             children: Vec::new(),
@@ -87,11 +84,6 @@ impl ProgressBlock {
         self.kept_end = end.map(Into::into);
         self
     }
-
-    pub fn over_the_info_button(mut self) -> Self {
-        self.width = WIDTH_WITH_INFO;
-        self
-    }
 }
 
 impl ParentElement for ProgressBlock {
@@ -103,8 +95,7 @@ impl ParentElement for ProgressBlock {
     }
 }
 
-fn widest(
-    width: f32,
+fn width_of(
     sentence: &CutText,
     window: &Window,
 ) -> Pixels {
@@ -114,7 +105,7 @@ fn widest(
         ..window.text_style()
     };
     let around = px(2.0 * PADDING);
-    px(width).max(sentence.whole_width(&look, window) + around)
+    px(WIDTH).max(sentence.whole_width(&look, window) + around)
 }
 
 impl RenderOnce for ProgressBlock {
@@ -135,7 +126,10 @@ impl RenderOnce for ProgressBlock {
         });
         let is_a_sentence = self.kept_end.is_some();
         let sentence = CutText::new(self.verb).keeping_end(self.kept_end);
-        let widest = widest(self.width, &sentence, window);
+        let width = match is_a_sentence {
+            true => width_of(&sentence, window),
+            false => px(WIDTH),
+        };
         let verb = div()
             .debug_selector(|| "progress-verb".into())
             .max_w_full()
@@ -159,13 +153,12 @@ impl RenderOnce for ProgressBlock {
             .debug_selector(|| "progress-block".into())
             .relative()
             .flex()
-            .flex_none()
-            .when(is_a_sentence, |block| block.flex_grow().max_w(widest))
+            .min_w_0()
             .flex_col()
             .justify_center()
             .when(is_one_line, |block| block.items_center())
             .overflow_hidden()
-            .w(px(self.width))
+            .w(width)
             .h(px(self.height))
             .px(px(PADDING))
             .rounded(px(Radius::CONTROL))

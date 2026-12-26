@@ -1,4 +1,5 @@
 use gpui::{px, AnyView, App, AppContext, Entity, Hsla, Window};
+use gpui_component::highlighter::HighlightTheme;
 use gpui_component::theme::{Theme, ThemeColor, ThemeMode};
 use gpui_component::Root;
 use quiver_theme::gradient::Backing;
@@ -9,6 +10,7 @@ use crate::style::quiver_theme::QuiverTheme;
 use crate::surfaces::alerts::alert_guard::AlertGuard;
 use crate::surfaces::modals::tab_keys::bind_tab_keys;
 
+pub const READING_OPACITY: f32 = 0.78;
 const SELECTION_OPACITY: f32 = 0.3;
 const SCROLLBAR_OPACITY: f32 = 0.2;
 const SCROLLBAR_HOVER_OPACITY: f32 = 0.3;
@@ -32,6 +34,10 @@ pub fn install(
     theme.mono_font_family = FontFamily::Mono.family().into();
     theme.radius = px(Radius::CONTROL);
     theme.radius_lg = px(Radius::POPOVER);
+    theme.highlight_theme = match mode {
+        Mode::Light => HighlightTheme::default_light(),
+        Mode::Dark => HighlightTheme::default_dark(),
+    };
     paint_components(&mut theme.colors, &quiver);
 }
 
@@ -56,7 +62,9 @@ fn paint_components(
     colors.selection = palette.tint.opacity(SELECTION_OPACITY);
     colors.muted = palette.soft_strong;
     colors.muted_foreground = palette.muted_foreground;
-    colors.accent = palette.soft;
+    colors.accent = palette.soft_strong;
+    colors.secondary_active = palette.line;
+    colors.link = palette.foreground.opacity(READING_OPACITY);
     colors.accent_foreground = palette.foreground;
     colors.popover = palette.card;
     colors.popover_foreground = palette.foreground;

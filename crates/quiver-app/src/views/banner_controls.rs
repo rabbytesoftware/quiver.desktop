@@ -6,6 +6,8 @@ use quiver_ui::{
     tooltip, BannerRole, Button, ButtonSize, ButtonTone, Icon, IconButton, IconButtonLook, IconName,
 };
 
+const ICON: f32 = 18.0;
+
 #[derive(Clone, Copy)]
 pub struct BannerControls {
     pub ink: Hsla,
@@ -13,6 +15,10 @@ pub struct BannerControls {
 }
 
 impl BannerControls {
+    pub fn icon(name: IconName) -> Icon {
+        Icon::new(name).size(ICON)
+    }
+
     pub fn labelled(
         self,
         id: impl Into<SharedString>,
@@ -25,7 +31,7 @@ impl BannerControls {
             .tone(ButtonTone::Banner(role, self.ink))
             .size(ButtonSize::Large)
             .height(self.height)
-            .children(icon.map(Icon::new))
+            .children(icon.map(Self::icon))
             .label(label.clone())
             .child(probe(id, Kind::Button, label, true, ""))
     }
@@ -50,8 +56,8 @@ pub fn action_icon(action: &Action) -> Option<IconName> {
         Action::Install | Action::Reinstall => Some(IconName::DownloadSimple),
         Action::Update | Action::Switch { .. } => Some(IconName::Update),
         Action::Restart => Some(IconName::ArrowClockwise),
-        Action::Start => Some(IconName::PlayFill),
-        Action::Stop => Some(IconName::StopFill),
+        Action::Start => Some(IconName::PlayBold),
+        Action::Stop => Some(IconName::StopSmall),
         Action::AddToLibrary => Some(IconName::Plus),
         Action::Run(_) => None,
     }

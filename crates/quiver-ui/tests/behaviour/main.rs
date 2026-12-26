@@ -5,6 +5,7 @@ mod button;
 mod dialog_title;
 mod fields;
 mod fields_in_view;
+mod flowing_text;
 mod hosts;
 mod input;
 mod keyboard;

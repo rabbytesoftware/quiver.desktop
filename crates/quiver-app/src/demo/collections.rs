@@ -3,9 +3,10 @@ use quiver_state::domain::{
 };
 use quiver_state::queries::Query;
 
-use super::{art, Condition};
+use super::{pictures, Condition};
 
 const GAME_SERVERS: &str = "github.com/rabbyte/game-servers";
+const PICTURED: &str = "game-servers";
 
 fn item(
     namespace: &str,
@@ -28,8 +29,8 @@ fn item(
 fn game_servers() -> CollectionListItem {
     CollectionListItem {
         media: CollectionMedia {
-            icon: art::icon(),
-            banner: Some(art::banner()),
+            icon: pictures::worn_icon(PICTURED),
+            banner: Some(pictures::worn_banner(PICTURED)),
         },
         ..item(
             GAME_SERVERS,
@@ -115,8 +116,8 @@ pub fn seed_detail(
         url: Some(format!("https://{}", item.namespace)),
         maintainers: vec!["rabbyte".into()],
         media: CollectionMedia {
-            icon: None,
-            banner: Some(art::banner()),
+            icon: pictures::own_icon(PICTURED),
+            banner: Some(pictures::worn_banner(PICTURED)),
         },
         arrows,
         item,

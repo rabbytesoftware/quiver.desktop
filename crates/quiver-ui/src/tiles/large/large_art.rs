@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, relative, white, App, Corners, Div, Pixels, Size, Window};
+use gpui::{div, px, relative, white, App, Corners, Div, Hsla, Pixels, Size, Window};
 use quiver_theme::DrawnTone;
 
 use crate::pictures::photo::Photo;
@@ -25,6 +25,13 @@ const MARK: DrawnMark = DrawnMark {
 };
 const MIDDLE: f32 = 0.5;
 
+pub(super) fn own_color(
+    art: &TileArt,
+    tone: DrawnTone,
+) -> Hsla {
+    hsla(tone.of_hue(art.hue))
+}
+
 pub(crate) fn look(
     art: &TileArt,
     tone: DrawnTone,
@@ -32,7 +39,7 @@ pub(crate) fn look(
 ) -> DrawnLook {
     let beside = |side: Pixels| (f32::from(side) - MARK.side) * MIDDLE;
     DrawnLook {
-        ground: hsla(tone.of_hue(art.hue)).into(),
+        ground: own_color(art, tone).into(),
         dots: 0.0,
         ghost_text: GHOST_TEXT,
         ghost_right: GHOST_RIGHT,
@@ -67,7 +74,7 @@ impl LargeArt {
             .rounded_tr(self.corners.top_right)
             .rounded_br(self.corners.bottom_right)
             .rounded_bl(self.corners.bottom_left)
-            .bg(hsla(tone.of_hue(self.art.hue)))
+            .bg(own_color(&self.art, tone))
             .child(
                 div()
                     .absolute()

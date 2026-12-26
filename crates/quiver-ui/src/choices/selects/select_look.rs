@@ -40,7 +40,7 @@ impl SelectLook {
             Self::Version => SelectShape {
                 height: 28.0,
                 min_width: 0.0,
-                max_width: None,
+                max_width: Some(200.0),
                 left: 10.0,
                 right: 26.0,
                 caret: 10.0,

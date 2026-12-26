@@ -6,7 +6,7 @@ use quiver_state::i18n::Translator;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::Palette;
 
-use super::{mono, row, section};
+use super::{mono, row, section_of_rows};
 
 const REQUIREMENTS: &str = "arrow.requirements";
 
@@ -34,7 +34,8 @@ pub(super) fn requirements(
         .map(|need| format!("{} {}", tr.t(need.label), amount(need, tr)))
         .collect();
     let label = tr.t(text::REQUIREMENTS);
-    let shown = section(text::REQUIREMENTS, tr, cx)
+    let shown = section_of_rows(text::REQUIREMENTS, tr, cx)
+        .debug_selector(|| REQUIREMENTS.into())
         .relative()
         .children(rows)
         .child(probe(

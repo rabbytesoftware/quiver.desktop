@@ -39,7 +39,10 @@ pub(super) fn card(
     };
     let input = TileInput::from_listed(listed);
     let art = tiles::art(&build_tile(&input));
-    let (main, beside) = (featured.main.as_ref(), featured.beside.as_ref());
+    let (main, block) = (featured.main.as_ref(), featured.block.as_ref());
+    let at_first = main.filter(|_| block.is_none());
+    let icons = main.filter(|_| block.is_some());
+    let icons = icons.into_iter().chain(&featured.beside);
     let place = format!("{ID}:{}", input.opens);
     let host = app.services.host.id();
     let opened = tiles::opened(&host, &input, place, ArtLook::Banner);
@@ -47,14 +50,9 @@ pub(super) fn card(
         .perch(app.perch_of(&opened))
         .source(featured.namespace.clone())
         .description(input.description)
-        .children(
-            featured
-                .block
-                .as_ref()
-                .map(|block| progress(block, controls)),
-        )
-        .children(main.map(|action| main_button(view, action, &featured, controls, cx)))
-        .children(beside.and_then(|action| icon_button(view, action, &featured, controls, cx)))
+        .children(block.map(|block| progress(block, controls)))
+        .children(at_first.map(|action| main_button(view, action, &featured, controls, cx)))
+        .children(icons.filter_map(|action| icon_button(view, action, &featured, controls, cx)))
         .details(details(view, opened, controls, cx))
 }
 

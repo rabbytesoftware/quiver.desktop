@@ -17,6 +17,7 @@ pub struct Signals {
     pub level_low: Color,
     pub level_medium: Color,
     pub level_high: Color,
+    pub level_warning: Color,
 }
 
 impl Signals {
@@ -56,6 +57,7 @@ impl Signals {
             level_low: Oklch::new(0.6, 0.19, 28.0).to_color(),
             level_medium: Oklch::new(0.74, 0.15, 70.0).to_color(),
             level_high: Oklch::new(0.64, 0.15, 150.0).to_color(),
+            level_warning: Oklch::new(0.68, 0.17, 60.0).to_color(),
         }
     }
 }
