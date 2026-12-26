@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use quiver_core_client::NewRoute;
+use tokio::sync::futures::Notified;
 
 use crate::core_api::{CoreApi, CoreApiExt};
 use crate::domain::DownloadQueue;
@@ -42,6 +43,20 @@ impl QueueAsker {
         }
     }
 
+    async fn wait(
+        &self,
+        backoff: &mut Backoff,
+        asked_again: Notified<'_>,
+    ) {
+        tokio::select! {
+            () = backoff.wait() => {}
+            () = asked_again => {
+                backoff.reset();
+                self.downloads.read_began(&self.connection_id);
+            }
+        }
+    }
+
     pub(super) async fn ask(&self) -> Option<DownloadQueue> {
         let mut backoff = Backoff::default();
         self.downloads.read_began(&self.connection_id);
@@ -52,13 +67,7 @@ impl QueueAsker {
                 Err(_) if !self.host.supports(NewRoute::Downloads) => return None,
                 Err(err) => self.failed(&err),
             }
-            tokio::select! {
-                () = backoff.wait() => {}
-                () = asked_again => {
-                    backoff.reset();
-                    self.downloads.read_began(&self.connection_id);
-                }
-            }
+            self.wait(&mut backoff, asked_again).await;
         }
     }
 }
