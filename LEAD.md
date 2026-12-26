@@ -292,3 +292,18 @@ Wanted on `Backing::Translucent` and `Backing::Untinted`: what is on the screen 
 Also for the first launch: with a Core that can't start (it ended at once with an error), the page of the first launch shows nothing about it for as long as it is open. Look at what every other page says then, and at what happens when the person presses Install in that state. If they are left without a word, let it say what the disconnected page says, in its place and only then.
 
 Full round, `CHECKED <hash>`. I look at it on the Mac from here.
+
+## 01:34Z
+More from the run on a real Mac (2bbcaa80). It comes after the see-through layers and goes in the same round; no other refactors.
+
+A clue for the page's colour: with a Manual theme that has no colours the page is right on the Mac, bright and see-through. It is only wrong with a wash below it (Auto and presets).
+
+1. A dropdown opens at the pointer and covers its own button. `MenuPlace::of` answers `AtPointer` for a mouse click, because GPUI's mouse click has no bounds. A picker (channel and version in the settings dialog of an arrow and on its page, language, log level, update channel, and every other button that opens a list of choices) opens in line with its button, its left edge at the button's left edge, right below it, by mouse as by key. The `...` button of the banner likewise. A right click stays at the pointer. The bounds of the button are measured already for other openers (`OpenerBounds`): use what is there. The test that says "a click at the pointer" changes with it.
+
+2. After a switch, a finished card of the version before loses its banner, icon and name: `entry_of` in `downloads/tile.rs` looks for the exact namespace, and that row is gone. If neither the job's namespace nor `switch_to` has a row, take any row of the same arrow, whatever its selector. The version on the card stays the job's. With no row of that arrow at all the drawn tile stays as today.
+
+3. The sentence before a switch names the channel only: choosing v27.7.15, the newest of stable, says "v27.7.14 becomes ... stable". It has to say the version it goes to as well. Take the smallest wording that names both, only when the choice stands for a channel; a pinned version reads as today.
+
+4. After an uninstall the settings dialog still shows "Size on disk" and "Files" from before, until the app is started again: then Core answers `state_violation` for an arrow that isn't installed and both rows are away. Forget the usage when the arrow stops being installed, so both rows go at once.
+
+A test for each that fails today. Full round, `CHECKED <hash>`.
