@@ -77,6 +77,11 @@ def there(id_):
     return "wait.node", {"id": id_, "present": True, "timeout_ms": 5000}
 
 
+def turn(id_):
+    chosen = {"id": id_, "state_contains": "selected", "present": True, "timeout_ms": 5000}
+    return [click(id_), ("wait.node", chosen)]
+
+
 def widths(name):
     return [(f"{name}-{w}", [("window.resize", {"width": w, "height": h})]) for w, h in WIDTHS]
 
@@ -153,16 +158,16 @@ SESSIONS = [
         ("arrow-settings-general", [there("arrow.settings.general")]),
         ("arrow-settings-row-hovered", [hover("arrow.settings.variables")]),
         ("arrow-settings-close-hovered", [hover("arrow.settings.close")]),
-        ("arrow-settings-variables", [click("arrow.settings.variables")]),
+        ("arrow-settings-variables", turn("arrow.settings.variables")),
         ("arrow-settings-variables-changed", [click("arrow.settings.value.motd"), ("ui.type", {"text": " and more"}), there("arrow.settings.apply")]),
         ("arrow-settings-apply-hovered", [hover("arrow.settings.apply")]),
-        ("arrow-settings-version", [click("arrow.settings.version")]),
-        ("arrow-settings-dependencies", [click("arrow.settings.dependencies")]),
+        ("arrow-settings-version", turn("arrow.settings.version")),
+        ("arrow-settings-dependencies", turn("arrow.settings.dependencies")),
     ]),
     ({"QUIVER_DEMO_ROUTE": f"arrow:{MC}:variables"}, widths("arrow-settings-variables")),
     ({"QUIVER_DEMO_ROUTE": f"arrow:{FACTORIO}:settings"}, [
         ("arrow-settings-plain", [there("arrow.settings.general")]),
-        ("arrow-settings-plain-version", [click("arrow.settings.version")]),
+        ("arrow-settings-plain-version", turn("arrow.settings.version")),
     ]),
     ({"QUIVER_DEMO_ROUTE": f"arrow:{LONG}:settings"}, [("arrow-settings-long", [there("arrow.settings.general")])]),
     ({"QUIVER_DEMO_ROUTE": f"arrow:{MC}:inspect"}, [
@@ -171,18 +176,18 @@ SESSIONS = [
         ("inspect-manifest", [click("arrow.inspect.manifest")]),
     ]),
     ({"QUIVER_DEMO_ROUTE": f"arrow:{VALHEIM}:settings"}, [
-        ("arrow-settings-version-pickers", [click("arrow.settings.version"), there("arrow.settings.version.channel")]),
+        ("arrow-settings-version-pickers", [*turn("arrow.settings.version"), there("arrow.settings.version.channel")]),
         ("arrow-settings-version-picked", [click("arrow.settings.version.channel"), ("menu", {}), native("Down"), native("Down"),
                                            native("Return"), there("arrow.settings.apply")]),
         ("arrow-settings-version-picked-800", [("window.resize", {"width": 800, "height": 600})]),
     ]),
     ({"QUIVER_DEMO_ROUTE": f"arrow:{LONG}:settings"}, [
         ("arrow-settings-long-general", [there("arrow.settings.general")]),
-        ("arrow-settings-long-version", [click("arrow.settings.version")]),
-        ("arrow-settings-long-dependencies", [click("arrow.settings.dependencies")]),
+        ("arrow-settings-long-version", turn("arrow.settings.version")),
+        ("arrow-settings-long-dependencies", turn("arrow.settings.dependencies")),
         ("arrow-settings-long-dependencies-800", [("window.resize", {"width": 800, "height": 600})]),
-        ("arrow-settings-long-version-800", [click("arrow.settings.version")]),
-        ("arrow-settings-long-general-800", [click("arrow.settings.general")]),
+        ("arrow-settings-long-version-800", turn("arrow.settings.version")),
+        ("arrow-settings-long-general-800", turn("arrow.settings.general")),
     ]),
     ({"QUIVER_DEMO_ROUTE": f"arrow:{LONG}:variables"}, [("arrow-settings-long-variables", [there("arrow.settings.value.release_channel")])] + widths("arrow-settings-long-variables")),
     ({"QUIVER_DEMO_ROUTE": f"arrow:{LONG}:inspect"}, [("inspect-long", [there("arrow.inspect.what-it-does")])]),
@@ -311,6 +316,7 @@ class Picture:
 
     def save(self, folder, name, is_hovered):
         if not is_hovered:
+            self.tree_at_rest()
             self.desktop.run("xdotool", "mousemove", "1959", "1239")
         tree = self.tree_at_rest()
         (folder / f"{name}.png").write_bytes(self.taken(name))
