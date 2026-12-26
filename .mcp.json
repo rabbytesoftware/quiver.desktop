@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "quiver": {
-      "command": "target/debug/quiver-mcp",
-      "args": []
-    }
-  }
-}

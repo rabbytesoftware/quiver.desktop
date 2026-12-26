@@ -1,0 +1,33 @@
+name: mac-git
+on:
+  push:
+    branches: [claude/atlantis-mac-git]
+permissions:
+  contents: read
+jobs:
+  git:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        repository: rabbytesoftware/quiver.core
+        ref: c0d71893293b4ac51f7b861fb6c82805a6792d0f
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: go.mod
+    - name: Keep what the git server of the test says
+      run: |
+        python3 - <<'P'
+        p="internal/engine/manifold/resolver/resolvers/internal/repofile/repofile_test.go"
+        s=open(p).read()
+        s=s.replace("\tserving.Stdout = w\n\t_ = serving.Run()\n","\tserving.Stdout = w\n\tsaid := &bytes.Buffer{}\n\tserving.Stderr = said\n\tif err := serving.Run(); err != nil {\n\t\tprintln(\"GITSERVER\", err.Error(), said.String())\n\t}\n")
+        assert "GITSERVER" in s
+        open(p,"w").write(s)
+        P
+        git --version; sysctl -n hw.ncpu hw.memsize; ulimit -a | grep -E "processes|files"
+    - run: go test -race -count 40 ./internal/engine/manifold/resolver/resolvers/internal/repofile/ 2>&1 | grep -v malformed | tail -150
+      shell: bash -o pipefail {0}
+    - if: always()
+      run: go test -count 40 -run TestRepoFile_Read ./internal/engine/manifold/resolver/resolvers/internal/repofile/ 2>&1 | tail -150
+      shell: bash -o pipefail {0}
