@@ -21,3 +21,4 @@ docs/spec/
 core-version.local
 
 /target
+__pycache__/
