@@ -414,7 +414,7 @@ async fn a_queue_on_its_way_has_placeholders_and_a_failed_read_can_be_tried_agai
     let (view, window) = open(cx, app);
     let state = |window: &VisualTestContext| view.read_with(window, |view, _| view.page.state);
     assert_eq!(state(window), PageState::Loading);
-    assert!(is_shown(window, "arrow.skeleton.hero"));
+    assert!(is_shown(window, "downloads.current.awaited"));
     assert!(!is_shown(window, "downloads.error.retry"));
     store.read_failed(LOCAL_CONNECTION_ID);
     window.run_until_parked();

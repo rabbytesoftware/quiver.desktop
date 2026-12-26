@@ -56,6 +56,8 @@ pub struct IconButton {
 }
 
 impl IconButton {
+    pub(crate) const BANNER_WIDTH: f32 = 44.0;
+
     pub fn new(
         id: impl Into<ElementId>,
         icon: IconName,

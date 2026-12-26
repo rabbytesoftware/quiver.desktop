@@ -1,4 +1,6 @@
 #[cfg(test)]
+mod awaited;
+#[cfg(test)]
 mod away_tests;
 mod flying;
 mod frame;

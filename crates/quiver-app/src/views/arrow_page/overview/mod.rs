@@ -7,7 +7,8 @@ use gpui::prelude::*;
 use gpui::{div, Context, Div, Window};
 use quiver_state::arrow_details::page::ArrowPage;
 
-pub(super) use self::readme::Readme;
+pub(super) use self::readme::{Readme, ABOVE_A_BLOCK};
+pub(super) use self::readme_text::FIRST_HEADING_HEIGHT;
 use super::ArrowPageView;
 
 pub(super) fn overview(

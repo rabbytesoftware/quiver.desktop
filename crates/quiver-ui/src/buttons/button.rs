@@ -23,7 +23,6 @@ use crate::text::words::words;
 
 const BORDER: f32 = 1.0;
 const GAP: f32 = 8.0;
-const BANNER_WIDTH: f32 = 180.0;
 const BANNER_PADDING: f32 = 16.0;
 
 #[derive(IntoElement)]
@@ -42,6 +41,8 @@ pub struct Button {
 }
 
 impl Button {
+    pub(crate) const BANNER_WIDTH: f32 = 180.0;
+
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
@@ -196,7 +197,7 @@ impl RenderOnce for Button {
         };
         dressed(plate.under(element), face.text, metrics)
             .children(over.map(|over| over.watcher()))
-            .when(is_banner, |element| element.w(px(BANNER_WIDTH)))
+            .when(is_banner, |element| element.w(px(Self::BANNER_WIDTH)))
             .when_some(self.width, |element, width| element.w(px(width)).px_0())
             .when(self.is_disabled, |element| {
                 element.opacity(DISABLED_OPACITY)

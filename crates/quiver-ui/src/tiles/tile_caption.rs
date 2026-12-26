@@ -15,7 +15,7 @@ const TEXT: f32 = 12.0;
 pub(super) const LINE: f32 = 1.35 * TEXT;
 const LINES: usize = 2;
 const LEAST_WORDS: f32 = 32.0;
-const GAP: f32 = 3.0;
+pub(super) const GAP: f32 = 3.0;
 
 #[derive(IntoElement)]
 pub(crate) struct TileCaption {
