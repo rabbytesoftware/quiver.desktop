@@ -1,3 +1,4 @@
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
@@ -8,6 +9,7 @@ use crate::support::events::folder_events::FolderEvents;
 use crate::support::events::wait::{within, SHORT};
 use crate::support::home::Home;
 
+const OWNER: &str = "github.com/rabbytesoftware";
 const NAME: &str = "e2e-app";
 const ENTRY: &str = "e2e-app.desktop";
 const OPENS: &str = "Exec=";
@@ -16,6 +18,7 @@ const FILES_TO_OPEN: &str = "%U";
 pub struct PlacedApp {
     entries: PathBuf,
     commands: PathBuf,
+    folders: PathBuf,
 }
 
 impl PlacedApp {
@@ -23,6 +26,7 @@ impl PlacedApp {
         Self {
             entries: home.root.join(".local/share/applications"),
             commands: home.quiver().join("bin"),
+            folders: home.quiver().join("namespaces").join(OWNER),
         }
     }
 
@@ -41,6 +45,11 @@ impl PlacedApp {
         let is_gone = || self.entry().is_none() && !self.command().is_symlink();
         self.until("the entry and the command to be gone", is_gone)
             .await;
+    }
+
+    pub async fn wait_no_folder(&self) {
+        let what = format!("no folder of {NAME} in {}", self.folders.display());
+        self.until(&what, || !self.has_a_folder()).await;
     }
 
     pub async fn assert_opens(
@@ -65,9 +74,13 @@ impl PlacedApp {
         &self,
         holds: impl Fn() -> bool,
     ) {
-        let changes = FolderEvents::of(vec![self.entries.clone(), self.commands.clone()]);
-        changes.watch_what_is_there();
-        while !holds() {
+        let folders = [&self.entries, &self.commands, &self.folders];
+        let changes = FolderEvents::of(folders.map(PathBuf::clone).to_vec());
+        loop {
+            changes.watch_what_is_there();
+            if holds() {
+                return;
+            }
             changes.next().await;
         }
     }
@@ -80,6 +93,15 @@ impl PlacedApp {
         let entry = self.opened_by_the_entry().unwrap_or_default();
         command.is_ok_and(|target| target.starts_with(folder))
             && entry.contains(&format!("{}/", folder.display()))
+    }
+
+    fn has_a_folder(&self) -> bool {
+        let folders = match std::fs::read_dir(&self.folders) {
+            Err(error) if error.kind() == ErrorKind::NotFound => return false,
+            folders => folders.expect("the folders of the arrows"),
+        };
+        let mut names = folders.flatten().map(|folder| folder.file_name());
+        names.any(|name| name.to_string_lossy().starts_with(NAME))
     }
 
     fn command(&self) -> PathBuf {

@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::native_menu::{choose, opened};
+use super::native_menu::choose;
 use crate::support::app::App;
 
 pub const IN_SETTINGS: &str = "arrow.settings.version.channel";
@@ -15,15 +15,13 @@ pub async fn wait_channel(
     assert_eq!(shown.await.state, state);
 }
 
-pub async fn pick_channel(
+pub async fn choose_channel(
     app: &mut App,
     picker: &str,
+    offered: &[String],
     channel: &str,
     nth: usize,
-) -> Vec<String> {
-    app.click(picker).await;
-    let offered = opened(app, nth).await;
-    choose(app, &offered, channel, nth).await;
+) {
+    choose(app, offered, channel, nth).await;
     wait_channel(app, picker, channel).await;
-    offered
 }

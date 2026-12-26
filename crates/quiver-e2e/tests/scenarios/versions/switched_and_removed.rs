@@ -2,7 +2,8 @@ use crate::support::arrows::wait_arrow;
 use crate::support::checks::placed_app::PlacedApp;
 use crate::support::checks::printed::until_printed;
 use crate::support::desktop::native_alert::agree;
-use crate::support::desktop::version_menu::{pick_channel, IN_SETTINGS};
+use crate::support::desktop::native_menu::opened;
+use crate::support::desktop::version_menu::{choose_channel, IN_SETTINGS};
 use crate::support::events::process_end::end_of;
 use crate::support::events::wait::{within, SHORT};
 use crate::support::family::Family;
@@ -23,7 +24,9 @@ async fn switch_in_settings(family: &mut Family) -> String {
     family.wait_page(APP_NAME).await;
     family.app.click("arrow.open-settings").await;
     family.app.click("arrow.settings.version").await;
-    pick_channel(&mut family.app, IN_SETTINGS, OTHER, FIRST_MENU).await;
+    family.app.click(IN_SETTINGS).await;
+    let offered = opened(&mut family.app, FIRST_MENU).await;
+    choose_channel(&mut family.app, IN_SETTINGS, &offered, OTHER, FIRST_MENU).await;
     family.app.click("arrow.settings.apply").await;
     family.app.gone("arrow.settings").await;
     let switched = format!("{APP}@{OTHER}");
@@ -44,6 +47,8 @@ async fn run_and_stop(
     });
     let pid = running.await.pid().expect("its process");
     until_printed(&family.core, identity, OTHER_RELEASE).await;
+    let running = arrows_running_in(&family.home.root);
+    assert!(running.contains(&pid), "{pid} isn't in {running:?}");
     family.app.shot("runs-switched").await;
     family.app.click("arrow.action.stop").await;
     within("the app to end", SHORT, end_of(pid)).await;
@@ -78,7 +83,7 @@ async fn a_switched_app_runs_and_leaves_nothing_once_it_is_removed() {
     family.wait_left(APP).await;
     family.app.gone(&format!("sidebar.row.{APP}")).await;
     family.app.shot("removed").await;
-    assert!(!folder.exists(), "{} is left", folder.display());
+    placed.wait_no_folder().await;
     let left = arrows_running_in(&family.home.root);
     assert_eq!(left, Vec::<u32>::new(), "processes are left");
 }

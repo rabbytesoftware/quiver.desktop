@@ -3,7 +3,8 @@ use serde_json::json;
 use crate::support::app::App;
 use crate::support::arrows::{channels, wait_arrow, ArrowDetail};
 use crate::support::daemon::Daemon;
-use crate::support::desktop::version_menu::{pick_channel, wait_channel, IN_SETTINGS};
+use crate::support::desktop::native_menu::opened;
+use crate::support::desktop::version_menu::{choose_channel, wait_channel, IN_SETTINGS};
 use crate::support::env::Env;
 use crate::support::home::Home;
 use crate::support::lifecycle::register;
@@ -26,8 +27,10 @@ async fn pick_the_other(
     nth: usize,
 ) {
     wait_channel(app, picker, USUAL).await;
-    let offered = pick_channel(app, picker, OTHER, nth).await;
+    app.click(picker).await;
+    let offered = opened(app, nth).await;
     assert_eq!(offered, channels(core, &format!("{HOST}/{repo}")).await);
+    choose_channel(app, picker, &offered, OTHER, nth).await;
 }
 
 async fn wait_followed(
