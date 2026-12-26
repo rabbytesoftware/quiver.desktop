@@ -11,7 +11,7 @@ pub mod family;
 pub mod headless_core;
 pub mod home;
 pub mod left_running;
-mod leftovers;
+pub mod leftovers;
 pub mod lifecycle;
 pub mod older_core;
 pub mod procs;

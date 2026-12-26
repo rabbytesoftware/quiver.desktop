@@ -76,6 +76,10 @@ maps, `e2e-plain-theme` and `e2e-small-map` are one of each, and two later manif
 install themes another way. The stand-in answers GitHub's search for a topic with the repositories listed in
 `topics/<topic>` of its state, and refuses every other search.
 
+The scenarios in `scenarios/versions` use `e2e-app`, which has a desktop entry and a command and says its release when it
+is opened, and `e2e-needs-app`, whose next release needs `e2e-app` of another channel. A switch gives the folder of an
+arrow to its new name and leaves it where it is, so they look for the folder under the first name.
+
 No scenario covers sideloading yet, nor the update of the desktop itself.
 `headless_update` is a Core without an app that updates itself.
 
@@ -119,8 +123,8 @@ not copy it):
 | `procs` | `alive`, `pgrep`, `daemon_version`, `kill`. |
 | `screen` | the windows as the X server sees them: `windows_titled(title)`, `window_titled(title)` (fails unless there is exactly one), `until_shown(title, holds)`, which waits for the server's own events (`x_events`). |
 | `arrow_windows` | the windows of arrows: `wait_window(title)` (exactly one, with its page), `wait_no_window(title)`, `wait_at_rest(app, identity)`; and what the app knows of them (`wait_open`, `wait_served`). |
-| `checks` | `partial` (how much of a file Core keeps), `printed` (what an arrow prints, from Core's output channel), `queue` (the jobs of the download queue), `server` (whether an arrow answers on its port). |
-| `desktop` | the desktop around Quiver: `browser` (a stand-in for `xdg-open`), `ink` (how wide and high the white on a picture is), `native_menu`, `window_manager`. |
+| `checks` | `partial` (how much of a file Core keeps), `printed` (what an arrow prints, from Core's output channel), `queue` (the jobs of the download queue), `server` (whether an arrow answers on its port), `PlacedApp` (where the desktop entry and the command of `e2e-app` lead, and what opens). |
+| `desktop` | the desktop around Quiver: `browser` (a stand-in for `xdg-open`), `ink` (how wide and high the white on a picture is), `native_menu`, `version_menu` (picks a channel), `window_manager`. |
 | `folder_events`, `process_end` | what the file system says (`Home::until(what, limit, check)` is the way in) and the end of a process (`end_of(pid)`). |
 | `wait` | `within(what, limit, wait)`: a time limit that ends a wait which failed. Nothing here sleeps or asks again by the clock. |
 

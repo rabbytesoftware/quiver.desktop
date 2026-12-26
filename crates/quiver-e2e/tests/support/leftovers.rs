@@ -14,6 +14,10 @@ pub fn end_everything_in(home: &Path) {
     end(&arrows);
 }
 
+pub fn arrows_running_in(home: &Path) -> Vec<u32> {
+    processes_in(home).1
+}
+
 fn end(processes: &[u32]) {
     for pid in processes {
         kill(*pid);

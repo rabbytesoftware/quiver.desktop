@@ -3,7 +3,7 @@ use serde_json::json;
 use crate::support::app::App;
 use crate::support::arrows::{channels, wait_arrow, ArrowDetail};
 use crate::support::daemon::Daemon;
-use crate::support::desktop::native_menu::{choose, opened};
+use crate::support::desktop::version_menu::{pick_channel, wait_channel, IN_SETTINGS};
 use crate::support::env::Env;
 use crate::support::home::Home;
 use crate::support::lifecycle::register;
@@ -17,17 +17,6 @@ const OTHER: &str = "beta";
 const OTHER_VERSION: &str = "beta-1.0";
 const BANNER: &str = "arrow.hero.banner";
 const ON_THE_PAGE: &str = "arrow.version.channel";
-const IN_SETTINGS: &str = "arrow.settings.version.channel";
-
-async fn wait_value(
-    app: &mut App,
-    picker: &str,
-    channel: &str,
-) {
-    let state = format!("value={channel}");
-    let shown = app.matching(json!({"id": picker, "state_contains": state}));
-    assert_eq!(shown.await.state, state);
-}
 
 async fn pick_the_other(
     app: &mut App,
@@ -36,12 +25,9 @@ async fn pick_the_other(
     repo: &str,
     nth: usize,
 ) {
-    wait_value(app, picker, USUAL).await;
-    app.click(picker).await;
-    let offered = opened(app, nth).await;
+    wait_channel(app, picker, USUAL).await;
+    let offered = pick_channel(app, picker, OTHER, nth).await;
     assert_eq!(offered, channels(core, &format!("{HOST}/{repo}")).await);
-    choose(app, &offered, OTHER, nth).await;
-    wait_value(app, picker, OTHER).await;
 }
 
 async fn wait_followed(

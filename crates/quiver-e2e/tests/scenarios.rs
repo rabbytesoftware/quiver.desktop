@@ -74,10 +74,14 @@ mod self_update_while_running;
 mod server_port;
 #[path = "scenarios/ports/service_beside.rs"]
 mod service_beside;
+#[path = "scenarios/versions/set_aside.rs"]
+mod set_aside;
 #[path = "scenarios/core/started_by_an_older_core.rs"]
 mod started_by_an_older_core;
 #[path = "scenarios/downloads/switch_waits.rs"]
 mod switch_waits;
+#[path = "scenarios/versions/switched_and_removed.rs"]
+mod switched_and_removed;
 #[path = "scenarios/update_button.rs"]
 mod update_button;
 #[path = "scenarios/core/update_core.rs"]
