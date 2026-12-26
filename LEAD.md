@@ -202,3 +202,19 @@ Then keep waiting: the last full run comes on the joined Core and Desktop, whose
 STOP. All work ends for tonight. This stands above every note before it.
 Start nothing new: no further point, no merge, no test round. End the runs that are going. Commit what is there and push it to your own branch as it is (unfinished work as a commit that says so in its subject), so that nothing is lost with the machine.
 Then write STATUS.md: line 1 `STOPPED <hash>`, below it what is done, what is half done and where, what is untested. Push it, stop waiting for notes, and end the session.
+
+## 01:34Z
+This lifts the STOP. A new session takes the work over from the branch as it stands (f1f1c4a5); the brief and all notes above still hold.
+
+The whole Desktop is `claude/atlantis-join` 2bbcaa80, the whole Core is `claude/atlantis-corejoin-read` b2233c69. Merge the first into your branch, build the second (unchanged, nothing is pushed there).
+
+1. Mend what the merge asks of the scenarios. A scenario changes only where the app's docs say that the behaviour changed.
+2. One full run of every scenario. Then ten runs each of the ones under `extensions/`, and 20 runs each of: the removal of a parent, the refused update of a parent, Core's own update that goes well, Core's own update that is rolled back. Side by side as far as the machine carries it, each on its own home and display.
+3. New ones, small:
+   a. An installed arrow is switched to another version, starts under it, is uninstalled and removed from the library: its folder and its commands are gone, no process is left.
+   b. An app and one that was set aside under the same name: the older one still opens after the newer one was removed.
+4. Faults of the app or of Core aren't worked around: the scenario stays red, STATUS.md names it with steps, expected, seen and the likely place.
+
+A small change of the look comes to the join later (colours of see-through windows, where a dropdown opens, a sentence of the version dialog). It is no reason to wait.
+
+STATUS.md: `CHECKED <hash>` when all is done, then wait for notes.
