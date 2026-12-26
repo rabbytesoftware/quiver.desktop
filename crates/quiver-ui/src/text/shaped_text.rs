@@ -13,12 +13,15 @@ use crate::text::text_row::TextRow;
 const ELLIPSIS: &str = "…";
 const LIGATURES: [&str; 2] = ["liga", "clig"];
 const OFF: u32 = 0;
+const JOINTS: [char; 4] = ['-', '_', '/', '.'];
+const NEAR_THE_END: f32 = 2.0 / 3.0;
 
 pub(super) struct ShapedText {
     glyphs: Vec<(FontId, ShapedGlyph)>,
     advance: Vec<Pixels>,
     spaces: Vec<bool>,
     word_ends: Vec<bool>,
+    joints: Vec<bool>,
     keeps_words: bool,
     baseline: Pixels,
 }
@@ -60,12 +63,15 @@ impl ShapedText {
         let ends_a_word =
             |glyph: &ShapedGlyph| look.breaks_after.is_some_and(|mark| shows(glyph, mark));
         let spaces = glyphs.iter().map(|(_, glyph)| shows(glyph, ' ')).collect();
+        let is_joint = |glyph: &ShapedGlyph| JOINTS.iter().any(|mark| shows(glyph, *mark));
+        let joints = glyphs.iter().map(|(_, glyph)| is_joint(glyph)).collect();
         let word_ends = glyphs.iter().map(|(_, glyph)| ends_a_word(glyph)).collect();
         Self {
             glyphs,
             advance,
             spaces,
             word_ends,
+            joints,
             keeps_words: look.keeps_words,
             baseline: baseline_of(&line, look.line_height),
         }
@@ -209,14 +215,50 @@ impl ShapedText {
         let Some(width) = width.filter(is_too_wide) else {
             return vec![word];
         };
+        let anywhere = Self::cut_at(&word, |from| self.end_of_row(from, word.end, width));
+        let after_joints = Self::cut_at(&word, |from| self.end_at_a_joint(from, word.end, width));
+        match after_joints.len() > anywhere.len() {
+            true => anywhere,
+            false => after_joints,
+        }
+    }
+
+    fn cut_at(
+        word: &Range<usize>,
+        end_after: impl Fn(usize) -> usize,
+    ) -> Vec<Range<usize>> {
         let mut pieces = Vec::new();
         let mut from = word.start;
         while from < word.end {
-            let end = self.last_that_fits(from, width).clamp(from + 1, word.end);
+            let end = end_after(from);
             pieces.push(from..end);
             from = end;
         }
         pieces
+    }
+
+    fn end_of_row(
+        &self,
+        from: usize,
+        last: usize,
+        width: Pixels,
+    ) -> usize {
+        self.last_that_fits(from, width).clamp(from + 1, last)
+    }
+
+    fn end_at_a_joint(
+        &self,
+        from: usize,
+        last: usize,
+        width: Pixels,
+    ) -> usize {
+        let end = self.end_of_row(from, last, width);
+        if end == last {
+            return end;
+        }
+        let is_near = |end: &usize| self.width_of(&(from..*end)) >= width * NEAR_THE_END;
+        let mut ends = (from + 1..=end).rev().take_while(is_near);
+        ends.find(|end| self.joints[*end - 1]).unwrap_or(end)
     }
 
     fn flow(
@@ -232,6 +274,51 @@ impl ShapedText {
         match rows.last_mut().filter(|row| fits(row)) {
             Some(row) => row.end = word.end,
             None => rows.push(word),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+
+    use super::*;
+
+    fn rows(
+        text: &str,
+        letters: usize,
+        cx: &mut TestAppContext,
+    ) -> Vec<String> {
+        let window = cx.add_empty_window();
+        window.update(|window, _| {
+            let look = TextLook {
+                style: window.text_style(),
+                size: px(13.0),
+                line_height: px(18.0),
+                tracking: px(0.0),
+                breaks_after: None,
+                keeps_words: false,
+            };
+            let shaped = ShapedText::of(text.to_owned().into(), &look, window);
+            let room = shaped.width_of(&(0..letters)) + px(0.1);
+            let rows = shaped.rows(Some(room)).into_iter();
+            rows.map(|row| text[row].to_owned()).collect()
+        })
+    }
+
+    #[gpui::test]
+    fn a_word_that_is_too_wide_breaks_after_a_mark_near_the_end_when_that_costs_no_row(
+        cx: &mut TestAppContext
+    ) {
+        for (text, letters, expected) in [
+            ("aaaa-aaaa_aaa", 10, vec!["aaaa-aaaa_", "aaa"]),
+            ("aaaa/aaaa_aaaa", 7, vec!["aaaa/aa", "aa_aaaa"]),
+            ("aaaaaa.aaaaaa", 9, vec!["aaaaaa.", "aaaaaa"]),
+            ("a-aaaaaaaaaaa", 9, vec!["a-aaaaaaa", "aaaa"]),
+            ("aaaaaaaaaaaaa", 9, vec!["aaaaaaaaa", "aaaa"]),
+            ("aa a-a", 6, vec!["aa a-a"]),
+        ] {
+            assert_eq!(rows(text, letters, cx), expected, "{text}");
         }
     }
 }
