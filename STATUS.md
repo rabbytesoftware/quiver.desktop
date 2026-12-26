@@ -1,5 +1,5 @@
-CHECKED c810727a
-2026-12-26T00:45:25Z
+WORKING see-through layers on the Mac (01:04Z)
+2026-12-26T01:04:56Z
 
 claude/atlantis-join is merged at 02e130c1, the newest hash its STATUS called CHECKED.
 
