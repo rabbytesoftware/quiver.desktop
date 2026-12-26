@@ -16,7 +16,8 @@ impl AppModel {
             return;
         }
         self.page_art = named;
-        cx.notify();
+        let app = cx.entity_id();
+        cx.defer(move |cx| cx.notify(app));
     }
 
     pub fn named_art(&self) -> Option<NamedArt> {

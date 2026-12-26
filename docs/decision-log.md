@@ -1420,3 +1420,11 @@ the look on Linux doesn't show any of this.
   A white wash over the bright light of a light window can't be made up for. It keeps its strength and is up to 10 too
   dark.
 - **What still loses glass:** washes and lines on the page, shadows, and the texture of a Manual theme.
+
+## 2026-12-26 — The colour of a page that is opened
+
+The shell makes the view of a page while the window is drawn, and the view names its art at once. GPUI 0.2.2 marks an
+entity that changes during a drawing as dirty and tells nobody who observes it. So the window never heard of the art and
+kept the colour of the page before, until something else changed. `AppModel::name_art` tells it after the drawing.
+
+The edge of a banner settles the colour alone, so the icon is waited for only where there is no such edge.
