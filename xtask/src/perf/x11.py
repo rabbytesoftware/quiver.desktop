@@ -1,4 +1,3 @@
-"""First-window timing from X11 events (xev on the root window, no polling) and a pixel check for 'painted'."""
 import subprocess
 import threading
 import time
@@ -7,8 +6,6 @@ from PIL import ImageGrab
 
 
 class WindowWatcher:
-    """Starts `xev -root` BEFORE the app, stamps every MapNotify with the monotonic clock, and resolves the app's
-    window with `xdotool search --pid` on each one until it exists."""
 
     def __init__(self, display):
         self.display = display
@@ -57,7 +54,6 @@ def geometry(display, window):
 
 
 def painted(display, window):
-    """True once the window's client area holds more than a flat fill (text, icons, tiles)."""
     x, y, w, h = geometry(display, window)
     img = ImageGrab.grab(bbox=(x, y, x + w, y + h), xdisplay=display).convert("RGB").resize((120, 80))
     colors = img.getcolors(maxcolors=10000)
@@ -65,7 +61,6 @@ def painted(display, window):
 
 
 def wait_painted(display, window, timeout, period=0.02):
-    """Polls (20 ms) the pixels; returns the monotonic time of the first painted grab, or None."""
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         stamp = time.monotonic()

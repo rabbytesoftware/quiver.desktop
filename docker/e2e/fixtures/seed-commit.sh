@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# seed-commit.sh WORKDIR MANIFEST BRANCH
-#
-# Commits MANIFEST as ARROW.md in a fresh repository at WORKDIR and prints the
-# commit. Author, committer, dates and message are fixed, so the same manifest
-# always gives the same commit: build.sh stamps it into quiver.core as
-# main.commit before upstream-up.sh seeds the stand-in repository with it, and
-# a core build whose commit is the commit its tag names is one quiver.core
-# reports as current rather than "unknown, so outdated once".
 set -euo pipefail
 
 work="$1" manifest="$2" branch="$3"

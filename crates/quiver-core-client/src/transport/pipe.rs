@@ -1,10 +1,4 @@
-//! The local transport on Windows: quiver.core over its named pipe.
-//!
-//! Replaces the unauthenticated loopback port Windows used before quiver.core
-//! grew `npipe://`: the daemon creates the pipe with a DACL granting only the
-//! current user, and refuses remote clients, so nothing else on the machine or
-//! network can talk to it.
-
+use std::io;
 use std::time::Duration;
 
 use ::http::{Request, Response};
@@ -13,15 +7,9 @@ use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeClient};
 
 use super::stream::{open_ws_over, request_over, request_stream_over};
 use super::{Error, StreamResponse, Transport, WsStream};
-
-/// `ERROR_PIPE_BUSY`: every instance of the pipe is momentarily serving
-/// another client. The daemon frees one within milliseconds, so this is worth
-/// retrying where any other open failure is not.
 const ERROR_PIPE_BUSY: i32 = 231;
 const BUSY_RETRY: Duration = Duration::from_millis(25);
 const BUSY_ATTEMPTS: u32 = 40;
-
-/// The path Windows knows a pipe by.
 pub fn pipe_path(name: &str) -> String {
     format!(r"\\.\pipe\{name}")
 }
@@ -38,17 +26,25 @@ impl PipeTransport {
     }
 
     async fn connect(&self) -> Result<NamedPipeClient, Error> {
-        let mut attempts = 0;
-        loop {
-            match ClientOptions::new().open(&self.path) {
-                Ok(client) => return Ok(client),
-                Err(e) if e.raw_os_error() == Some(ERROR_PIPE_BUSY) && attempts < BUSY_ATTEMPTS => {
-                    attempts += 1;
-                    tokio::time::sleep(BUSY_RETRY).await;
-                }
-                Err(e) => return Err(Error::Connect(e.to_string())),
+        for _ in 0..BUSY_ATTEMPTS {
+            match self.open() {
+                Err(Error::Busy(_)) => tokio::time::sleep(BUSY_RETRY).await,
+                opened => return opened,
             }
         }
+        self.open()
+    }
+
+    fn open(&self) -> Result<NamedPipeClient, Error> {
+        let opened = ClientOptions::new().open(&self.path);
+        opened.map_err(|error| failure_of(&error))
+    }
+}
+
+fn failure_of(error: &io::Error) -> Error {
+    match error.raw_os_error() {
+        Some(ERROR_PIPE_BUSY) => Error::Busy(error.to_string()),
+        _ => Error::Connect(error.to_string()),
     }
 }
 

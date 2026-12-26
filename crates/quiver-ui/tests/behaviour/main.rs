@@ -1,38 +1,65 @@
-//! Behaviour tests: every interactive component driven through real GPUI input events
-//! (mouse clicks, keystrokes) in a test window, no sleeps.
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
+#![cfg(test)]
+mod alerts;
 mod button;
-mod number_field;
+mod fields;
+mod flowing_text;
+mod hosts;
+mod keyboard;
+mod measures;
+mod modals;
+mod motion;
+mod near_the_edge;
 mod photo;
+mod presses;
+mod rows_and_words;
+mod scrolled_beside;
 mod select;
+mod sidebar;
 mod slider;
 mod switch;
 mod tabs;
-mod tile;
+mod tiles;
+mod tooltip;
 
-use gpui::{AppContext, Entity, TestAppContext, VisualTestContext};
-use gpui_component::Root;
-use quiver_theme::Mode;
+use gpui::{
+    AppContext, Bounds, Entity, TestAppContext, VisualTestContext, WindowBounds, WindowOptions,
+};
+use quiver_theme::gradient::Backing;
+use quiver_theme::{Mode, Tokens};
 
-/// Opens a test window whose root is gpui-component's `Root` around `build`'s view.
 pub fn open<V: gpui::Render + 'static>(
     cx: &mut TestAppContext,
     build: impl FnOnce(&mut gpui::Window, &mut gpui::Context<V>) -> V + 'static,
 ) -> (Entity<V>, &mut VisualTestContext) {
-    cx.update(|cx| quiver_ui::install(cx, Mode::Light));
+    cx.update(|cx| {
+        quiver_ui::install(
+            cx,
+            Mode::Light,
+            Backing::Opaque,
+            &Tokens::neutral(Mode::Light, Backing::Opaque),
+        )
+    });
     let slot: std::rc::Rc<std::cell::RefCell<Option<Entity<V>>>> = Default::default();
     let out = slot.clone();
-    let (_, vcx) = cx.add_window_view(move |window, cx| {
-        let view = cx.new(|cx| build(window, cx));
-        *out.borrow_mut() = Some(view.clone());
-        Root::new(view, window, cx)
+    let window = cx.update(|cx| {
+        let bounds = Bounds::maximized(None, cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            ..WindowOptions::default()
+        };
+        let root = move |window: &mut gpui::Window, cx: &mut gpui::App| {
+            let view = cx.new(|cx| build(window, cx));
+            *out.borrow_mut() = Some(view.clone());
+            quiver_ui::window_root(view, window, cx)
+        };
+        cx.open_window(options, root).unwrap()
     });
+    let vcx = VisualTestContext::from_window(window.into(), cx).into_mut();
+    vcx.run_until_parked();
     let view = slot.borrow_mut().take().expect("view built");
     (view, vcx)
 }
 
-/// The centre of the element registered under `selector`.
 pub fn centre(
     cx: &mut VisualTestContext,
     selector: &'static str,
@@ -42,8 +69,6 @@ pub fn centre(
         .center()
 }
 
-/// Moves focus to the first tab stop, as the app does on startup. (Tab only works once something
-/// inside the `Root` has focus.)
 pub fn focus_first(cx: &mut VisualTestContext) {
     cx.update(|window, _| window.focus_next());
     cx.run_until_parked();
@@ -53,8 +78,6 @@ pub fn focus_first(cx: &mut VisualTestContext) {
     );
 }
 
-/// Presses and releases `key`. GPUI fires keyboard clicks (Enter/Space on a focused button) on key
-/// *up*, which `simulate_keystrokes` does not send.
 pub fn tap(
     cx: &mut VisualTestContext,
     key: &str,

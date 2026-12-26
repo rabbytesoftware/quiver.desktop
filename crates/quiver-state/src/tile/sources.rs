@@ -1,97 +1,92 @@
-//! Filling a [`TileInput`] from the records each screen holds.
-
 use super::badge::BadgePolicy;
-use super::model::{os_families, RevealFacts, TileInput, TileKind};
-use crate::arrow_details::RunState;
-use crate::domain::{ArrowEntry, CollectionListItem, SearchEntry};
-use crate::i18n::en::arrow;
+use super::model::{TileInput, TileKind};
+use super::working::{runs_a_method_at_rest, steps_done};
+use super::{Interface, Marks};
+use crate::domain::{ArrowEntry, ArrowState, CollectionListItem, SearchEntry};
+use crate::library::ListedArrow;
+use crate::namespace::{bare_namespace, name_in};
+
+fn newest(entry: &SearchEntry) -> String {
+    entry.versions.last().cloned().unwrap_or_default()
+}
 
 impl TileInput {
-    /// A library arrow (Home recents, Library). Every arrow the reactive store holds is `user_installed`
-    /// by construction (the listener only seeds library arrows). Start is assumed to exist: the entry
-    /// carries no lifecycle, and Core refuses an `execute` that has nothing to run.
     pub fn from_arrow_entry(entry: &ArrowEntry) -> Self {
         Self {
+            opens: entry.namespace.clone(),
             description: entry.description.clone(),
             icon: entry.icon.clone(),
             banner: entry.banner.clone(),
-            tags: entry.tags.clone(),
-            state: Some(entry.state.into()),
+            version: entry.version.clone(),
+            state: (!entry.awaits_state).then_some(entry.state),
             user_installed: true,
-            start_label: Some(arrow::ACTION_START),
-            reveal: RevealFacts {
-                text: entry.version.clone(),
-                ..RevealFacts::default()
-            },
+            can_start: entry.can_start(),
+            interface: Interface::from(entry),
+            marks: Marks::from(entry),
+            steps_done: steps_done(entry),
+            runs_a_method: runs_a_method_at_rest(entry),
             ..Self::arrow(&entry.namespace, &entry.name)
         }
     }
 
-    /// A search / shelf result. Its runtime state is not known here, so an installed arrow reads as at
-    /// rest. It is mixed with arrows you do not have, so the library state is information.
+    pub fn from_listed(listed: &ListedArrow) -> Self {
+        let Some(row) = &listed.row else {
+            return Self::from_search_entry(&listed.found);
+        };
+        Self {
+            opens: bare_namespace(&row.namespace).to_owned(),
+            policy: BadgePolicy::WithLibraryState,
+            ..Self::from_arrow_entry(row)
+        }
+    }
+
     pub fn from_search_entry(entry: &SearchEntry) -> Self {
         let state = if entry.installed {
-            RunState::Ready
+            ArrowState::Ready
         } else {
-            RunState::Absent
+            ArrowState::Absent
         };
         Self {
             description: entry.description.clone(),
             icon: entry.icon.clone(),
             banner: entry.banner.clone(),
-            tags: entry.tags.clone(),
+            version: newest(entry),
             state: Some(state),
             user_installed: entry.installed,
             policy: BadgePolicy::WithLibraryState,
-            reveal: search_reveal(entry),
+            marks: Marks::from(entry),
             ..Self::arrow(&entry.namespace, &entry.name)
         }
     }
 
-    /// A collection tile: the badge is its arrow count.
     pub fn from_collection_item(
         item: &CollectionListItem,
         count_label: String,
     ) -> Self {
         Self {
             kind: TileKind::Collection,
+            opens: item.namespace.clone(),
             description: item.description.clone(),
-            tags: item.tags.clone(),
-            reveal: RevealFacts {
-                text: count_label.clone(),
-                ..RevealFacts::default()
-            },
+            icon: item.media.icon.clone(),
+            banner: item.media.banner.clone(),
+            version: name_in(&item.namespace).to_owned(),
             custom_badge: Some(count_label),
             ..Self::arrow(&item.namespace, &item.name)
         }
     }
 }
 
-/// The search card's strip: a held result says how the catalog holds it, then the newest version; one from the
-/// network says the newest version and the OS families; both end on the stars. Refs arrive sorted ascending.
-pub fn search_reveal(entry: &SearchEntry) -> RevealFacts {
-    use crate::domain::SearchProvenance;
-    use crate::i18n::en::search;
-    let held = entry.installed || entry.provenance.is_some();
-    let held_as = held.then_some(match entry.provenance {
-        Some(SearchProvenance::Dependency) => search::PROVENANCE_DEPENDENCY,
-        Some(SearchProvenance::Collection) => search::PROVENANCE_COLLECTION,
-        Some(SearchProvenance::Seen) => search::PROVENANCE_SEEN,
-        _ => search::PROVENANCE_INSTALLED,
-    });
-    RevealFacts {
-        text: entry.versions.last().cloned().unwrap_or_default(),
-        held_as,
-        os: (!held).then(|| os_families(&entry.compatible_os)),
-        stars: Some(entry.stars),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{ArrowState, SearchProvenance};
-    use crate::tile::{build_tile, TileBadgeKind};
+    use crate::domain::{CollectionMedia, SearchProvenance};
+    use crate::downloads::HostDownloads;
+    use crate::library::fixtures::entry;
+    use crate::tile::{build_tile, CardButton, TileBadgeKind};
+
+    fn button_of(card: TileInput) -> Option<CardButton> {
+        build_tile(&card.with_downloads(&HostDownloads::default(), str::to_owned)).button
+    }
 
     fn search(installed: bool) -> SearchEntry {
         SearchEntry {
@@ -106,10 +101,11 @@ mod tests {
             provenance: Some(SearchProvenance::Seen),
             installed,
             known: true,
-            stars: 0,
+            stars: None,
             source: None,
             origin: None,
             confidence: None,
+            ..SearchEntry::default()
         }
     }
 
@@ -123,6 +119,94 @@ mod tests {
         };
         assert_eq!(kind(true), TileBadgeKind::Installed);
         assert_eq!(kind(false), TileBadgeKind::NotInstalled);
+    }
+
+    #[test]
+    fn a_listed_arrow_takes_its_state_and_version_from_its_row() {
+        let found = search(false);
+        let row = ArrowEntry {
+            state: ArrowState::Outdated,
+            ..entry("github.com/a/b@stable", "B")
+        };
+        let kept = ListedArrow {
+            found: found.clone(),
+            row: Some(row.clone()),
+        };
+        assert_eq!(
+            TileInput::from_listed(&kept),
+            TileInput {
+                opens: "github.com/a/b".into(),
+                policy: BadgePolicy::WithLibraryState,
+                ..TileInput::from_arrow_entry(&row)
+            }
+        );
+        let new = ListedArrow {
+            found: found.clone(),
+            row: None,
+        };
+        assert_eq!(
+            TileInput::from_listed(&new),
+            TileInput::from_search_entry(&found)
+        );
+    }
+
+    #[test]
+    fn a_card_knows_the_version_it_acts_on() {
+        let found = SearchEntry {
+            versions: vec!["v1".into(), "v3".into()],
+            ..search(true)
+        };
+        let row = ArrowEntry {
+            version: "v2".into(),
+            ..entry("github.com/a/b@stable", "B")
+        };
+        for (row, expected) in [(Some(row), "v2"), (None, "v3")] {
+            let found = found.clone();
+            let card = TileInput::from_listed(&ListedArrow { found, row });
+            assert_eq!(card.version, expected);
+        }
+    }
+
+    #[test]
+    fn a_card_of_something_behind_starts_in_a_list_and_updates_on_its_apps_page() {
+        let listed = ListedArrow {
+            found: search(true),
+            row: Some(ArrowEntry {
+                state: ArrowState::Outdated,
+                ..entry("github.com/a/b@stable", "B")
+            }),
+        };
+        for (page_of, button) in [
+            (None, Some(CardButton::Start)),
+            (
+                Some("github.com/a/app@stable".to_owned()),
+                Some(CardButton::Update),
+            ),
+        ] {
+            let card = TileInput {
+                page_of,
+                ..TileInput::from_listed(&listed)
+            };
+            assert_eq!(card.namespace, "github.com/a/b@stable");
+            assert_eq!(button_of(card), button);
+        }
+    }
+
+    #[test]
+    fn an_arrow_without_execute_has_no_start() {
+        for (startable, button) in [
+            (None, Some(CardButton::Start)),
+            (Some(true), Some(CardButton::Start)),
+            (Some(false), None),
+        ] {
+            let row = ArrowEntry {
+                state: ArrowState::Ready,
+                startable,
+                ..entry("github.com/a/b@stable", "B")
+            };
+            let card = TileInput::from_arrow_entry(&row);
+            assert_eq!(button_of(card), button, "{startable:?}");
+        }
     }
 
     #[test]
@@ -141,6 +225,7 @@ mod tests {
             last_used_at: None,
             origin: None,
             confidence: None,
+            ..ArrowEntry::default()
         };
         let tile = build_tile(&TileInput::from_arrow_entry(&entry));
         assert_eq!(tile.badge.unwrap().kind, TileBadgeKind::Running);
@@ -148,9 +233,32 @@ mod tests {
             state: ArrowState::Ready,
             ..entry
         };
-        assert!(build_tile(&TileInput::from_arrow_entry(&ready))
-            .hover_action
-            .is_some());
+        let card = TileInput::from_arrow_entry(&ready);
+        assert_eq!(button_of(card), Some(CardButton::Start));
+    }
+
+    #[test]
+    fn a_library_card_opens_its_own_row_and_a_found_card_the_arrow() {
+        let row = entry("github.com/a/b@stable", "B");
+        let found = SearchEntry {
+            namespace: "github.com/a/b@v2".into(),
+            ..SearchEntry::default()
+        };
+        let listed = |row| ListedArrow {
+            found: found.clone(),
+            row,
+        };
+        for (card, opens) in [
+            (TileInput::from_arrow_entry(&row), "github.com/a/b@stable"),
+            (TileInput::from_search_entry(&found), "github.com/a/b"),
+            (TileInput::from_listed(&listed(None)), "github.com/a/b"),
+            (
+                TileInput::from_listed(&listed(Some(row.clone()))),
+                "github.com/a/b",
+            ),
+        ] {
+            assert_eq!(card.opens, opens);
+        }
     }
 
     #[test]
@@ -162,12 +270,13 @@ mod tests {
             tags: vec![],
             followed: true,
             arrow_count: 3,
+            media: CollectionMedia::default(),
         };
         let tile = build_tile(&TileInput::from_collection_item(&item, "3 arrows".into()));
         assert_eq!(
             tile.badge.unwrap().kind,
             TileBadgeKind::Custom("3 arrows".into())
         );
-        assert!(tile.hover_action.is_none());
+        assert_eq!((tile.button, tile.version.as_str()), (None, "c"));
     }
 }

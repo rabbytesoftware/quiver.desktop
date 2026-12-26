@@ -1,73 +1,54 @@
 use serde::Serialize;
 
-/// What `build.rs` baked in for the build indicator, unvalidated.
 const BAKED_COMMIT: Option<&str> = option_env!("QUIVER_DESKTOP_BUILD_COMMIT");
 const BAKED_EPOCH: Option<&str> = option_env!("QUIVER_DESKTOP_BUILD_EPOCH");
 const BAKED_LABEL: Option<&str> = option_env!("QUIVER_DESKTOP_BUILD_LABEL");
 
-/// Everything the build indicator shows about THIS binary, beyond the channel
-/// (a frontend build constant, `VITE_QUIVER_BUILD_CHANNEL`).
-///
-/// Every field is `None` for a build that was not stamped, and the frontend
-/// renders that as `dev`. Nothing here is read at runtime: a stamp on the
-/// user's machine, or a variable exported in the shell that launched the app,
-/// cannot change what this app claims to be.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct BuildStamp {
-    /// The full 40-character commit, lower case.
     pub commit: Option<String>,
-    /// Unix seconds. The webview formats it; sending a number keeps Rust free
-    /// of a date formatter and the frontend free of a parser.
     pub built_at: Option<u64>,
-    /// The release tag this build is published as, in any channel
-    /// (`stable-26.5.1`, `beta-26.5-2`). `None` for a rolling or dev build.
     pub label: Option<String>,
 }
 
-/// A full git object name: exactly 40 lower-case hex digits.
+const COMMIT_DIGITS: usize = 40;
+
 fn valid_commit(candidate: &str) -> Option<&str> {
-    let c = candidate.trim();
-    (c.len() == 40
-        && c.bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
-    .then_some(c)
+    let commit = candidate.trim();
+    let is_lower_hex = |b: u8| matches!(b, b'0'..=b'9' | b'a'..=b'f');
+    let is_whole = commit.len() == COMMIT_DIGITS && commit.bytes().all(is_lower_hex);
+    is_whole.then_some(commit)
 }
 
-/// A release label this app knows how to display: `stable-<major>.<minor>[.<patch>]`,
-/// `beta-<series>[-<n>]` or `hotfix-<series>[-<n>]`, where a series is dotted
-/// digits or a `YYYY-MM-DD` date. Anything else (a rolling tag, a branch name,
-/// a stray variable) is dropped rather than shown.
 fn valid_label(candidate: &str) -> Option<&str> {
     let label = candidate.trim();
     let (channel, rest) = label.split_once('-')?;
-    if !matches!(channel, "stable" | "beta" | "hotfix") || rest.is_empty() {
-        return None;
-    }
-    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    let dotted = |s: &str| s.split('.').all(digits);
-    let ok = if channel == "stable" {
-        let parts = rest.split('.').count();
-        (2..=3).contains(&parts) && dotted(rest)
-    } else {
-        // `<series>` or `<series>-<n>`, the series dotted digits or a date.
-        let date = |s: &str| {
-            let p: Vec<&str> = s.split('-').collect();
-            p.len() == 3 && p.iter().all(|x| digits(x))
-        };
-        let parts: Vec<&str> = rest.split('-').collect();
-        match parts.len() {
-            1 => dotted(parts[0]),
-            2 => dotted(parts[0]) && digits(parts[1]),
-            3 => date(rest),
-            4 => date(&parts[..3].join("-")) && digits(parts[3]),
-            _ => false,
-        }
+    let is_valid = match channel {
+        "stable" => is_dotted(rest) && matches!(rest.split('.').count(), 2 | 3),
+        "beta" | "hotfix" => is_numbered_series(rest),
+        _ => false,
     };
-    ok.then_some(label)
+    is_valid.then_some(label)
 }
 
-/// The pure core of [`build_stamp`], taking the baked values as arguments so
-/// every branch is reachable from a test.
+fn is_numbered_series(rest: &str) -> bool {
+    let parts: Vec<&str> = rest.split('-').collect();
+    match parts.as_slice() {
+        [series] => is_dotted(series),
+        [series, count] => is_dotted(series) && is_digits(count),
+        [_year, _month, _day] | [_year, _month, _day, _] => parts.iter().all(|p| is_digits(p)),
+        _ => false,
+    }
+}
+
+fn is_dotted(text: &str) -> bool {
+    text.split('.').all(is_digits)
+}
+
+fn is_digits(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
+}
+
 fn resolve_stamp(
     commit: Option<&str>,
     epoch: Option<&str>,
@@ -168,8 +149,6 @@ mod tests {
         }
     }
 
-    /// A `cargo test` build is not a release build, so it carries no label --
-    /// the failure mode this catches is `build.rs` stamping one unconditionally.
     #[test]
     fn this_test_build_carries_no_release_label() {
         assert_eq!(build_stamp().label, None);

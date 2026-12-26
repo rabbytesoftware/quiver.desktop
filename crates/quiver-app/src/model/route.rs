@@ -1,16 +1,20 @@
-//! Where the user is. Mirrors the router paths of the Tauri app, so the sidebar's decisions
-//! (`quiver_state::sidebar::active_destination`) keep working on `path()`.
-
+use quiver_state::search::{AppInField, SearchPath};
 use quiver_state::settings::SettingsTab;
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub enum Route {
     #[default]
     Home,
+    FirstLaunch,
     Recommended,
     Search {
         query: String,
     },
+    Extensions {
+        app: AppInField,
+        words: String,
+    },
+    Downloads,
     Library,
     Collections,
     Collection {
@@ -19,27 +23,48 @@ pub enum Route {
     Arrow {
         namespace: String,
     },
-    Remote,
     Settings {
         tab: SettingsTab,
     },
 }
 
 impl Route {
-    /// The router path without a query string.
+    pub fn arrow(namespace: impl Into<String>) -> Self {
+        Self::Arrow {
+            namespace: namespace.into(),
+        }
+    }
+
+    pub fn results(path: SearchPath) -> Self {
+        match path.app {
+            Some(app) => Self::Extensions {
+                app,
+                words: path.words,
+            },
+            None => Self::Search { query: path.words },
+        }
+    }
+
     pub fn path(&self) -> String {
         match self {
             Self::Home => "/".into(),
+            Self::FirstLaunch => "/first-launch".into(),
             Self::Recommended => "/recommended".into(),
-            Self::Search { .. } => "/search".into(),
+            Self::Search { .. } | Self::Extensions { .. } => "/search".into(),
+            Self::Downloads => "/downloads".into(),
             Self::Library => "/library".into(),
             Self::Collections => "/collections".into(),
             Self::Collection { id } => format!("/collections/{id}"),
             Self::Arrow { namespace } => format!("/arrow/{namespace}"),
-            Self::Remote => "/remote".into(),
             Self::Settings {
                 tab: SettingsTab::General,
             } => "/settings".into(),
+            Self::Settings {
+                tab: SettingsTab::Appearance,
+            } => "/settings/appearance".into(),
+            Self::Settings {
+                tab: SettingsTab::Remote,
+            } => "/settings/remote".into(),
             Self::Settings {
                 tab: SettingsTab::Engine,
             } => "/settings/engine".into(),
@@ -49,22 +74,44 @@ impl Route {
         }
     }
 
-    /// The e2e screen name (`screen.<name>`).
     pub fn screen(&self) -> &'static str {
         match self {
             Self::Home => "home",
+            Self::FirstLaunch => "first-launch",
             Self::Recommended => "recommended",
-            Self::Search { .. } => "search",
+            Self::Search { .. } | Self::Extensions { .. } => "search",
+            Self::Downloads => "downloads",
             Self::Library => "library",
             Self::Collections => "collections",
             Self::Collection { .. } => "collection",
             Self::Arrow { .. } => "arrow",
-            Self::Remote => "remote",
             Self::Settings { .. } => "settings",
         }
     }
 
-    /// The arrow whose page this is, for the sidebar's selected row.
+    pub fn is_on_the_page_of(
+        &self,
+        shown: &Self,
+    ) -> bool {
+        let both_settings = matches!(
+            (self, shown),
+            (Self::Settings { .. }, Self::Settings { .. })
+        );
+        self == shown || both_settings
+    }
+
+    pub fn shows_what_core_has(&self) -> bool {
+        !matches!(self, Self::FirstLaunch | Self::Settings { .. })
+    }
+
+    pub fn has_a_way_back(&self) -> bool {
+        !matches!(self, Self::Home | Self::Downloads)
+    }
+
+    pub fn is_results(&self) -> bool {
+        matches!(self, Self::Search { .. } | Self::Extensions { .. })
+    }
+
     pub fn arrow_namespace(&self) -> Option<&str> {
         match self {
             Self::Arrow { namespace } => Some(namespace),
@@ -76,33 +123,11 @@ impl Route {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use quiver_state::sidebar::{active_destination, Destination};
 
     #[test]
-    fn pages_that_hang_off_home_keep_home_lit() {
-        for route in [
-            Route::Home,
-            Route::Library,
-            Route::Collections,
-            Route::Recommended,
-        ] {
-            assert_eq!(active_destination(&route.path()), Some(Destination::Home));
-        }
-        let engine = Route::Settings {
-            tab: SettingsTab::Engine,
-        };
-        assert_eq!(
-            active_destination(&engine.path()),
-            Some(Destination::Settings)
-        );
-    }
-
-    #[test]
-    fn an_arrow_page_lights_no_tab_but_names_its_arrow() {
-        let route = Route::Arrow {
-            namespace: "github.com/a/b".into(),
-        };
-        assert_eq!(active_destination(&route.path()), None);
+    fn only_an_arrow_page_names_an_arrow() {
+        let route = Route::arrow("github.com/a/b");
         assert_eq!(route.arrow_namespace(), Some("github.com/a/b"));
+        assert_eq!(Route::Home.arrow_namespace(), None);
     }
 }

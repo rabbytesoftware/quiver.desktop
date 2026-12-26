@@ -35,6 +35,7 @@ fn manifest(extra: Value) -> ArrowManifestDto {
                             "rcon": {"name": "rcon", "description": "r", "available_in": ["running"], "steps": []}}
             },
             "darwin/arm64": {"requirements": {"cpu_cores": 1, "memory_gb": 1, "disk_gb": 1},
+                "expose": {"cli": [{"name": "mc", "path": "bin/mc"}]},
                 "lifecycle": {"install": [], "update": [], "execute": [], "stop": [], "uninstall": []}, "methods": null}
         },
         "manifest": {
@@ -362,7 +363,6 @@ fn detail_preserves_active_run_surface_and_last_return_detail() {
     assert!(none.active_run.is_none() && none.last_return.is_none());
 }
 
-// Real quiver.core payloads (captured from a live daemon): see src/lib/core-store/dtos/v0/__fixtures__/live-core.
 #[test]
 fn maps_a_real_adopted_older_build_with_a_newer_release_available() {
     let dto: ArrowDetailDto = serde_json::from_value(json!({
@@ -387,4 +387,19 @@ fn maps_a_real_adopted_older_build_with_a_newer_release_available() {
         )
     );
     assert_eq!(d.available.unwrap().reference, "stable-26.6.0");
+}
+
+#[test]
+fn a_row_says_whether_it_can_be_started_once_core_tells() {
+    let list = items(json!([
+        {"namespace": "tool", "name": "T", "startable": true,
+         "versions": [{"ref": "s", "state": "ready", "startable": false}]},
+        {"namespace": "game", "name": "G", "versions": [{"ref": "s", "state": "ready"}], "startable": true},
+        {"namespace": "old", "name": "O", "versions": [{"ref": "s", "state": "ready"}]}
+    ]));
+    let read: Vec<_> = to_arrow_catalog_records(&list, "local")
+        .iter()
+        .map(|row| row.startable)
+        .collect();
+    assert_eq!(read, [Some(false), Some(true), None]);
 }

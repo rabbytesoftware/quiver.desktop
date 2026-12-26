@@ -1,0 +1,278 @@
+mod one_button;
+mod setup;
+
+use gpui::{TestAppContext, VisualTestContext};
+use quiver_arrow_host::{HostToWindow, WindowToHost};
+use quiver_ui::{AlertNotice, AlertSight};
+
+use super::*;
+use crate::menu::{CloseWindow, ReloadPage};
+use crate::views::alert_in_hand::AlertInHand;
+use setup::Setup;
+
+fn notice(name: &str) -> AlertNotice {
+    AlertNotice {
+        line: format!("not saved {name}").into(),
+        agree: "OK".into(),
+    }
+}
+
+const DOOM: &str = "github.com/id/doom";
+const NAME: &str = "DOOM";
+
+#[gpui::test]
+fn an_arrow_opens_in_a_window_of_its_own_that_has_the_keyboard(cx: &mut TestAppContext) {
+    let setup = Setup::new(cx);
+    setup.open(cx);
+
+    assert_eq!(setup.launcher.titles(), [NAME]);
+    let told = setup.launcher.told();
+    assert_eq!(told.first(), Some(&HostToWindow::Focus));
+}
+
+#[gpui::test]
+fn opening_it_again_brings_the_same_window_forward(cx: &mut TestAppContext) {
+    let setup = Setup::new(cx);
+    let window = setup.open(cx);
+    assert!(setup.open(cx) == window);
+    assert_eq!(cx.windows().len(), 1);
+    assert_eq!(setup.launcher.titles(), [NAME]);
+}
+
+#[gpui::test]
+fn its_close_button_and_the_shortcut_both_stop_the_arrow_once_its_page_is_gone(
+    cx: &mut TestAppContext
+) {
+    let setup = Setup::new(cx);
+    let stopped = ["page gone".to_owned(), format!("stop {DOOM}")];
+
+    let window = setup.open(cx);
+    assert!(VisualTestContext::from_window(window, cx).simulate_close());
+    assert_eq!(setup.seen.take(), stopped);
+    window
+        .update(cx, |_, window, _| window.remove_window())
+        .unwrap();
+
+    let window = setup.open(cx);
+    cx.dispatch_action(window, CloseWindow);
+    assert_eq!(setup.seen.take(), stopped);
+    assert!(cx.windows().is_empty());
+}
+
+#[gpui::test]
+fn quiver_closing_the_window_itself_stops_no_arrow(cx: &mut TestAppContext) {
+    let setup = Setup::new(cx);
+    setup.open(cx);
+    cx.update(|cx| OwnWindows::close(cx, DOOM));
+    assert_eq!(setup.seen.take(), ["page gone"]);
+    assert!(cx.windows().is_empty());
+}
+
+#[gpui::test]
+fn a_page_that_cannot_be_made_is_a_start_that_failed_and_no_stop(cx: &mut TestAppContext) {
+    let mut setup = Setup::new(cx);
+    setup.open(cx);
+    setup.page_says(WindowToHost::Failed, cx);
+    assert_eq!(setup.seen.take(), ["page gone", "failed"]);
+    assert!(cx.windows().is_empty());
+}
+
+#[gpui::test]
+fn files_that_were_not_saved_are_told_one_after_the_other_in_the_window(cx: &mut TestAppContext) {
+    let mut setup = Setup::new(cx);
+    let alert = cx.update(AlertInHand::install);
+    let window = setup.open(cx);
+    for name in ["a.txt", "b.txt", "a.txt"] {
+        setup.page_did_not_save(name, cx);
+    }
+    let shown = &mut VisualTestContext::from_window(window, cx);
+    for name in ["a.txt", "b.txt"] {
+        assert_eq!(alert.notice(), Some(notice(name)));
+        alert.sight(AlertSight::Seen, shown);
+    }
+    assert_eq!(alert.notice(), None);
+    assert_eq!(setup.seen.take(), Vec::<String>::new());
+    assert_eq!(shown.windows().len(), 1);
+}
+
+#[gpui::test]
+fn the_page_gets_the_keyboard_back_when_the_last_alert_of_its_window_ends(cx: &mut TestAppContext) {
+    let mut setup = Setup::new(cx);
+    let alert = cx.update(AlertInHand::install);
+    let window = setup.open(cx);
+    setup.launcher.told();
+    for is_active in [true, false] {
+        for name in ["a.txt", "b.txt"] {
+            setup.page_did_not_save(name, cx);
+        }
+        let shown = &mut VisualTestContext::from_window(window, cx);
+        if is_active {
+            shown.update(|window, _| window.activate_window());
+        } else {
+            shown.deactivate_window();
+        }
+        shown.run_until_parked();
+        alert.sight(AlertSight::Seen, shown);
+        assert_eq!(setup.launcher.told(), []);
+        alert.sight(AlertSight::Seen, shown);
+        let wanted = if is_active {
+            vec![HostToWindow::Focus]
+        } else {
+            vec![]
+        };
+        assert_eq!(setup.launcher.told(), wanted);
+    }
+}
+
+#[gpui::test]
+fn what_no_alert_shows_is_told_in_the_main_window(cx: &mut TestAppContext) {
+    let mut setup = Setup::new(cx);
+    let window = setup.open(cx);
+    setup.page_did_not_save("a.txt", cx);
+    assert_eq!(setup.seen.take(), ["not saved a.txt"]);
+
+    let alert = cx.update(AlertInHand::install);
+    for name in ["b.txt", "c.txt"] {
+        setup.page_did_not_save(name, cx);
+    }
+    let shown = &mut VisualTestContext::from_window(window, cx);
+    alert.sight(AlertSight::NotShown, shown);
+    assert_eq!(setup.seen.take(), ["not saved b.txt"]);
+    assert_eq!(alert.notice(), Some(notice("c.txt")));
+}
+
+#[gpui::test]
+fn what_nobody_has_seen_when_the_window_goes_is_told_in_the_main_window(cx: &mut TestAppContext) {
+    let mut setup = Setup::new(cx);
+    let alert = cx.update(AlertInHand::install);
+    setup.open(cx);
+    for name in ["a.txt", "b.txt"] {
+        setup.page_did_not_save(name, cx);
+    }
+    assert_eq!(alert.notice(), Some(notice("a.txt")));
+    cx.update(|cx| OwnWindows::close(cx, DOOM));
+    let told = ["not saved a.txt", "not saved b.txt", "page gone"];
+    assert_eq!(setup.seen.take(), told);
+    assert_eq!(alert.notice(), None);
+
+    cx.update(|cx| OwnWindows::not_saved(DOOM, "c.txt".to_owned(), cx));
+    assert_eq!(setup.seen.take(), ["not saved c.txt"]);
+}
+
+#[gpui::test]
+fn a_page_that_closes_itself_closes_its_window_as_the_person_would(cx: &mut TestAppContext) {
+    let mut setup = Setup::new(cx);
+    setup.open(cx);
+    setup.page_says(WindowToHost::Closed, cx);
+    assert_eq!(
+        setup.seen.take(),
+        ["page gone".to_owned(), format!("stop {DOOM}")]
+    );
+    assert!(cx.windows().is_empty());
+}
+
+#[gpui::test]
+fn reload_reaches_the_page_of_that_window(cx: &mut TestAppContext) {
+    let setup = Setup::new(cx);
+    let window = setup.open(cx);
+    setup.launcher.told();
+    cx.dispatch_action(window, ReloadPage);
+    assert!(setup.launcher.told().contains(&HostToWindow::Reload));
+}
+
+#[gpui::test]
+fn tab_belongs_to_the_page_and_not_to_the_buttons_above_it(cx: &mut TestAppContext) {
+    let setup = Setup::new(cx);
+    let window = setup.open(cx);
+    let cx = &mut VisualTestContext::from_window(window, cx);
+    cx.run_until_parked();
+    for keys in ["tab", "shift-tab"] {
+        cx.update(|window, _| window.blur());
+        cx.run_until_parked();
+        let before = cx.update(|window, cx| window.focused(cx));
+        assert!(before.is_some(), "the window keeps the keyboard");
+        setup.launcher.told();
+        cx.simulate_keystrokes(keys);
+        assert_eq!(setup.launcher.told(), [HostToWindow::Focus], "{keys}");
+        assert_eq!(cx.update(|window, cx| window.focused(cx)), before);
+    }
+}
+
+#[gpui::test]
+fn nothing_in_the_window_holds_the_focus_while_it_has_an_alert(cx: &mut TestAppContext) {
+    let mut setup = Setup::new(cx);
+    let alert = cx.update(AlertInHand::install);
+    let window = setup.open(cx);
+    let focused = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|window, cx| window.focused(cx))
+    };
+    let button = {
+        let shown = &mut VisualTestContext::from_window(window, cx);
+        shown.update(|window, _| window.focus_next());
+        focused(shown)
+    };
+    assert!(button.is_some());
+    setup.page_did_not_save("a.txt", cx);
+    let shown = &mut VisualTestContext::from_window(window, cx);
+    assert_eq!(focused(shown), None);
+    alert.sight(AlertSight::Seen, shown);
+    assert_eq!(focused(shown), button);
+}
+
+#[gpui::test]
+fn an_alert_of_a_window_that_leaves_says_nothing_about_the_next_one(cx: &mut TestAppContext) {
+    let mut setup = Setup::new(cx);
+    let alert = cx.update(AlertInHand::install);
+    let leaving = setup.open(cx);
+    setup.page_did_not_save("a.txt", cx);
+    let on_sight = alert.take_sight();
+    setup.page_stays.set(true);
+    cx.update(|cx| OwnWindows::close(cx, DOOM));
+    assert_eq!(setup.seen.take(), ["not saved a.txt", "page gone"]);
+
+    setup.open(cx);
+    assert_eq!(cx.windows().len(), 2);
+    setup.page_did_not_save("b.txt", cx);
+    leaving
+        .update(cx, |_, window, cx| {
+            on_sight(AlertSight::NotShown, window, cx);
+        })
+        .unwrap();
+    cx.run_until_parked();
+    assert_eq!(setup.seen.take(), Vec::<String>::new());
+    assert_eq!(alert.notice(), Some(notice("b.txt")));
+    cx.update(|cx| OwnWindows::close(cx, DOOM));
+    assert_eq!(setup.seen.take(), ["not saved b.txt", "page gone"]);
+}
+
+#[gpui::test]
+fn the_window_hears_its_shortcuts_when_its_button_went_behind_an_alert(cx: &mut TestAppContext) {
+    let mut setup = Setup::new(cx);
+    let alert = cx.update(AlertInHand::install);
+    let window = setup.open(cx);
+    let button_goes = |setup: &Setup, shown: &mut VisualTestContext| {
+        setup.has_button.set(false);
+        shown.update(|window, _| window.refresh());
+    };
+    for goes_during_the_alert in [true, false] {
+        setup.has_button.set(true);
+        let shown = &mut VisualTestContext::from_window(window, cx);
+        shown.update(|window, _| {
+            window.refresh();
+            window.focus_next();
+        });
+        shown.run_until_parked();
+        setup.page_did_not_save("a.txt", cx);
+        let shown = &mut VisualTestContext::from_window(window, cx);
+        button_goes(&setup, shown);
+        if goes_during_the_alert {
+            shown.run_until_parked();
+        }
+        alert.sight(AlertSight::Seen, shown);
+        setup.launcher.told();
+        shown.dispatch_action(ReloadPage);
+        let told = setup.launcher.told();
+        assert!(told.contains(&HostToWindow::Reload), "{told:?}");
+    }
+}

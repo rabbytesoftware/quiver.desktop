@@ -1,49 +1,107 @@
-//! The one error type of this crate.
+const NO_POSITION: usize = 0;
 
-/// Everything that can go wrong talking to quiver.core or managing connections.
-///
-/// The transport variants ([`Error::Connect`], [`Error::Protocol`]) keep the
-/// split the Tauri app made: a failure to reach the peer at all versus a
-/// failure once a conversation had started.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum Error {
     #[error("connect failed: {0}")]
     Connect(String),
+    #[error("connect failed: {0}")]
+    Busy(String),
     #[error("protocol error: {0}")]
     Protocol(String),
-    /// The reachability probe failed; the message already says why.
     #[error("{0}")]
     Health(String),
-    /// Redeeming a device-pairing code failed; the message already says why.
     #[error("{0}")]
     Pairing(String),
+    #[error("connect failed: {reason}")]
+    Tls {
+        host: String,
+        port: u16,
+        reason: String,
+    },
+    #[error("the Core redirects to https")]
+    Moved,
+    #[error("the page redirects to https, where no Core answers")]
+    PageMoved,
+    #[error("the Core redirects to https, where none answers: {reason}")]
+    OnlyOverHttps { host: String, reason: Box<Error> },
+    #[error("the certificate isn't valid")]
+    Certificate { host: String },
     #[error("cannot remove local connection")]
     CannotRemoveLocal,
     #[error("cannot rename local connection")]
     CannotRenameLocal,
     #[error("connection {0} not found")]
     ConnectionNotFound(String),
-    /// Reading or writing saved connections or the device id failed.
+    #[error("another switch came after this one")]
+    Superseded,
     #[error("{0}")]
     Settings(String),
-    /// Reading or writing a bearer token in the secret store failed.
     #[error("{0}")]
     Secret(String),
-    /// The local quiver.core daemon could not be spawned or did not become ready.
     #[error("{0}")]
     Daemon(String),
-    #[error("ws connection {0} is closed")]
-    WsClosed(String),
-    #[error("no open ws connection {0}")]
-    NoSuchWs(String),
-    /// Opening the WebSocket route failed.
-    #[error("open ws {path}: {source}")]
-    OpenWs { path: String, source: Box<Error> },
     #[error("command is longer than {0} bytes")]
     LineTooLong(usize),
-    /// quiver.core answered a self-announce call with an error status.
     #[error("{message} (status {status})")]
-    Api { status: u16, message: String },
+    Api {
+        status: u16,
+        message: String,
+        code: Option<String>,
+        detail: Option<Box<serde_json::Value>>,
+    },
+}
+
+impl Error {
+    pub fn without_what_core_said(&self) -> String {
+        match self {
+            Self::Api { status, .. } => answered(*status),
+            told_by_quiver => told_by_quiver.to_string(),
+        }
+    }
+}
+
+pub fn answered(status: u16) -> String {
+    format!("quiver.core answered {status}")
+}
+
+pub fn malformed(error: &serde_json::Error) -> String {
+    let (kind, line, column) = (error.classify(), error.line(), error.column());
+    match line {
+        NO_POSITION => format!("{kind:?}"),
+        _ => format!("{kind:?} at line {line}, column {column}"),
+    }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn refused() -> Error {
+        Error::Api {
+            status: 422,
+            message: "hunter2".into(),
+            code: None,
+            detail: None,
+        }
+    }
+
+    #[test]
+    fn a_line_of_the_log_repeats_nothing_core_said() {
+        for (error, line) in [
+            (refused(), "quiver.core answered 422"),
+            (Error::Connect("refused".into()), "connect failed: refused"),
+        ] {
+            assert_eq!(error.without_what_core_said(), line);
+        }
+    }
+
+    #[test]
+    fn a_malformed_answer_is_placed_and_not_quoted() {
+        let wrong = serde_json::from_str::<u8>(r#""hunter2""#).unwrap_err();
+        assert_eq!(malformed(&wrong), "Data at line 1, column 9");
+        let wrong = serde_json::from_value::<u8>("hunter2".into()).unwrap_err();
+        assert_eq!(malformed(&wrong), "Data");
+    }
+}

@@ -1,21 +1,17 @@
 #!/usr/bin/env python3
-"""The E2E Echo App's interface: server.py SOCKET [DELAY_SECONDS].
-
-Sleeps DELAY_SECONDS, then serves HTTP on the unix socket SOCKET. GET
-/headers answers the request line and headers it received as JSON; any other
-path answers a small HTML page.
-"""
-
+import contextlib
 import http.server
 import json
 import os
+import pathlib
 import signal
 import socketserver
 import sys
-import time
 
 SOCKET = sys.argv[1]
-time.sleep(float(sys.argv[2]) if len(sys.argv) > 2 else 0)
+GATE = pathlib.Path.home() / "echo.gate"
+with contextlib.suppress(FileNotFoundError):
+    os.close(os.open(GATE, os.O_RDONLY))
 
 PAGE = (
     b"<!doctype html><html><head><title>E2E Echo App</title></head>"
@@ -26,7 +22,7 @@ PAGE = (
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
-    def log_message(self, fmt, *args):  # unix peers have no address to log
+    def log_message(self, fmt, *args):
         pass
 
     def answer(self):

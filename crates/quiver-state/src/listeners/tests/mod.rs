@@ -1,51 +1,45 @@
+mod hook;
+mod hosts;
+mod library;
+mod lifecycle;
+mod rig;
+
 use std::sync::Arc;
 
-use async_trait::async_trait;
 use serde_json::json;
 use tokio::sync::{mpsc, Notify};
 
-use super::streams::{setup_listeners, ListenerDeps, Listeners};
-use super::SelfAnnounceHook;
 use crate::connection::{ConnectionsSnapshot, FakeBackend};
 use crate::core_api::{FakeCoreApi, FakeStreamHandle, Method};
 use crate::domain::{
-    local_connection, ArrowState, ConnectionConfig, ConnectionKind, ConnectionStatus, Outcome,
+    local_connection, ArrowState, ArrowVariable, ConnectionConfig, ConnectionKind,
+    ConnectionStatus, Outcome, VariableType,
 };
+use crate::downloads::DownloadStore;
+use crate::library::LibraryStore;
 use crate::persistence::version::{CACHE_VERSION_KEY, QUIVER_CACHE_VERSION};
 use crate::persistence::{EntityCache, InMemoryKeyValueStore, KeyValueStore};
 use crate::queries::keys::{arrow_detail_key, collection_key, followed_collections_key, home_key};
-use crate::queries::QueryClient;
+use crate::queries::{Host, QueryClient};
+use crate::remote::AddressProblem;
+use crate::saved_settings::in_memory_settings;
 use crate::store::{ArrowStore, StatusStore};
-use crate::transport::ws_manager::WsManager;
+use hook::Hook;
+use rig::Rig;
 
 const LIST: &str = "/v0/arrow?user_installed=true";
 
-struct Hook {
-    announced: mpsc::UnboundedSender<()>,
-    /// When set, the announce parks until released: it must never hold up the streams.
-    park: Option<Arc<Notify>>,
-}
-
-#[async_trait]
-impl SelfAnnounceHook for Hook {
-    async fn announce_self(&self) {
-        let _ = self.announced.send(());
-        if let Some(park) = &self.park {
-            park.notified().await;
-        }
+fn port() -> ArrowVariable {
+    ArrowVariable {
+        name: "PORT".into(),
+        description: String::new(),
+        var_type: VariableType::Number,
+        default: None,
+        values: None,
+        min: None,
+        max: None,
+        sensitive: None,
     }
-}
-
-struct Rig {
-    api: FakeCoreApi,
-    backend: Arc<FakeBackend>,
-    cache: Arc<EntityCache>,
-    kv: Arc<InMemoryKeyValueStore>,
-    arrows: ArrowStore,
-    status: StatusStore,
-    queries: QueryClient,
-    announced: mpsc::UnboundedReceiver<()>,
-    announced_tx: mpsc::UnboundedSender<()>,
 }
 
 fn rig() -> Rig {
@@ -60,69 +54,19 @@ fn rig() -> Rig {
     let kv = Arc::new(InMemoryKeyValueStore::new());
     kv.set(CACHE_VERSION_KEY, QUIVER_CACHE_VERSION).unwrap();
     Rig {
-        api,
         backend: Arc::new(FakeBackend::new()),
         cache: Arc::new(EntityCache::in_memory()),
         kv,
         arrows: ArrowStore::default(),
+        library: LibraryStore::new(Arc::new(InMemoryKeyValueStore::new())),
         status: StatusStore::default(),
+        host: Host::new(Arc::new(api.clone()), Arc::default()),
+        downloads: DownloadStore::default(),
+        saved: in_memory_settings(),
         queries: QueryClient::new(),
+        api,
         announced,
         announced_tx,
-    }
-}
-
-impl Rig {
-    async fn setup(
-        &self,
-        park: Option<Arc<Notify>>,
-        with_queries: bool,
-    ) -> Listeners {
-        setup_listeners(ListenerDeps {
-            api: Arc::new(self.api.clone()),
-            ws: WsManager::new(Arc::new(self.api.clone())),
-            backend: self.backend.clone(),
-            cache: self.cache.clone(),
-            key_value: self.kv.clone(),
-            arrows: self.arrows.clone(),
-            status: self.status.clone(),
-            queries: with_queries.then(|| self.queries.clone()),
-            announce: Arc::new(Hook {
-                announced: self.announced_tx.clone(),
-                park,
-            }),
-        })
-        .await
-    }
-
-    async fn wait_status(
-        &self,
-        wanted: ConnectionStatus,
-    ) {
-        let mut rx = self.status.store().subscribe();
-        while self.status.status() != wanted {
-            rx.changed().await.unwrap();
-        }
-    }
-
-    async fn wait_arrows(
-        &self,
-        what: impl Fn(&ArrowStore) -> bool,
-    ) {
-        let mut rx = self.arrows.store().subscribe();
-        while !what(&self.arrows) {
-            rx.changed().await.unwrap();
-        }
-    }
-
-    /// Boots with the core not up yet, so the one start comes from the `ready` event alone.
-    async fn ready(&self) -> Listeners {
-        self.api.set_reachable(false);
-        let listeners = self.setup(None, true).await;
-        self.backend.emit_status(ConnectionStatus::Ready);
-        self.wait_status(ConnectionStatus::Ready).await;
-        self.wait_arrows(|a| a.entry("a@v1").is_some()).await;
-        listeners
     }
 }
 
@@ -163,7 +107,6 @@ async fn does_not_report_ready_before_the_runtime_stream_is_subscribed() {
     assert_eq!(rig.status.status(), ConnectionStatus::Starting);
     rig.backend.emit_status(ConnectionStatus::Ready);
     rig.wait_status(ConnectionStatus::Ready).await;
-    // By the time ready is visible the subscription exists, so the socket is (being) opened.
     rig.api.wait_stream("/v0/runtime", 0).await;
 }
 
@@ -205,6 +148,7 @@ async fn adopts_the_connection_the_backend_reports_active() {
         connections: vec![local_connection(), remote],
         active_id: "remote-1".into(),
     });
+    rig.api.set_active_host("remote-1");
     let _l = rig.setup(None, true).await;
     rig.wait_arrows(|a| a.entry("a@v1").is_some()).await;
     assert_eq!(rig.cache.arrows_for("remote-1").len(), 1);
@@ -215,7 +159,7 @@ async fn adopts_the_connection_the_backend_reports_active() {
 async fn announces_on_a_local_connection_but_never_on_a_remote_one() {
     let mut rig = rig();
     let _l = rig.setup(None, true).await;
-    rig.announced.recv().await.unwrap(); // the boot adoption, on the local connection
+    rig.announced.recv().await.unwrap();
 
     let remote = ConnectionConfig {
         id: "r1".into(),
@@ -291,9 +235,6 @@ async fn applies_runtime_frames_ignores_unknown_namespaces_and_the_reconnect_sen
     );
 }
 
-/// A self-update swap replaces the daemon: the runtime stream is gone with it and never replays, so
-/// "updating" (and "running" for a supervised arrow the swap detached) would stay forever. The
-/// socket's reconnect re-reads the list, and that read must win over the frames seen before.
 #[tokio::test]
 async fn a_reconnect_replaces_the_runtime_state_the_live_frames_had_painted() {
     let rig = rig();
@@ -374,32 +315,3 @@ async fn a_successful_update_run_ending_re_reads_the_catalog() {
         Outcome::Success
     );
 }
-
-#[test]
-fn only_a_successful_update_outcome_counts() {
-    use crate::domain::LastReturn;
-    let lr = |method: &str, outcome| {
-        Some(LastReturn {
-            method: method.into(),
-            outcome,
-        })
-    };
-    assert!(super::streams::is_successful_update(
-        lr("update", Outcome::Success).as_ref()
-    ));
-    assert!(super::streams::is_successful_update(
-        lr("_update", Outcome::Success).as_ref()
-    ));
-    assert!(!super::streams::is_successful_update(
-        lr("update", Outcome::Failed).as_ref()
-    ));
-    assert!(!super::streams::is_successful_update(
-        lr("update", Outcome::Cancelled).as_ref()
-    ));
-    assert!(!super::streams::is_successful_update(
-        lr("install", Outcome::Success).as_ref()
-    ));
-    assert!(!super::streams::is_successful_update(None));
-}
-
-mod lifecycle;

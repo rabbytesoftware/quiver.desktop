@@ -1,13 +1,11 @@
-//! A client for the control bridge, used by scenarios and the MCP server.
-
 use crate::protocol::{Node, Ping, Request, Response, Tree};
+use crate::seen_state::SeenState;
 use crate::{Error, Result};
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::TcpStream;
 
-/// A connected bridge. Calls are serialised: one request in flight at a time.
 pub struct Bridge {
     reader: BufReader<OwnedReadHalf>,
     writer: OwnedWriteHalf,
@@ -88,7 +86,6 @@ impl Bridge {
         self.call("ui.click", json!({ "id": id })).await.map(drop)
     }
 
-    /// Moves the pointer over the element's centre through the window system.
     pub async fn hover(
         &mut self,
         id: &str,
@@ -105,7 +102,6 @@ impl Bridge {
             .map(drop)
     }
 
-    /// Keys through the window system (X11 keysyms, space separated), for the OS's own menus.
     pub async fn os_key(
         &mut self,
         keys: &str,
@@ -141,7 +137,6 @@ impl Bridge {
             .map(drop)
     }
 
-    /// Waits for a named signal; never a sleep. The app latches signals, so one that already fired returns at once.
     pub async fn wait_signal(
         &mut self,
         signal: &str,
@@ -158,39 +153,53 @@ impl Bridge {
     pub async fn wait_node(
         &mut self,
         id: &str,
-        present: bool,
         timeout_ms: u64,
     ) -> Result<Node> {
-        self.wait_matching(json!({ "id": id }), present, timeout_ms)
-            .await
+        self.wait_matching(json!({ "id": id }), timeout_ms).await
     }
 
-    /// Waits for a node to (dis)appear by a filter: `id` or `prefix`, plus `label_contains` / `state_contains`.
-    /// The result is the matching node (a placeholder when waiting for absence).
     pub async fn wait_matching(
         &mut self,
         mut filter: Value,
-        present: bool,
         timeout_ms: u64,
     ) -> Result<Node> {
-        filter["present"] = json!(present);
+        filter["present"] = json!(true);
         filter["timeout_ms"] = json!(timeout_ms);
-        let v = self.call("wait.node", filter.clone()).await?;
-        Ok(serde_json::from_value(v).unwrap_or_else(|_| Node {
-            id: filter["id"].as_str().unwrap_or_default().into(),
-            kind: String::new(),
-            label: String::new(),
-            enabled: false,
-            state: String::new(),
-            x: 0.0,
-            y: 0.0,
-            w: 0.0,
-            h: 0.0,
-        }))
+        let node = self.call("wait.node", filter).await?;
+        Ok(serde_json::from_value(node)?)
+    }
+
+    pub async fn wait_gone(
+        &mut self,
+        id: &str,
+        timeout_ms: u64,
+    ) -> Result<()> {
+        self.wait_none_matching(json!({ "id": id }), timeout_ms)
+            .await
+    }
+
+    pub async fn wait_none_matching(
+        &mut self,
+        mut filter: Value,
+        timeout_ms: u64,
+    ) -> Result<()> {
+        filter["present"] = json!(false);
+        filter["timeout_ms"] = json!(timeout_ms);
+        self.call("wait.node", filter).await.map(drop)
     }
 
     pub async fn state(&mut self) -> Result<Value> {
         self.call("state.dump", json!({})).await
+    }
+
+    pub async fn wait_state(
+        &mut self,
+        after: u64,
+        timeout_ms: u64,
+    ) -> Result<SeenState> {
+        let params = json!({ "after": after, "timeout_ms": timeout_ms });
+        let seen = self.call("wait.state", params).await?;
+        Ok(serde_json::from_value(seen)?)
     }
 
     pub async fn logs(

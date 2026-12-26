@@ -1,0 +1,143 @@
+use gpui::{App, Context, Entity, WeakEntity};
+use quiver_state::arrow_details::invoke::ActionFailure;
+use quiver_state::domain::QUIVER_CORE_NAMESPACE;
+use quiver_state::queries::arrow::fetch_channels;
+use quiver_state::settings::engine_io::{load_path, setup_path};
+use quiver_state::settings::{answer_of, refusal_in, Patched};
+use quiver_ui::ToastKind;
+use serde_json::Value;
+
+use super::CoreSettings;
+use crate::demo::settings as demo;
+use crate::model::AppModel;
+
+impl CoreSettings {
+    pub(super) fn load(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        if self.app.read(cx).demo {
+            return self.show_demo(cx);
+        }
+        self.load_config(cx);
+        self.load_channels(cx);
+        self.load_path(cx);
+    }
+
+    fn show_demo(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.engine = demo::CoreAnswer::from_environment().engine();
+        self.path.loaded(Ok(demo::path()));
+        self.channels = Some(Ok(demo::channels()));
+        self.engine_changed(cx);
+    }
+
+    pub fn load_config(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.engine.begin_load();
+        let asked = self.app.read(cx).services.core_config.read(&self.host);
+        self.ask(
+            answer_of(asked),
+            |settings, config, cx| {
+                settings.engine.loaded(config);
+                settings.engine_changed(cx);
+            },
+            cx,
+        );
+        cx.notify();
+    }
+
+    pub fn patch(
+        &mut self,
+        patch: Value,
+        cx: &mut Context<Self>,
+    ) {
+        self.engine.begin_patch();
+        let (app, settings) = (self.app.clone(), cx.weak_entity());
+        let (model, host) = (app.read(cx), self.host.clone());
+        let asked = model.services.core_config.patch(&host, patch);
+        let answer = model.handle().spawn(answer_of(asked));
+        cx.spawn(async move |_, cx| {
+            let answer = answer.await.unwrap_or_else(|error| Err(error.to_string()));
+            cx.update(|cx| tell(&app, &settings, &host, answer, cx))
+                .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn patch_answered(
+        &mut self,
+        answer: Patched,
+        cx: &mut Context<Self>,
+    ) {
+        self.engine.patched(answer);
+        self.engine_changed(cx);
+    }
+
+    pub fn load_channels(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.channels = None;
+        let api = self.app.read(cx).services.api.clone();
+        self.ask(
+            async move { fetch_channels(api.as_ref(), QUIVER_CORE_NAMESPACE).await },
+            |settings, channels, _| {
+                settings.channels = Some(channels.map_err(|error| ActionFailure::from(&error)));
+            },
+            cx,
+        );
+        cx.notify();
+    }
+
+    fn load_path(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.path.begin_load();
+        let api = self.app.read(cx).services.api.clone();
+        self.ask(
+            async move { load_path(api.as_ref()).await },
+            |settings, status, _| settings.path.loaded(status),
+            cx,
+        );
+    }
+
+    pub fn set_up_path(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.path.begin_setup();
+        let api = self.app.read(cx).services.api.clone();
+        self.ask(
+            async move { setup_path(api.as_ref()).await },
+            |settings, status, _| settings.path.setup_done(status),
+            cx,
+        );
+        cx.notify();
+    }
+}
+
+fn tell(
+    app: &Entity<AppModel>,
+    settings: &WeakEntity<CoreSettings>,
+    host: &str,
+    answer: Patched,
+    cx: &mut App,
+) {
+    if app.read(cx).services.host.id() != host {
+        let is_refused = refusal_in(answer).is_some();
+        return log::info!("settings: {host} is left, it refused the change: {is_refused}");
+    }
+    if let Some(settings) = settings.upgrade() {
+        return settings.update(cx, |settings, cx| settings.patch_answered(answer, cx));
+    }
+    if let Some(message) = refusal_in(answer) {
+        app.update(cx, |app, cx| app.show_toast(ToastKind::Error, message, cx));
+    }
+}

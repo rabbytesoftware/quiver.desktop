@@ -1,82 +1,90 @@
-//! Synthesising real GPUI input events from stable element ids.
-
+use super::commands::Reply;
 use super::os_mouse;
-use gpui::{
-    point, px, size, AnyWindowHandle, AppContext as _, AsyncApp, Keystroke, Modifiers, Pixels,
-    Point,
-};
+use super::refusal::Refusal;
+use super::target::Target;
+use gpui::{px, size, AnyWindowHandle, AppContext as _, AsyncApp, Keystroke, Modifiers};
 use quiver_ui::inspect;
 
-fn center_of(id: &str) -> Result<Point<Pixels>, String> {
-    let node = inspect::find(id)
-        .ok_or_else(|| format!("no element with id {id:?} was painted in the last frame"))?;
+fn target(id: &str) -> Result<Target, String> {
+    let gone = || format!("no element with id {id:?} was painted in the last frame");
+    let node = inspect::find(id).ok_or_else(gone)?;
+    let window = inspect::title_over(id).ok_or_else(gone)?;
     if !node.enabled {
         return Err(format!("element {id:?} is disabled"));
     }
-    Ok(point(px(node.x + node.w / 2.0), px(node.y + node.h / 2.0)))
+    let target = Target {
+        window: window.into(),
+        x: node.x + node.w / 2.0,
+        y: node.y + node.h / 2.0,
+    };
+    os_mouse::check_in_sight(&target)?;
+    Ok(target)
 }
 
-fn target(id: &str) -> Result<(f32, f32), String> {
-    let p = center_of(id)?;
-    Ok((f32::from(p.x), f32::from(p.y)))
+fn shown(id: &str) -> Result<Target, Refusal> {
+    target(id).map_err(Refusal::NotThereYet)
 }
 
-pub fn hover(
-    _cx: &mut AsyncApp,
-    _window: AnyWindowHandle,
+pub fn hover(id: &str) -> Result<(), Refusal> {
+    Ok(os_mouse::move_to(&shown(id)?)?)
+}
+
+pub fn click(id: &str) -> Result<(), Refusal> {
+    Ok(os_mouse::click(&shown(id)?)?)
+}
+
+pub fn double_click(id: &str) -> Result<(), Refusal> {
+    Ok(os_mouse::double_click(&shown(id)?)?)
+}
+
+pub fn right_click(id: &str) -> Result<(), Refusal> {
+    Ok(os_mouse::right_click(&shown(id)?)?)
+}
+
+pub fn window_over(
+    cx: &AsyncApp,
     id: &str,
-) -> Result<(), String> {
-    let (x, y) = target(id)?;
-    os_mouse::move_to(x, y)
+) -> Option<AnyWindowHandle> {
+    let over = inspect::window_over(id)?;
+    let asked = cx.update(|cx| cx.windows());
+    let told = asked.inspect_err(|error| log::warn!("no windows, the app is gone: {error}"));
+    let open = told.ok()?;
+    open.into_iter().find(|window| window.window_id() == over)
 }
 
-pub fn click(
-    _cx: &mut AsyncApp,
-    _window: AnyWindowHandle,
-    id: &str,
-    double: bool,
-) -> Result<(), String> {
-    let (x, y) = target(id)?;
-    os_mouse::click(x, y, double)
-}
-
-/// The element's centre with the secondary button, through the window system.
-pub fn right_click(id: &str) -> Result<(), String> {
-    let (x, y) = target(id)?;
-    os_mouse::right_click(x, y)
+pub fn on_next_frame(
+    cx: &mut AsyncApp,
+    window: AnyWindowHandle,
+    reply: Reply,
+) {
+    let told = cx.update_window(window, |_, window, _| {
+        window.on_next_frame(|_, _| {
+            reply.send(Ok(())).ok();
+        });
+    });
+    if let Err(error) = told {
+        log::warn!("no next frame, the window is gone: {error}");
+    }
 }
 
 pub fn press(
     cx: &mut AsyncApp,
     window: AnyWindowHandle,
-    keys: &str,
+    chord: &str,
 ) -> Result<(), String> {
-    for chord in keys.split_whitespace() {
-        let mut keystroke =
-            Keystroke::parse(chord).map_err(|e| format!("bad key chord {chord:?}: {e}"))?;
-        // GPUI's parsed `enter` carries a "\n" a field would insert as text; the window system's Return does not.
-        // (Not enough here: `dispatch_keystroke` simulates an IME and puts the "\n" back, so a single-line field
-        // that lets the key propagate still receives it after PressEnter. The search bar ignores that edit.)
-        if keystroke.key == "enter" {
-            keystroke.key_char = None;
-        }
-        cx.update_window(window, |_, window, cx| {
-            window.dispatch_keystroke(keystroke, cx)
-        })
-        .map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    let keystroke = Keystroke::parse(chord).map_err(|e| format!("bad key chord {chord:?}: {e}"))?;
+    cx.update_window(window, |_, window, cx| {
+        window.dispatch_keystroke(keystroke, cx)
+    })
+    .map(drop)
+    .map_err(|e| e.to_string())
 }
 
 pub fn type_text(
     cx: &mut AsyncApp,
     window: AnyWindowHandle,
-    id: Option<&str>,
     text: &str,
 ) -> Result<(), String> {
-    if let Some(id) = id {
-        click(cx, window, id, false)?;
-    }
     for ch in text.chars() {
         let keystroke = Keystroke {
             modifiers: Modifiers::none(),
@@ -92,14 +100,11 @@ pub fn type_text(
 }
 
 pub fn scroll(
-    _cx: &mut AsyncApp,
-    _window: AnyWindowHandle,
     id: &str,
     dx: f32,
     dy: f32,
-) -> Result<(), String> {
-    let (x, y) = target(id)?;
-    os_mouse::scroll(x, y, dx, dy)
+) -> Result<(), Refusal> {
+    Ok(os_mouse::scroll(&shown(id)?, dx, dy)?)
 }
 
 pub fn resize(

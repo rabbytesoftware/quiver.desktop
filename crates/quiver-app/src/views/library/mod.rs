@@ -1,26 +1,31 @@
-//! Library (`LibraryAfter`): every installed arrow, with All / Running / Updates chips that carry
-//! their counts. The decisions come from `quiver_state::library::build_library`.
+use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, Context, Entity, Render, Window};
-use quiver_state::domain::ArrowState;
-use quiver_state::i18n::en::{app, home, library as keys, search, sidebar};
-use quiver_state::library::{build_library, LibraryFilter};
-use quiver_state::store::CatalogStatus;
+use gpui::{div, Context, Div, Entity, Window};
+use quiver_state::i18n::en::{home, search};
+use quiver_state::library::{LibraryFilter, LibraryModel};
+use quiver_state::page_state::PageState;
+use quiver_state::tile::TileInput;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, Button, ButtonVariant, TileSize};
+use quiver_ui::{Button, Chip};
 
-use crate::bridge::observe_store;
+use crate::bridge::{follow_store, observe_store};
 use crate::model::{AppModel, Route};
 use crate::views::grid_page::{
-    chip, grid_tile_width, notice, page, page_header, skeleton, tile_grid,
+    below_the_header, below_the_way_back, chip_row, failed, notice, page, page_header,
+    placeholder_chips, placeholders,
 };
-use crate::views::screen_probe;
-use crate::views::tiles::{library_input, tile};
+use crate::views::tiles::Cards;
+
+const SCREEN: &str = "library";
+const COLUMNS: usize = 4;
+const PLACEHOLDERS: usize = 8;
+const CHIP_WIDTHS: [f32; 3] = [58.0, 84.0, 85.0];
 
 pub struct LibraryView {
     app: Entity<AppModel>,
     filter: LibraryFilter,
+    model: Rc<LibraryModel>,
 }
 
 impl LibraryView {
@@ -29,151 +34,145 @@ impl LibraryView {
         cx: &mut Context<Self>,
     ) -> Self {
         let services = app.read(cx).services.clone();
-        observe_store(cx, services.arrows.store());
-        Self {
+        follow_store(cx, services.arrows.store(), Self::refresh);
+        observe_store(cx, services.downloads.store());
+        observe_store(cx, services.host.store());
+        let mut view = Self {
             app,
-            filter: LibraryFilter::All,
+            filter: LibraryFilter::default(),
+            model: Rc::default(),
+        };
+        view.refresh(cx);
+        view
+    }
+
+    fn refresh(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let app = self.app.read(cx);
+        let (catalog, arrows) = app.services.arrows.with_status();
+        let model = LibraryModel::of(&arrows, catalog, app.show_self_components, self.filter);
+        if *self.model != model {
+            self.model = Rc::new(model);
+            cx.notify();
         }
+    }
+
+    fn failed(
+        &self,
+        cx: &Context<Self>,
+    ) -> Div {
+        let arrows = self.app.read(cx).services.arrows.clone();
+        let failed = failed(SCREEN, &self.app, cx, move || arrows.refresh_catalog());
+        below_the_way_back(SCREEN, failed, &self.app, cx)
+    }
+
+    fn choose(
+        &mut self,
+        filter: LibraryFilter,
+        cx: &mut Context<Self>,
+    ) {
+        self.filter = filter;
+        self.refresh(cx);
+        cx.notify();
+    }
+
+    fn chips(
+        &self,
+        cx: &Context<Self>,
+    ) -> Div {
+        let app = self.app.read(cx);
+        chip_row(self.model.counts.map(|(filter, count)| {
+            Chip::new(chip_id(filter), app.t(filter.label()))
+                .count(count)
+                .selected(filter == self.filter)
+                .on_click(cx.listener(move |view, _, _, cx| view.choose(filter, cx)))
+        }))
+    }
+
+    fn shown(
+        &self,
+        cx: &Context<Self>,
+    ) -> Div {
+        let chips = self.chips(cx);
+        if self.model.shown.is_empty() {
+            let nothing = self.app.read(cx).t(search::NARROW_EMPTY);
+            return chips_above(chips, notice("library.filtered-empty", nothing, None));
+        }
+        let model = self.model.clone();
+        let cards = Cards {
+            screen: SCREEN,
+            count: model.shown.len(),
+            columns: COLUMNS,
+            has_heading: false,
+        };
+        let grid = cards.grid(&self.app, move |index| {
+            TileInput::from_arrow_entry(&model.shown[index])
+        });
+        chips_above(chips, below_the_header(grid))
+    }
+
+    fn empty(
+        &self,
+        cx: &Context<Self>,
+    ) -> Div {
+        let model = self.app.read(cx);
+        let (words, search) = (model.t(home::EMPTY_TITLE), model.t(home::EMPTY_CTA));
+        let app = self.app.clone();
+        let action = Button::new("library.empty.search")
+            .label(search.clone())
+            .child(probe(
+                "library.empty.search",
+                Kind::Button,
+                search,
+                true,
+                "",
+            ))
+            .on_click(move |_, _, cx| {
+                let query = String::new();
+                app.update(cx, |model, cx| model.navigate(Route::Search { query }, cx));
+            });
+        notice("library.empty", words, Some(action))
     }
 }
 
-fn filter_key(filter: LibraryFilter) -> &'static str {
+fn chips_above(
+    chips: Div,
+    below: Div,
+) -> Div {
+    div().child(chips).child(below)
+}
+
+fn chip_id(filter: LibraryFilter) -> &'static str {
     match filter {
-        LibraryFilter::All => "all",
-        LibraryFilter::Running => "running",
-        LibraryFilter::Updates => "updates",
+        LibraryFilter::All => "library.filter.all",
+        LibraryFilter::Running => "library.filter.running",
+        LibraryFilter::Updates => "library.filter.updates",
     }
 }
 
 impl Render for LibraryView {
     fn render(
         &mut self,
-        window: &mut Window,
+        _: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
-        let app = self.app.clone();
-        let (arrows, catalog) = app
-            .read(cx)
-            .services
-            .arrows
-            .store()
-            .read(|s| (s.arrows.values().cloned().collect::<Vec<_>>(), s.catalog));
-        // The catalog row carries no release information; the runtime's `outdated` state is the
-        // client's only record that something newer exists.
-        let updates: Vec<String> = arrows
-            .iter()
-            .filter(|a| a.state == ArrowState::Outdated)
-            .map(|a| a.namespace.clone())
-            .collect();
-        let show_self = app.read(cx).show_self_components;
-        let model = build_library(&arrows, &updates, show_self, self.filter);
-        let (title, subtitle) = {
-            let a = app.read(cx);
-            (
-                a.t(home::LIBRARY),
-                a.translator.t_count(keys::SUBTITLE, model.total),
-            )
+        let app = self.app.read(cx);
+        let title = app.t(home::LIBRARY);
+        let body = match self.model.state {
+            PageState::Failed => return page(SCREEN, &self.app, self.failed(cx), cx),
+            PageState::Loading => chips_above(
+                placeholder_chips(&CHIP_WIDTHS),
+                below_the_header(placeholders(SCREEN, PLACEHOLDERS, COLUMNS)),
+            ),
+            PageState::Empty => self.empty(cx),
+            PageState::Shown => self.shown(cx),
         };
-        let header = page_header(&app, "library", title, Some(subtitle), vec![], cx);
-        let body = if catalog == CatalogStatus::Loading && arrows.is_empty() {
-            skeleton("library", 8, TileSize::Compact.width(), cx).into_any_element()
-        } else if catalog == CatalogStatus::Error && arrows.is_empty() {
-            let a = app.read(cx);
-            let (title, body, retry) = (
-                a.t(sidebar::ARROWS_ERROR_TITLE),
-                a.t(sidebar::ARROWS_ERROR_BODY),
-                a.t(app::CRASH_RETRY),
-            );
-            let services = a.services.clone();
-            let action = Button::new("library.error.retry")
-                .variant(ButtonVariant::Outline)
-                .label(retry.clone())
-                .child(probe("library.error.retry", Kind::Button, retry, true, ""))
-                .on_click(move |_, _, _| services.arrows.refresh_catalog());
-            notice("library.error", title, body, Some(action), cx).into_any_element()
-        } else if model.total == 0 {
-            let a = app.read(cx);
-            let (title, body, cta) = (
-                a.t(home::EMPTY_TITLE),
-                a.t(home::EMPTY_DESCRIPTION),
-                a.t(home::EMPTY_CTA),
-            );
-            let go = app.clone();
-            let action = Button::new("library.empty.search")
-                .label(cta.clone())
-                .child(probe("library.empty.search", Kind::Button, cta, true, ""))
-                .on_click(move |_, _, cx| {
-                    go.update(cx, |m, cx| {
-                        m.navigate(
-                            Route::Search {
-                                query: String::new(),
-                            },
-                            cx,
-                        )
-                    });
-                });
-            notice("library.empty", title, body, Some(action), cx).into_any_element()
-        } else {
-            let mut chips = div().flex().flex_wrap().gap_2().mb_5();
-            for (filter, count) in model.counts {
-                let label = format!("{} {count}", app.read(cx).t(filter.label()));
-                chips = chips.child(chip(
-                    format!("library.filter.{}", filter_key(filter)),
-                    label,
-                    self.filter == filter,
-                    cx,
-                    move |this: &mut Self, cx| {
-                        this.filter = filter;
-                        cx.notify();
-                    },
-                ));
-            }
-            let grid = if model.shown.is_empty() {
-                let nothing = app.read(cx).t(search::NARROW_EMPTY);
-                notice("library.filtered-empty", nothing, String::new(), None, cx)
-                    .into_any_element()
-            } else {
-                let width = grid_tile_width(&app, window, model.shown.len(), cx);
-                let tiles = model.shown.iter().map(|entry| {
-                    tile(
-                        "library",
-                        &library_input(entry),
-                        TileSize::Custom(width),
-                        &app,
-                        cx,
-                    )
-                    .into_any_element()
-                });
-                tile_grid(tiles).into_any_element()
-            };
-            div().child(chips).child(grid).into_any_element()
-        };
-        div()
-            .id("library")
-            .relative()
-            .size_full()
-            .bg(p.background)
-            .child(page(
-                "library.scroll",
-                p.background,
-                div().flex().flex_col().child(header).child(body),
-            ))
-            .child(screen_probe("library"))
+        let header = page_header(SCREEN, title, &self.app, cx);
+        page(SCREEN, &self.app, header.child(body), cx)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::views::grid_page::testing::demo_app;
-
-    #[gpui::test]
-    fn the_view_starts_on_all_and_each_chip_has_its_own_e2e_key(cx: &mut gpui::TestAppContext) {
-        let app = demo_app(cx);
-        let view = cx.new(|cx| LibraryView::new(app, cx));
-        assert_eq!(view.read_with(cx, |v, _| v.filter), LibraryFilter::All);
-        let keys: Vec<_> = quiver_state::library::FILTERS.map(filter_key).to_vec();
-        assert_eq!(keys, ["all", "running", "updates"]);
-    }
-}
+mod tests;

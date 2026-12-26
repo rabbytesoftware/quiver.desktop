@@ -1,87 +1,39 @@
-//! The status badge on a tile's art.
+mod kind;
+mod of_card;
+mod policy;
+mod tile_badge;
 
-use crate::arrow_details::status::{RunState, StatusGlyph};
-use crate::i18n::{en::design, Key};
+use crate::arrow_details::StatusGlyph;
+use crate::domain::ArrowState;
 
-/// Which text the badge carries. `Custom` is a label the caller owns (e.g. "12 arrows" on a collection).
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub enum TileBadgeKind {
-    Running,
-    NeedsAttention,
-    Updating,
-    Stopping,
-    Uninstalling,
-    Installing,
-    Update,
-    Installed,
-    NotInstalled,
-    Custom(String),
-}
-
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct TileBadge {
-    pub kind: TileBadgeKind,
-    /// The glyph in front of the label: spinner while busy, dotted square when running, ...
-    pub glyph: Option<StatusGlyph>,
-}
-
-impl TileBadge {
-    /// The label's catalogue key, or `None` for a custom label.
-    pub fn label(&self) -> Option<Key> {
-        Some(match self.kind {
-            TileBadgeKind::Running => design::TILE_RUNNING,
-            TileBadgeKind::NeedsAttention => design::TILE_NEEDS_ATTENTION,
-            TileBadgeKind::Updating => design::TILE_UPDATING,
-            TileBadgeKind::Stopping => design::TILE_STOPPING,
-            TileBadgeKind::Uninstalling => design::TILE_UNINSTALLING,
-            TileBadgeKind::Installing => design::TILE_INSTALLING,
-            TileBadgeKind::Update => design::TILE_UPDATE,
-            TileBadgeKind::Installed => design::TILE_INSTALLED,
-            TileBadgeKind::NotInstalled => design::TILE_NOT_INSTALLED,
-            TileBadgeKind::Custom(_) => return None,
-        })
-    }
-}
-
-/// Whether the steady states get a badge. The screens that list only your own arrows (Home, Library)
-/// stay quiet about the unremarkable case; Search and Collection mix installed and not-installed
-/// arrows, so there "Installed" / "Not installed" are information.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum BadgePolicy {
-    ActivityOnly,
-    WithLibraryState,
-}
+pub use kind::TileBadgeKind;
+pub(super) use of_card::badge_of;
+pub use policy::BadgePolicy;
+pub use tile_badge::TileBadge;
 
 pub fn badge_for(
-    state: RunState,
+    state: ArrowState,
     user_installed: bool,
-    update_ahead: bool,
     policy: BadgePolicy,
 ) -> Option<TileBadge> {
     use TileBadgeKind as K;
     let busy = Some(StatusGlyph::Busy);
+    let at_rest =
+        |kind| (policy == BadgePolicy::WithLibraryState).then_some(TileBadge { kind, glyph: None });
     if !user_installed {
-        return (policy == BadgePolicy::WithLibraryState).then_some(TileBadge {
-            kind: K::NotInstalled,
-            glyph: None,
-        });
+        return at_rest(K::NotInstalled);
     }
     let (kind, glyph) = match state {
-        RunState::Running => (K::Running, Some(StatusGlyph::Running)),
-        RunState::Detached => (K::NeedsAttention, Some(StatusGlyph::NeedsAttention)),
-        RunState::Updating => (K::Updating, busy),
-        RunState::Stopping | RunState::Draining => (K::Stopping, busy),
-        RunState::Uninstalling => (K::Uninstalling, busy),
-        RunState::Installing => (K::Installing, busy),
-        RunState::Outdated => (K::Update, Some(StatusGlyph::UpdateAvailable)),
-        RunState::Ready if update_ahead => (K::Update, Some(StatusGlyph::UpdateAvailable)),
-        RunState::Ready | RunState::Absent | RunState::Removed => {
-            return (policy == BadgePolicy::WithLibraryState && state == RunState::Ready)
-                .then_some(TileBadge {
-                    kind: K::Installed,
-                    glyph: None,
-                });
-        }
+        ArrowState::Running => (K::Running, Some(StatusGlyph::Running)),
+        ArrowState::Detached => (K::NeedsAttention, Some(StatusGlyph::NeedsAttention)),
+        ArrowState::Updating => (K::Updating, busy),
+        ArrowState::Stopping | ArrowState::Draining => (K::Stopping, busy),
+        ArrowState::Uninstalling => (K::Uninstalling, busy),
+        ArrowState::Installing => (K::Installing, busy),
+        ArrowState::Outdated => (K::Update, Some(StatusGlyph::UpdateAvailable)),
+        ArrowState::Ready => return at_rest(K::Installed),
+        ArrowState::Absent => return at_rest(K::NotInstalled),
+        ArrowState::Removed => return None,
     };
     Some(TileBadge { kind, glyph })
 }
@@ -91,85 +43,81 @@ mod tests {
     use super::*;
 
     fn kind(
-        state: RunState,
+        state: ArrowState,
         installed: bool,
-        ahead: bool,
         policy: BadgePolicy,
     ) -> Option<TileBadgeKind> {
-        badge_for(state, installed, ahead, policy).map(|b| b.kind)
+        badge_for(state, installed, policy).map(|b| b.kind)
     }
 
     #[test]
     fn activity_states_always_get_a_badge() {
         use TileBadgeKind::*;
         let p = BadgePolicy::ActivityOnly;
-        assert_eq!(kind(RunState::Running, true, false, p), Some(Running));
-        assert_eq!(
-            kind(RunState::Detached, true, false, p),
-            Some(NeedsAttention)
-        );
-        assert_eq!(kind(RunState::Updating, true, false, p), Some(Updating));
-        assert_eq!(kind(RunState::Stopping, true, false, p), Some(Stopping));
-        assert_eq!(kind(RunState::Draining, true, false, p), Some(Stopping));
-        assert_eq!(
-            kind(RunState::Uninstalling, true, false, p),
-            Some(Uninstalling)
-        );
-        assert_eq!(kind(RunState::Installing, true, false, p), Some(Installing));
-        assert_eq!(kind(RunState::Outdated, true, false, p), Some(Update));
-        assert_eq!(kind(RunState::Ready, true, true, p), Some(Update));
+        assert_eq!(kind(ArrowState::Running, true, p), Some(Running));
+        assert_eq!(kind(ArrowState::Detached, true, p), Some(NeedsAttention));
+        assert_eq!(kind(ArrowState::Updating, true, p), Some(Updating));
+        assert_eq!(kind(ArrowState::Stopping, true, p), Some(Stopping));
+        assert_eq!(kind(ArrowState::Draining, true, p), Some(Stopping));
+        assert_eq!(kind(ArrowState::Uninstalling, true, p), Some(Uninstalling));
+        assert_eq!(kind(ArrowState::Installing, true, p), Some(Installing));
+        assert_eq!(kind(ArrowState::Outdated, true, p), Some(Update));
     }
 
     #[test]
     fn steady_states_are_silent_unless_the_screen_mixes_library_state() {
         let quiet = BadgePolicy::ActivityOnly;
-        assert_eq!(kind(RunState::Ready, true, false, quiet), None);
-        assert_eq!(kind(RunState::Absent, true, false, quiet), None);
-        assert_eq!(kind(RunState::Absent, false, false, quiet), None);
+        assert_eq!(kind(ArrowState::Ready, true, quiet), None);
+        assert_eq!(kind(ArrowState::Absent, true, quiet), None);
+        assert_eq!(kind(ArrowState::Absent, false, quiet), None);
         let mixed = BadgePolicy::WithLibraryState;
         assert_eq!(
-            kind(RunState::Ready, true, false, mixed),
+            kind(ArrowState::Ready, true, mixed),
             Some(TileBadgeKind::Installed)
         );
         assert_eq!(
-            kind(RunState::Absent, false, false, mixed),
+            kind(ArrowState::Absent, false, mixed),
             Some(TileBadgeKind::NotInstalled)
         );
-        assert_eq!(kind(RunState::Absent, true, false, mixed), None);
+        assert_eq!(
+            kind(ArrowState::Absent, true, mixed),
+            Some(TileBadgeKind::NotInstalled)
+        );
+        assert_eq!(kind(ArrowState::Removed, true, mixed), None);
     }
 
     #[test]
     fn a_row_outside_the_library_ignores_its_runtime_state() {
         assert_eq!(
-            kind(RunState::Running, false, false, BadgePolicy::ActivityOnly),
+            kind(ArrowState::Running, false, BadgePolicy::ActivityOnly),
             None
         );
     }
 
     #[test]
     fn glyphs_follow_the_status_vocabulary() {
-        let glyph = |s| badge_for(s, true, false, BadgePolicy::ActivityOnly).and_then(|b| b.glyph);
-        assert_eq!(glyph(RunState::Installing), Some(StatusGlyph::Busy));
-        assert_eq!(glyph(RunState::Running), Some(StatusGlyph::Running));
-        assert_eq!(glyph(RunState::Detached), Some(StatusGlyph::NeedsAttention));
+        let glyph = |s| badge_for(s, true, BadgePolicy::ActivityOnly).and_then(|b| b.glyph);
+        assert_eq!(glyph(ArrowState::Installing), Some(StatusGlyph::Busy));
+        assert_eq!(glyph(ArrowState::Running), Some(StatusGlyph::Running));
         assert_eq!(
-            glyph(RunState::Outdated),
+            glyph(ArrowState::Detached),
+            Some(StatusGlyph::NeedsAttention)
+        );
+        assert_eq!(
+            glyph(ArrowState::Outdated),
             Some(StatusGlyph::UpdateAvailable)
         );
     }
 
     #[test]
     fn labels_resolve_through_the_catalogue() {
-        let badge = badge_for(RunState::Updating, true, false, BadgePolicy::ActivityOnly).unwrap();
-        assert_eq!(
-            crate::i18n::Translator::default().t(badge.label().unwrap()),
-            "Updating…"
-        );
-        assert!(TileBadge {
+        let badge = badge_for(ArrowState::Updating, true, BadgePolicy::ActivityOnly).unwrap();
+        let words = crate::i18n::Translator::default();
+        let custom = TileBadge {
             kind: TileBadgeKind::Custom("3 arrows".into()),
-            glyph: None
-        }
-        .label()
-        .is_none());
+            glyph: None,
+        };
+        assert_eq!(badge.text(&words), "Updating…");
+        assert_eq!(custom.text(&words), "3 arrows");
     }
 }

@@ -1,16 +1,19 @@
-//! The app under test, launched with the bridge on a wiped home, and the waits a scenario builds on.
-//! Every wait is on a named signal or on an element appearing/disappearing: nothing here sleeps.
-
 use std::path::PathBuf;
 
 use quiver_e2e::app::AppProcess;
 use quiver_e2e::client::Bridge;
 use quiver_e2e::protocol::Node;
+use quiver_e2e::seen_state::SeenState;
+use serde_json::Value;
 
+use super::desktop::window_manager::close;
 use super::env::Env;
+use super::events::wait::{within, LONG};
 use super::home::Home;
 
-/// Generous: a cold daemon boot plus the first frames in software rendering.
+const MAIN_TITLE: &str = "Quiver";
+const ONE_NOTCH: f32 = 40.0;
+
 pub const WAIT_MS: u64 = 90_000;
 
 pub struct App {
@@ -20,7 +23,6 @@ pub struct App {
 }
 
 impl App {
-    /// Starts the app against `home` and connects the bridge.
     pub async fn launch(
         env: &Env,
         home: &Home,
@@ -36,7 +38,13 @@ impl App {
         }
     }
 
-    /// The window is up, the daemon answered and the sidebar has settled out of its loading state.
+    pub async fn quit(mut self) {
+        close(MAIN_TITLE);
+        let exit = within("Quiver to close", LONG, self.proc.wait_exit()).await;
+        let exit = exit.expect("the app to exit");
+        assert!(exit.success(), "the app ended with {exit}");
+    }
+
     pub async fn wait_ready(&mut self) {
         self.signal("core.ready").await;
         self.node("sidebar.list").await;
@@ -58,19 +66,16 @@ impl App {
         self.signal(&format!("route:{path}")).await;
     }
 
-    /// Waits for `id` to be painted and returns it.
     pub async fn node(
         &mut self,
         id: &str,
     ) -> Node {
-        match self.bridge.wait_node(id, true, WAIT_MS).await {
+        match self.bridge.wait_node(id, WAIT_MS).await {
             Ok(node) => node,
             Err(e) => self.fail(&format!("node {id}: {e}")).await,
         }
     }
 
-    /// Fails the test with what the app shows right now: every painted id (with its state), the app's state dump
-    /// and its last log lines, which is what a timeout needs to be understood.
     pub async fn fail(
         &mut self,
         what: &str,
@@ -96,29 +101,23 @@ impl App {
         );
     }
 
-    /// Waits for a node by filter (`id` or `prefix`, `label_contains`, `state_contains`) and returns it.
     pub async fn matching(
         &mut self,
         filter: serde_json::Value,
     ) -> Node {
-        match self
-            .bridge
-            .wait_matching(filter.clone(), true, WAIT_MS)
-            .await
-        {
+        match self.bridge.wait_matching(filter.clone(), WAIT_MS).await {
             Ok(node) => node,
             Err(e) => self.fail(&format!("node {filter}: {e}")).await,
         }
     }
 
-    /// Waits until no node matches the filter (a state that wears off: `lifted`, `focused`).
     pub async fn gone_matching(
         &mut self,
         filter: serde_json::Value,
     ) {
         if let Err(e) = self
             .bridge
-            .wait_matching(filter.clone(), false, WAIT_MS)
+            .wait_none_matching(filter.clone(), WAIT_MS)
             .await
         {
             self.fail(&format!("node {filter} never went away: {e}"))
@@ -126,11 +125,36 @@ impl App {
         }
     }
 
+    pub async fn until_state(
+        &mut self,
+        what: &str,
+        holds: impl Fn(&Value) -> bool,
+    ) -> Value {
+        match tokio::time::timeout(LONG, self.state_that(holds)).await {
+            Ok(Ok(state)) => state,
+            Ok(Err(e)) => self.fail(&format!("{what}: {e}")).await,
+            Err(_) => self.fail(&format!("{what}: it never came")).await,
+        }
+    }
+
+    async fn state_that(
+        &mut self,
+        holds: impl Fn(&Value) -> bool,
+    ) -> quiver_e2e::Result<Value> {
+        let mut seen = SeenState::default();
+        loop {
+            seen = self.bridge.wait_state(seen.revision, WAIT_MS).await?;
+            if holds(&seen.state) {
+                return Ok(seen.state);
+            }
+        }
+    }
+
     pub async fn gone(
         &mut self,
         id: &str,
     ) {
-        if let Err(e) = self.bridge.wait_node(id, false, WAIT_MS).await {
+        if let Err(e) = self.bridge.wait_gone(id, WAIT_MS).await {
             self.fail(&format!("{id} never went away: {e}")).await;
         }
     }
@@ -146,7 +170,6 @@ impl App {
         &mut self,
         id: &str,
     ) {
-        // Enabled, not just painted: a button waits on form state that follows the typing by a frame.
         self.matching(serde_json::json!({"id": id, "enabled": true}))
             .await;
         if let Err(e) = self.bridge.click(id).await {
@@ -154,7 +177,23 @@ impl App {
         }
     }
 
-    /// Every painted element whose id starts with `prefix`.
+    pub async fn scroll_to(
+        &mut self,
+        id: &str,
+        screen: &str,
+    ) {
+        loop {
+            let (node, page) = (self.node(id).await, self.node(screen).await);
+            let Some(notch) = notch_towards(&node, &page) else {
+                return;
+            };
+            if let Err(e) = self.bridge.scroll(screen, 0.0, notch).await {
+                self.fail(&format!("scroll {screen} to {id}: {e}")).await;
+            }
+            self.matching(moved_by(&node, notch)).await;
+        }
+    }
+
     pub async fn with_prefix(
         &mut self,
         prefix: &str,
@@ -169,49 +208,65 @@ impl App {
             .collect()
     }
 
-    /// Clicks the field `id`, waits until it reports `[focused]` (the click is an OS event the app handles
-    /// asynchronously: typing before it landed would go nowhere) and types `text`.
+    pub async fn resize(
+        &mut self,
+        (width, height): (u32, u32),
+    ) {
+        let size = serde_json::json!({"width": width, "height": height});
+        let resized = self.bridge.call("window.resize", size).await;
+        resized.expect("resize the window");
+    }
+
     pub async fn type_into(
         &mut self,
         id: &str,
         text: &str,
     ) {
-        self.click(id).await;
-        self.matching(serde_json::json!({"id": id, "state_contains": "[focused]"}))
+        self.matching(serde_json::json!({"id": id, "enabled": true}))
             .await;
-        if let Err(e) = self.bridge.type_text(None, text).await {
+        if let Err(e) = self.bridge.type_text(Some(id), text).await {
             self.fail(&format!("type into {id}: {e}")).await;
         }
     }
 
-    /// [`App::type_into`], then enter.
     pub async fn enter_text(
         &mut self,
         id: &str,
         text: &str,
     ) {
         self.type_into(id, text).await;
-        self.bridge.key("enter").await.expect("press enter");
+        self.bridge.key("enter").await.expect("press Enter");
     }
 
-    /// Saves what the window shows next to the test's results: a green run leaves the screens its assertions were
-    /// made against.
     pub async fn shot(
         &mut self,
         name: &str,
     ) {
         let Some(dir) = &self.evidence else { return };
-        // The bridge reports a frame once it is painted; the window system shows it a moment later (a frame or
-        // two under Xvfb and software Vulkan). Evidence only: no assertion waits on this.
-        tokio::time::sleep(std::time::Duration::from_millis(600)).await;
         if let Ok(png) = self.bridge.screenshot_png().await {
-            let _ = std::fs::write(dir.join(format!("{name}.png")), png);
+            std::fs::write(dir.join(format!("{name}.png")), png).expect("keep the picture");
         }
     }
 }
 
-/// The X server's window tree and the window manager processes, for a timeout that looks like "the window never
-/// showed" (an unmapped window is never redrawn, so its tree stops changing).
+fn notch_towards(
+    node: &Node,
+    page: &Node,
+) -> Option<f32> {
+    if node.y < page.y {
+        return Some(-ONE_NOTCH);
+    }
+    (node.y + node.h > page.y + page.h).then_some(ONE_NOTCH)
+}
+
+fn moved_by(
+    node: &Node,
+    notch: f32,
+) -> Value {
+    let side = if notch > 0.0 { "y_lt" } else { "y_gt" };
+    serde_json::json!({"id": node.id, side: node.y})
+}
+
 fn x_windows() -> String {
     let run = |program: &str, args: &[&str]| {
         std::process::Command::new(program)

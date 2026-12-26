@@ -1,21 +1,3 @@
-//! This machine's real `"os/arch"` platform key, the way quiver.core's
-//! manifest `targets` are keyed (`internal/domain/os.go`'s `domain.OS`,
-//! quiver.core side).
-//!
-//! A webview cannot answer this honestly (Apple Silicon Macs commonly omit or
-//! misreport the architecture hint). `std::env::consts::OS`/`ARCH` are the
-//! compiler's own answer for the binary actually running, the same source
-//! release resolution trusts for the identical reason.
-
-/// Maps Rust's `std::env::consts` spelling to the Go-style spelling
-/// quiver.core's manifests use, for the 6 platforms it supports:
-/// `linux/amd64`, `linux/arm64`, `windows/amd64`, `windows/arm64`,
-/// `darwin/amd64`, `darwin/arm64`.
-///
-/// An input outside that set is passed through raw rather than rejected --
-/// there is no sensible error to hand back here, and a future Rust target
-/// triple this hasn't been taught about yet should degrade to an unrecognised
-/// (and thus never-matching) platform string, not crash the app.
 pub fn go_platform(
     os: &str,
     arch: &str,
@@ -32,9 +14,6 @@ pub fn go_platform(
     format!("{os}/{arch}")
 }
 
-/// This machine's real platform key, straight from the compiler's own
-/// `std::env::consts` -- not a runtime probe, so a universal macOS bundle
-/// running under Rosetta still reports the architecture it was BUILT for.
 pub fn platform_key() -> String {
     go_platform(std::env::consts::OS, std::env::consts::ARCH)
 }
@@ -53,10 +32,6 @@ mod tests {
         assert_eq!(go_platform("macos", "aarch64"), "darwin/arm64");
     }
 
-    /// An unrecognised triple (a future Rust target this hasn't been taught
-    /// about) passes through raw rather than panicking or silently guessing --
-    /// it will simply never match any manifest target, which is the safe
-    /// failure mode.
     #[test]
     fn passes_through_an_unrecognised_os_or_arch_raw() {
         assert_eq!(go_platform("freebsd", "x86_64"), "freebsd/amd64");

@@ -1,8 +1,5 @@
-//! Picking the locale: match what the system asks for against what ships.
-
 use super::{Locale, LOCALES, SOURCE_LOCALE};
 
-/// Exact tag match first (for every requested tag, in order), then by language subtag, else `fallback`.
 pub fn match_locale<'a>(
     requested: &[&str],
     supported: &[&'a str],
@@ -29,14 +26,12 @@ fn language(tag: &str) -> &str {
     tag.split('-').next().unwrap_or(tag)
 }
 
-/// The shipped locale best matching the system's ordered language list.
 pub fn detect_locale(system: &[&str]) -> Locale {
     let tags: Vec<&str> = LOCALES.iter().map(|l| l.tag()).collect();
     let tag = match_locale(system, &tags, SOURCE_LOCALE.tag());
     Locale::from_tag(tag).unwrap_or(SOURCE_LOCALE)
 }
 
-/// `QUIVER_LOCALE`-style override: the shipped locale whose tag matches, if any.
 pub fn locale_forced(requested: Option<&str>) -> Option<Locale> {
     let requested = requested.filter(|r| !r.is_empty())?;
     LOCALES

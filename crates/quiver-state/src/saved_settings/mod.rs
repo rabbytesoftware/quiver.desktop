@@ -1,0 +1,179 @@
+mod consents;
+mod departures;
+mod file;
+mod keychain;
+mod library;
+mod moving;
+mod removed_host;
+mod run_plan;
+mod save_outcome;
+mod saved_arrow;
+mod saved_host;
+mod saving;
+mod sensitive;
+mod unsaved_value;
+mod unsaved_values;
+mod writing;
+
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+#[cfg(any(test, feature = "testing"))]
+pub use file::MemorySettingsFile;
+pub use file::SettingsFile;
+#[cfg(any(test, feature = "testing"))]
+pub use keychain::MemorySecrets;
+pub use keychain::{SecretName, Secrets};
+pub use save_outcome::SaveOutcome;
+pub use saved_arrow::SavedArrow;
+pub use saved_host::SavedHost;
+pub use saving::Saving;
+pub use sensitive::is_sensitive;
+pub use unsaved_values::UnsavedValues;
+
+use self::departures::Departures;
+use self::keychain::{CleaningQueue, Readings};
+use self::writing::Writing;
+use crate::observable::Store;
+use crate::Error;
+
+const NOTHING: &str = "";
+
+#[derive(Clone)]
+pub struct SavedSettings {
+    file: Arc<dyn SettingsFile>,
+    secrets: Arc<dyn Secrets>,
+    writing: Arc<Mutex<Writing>>,
+    departures: Arc<Departures>,
+    unsaved: Store<UnsavedValues>,
+    readings: Readings,
+    cleaning: CleaningQueue,
+    unreadable: Store<bool>,
+}
+
+#[cfg(any(test, feature = "testing"))]
+pub fn in_memory_settings() -> SavedSettings {
+    SavedSettings::new(
+        Arc::new(MemorySettingsFile::default()),
+        Arc::new(MemorySecrets::default()),
+    )
+}
+
+fn hold<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+    lock.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl SavedSettings {
+    pub fn new(
+        file: Arc<dyn SettingsFile>,
+        secrets: Arc<dyn Secrets>,
+    ) -> Self {
+        let saved = Self {
+            unreadable: Store::new(file.was_unreadable()),
+            file,
+            secrets,
+            writing: Arc::default(),
+            departures: Arc::default(),
+            unsaved: Store::default(),
+            readings: Readings::default(),
+            cleaning: CleaningQueue::default(),
+        };
+        saved.set_damaged_entries_aside();
+        saved
+    }
+
+    pub fn store(&self) -> &Store<UnsavedValues> {
+        &self.unsaved
+    }
+
+    pub fn unreadable(&self) -> &Store<bool> {
+        &self.unreadable
+    }
+
+    fn apply(
+        &self,
+        _writing: &MutexGuard<'_, Writing>,
+        host: &str,
+        change: impl FnOnce(&mut SavedHost, &mut UnsavedValues),
+    ) -> crate::Result<()> {
+        let before = (self.read_host(host)?, self.unsaved.snapshot());
+        let (mut saved, mut unsaved) = before.clone();
+        change(&mut saved, &mut unsaved);
+        saved.arrows.retain(|_, arrow| arrow.is_worth_keeping());
+        if saved == before.0 && unsaved == before.1 {
+            return Ok(());
+        }
+        if saved != before.0 {
+            self.write_host(host, saved)?;
+        }
+        self.unsaved.set(unsaved);
+        Ok(())
+    }
+
+    fn change_if_listed(
+        &self,
+        writing: &MutexGuard<'_, Writing>,
+        host: &str,
+        change: impl FnOnce(&mut SavedHost, &mut UnsavedValues),
+    ) -> crate::Result<()> {
+        match writing.removed_hosts.contains(host) {
+            true => Err(Error::HostChanged),
+            false => self.apply(writing, host, change),
+        }
+    }
+
+    fn change(
+        &self,
+        host: &str,
+        change: impl FnOnce(&mut SavedHost, &mut UnsavedValues),
+    ) -> crate::Result<()> {
+        self.change_if_listed(&hold(&self.writing), host, change)
+    }
+
+    fn change_host(
+        &self,
+        host: &str,
+        change: impl FnOnce(&mut SavedHost),
+    ) -> crate::Result<()> {
+        self.change(host, |saved, _| change(saved))
+    }
+
+    fn change_arrow(
+        &self,
+        host: &str,
+        arrow: &str,
+        change: impl FnOnce(&mut SavedArrow),
+    ) -> crate::Result<()> {
+        self.change_host(host, |saved| {
+            change(saved.arrows.entry(arrow.to_string()).or_default());
+        })
+    }
+
+    pub fn of(
+        &self,
+        host: &str,
+        arrow: &str,
+    ) -> SavedArrow {
+        match self.read_host(host) {
+            Ok(mut saved) => saved.arrows.remove(arrow).unwrap_or_default(),
+            Err(err) => {
+                log::error!("saved settings: {err}");
+                SavedArrow::default()
+            }
+        }
+    }
+
+    fn put(
+        &self,
+        writing: &MutexGuard<'_, Writing>,
+        name: &SecretName,
+        value: &str,
+    ) -> crate::Result<()> {
+        self.change_if_listed(writing, &name.host, |saved, unsaved| {
+            unsaved.remove(name);
+            saved.put(name, value);
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,10 +1,8 @@
-//! Repo tasks, run as `cargo xtask <task>` (alias in `.cargo/config.toml`).
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
-
 mod args;
 mod checksums;
 mod compare_boards;
 mod core_version;
+mod element_ids;
 mod gate;
 mod gh;
 mod layout;
@@ -20,7 +18,7 @@ mod verify_update;
 
 use anyhow::{bail, Context, Result};
 
-const TASKS: &str = "gate, check-deps, check-layout, resolve-core-version <channel>, extract-core-version <tag>, \
+const TASKS: &str = "gate, check-deps, check-layout, check-ids, resolve-core-version <channel>, extract-core-version <tag>, \
 fetch-sidecar, package [macos|windows|linux], check-release-artifact <path>..., check-release-assets <dir>, checksums <dir>, verify-update, perf <build|startup|scroll|all>, compare-boards --shots <dir> --boards <dir>";
 
 fn main() -> Result<()> {
@@ -29,7 +27,8 @@ fn main() -> Result<()> {
     let rest: Vec<String> = args.collect();
     match task.as_deref() {
         Some("check-deps") => structure::check_dependency_direction(),
-        Some("check-layout") => layout::check_file_sizes_and_names(),
+        Some("check-layout") => layout::check_layout(),
+        Some("check-ids") => element_ids::check_element_ids(),
         Some("gate") => gate::run(),
         Some("resolve-core-version") => {
             let channel = rest

@@ -1,33 +1,56 @@
-//! `quiver --demo`: the app over seeded stores and no daemon, so screens can be captured and clicked
-//! through without Core. The data is the AFTER boards' data (library, recents, popular).
+pub mod arrow;
+pub mod collections;
+mod condition;
+pub mod console;
+pub mod downloads;
+mod extensions;
+mod library;
+mod opening;
+mod pictures;
+pub mod popular;
+pub mod route;
+mod scenario;
+pub mod screens;
+pub mod search;
+pub mod settings;
+#[cfg(test)]
+pub mod testing;
 
+use std::path::Path;
 use std::sync::Arc;
 
 use quiver_core_client::stores::MemorySecretStore;
 use quiver_core_client::LocalConfig;
-use quiver_state::domain::{ArrowState, Home, HomeShelf, RuntimeUpdate, SearchEntry};
-use quiver_state::persistence::ArrowCatalogRecord;
+use quiver_state::arrow_details::reading::ReadFailure;
+use quiver_state::domain::{ArrowDetail, ArrowState, RuntimeUpdate, LOCAL_CONNECTION_ID};
+use quiver_state::first_launch::DataFolder;
+use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
+use quiver_state::library::placement::{Dragged, Landing};
+use quiver_state::library::tree::TreeNode;
 
-pub mod collections;
-pub mod route;
-pub mod screens;
-pub mod search;
-
+pub use self::condition::Condition;
+use self::library::{generated_count, DemoLibrary};
+pub use self::opening::Opening;
+pub use self::scenario::Scenario;
 use crate::model::AppModel;
-use crate::services::{AppServices, NativeReleaseSource, ServicesConfig};
+use crate::services::{AppServices, KeyringSecrets, NativeReleaseSource, ServicesConfig};
 
-/// Services for the demo: a scratch data dir, an in-memory keyring, no helper process. The daemon
-/// is not found, so the connection simply stays down.
+const MANY_ARROWS: usize = 200;
+const IN_THE_FOLDER: usize = 3;
+
 pub fn services(
-    runtime: &'static tokio::runtime::Runtime
+    runtime: &tokio::runtime::Runtime,
+    folder: &Path,
 ) -> crate::services::Result<Arc<AppServices>> {
-    let scratch = std::env::temp_dir().join(format!("quiver-demo-{}", std::process::id()));
-    std::fs::create_dir_all(&scratch)
-        .map_err(|e| crate::services::Error::Runtime(e.to_string()))?;
+    std::fs::create_dir_all(folder).map_err(|e| crate::services::Error::Runtime(e.to_string()))?;
     let config = ServicesConfig {
-        data_dir: scratch.clone(),
-        local: LocalConfig::new(scratch.to_str(), None),
+        data_dir: folder.to_owned(),
+        data_folder: DataFolder::InUse,
+        local: LocalConfig::new(folder.to_str(), None),
         secrets: Arc::new(MemorySecretStore::default()),
+        arrow_secrets: Arc::new(KeyringSecrets::new(Arc::new(
+            quiver_platform::MemorySecretStore::new(),
+        ))),
         pages: None,
         release: Arc::new(NativeReleaseSource::new()),
         platform: quiver_platform::platform_key(),
@@ -36,401 +59,127 @@ pub fn services(
     Ok(Arc::new(runtime.block_on(AppServices::build(config))))
 }
 
-struct Row {
-    name: &'static str,
-    slug: &'static str,
-    version: &'static str,
-    state: ArrowState,
-    description: &'static str,
-    used: Option<&'static str>,
-    banner: bool,
-    tags: &'static [&'static str],
+fn follow_library(model: &AppModel) {
+    let services = &model.services;
+    let (status, arrows) = services.arrows.with_status();
+    services.library.enter(LOCAL_CONNECTION_ID);
+    services.library.follow(&CatalogUpdate {
+        host: LOCAL_CONNECTION_ID,
+        status,
+        arrows: &arrows,
+        replaced: &[],
+        read: LibraryRead::Complete(&[]),
+    });
 }
 
-const fn row(
-    name: &'static str,
-    slug: &'static str,
-    version: &'static str,
+fn state_of(
+    namespace: &str,
     state: ArrowState,
-    description: &'static str,
-    used: Option<&'static str>,
-) -> Row {
-    Row {
-        name,
-        slug,
-        version,
+) -> RuntimeUpdate {
+    RuntimeUpdate {
+        namespace: namespace.into(),
         state,
-        description,
-        used,
-        banner: false,
-        tags: tags_of(slug),
+        ..RuntimeUpdate::default()
     }
 }
 
-const fn tags_of(slug: &str) -> &'static [&'static str] {
-    match slug.as_bytes() {
-        b"minecraft" => &["game", "server", "java"],
-        b"valheim" | b"factorio" | b"terraria" => &["game", "server"],
-        b"pixelmon-assets" => &["assets", "package"],
-        b"postgres" | b"redis" => &["database", "service"],
-        b"caddy" | b"nats" => &["network", "service"],
-        b"grafana" => &["observability", "service"],
-        b"syncthing" => &["storage", "service"],
-        _ => &["media", "service"],
+fn show(
+    model: &AppModel,
+    library: &DemoLibrary,
+) {
+    let arrows = &model.services.arrows;
+    arrows.set_catalog(&library.records);
+    for (record, state) in library.records.iter().zip(&library.states) {
+        arrows.seed_initial_state(state_of(&record.namespace, *state));
     }
 }
 
-fn library() -> Vec<Row> {
-    use ArrowState::*;
-    vec![
-        row(
-            "Caddy",
-            "caddy",
-            "v2.8.4",
-            Updating,
-            "Automatic-HTTPS reverse proxy.",
-            None,
-        ),
-        row(
-            "Factorio Headless",
-            "factorio",
-            "v2.0.28",
-            Ready,
-            "Headless Factorio server for co-op games.",
-            None,
-        ),
-        row(
-            "Grafana",
-            "grafana",
-            "v11.4.0",
-            Stopping,
-            "Dashboards for the metrics your arrows emit.",
-            None,
-        ),
-        row(
-            "Jellyfin",
-            "jellyfin",
-            "v10.10.3",
-            Uninstalling,
-            "Media server. Currently being removed.",
-            None,
-        ),
-        Row {
-            banner: true,
-            ..row(
-                "Minecraft Server",
-                "minecraft",
-                "v1.21.4",
-                Running,
-                "Vanilla Minecraft dedicated server with automatic world backups.",
-                Some("2026-11-09T10:00:00Z"),
-            )
-        },
-        row(
-            "NATS",
-            "nats",
-            "v2.10.24",
-            Draining,
-            "Message broker. Draining connections before shutdown.",
-            None,
-        ),
-        row(
-            "Pixelmon Asset Pack",
-            "pixelmon-assets",
-            "v9.2.1",
-            Ready,
-            "Texture and model assets. A package — there is nothing to run.",
-            None,
-        ),
-        row(
-            "Plex",
-            "plex",
-            "v1.41.3",
-            Removed,
-            "Removed from disk; the entry survives until the catalog prunes it.",
-            None,
-        ),
-        row(
-            "PostgreSQL",
-            "postgres",
-            "v17.2",
-            Ready,
-            "PostgreSQL 17 with the timescale extension preinstalled.",
-            Some("2026-11-08T10:00:00Z"),
-        ),
-        row(
-            "Redis",
-            "redis",
-            "v7.4.1",
-            Installing,
-            "Redis 7 keystore.",
-            None,
-        ),
-        row(
-            "Syncthing",
-            "syncthing",
-            "v1.28.1",
-            Detached,
-            "Running, but the daemon lost track of the process it started.",
-            Some("2026-11-07T10:00:00Z"),
-        ),
-        row(
-            "Terraria Server",
-            "terraria",
-            "v1.4.4.9",
-            Outdated,
-            "tModLoader-compatible Terraria dedicated server.",
-            None,
-        ),
-        row(
-            "Valheim Server",
-            "valheim",
-            "v0.218.15",
-            Ready,
-            "Dedicated Valheim server. Linux only — no macOS build is published upstream.",
-            None,
-        ),
-    ]
-}
-
-fn popular(
-    publisher: &str,
-    slug: &str,
-    name: &str,
-    description: &str,
-    tags: &[&str],
-) -> SearchEntry {
-    SearchEntry {
-        namespace: format!("github.com/{publisher}/{slug}"),
-        name: name.into(),
-        description: description.into(),
-        tags: tags.iter().map(|t| (*t).into()).collect(),
-        icon: None,
-        banner: None,
-        versions: vec!["v1".into()],
-        compatible_os: vec![],
-        provenance: None,
-        installed: false,
-        known: true,
-        stars: 0,
-        source: None,
-        origin: None,
-        confidence: None,
-    }
-}
-
-/// `QUIVER_DEMO_ARROWS=<n>`: n extra generated library arrows (sidebar and Library tiles) for scroll and
-/// long-list measurements (`cargo xtask perf`); any n > 0 also turns every demo arrow Ready (no spinners). Unset: none.
-fn generated_count() -> usize {
-    std::env::var("QUIVER_DEMO_ARROWS")
-        .ok()
-        .and_then(|n| n.parse().ok())
-        .unwrap_or(0)
-}
-
-fn generated_records(count: usize) -> Vec<ArrowCatalogRecord> {
-    (0..count)
-        .map(|i| ArrowCatalogRecord {
-            connection_id: "local".into(),
-            namespace: format!("github.com/generated/arrow-{i:05}"),
-            name: format!("Generated Arrow {i:05}"),
-            description: format!("Generated library entry number {i} for list measurements."),
-            tags: vec![],
-            icon: None,
-            banner: None,
-            version: "v1.0.0".into(),
-            last_used_at: None,
-            origin: None,
-            confidence: None,
-        })
-        .collect()
-}
-
-fn library_records(rows: &[Row]) -> Vec<ArrowCatalogRecord> {
-    rows.iter()
-        .map(|r| ArrowCatalogRecord {
-            connection_id: "local".into(),
-            namespace: format!("github.com/rabbyte/{}", r.slug),
-            name: r.name.into(),
-            description: r.description.into(),
-            tags: r.tags.iter().map(|t| (*t).into()).collect(),
-            icon: None,
-            banner: r.banner.then(|| "demo".into()),
-            version: r.version.into(),
-            last_used_at: r.used.map(Into::into),
-            origin: None,
-            confidence: None,
-        })
-        .collect()
-}
-
-/// The Developer tab's mock scenarios: `normal` is the seeded library, `extreme` 200 generated arrows,
-/// `empty` a first run.
 pub fn apply_scenario(
     model: &AppModel,
-    scenario: &str,
+    scenario: Scenario,
 ) {
-    let rows = library();
-    let (catalog, states): (Vec<ArrowCatalogRecord>, Vec<ArrowState>) = match scenario {
-        "empty" => (Vec::new(), Vec::new()),
-        "extreme" => {
-            let records = generated_records(200);
-            let states = vec![ArrowState::Ready; records.len()];
-            (records, states)
-        }
-        _ => (
-            library_records(&rows),
-            rows.iter().map(|r| r.state).collect(),
-        ),
+    let library = match scenario {
+        Scenario::Normal => DemoLibrary::of_the_boards(),
+        Scenario::Extreme => DemoLibrary::generated(MANY_ARROWS),
+        Scenario::Empty => DemoLibrary::empty(),
     };
-    model.services.arrows.set_catalog(&catalog);
-    for (record, state) in catalog.iter().zip(states) {
-        model.services.arrows.seed_initial_state(RuntimeUpdate {
-            namespace: record.namespace.clone(),
-            state,
-            active_run: None,
-            last_return: None,
-        });
+    show(model, &library);
+    follow_library(model);
+}
+
+fn show_library(model: &AppModel) {
+    let count = generated_count();
+    let boards = DemoLibrary::of_the_boards().and(DemoLibrary::of_extensions());
+    if count == 0 {
+        let own = settings::own_rows(settings::CoreAnswer::from_environment());
+        return show(model, &boards.and(DemoLibrary::at_rest(own)));
+    }
+    let generated = DemoLibrary::generated(count);
+    show(model, &boards.without_spinners().and(generated));
+    let stopped = state_of(screens::RUNNING_APP, ArrowState::Ready);
+    model.services.arrows.apply_runtime_update(stopped);
+}
+
+pub fn put_into_folder(
+    model: &AppModel,
+    name: &str,
+) {
+    model.services.library.edit(|tree| {
+        let arrows: Vec<Dragged> = tree
+            .nodes
+            .iter()
+            .take(IN_THE_FOLDER)
+            .filter_map(arrow_in)
+            .collect();
+        let folder = tree.next_folder_id();
+        tree.add_folder(&folder, name);
+        for arrow in &arrows {
+            tree.drop_at(arrow, &Landing::Into(folder.clone()));
+        }
+    });
+}
+
+fn arrow_in(node: &TreeNode) -> Option<Dragged> {
+    match node {
+        TreeNode::Arrow { namespace } => Some(Dragged::Arrow(namespace.clone())),
+        TreeNode::Folder(_) => None,
     }
 }
 
-/// Fills the arrow store and the home query.
+pub fn arrow_read(
+    services: &AppServices,
+    identity: &str,
+) -> (Option<ArrowDetail>, Option<ReadFailure>) {
+    match Condition::from_environment() {
+        Some(Condition::Loading) => return (None, None),
+        Some(Condition::Failed | Condition::Unreachable) => {
+            return (None, Some(ReadFailure::Refused));
+        }
+        Some(Condition::Empty) | None => {}
+    }
+    if route::never_answers() {
+        return (None, None);
+    }
+    let entry = services.arrows.entry(identity);
+    let detail = match entry {
+        Some(entry) => Some(arrow::detail(&entry)),
+        None => arrow::absent_detail(identity),
+    };
+    let failure = detail.is_none().then_some(ReadFailure::NotFound);
+    (detail, failure)
+}
+
 pub fn seed(model: &AppModel) {
     screens::seed(model);
-    let rows = library();
-    let records = library_records(&rows);
-    // A long-list measurement must not include spinners: every busy arrow animates at the display rate.
-    let calm = generated_count() > 0;
-    let generated = generated_records(generated_count());
-    let mut catalog = records.clone();
-    catalog.extend(generated.iter().cloned());
-    model.services.arrows.set_catalog(&catalog);
-    for record in &generated {
-        model.services.arrows.seed_initial_state(RuntimeUpdate {
-            namespace: record.namespace.clone(),
-            state: ArrowState::Ready,
-            active_run: None,
-            last_return: None,
-        });
+    if let Some(condition) = Condition::from_environment() {
+        condition.show(model);
+        return follow_library(model);
     }
-    for (r, record) in rows.iter().zip(&records) {
-        model.services.arrows.seed_initial_state(RuntimeUpdate {
-            namespace: record.namespace.clone(),
-            state: if calm { ArrowState::Ready } else { r.state },
-            active_run: None,
-            last_return: None,
-        });
-    }
-    if calm {
-        model.services.arrows.apply_runtime_update(RuntimeUpdate {
-            namespace: screens::APP_NAMESPACE.into(),
-            state: ArrowState::Ready,
-            active_run: None,
-            last_return: None,
-        });
-    }
-    let shelf = HomeShelf {
-        id: "popular".into(),
-        title: "Popular".into(),
-        refreshed_at: None,
-        arrows: vec![
-            popular(
-                "aetherforge",
-                "terraria-server",
-                "Terraria Server",
-                "Dedicated Terraria server with world autosave and a TShock plugin loader.",
-                &["game", "server"],
-            ),
-            popular(
-                "northwind",
-                "rust-server",
-                "Rust Server",
-                "Rust dedicated server with wipe scheduling and Oxide mod support.",
-                &["game", "server"],
-            ),
-            popular(
-                "loomlabs",
-                "factorio-headless",
-                "Factorio Headless",
-                "Headless Factorio server with automatic save rotation.",
-                &["game", "server", "headless"],
-            ),
-            popular(
-                "quietharbor",
-                "valheim-plus-server",
-                "Valheim Plus Server",
-                "Valheim dedicated server bundled with the ValheimPlus configuration mod.",
-                &["game", "server"],
-            ),
-            popular(
-                "pearline",
-                "satisfactory-server",
-                "Satisfactory Server",
-                "Satisfactory dedicated server with blueprint sync.",
-                &["game", "server"],
-            ),
-            popular(
-                "dormant",
-                "abandoned-server",
-                "Abandoned Server",
-                "Advertised by the topic, but its manifest no longer parses.",
-                &["server"],
-            ),
-            popular(
-                "sparkdev",
-                "mise",
-                "Mise",
-                "Polyglot tool version manager for your dev environments.",
-                &["developer-tools"],
-            ),
-            popular(
-                "hearthchat",
-                "matrix-synapse",
-                "Synapse",
-                "A Matrix homeserver for private, federated chat.",
-                &["chat", "server"],
-            ),
-            popular(
-                "pgfleet",
-                "pg-bouncer",
-                "PgBouncer",
-                "Lightweight connection pooler for PostgreSQL.",
-                &["database"],
-            ),
-            popular(
-                "loomlabs",
-                "valkey",
-                "Valkey",
-                "Open source, in-memory key value store.",
-                &["database"],
-            ),
-            popular(
-                "sparkdev",
-                "act-runner",
-                "Act Runner",
-                "Run your CI workflows on this machine.",
-                &["developer-tools"],
-            ),
-            popular(
-                "sparkdev",
-                "devbox",
-                "Devbox",
-                "Reproducible shell environments for every project.",
-                &["developer-tools"],
-            ),
-            popular(
-                "pearline",
-                "minio",
-                "MinIO",
-                "S3-compatible object storage for your own machines.",
-                &["database", "server"],
-            ),
-        ],
-    };
-    model.home.store().update(|s| {
-        s.data = Some(Home {
-            shelves: vec![shelf],
-            refreshing: false,
-        });
-    });
+    show_library(model);
+    downloads::seed(model);
+    follow_library(model);
+    model
+        .home
+        .store()
+        .update(|home| home.data = Some(popular::home()));
 }

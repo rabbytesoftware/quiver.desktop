@@ -1,8 +1,4 @@
-//! The General/Developer tab's saved choices, in the string store the web app kept in `localStorage`:
-//! the theme and rail are `shell`'s; these are the build indicator, whether Quiver's own components are
-//! listed, and the language. A value that cannot be read or does not make sense reads as "not chosen".
-
-use super::catalog_visibility::CATALOG_VISIBILITY_STORAGE_KEY;
+use super::RemoteControl;
 use crate::console::build_info::{
     BuildChannel, BuildIndicatorSetting, BUILD_INDICATOR_STORAGE_KEY,
 };
@@ -10,6 +6,8 @@ use crate::i18n::{normalise_preference, LocalePreference};
 use crate::persistence::KeyValueStore;
 
 pub const LOCALE_STORAGE_KEY: &str = "quiver.locale";
+const OWN_ARROWS_KEY: &str = "quiver.catalogVisibility";
+const REMOTE_CONTROL_KEY: &str = "quiver.remoteControl";
 
 fn flag(raw: Option<String>) -> Option<bool> {
     match raw.as_deref() {
@@ -36,16 +34,26 @@ fn write(
     }
 }
 
-/// `None` when the person never chose: the caller's own default applies.
-pub fn load_show_self_components(store: &dyn KeyValueStore) -> Option<bool> {
-    flag(read(store, CATALOG_VISIBILITY_STORAGE_KEY))
+pub fn load_show_self_components(store: &dyn KeyValueStore) -> bool {
+    flag(read(store, OWN_ARROWS_KEY)).unwrap_or(true)
 }
 
 pub fn save_show_self_components(
     store: &dyn KeyValueStore,
     show: bool,
 ) {
-    write(store, CATALOG_VISIBILITY_STORAGE_KEY, &show.to_string());
+    write(store, OWN_ARROWS_KEY, &show.to_string());
+}
+
+pub fn load_remote_control(store: &dyn KeyValueStore) -> RemoteControl {
+    RemoteControl::from_stored(flag(read(store, REMOTE_CONTROL_KEY)))
+}
+
+pub fn save_remote_control(
+    store: &dyn KeyValueStore,
+    remote: RemoteControl,
+) {
+    write(store, REMOTE_CONTROL_KEY, &remote.is_on().to_string());
 }
 
 pub fn load_build_indicator(
@@ -55,7 +63,6 @@ pub fn load_build_indicator(
     BuildIndicatorSetting::new(flag(read(store, BUILD_INDICATOR_STORAGE_KEY)), channel)
 }
 
-/// Choosing the default stores nothing (and clears an older choice).
 pub fn save_build_indicator(
     store: &dyn KeyValueStore,
     setting: &BuildIndicatorSetting,
@@ -85,7 +92,7 @@ mod tests {
     #[test]
     fn nothing_stored_means_the_defaults() {
         let store = InMemoryKeyValueStore::new();
-        assert_eq!(load_show_self_components(&store), None);
+        assert!(load_show_self_components(&store));
         assert_eq!(load_locale(&store), LocalePreference::System);
         assert!(!load_build_indicator(&store, BuildChannel::Stable).shown());
         assert!(load_build_indicator(&store, BuildChannel::Nightly).shown());
@@ -95,7 +102,7 @@ mod tests {
     fn choices_round_trip_and_choosing_the_default_clears_the_choice() {
         let store = InMemoryKeyValueStore::new();
         save_show_self_components(&store, false);
-        assert_eq!(load_show_self_components(&store), Some(false));
+        assert!(!load_show_self_components(&store));
 
         let mut setting = load_build_indicator(&store, BuildChannel::Stable);
         setting.set(true);
@@ -109,9 +116,19 @@ mod tests {
     #[test]
     fn garbage_reads_as_not_chosen() {
         let store = InMemoryKeyValueStore::new();
-        store.set(CATALOG_VISIBILITY_STORAGE_KEY, "maybe").unwrap();
+        store.set(OWN_ARROWS_KEY, "maybe").unwrap();
         store.set(LOCALE_STORAGE_KEY, "klingon").unwrap();
-        assert_eq!(load_show_self_components(&store), None);
+        assert!(load_show_self_components(&store));
         assert_eq!(load_locale(&store), LocalePreference::System);
+    }
+
+    #[test]
+    fn remote_control_is_off_until_it_is_turned_on() {
+        let store = InMemoryKeyValueStore::new();
+        assert_eq!(load_remote_control(&store), RemoteControl::Off);
+        for remote in [RemoteControl::On, RemoteControl::Off] {
+            save_remote_control(&store, remote);
+            assert_eq!(load_remote_control(&store), remote);
+        }
     }
 }

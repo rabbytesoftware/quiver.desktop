@@ -1,232 +1,175 @@
-//! Spawning, supervising and stopping the local quiver.core daemon.
-
+mod cores;
+mod hearing;
 mod home;
+mod leaving;
 mod process;
 
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::process::Child;
-
-use crate::transport::Transport;
-use crate::{Error, Result};
+use tokio::time::sleep;
 
 use super::config::LocalConfig;
-use home::{effective_home, resolve_binary_path};
-use process::{health_ok, kill, request_shutdown, spawn_supervisor, take_spawned};
+use super::host::transport_for;
+use super::StarterId;
+use crate::transport::Transport;
+use crate::{Error, Result};
+use cores::{CoreSlot, HeldCore, StartsCore};
+use hearing::{Overheard, Phase, Reply, Starter};
+use leaving::Leaving;
 
-const HEALTH_RETRY_MS: u64 = 200;
+const LOOK_AGAIN: Duration = Duration::from_millis(200);
 const HEALTH_MAX_ATTEMPTS: u32 = 25;
-const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(3);
 
+#[derive(Clone)]
 pub struct SidecarManager {
-    config: LocalConfig,
-    /// The daemon THIS app spawned, and the only one it may ever kill.
-    ///
-    /// A `tokio::process::Child` dropped on the floor leaves the process running
-    /// with nothing left in the app that can address it. Holding it here is what
-    /// makes [`SidecarManager::reap`] possible at all.
-    ///
-    /// `None` covers two very different situations, and conflating them is the
-    /// mistake this field exists to prevent: nothing has been spawned yet, and
-    /// `ensure_running` found a daemon already listening and adopted it. In the
-    /// second case there is a live daemon on the address this app is talking to
-    /// and it still must not be killed — it belongs to whoever started it.
-    ///
-    /// A `std::sync::Mutex`, not tokio's, and deliberately: the critical section
-    /// is one `Option::take` with no await in it (see `take_spawned`), and an
-    /// async lock would invite exactly the "held across the kill" shape that
-    /// `teardown`'s `&self` makes tempting.
-    child: Arc<Mutex<Option<Child>>>,
+    program: Arc<dyn StartsCore>,
+    socket: Arc<Overheard>,
+    own: CoreSlot,
+    leaving: Leaving,
+    has_started_one: Arc<AtomicBool>,
 }
 
 impl SidecarManager {
     pub fn new(config: LocalConfig) -> Self {
+        let transport = transport_for(&config.host);
+        let starter = config.started_by.clone();
+        Self::starting(Arc::new(config), transport, starter)
+    }
+
+    fn starting(
+        program: Arc<dyn StartsCore>,
+        transport: Arc<dyn Transport>,
+        starter: StarterId,
+    ) -> Self {
+        let [own, left] = [CoreSlot::default(), CoreSlot::default()];
+        let cores = [own.clone(), left.clone()];
+        let socket = Arc::new(Overheard::by(cores, transport, starter));
         Self {
-            config,
-            child: Arc::new(Mutex::new(None)),
+            program,
+            socket: Arc::clone(&socket),
+            own,
+            leaving: Leaving::of(left, socket),
+            has_started_one: Arc::default(),
         }
     }
 
-    /// Bring the local daemon up, or notice that it already is.
-    ///
-    /// The probe comes FIRST, and that is the whole point. `LocalConnection::new()`
-    /// runs at startup and again on every switch back to local, and each run used
-    /// to spawn unconditionally. On unix that was merely wasteful — the second
-    /// daemon loses the race for a fixed socket path and exits — and on Windows,
-    /// where the port used to be picked fresh each time, it was an orphaned daemon
-    /// per switch (see `local::LOCAL_PIPE_NAME`). With a fixed address on both
-    /// platforms, one health probe answers "is there already one of these?" and
-    /// makes the second spawn unnecessary rather than merely doomed.
-    ///
-    /// The probe also decides what "ready" means, which is what keeps the fixed
-    /// address honest: if something that is not quiver.core holds the address, it
-    /// cannot answer `/v0/health`, so this reports failure rather than handing
-    /// the app a transport pointed at a stranger.
-    ///
-    /// The early return is also what makes the ownership rule in [`Self::reap`]
-    /// hold: an adopted daemon never reaches `spawn`, so no child handle is
-    /// recorded for it, so nothing later kills it.
-    pub async fn ensure_running(
-        &self,
-        transport: &dyn Transport,
-    ) -> Result<()> {
-        if health_ok(transport).await {
-            log::info!("[local] a daemon is already listening — not spawning another");
-            return Ok(());
-        }
-        self.spawn().await?;
-        self.wait_for_ready(transport).await
+    pub fn transport(&self) -> Arc<dyn Transport> {
+        Arc::clone(&self.socket) as Arc<dyn Transport>
     }
 
-    /// Start the daemon and keep hold of both halves of what that returns.
-    ///
-    /// Private on purpose: `ensure_running` is the only way in, because it is
-    /// the probe that decides whether a spawn is wanted at all, and because a
-    /// second spawn on the same manager would displace the child handle the
-    /// first one recorded.
-    async fn spawn(&self) -> Result<()> {
-        // A dev/preview build points the daemon it spawns at this checkout's
-        // own `.quiver`, never the user's real one — quiver.core only infers
-        // this on its own for an unstamped `go run` build, and this sidecar is
-        // always a version-stamped release download, so it never would.
-        let dev_home = self.config.dev_home.as_deref();
-
-        // The bundled binary is only ever day-one bootstrap seed: once
-        // quiver.core has self-updated at least once (its own Task 1.8), the
-        // current binary lives at a stable path outside the bundle and this app
-        // must prefer it — otherwise every launch after a self-update would
-        // still run the stale seed the app first shipped with. This is checked
-        // against `effective_home` — the SAME home `dev_home`, when set, scopes
-        // the spawned daemon's *data* directory to below — so a dev build only
-        // ever prefers a binary self-installed into THIS checkout's own scoped
-        // `.quiver/self/`, never a developer's real, unrelated one. Checking it
-        // against the real home instead would silently spawn that unrelated
-        // production binary the moment one existed there, while still correctly
-        // scoping the child's data directory to the checkout — defeating half of
-        // `dev_home`'s isolation guarantee.
-        let effective_home = effective_home(dev_home);
-        let program = match resolve_binary_path(&effective_home) {
-            Some(installed) => {
-                log::info!(
-                    "[local] using self-installed quiver.core at {}",
-                    installed.display()
-                );
-                installed
+    pub async fn ensure_running(&self) -> Result<()> {
+        self.leaving.finish().await;
+        if self.own.is_running() {
+            let heard = self.hear_from_ours().await;
+            if heard == Reply::Good {
+                return Ok(());
             }
-            None => self.config.bundled_binary.clone().ok_or_else(|| {
-                Error::Daemon(
-                    "no quiver.core binary: none self-installed and no bundled sidecar".into(),
-                )
-            })?,
-        };
-
-        let mut command = tokio::process::Command::new(&program);
-        command
-            .args([
-                "daemon",
-                "--host",
-                &self.config.host.host_arg(dev_home.is_some()),
-            ])
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped());
-        // No console window flashing up next to a GUI app.
-        #[cfg(windows)]
-        command.creation_flags(0x0800_0000);
-        if let Some(home) = dev_home {
-            command.env("QUIVER_HOME", home);
+            self.give_up_ours(heard);
+            self.leaving.finish().await;
         }
-
-        let mut child = command
-            .spawn()
-            .map_err(|e| Error::Daemon(format!("spawn {}: {e}", program.display())))?;
-
-        log::info!(
-            "[local] spawned quiver.core (pid {})",
-            child
-                .id()
-                .map_or_else(|| "?".to_string(), |p| p.to_string())
-        );
-
-        let stdout = child.stdout.take();
-        let stderr = child.stderr.take();
-
-        // Nothing should be here — `ensure_running` probes before spawning and
-        // each `LocalConnection` builds its own manager — but a handle displaced
-        // from this slot is a daemon nothing can ever kill, so it is reaped
-        // rather than overwritten.
-        if let Some(displaced) = take_spawned(&self.child) {
-            kill(displaced);
+        while !self.somebody_answers().await {
+            let core = self.program.start().await?;
+            self.has_started_one.store(true, Ordering::SeqCst);
+            self.own.put(HeldCore::just_started(core));
+            if self.hear_from_ours().await == Reply::Good {
+                return Ok(());
+            }
+            self.make_sure_it_was_turned_away()?;
+            log::info!("[local] another quiver.core still closes, ours is started after it");
+            self.let_go();
+            self.leaving.finish().await;
+            sleep(LOOK_AGAIN).await;
         }
-        self.store(child);
-
-        // stdout and stderr are the daemon's own voice. Dropping them throws both
-        // away. See `process::pump_events`.
-        spawn_supervisor(Arc::clone(&self.child), stdout, stderr);
+        log::info!("[local] a quiver.core already answers, none is started");
         Ok(())
     }
 
-    /// Record the child, and let go of the lock. See [`take_spawned`] for why the
-    /// critical section is kept to exactly this.
-    fn store(
-        &self,
-        child: Child,
-    ) {
-        *self.child.lock().unwrap_or_else(|e| e.into_inner()) = Some(child);
-    }
-
-    /// Stop the daemon this app spawned, if this app spawned one.
-    ///
-    /// Asks it to exit over its own socket (`POST /v0/system/shutdown`) and only
-    /// kills the remembered pid if that fails or times out. The socket is the
-    /// right address because a self-update swaps the binary and restarts the
-    /// daemon under a NEW pid, so the pid recorded at spawn may be gone or
-    /// reused by then, while the socket still reaches whichever daemon is live.
-    ///
-    /// Reached from `LocalConnection::teardown`, which runs when the app
-    /// switches away from local and when it quits (`ExitRequested` and `Exit`
-    /// both fire, hence idempotent: taking the handle out of the slot makes every
-    /// call after the first a no-op).
-    ///
-    /// It does not stop whatever else holds the local address. The slot is filled
-    /// only by `spawn`; a daemon `ensure_running` adopted belongs to whoever
-    /// started it. The lock is never held across the request or the kill, which
-    /// run on the way out of the app where a block is a hang the user cannot
-    /// escape.
-    pub async fn reap(
-        &self,
-        transport: &dyn Transport,
-    ) {
-        let Some(child) = take_spawned(&self.child) else {
-            log::debug!("[local] nothing to reap: this app did not spawn the local daemon");
-            return;
-        };
-        if request_shutdown(transport, SHUTDOWN_TIMEOUT).await {
-            log::info!("[local] asked quiver.core to shut down");
-            return;
-        }
-        log::warn!("[local] shutdown request failed, killing the spawned pid instead");
-        kill(child);
-    }
-
-    /// See [`Self::spawn`]: private for the same reason.
-    async fn wait_for_ready(
-        &self,
-        transport: &dyn Transport,
-    ) -> Result<()> {
-        for _ in 0..HEALTH_MAX_ATTEMPTS {
-            if health_ok(transport).await {
-                return Ok(());
-            }
-            tokio::time::sleep(Duration::from_millis(HEALTH_RETRY_MS)).await;
+    fn make_sure_it_was_turned_away(&self) -> Result<()> {
+        if self.own.phase() == Phase::TurnedAway {
+            return Ok(());
         }
         Err(Error::Daemon(format!(
-            "quiver.core did not become ready after {}ms",
-            HEALTH_RETRY_MS * HEALTH_MAX_ATTEMPTS as u64,
+            "quiver.core did not answer in {HEALTH_MAX_ATTEMPTS} tries"
         )))
+    }
+
+    async fn somebody_answers(&self) -> bool {
+        loop {
+            let reply = self.socket.health().await.reply;
+            if !reply.is_getting_ready() {
+                return reply == Reply::Good;
+            }
+            sleep(LOOK_AGAIN).await;
+        }
+    }
+
+    async fn hear_from_ours(&self) -> Reply {
+        let mut heard = Reply::Silent;
+        let mut tries = 0;
+        while tries < HEALTH_MAX_ATTEMPTS {
+            let reply = self.socket.health().await.reply;
+            if reply == Reply::Good || self.own.phase().is_over() {
+                return reply;
+            }
+            tries = match reply.is_getting_ready() {
+                true => 0,
+                false => tries + 1,
+            };
+            heard = reply.heard_or(heard);
+            sleep(LOOK_AGAIN).await;
+        }
+        heard
+    }
+
+    fn give_up_ours(
+        &self,
+        heard: Reply,
+    ) {
+        let is_hung = self.own.phase().hangs_with(heard);
+        self.let_go();
+        if is_hung {
+            log::warn!("[local] our quiver.core answers no more and is killed");
+            self.leaving.kill();
+        }
+    }
+
+    pub async fn reap(&self) {
+        self.let_ours_go().await;
+        if !self.leaving.is_running() {
+            return log::debug!("[local] no quiver.core of ours is running");
+        }
+        self.leaving.ask().await;
+        let leaving = self.leaving.clone();
+        tokio::spawn(async move { leaving.finish().await });
+    }
+
+    pub async fn quit(&self) {
+        self.let_ours_go().await;
+        self.leaving.quit().await;
+    }
+
+    async fn let_ours_go(&self) {
+        self.let_go();
+        let has_started_one = self.has_started_one.load(Ordering::SeqCst);
+        if self.leaving.is_running() || !has_started_one {
+            return;
+        }
+        let heard = self.socket.health().await;
+        if heard.starter == Starter::Ours {
+            self.leaving.begin(HeldCore::successor(heard));
+        }
+    }
+
+    fn let_go(&self) {
+        if let Some(core) = self.own.take_if_running() {
+            self.leaving.begin(core);
+        }
     }
 }
 
+#[cfg(test)]
+pub(super) mod testing;
 #[cfg(test)]
 mod tests;

@@ -1,35 +1,82 @@
-//! The saved choices that views outside Settings also depend on: whether the build indicator is shown
-//! and whether Quiver's own components are listed.
-
-use quiver_state::console::build_info::{
-    describe_desktop, BuildChannel, BuildIndicatorSetting, DesktopStamp,
+use gpui::Context;
+use quiver_state::console::build_info::{BuildDescriptor, BuildIndicatorSetting, DesktopStamp};
+use quiver_state::i18n::{detect_locale, LocalePreference, Translator};
+use quiver_state::settings::preferences::{
+    load_build_indicator, save_build_indicator, save_locale, save_show_self_components,
 };
-use quiver_state::persistence::KeyValueStore;
-use quiver_state::settings::preferences::{load_build_indicator, load_show_self_components};
 
 use super::AppModel;
 use crate::services::AppServices;
 
-/// The channel this desktop build was published on.
-pub fn desktop_channel(services: &AppServices) -> BuildChannel {
+const SECOND_MS: i64 = 1000;
+const FORCED_LOCALE: &str = "QUIVER_LOCALE";
+
+pub fn desktop_build(services: &AppServices) -> BuildDescriptor {
     let info = services.release.build_info();
-    describe_desktop(&DesktopStamp {
+    let built_at = info
+        .stamp
+        .built_at
+        .and_then(|seconds| i64::try_from(seconds).ok());
+    BuildDescriptor::from(DesktopStamp {
         channel: info.channel.clone(),
         label: info.stamp.label.clone(),
-        commit: info.stamp.commit.clone(),
-        built_at: info.stamp.built_at.and_then(|s| i64::try_from(s).ok()),
+        built_at_ms: built_at.map(|seconds| seconds * SECOND_MS),
     })
-    .channel
 }
 
 pub fn build_indicator(model: &AppModel) -> BuildIndicatorSetting {
-    load_build_indicator(
-        model.services.key_value.as_ref(),
-        desktop_channel(&model.services),
-    )
+    let channel = desktop_build(&model.services).channel;
+    load_build_indicator(model.services.key_value.as_ref(), channel)
 }
 
-/// Quiver's own components show in lists only when the person asked for them.
-pub fn initial_show_self_components(store: &dyn KeyValueStore) -> bool {
-    load_show_self_components(store).unwrap_or(false)
+impl AppModel {
+    pub fn speak(
+        &mut self,
+        preference: LocalePreference,
+        cx: &mut Context<Self>,
+    ) {
+        save_locale(self.services.key_value.as_ref(), preference);
+        let forced = std::env::var(FORCED_LOCALE).ok();
+        let locale = preference.resolve(detect_locale(&[]), forced.as_deref());
+        self.translator = Translator::new(locale);
+        cx.notify();
+    }
+
+    pub fn show_own_arrows(
+        &mut self,
+        is_shown: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_self_components = is_shown;
+        save_show_self_components(self.services.key_value.as_ref(), is_shown);
+        cx.notify();
+    }
+
+    pub fn show_builds(
+        &mut self,
+        is_shown: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let mut indicator = build_indicator(self);
+        indicator.set(is_shown);
+        self.keep_indicator(&indicator, cx);
+    }
+
+    pub fn reset_builds(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let mut indicator = build_indicator(self);
+        indicator.reset();
+        self.keep_indicator(&indicator, cx);
+    }
+
+    fn keep_indicator(
+        &self,
+        indicator: &BuildIndicatorSetting,
+        cx: &mut Context<Self>,
+    ) {
+        save_build_indicator(self.services.key_value.as_ref(), indicator);
+        cx.notify();
+    }
 }

@@ -1,74 +1,74 @@
-//! The mock footer (port of `src/components/mock-indicator.tsx`, the `AppShell` footer): a 22px primary bar
-//! under the page whenever the app runs in demo mode, naming the applied scenario, with a link to the
-//! Developer tab where the mock controls live.
-
 use gpui::prelude::*;
-use gpui::{div, px, App, FontWeight, IntoElement};
+use gpui::{div, px, App, Div, FontWeight, Stateful};
 use quiver_state::i18n::en::mock as keys;
 use quiver_state::i18n::Params;
 use quiver_state::settings::SettingsTab;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{ActiveQuiver, TrackedText};
 
+use crate::demo::route::hides_the_strip;
+use crate::demo::Scenario;
 use crate::model::{navigate, AppModel, Route};
-use crate::views::settings::applied_scenario_label;
+
+const HEIGHT: f32 = 22.0;
+const PADDING: f32 = 12.0;
+const GAP: f32 = 8.0;
+const TEXT: f32 = 11.0;
+const LINE: f32 = 16.5;
+const TRACKING: f32 = 1.32;
+const QUIET: f32 = 0.7;
+const INDICATOR: &str = "mock.indicator";
+const CHANGE: &str = "mock.change";
 
 pub(super) fn mock_indicator(
     app: &AppModel,
     cx: &App,
-) -> Option<impl IntoElement> {
-    if !app.demo {
+) -> Option<Div> {
+    if !app.demo || hides_the_strip() {
         return None;
     }
-    let p = cx.quiver().palette;
-    let label = applied_scenario_label(cx);
-    let (badge, status, turn_off) = (
+    let palette = cx.quiver().palette;
+    let scenario = cx.try_global::<Scenario>().copied().unwrap_or_default();
+    let named = Params::new().with("scenario", app.t(scenario.label()));
+    let (badge, status) = (
         app.t(keys::BADGE),
-        app.translator
-            .t_with(keys::STATUS, &Params::new().with("scenario", label)),
-        app.t(keys::TURN_OFF),
+        app.translator.t_with(keys::STATUS, &named),
     );
-    let fg = p.primary_foreground;
-    Some(
-        div()
-            .relative()
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .gap(px(8.))
-            .h(px(22.))
-            .px(px(12.))
-            .bg(p.primary)
-            .text_color(fg)
-            .text_size(px(11.))
-            .line_height(px(16.5))
-            // `text-[11px] font-medium uppercase tracking-[0.12em]`: 0.12em is 1.32px at 11px.
-            .child(
-                TrackedText::new(badge.to_uppercase(), 11., 16.5, 1.32, fg)
-                    .weight(FontWeight::MEDIUM),
-            )
-            .child(div().opacity(0.7).child(status.clone()))
-            .child(
-                div()
-                    .id("mock-turn-off")
-                    .relative()
-                    .ml(px(4.))
-                    .underline()
-                    .opacity(0.7)
-                    .cursor_pointer()
-                    .hover(|s| s.opacity(1.))
-                    .on_click(|_, _, cx| {
-                        navigate(
-                            cx,
-                            Route::Settings {
-                                tab: SettingsTab::Developer,
-                            },
-                        );
-                    })
-                    .child(turn_off.clone())
-                    .child(probe("mock.turnOff", Kind::Button, turn_off, true, "")),
-            )
-            .child(probe("mock.indicator", Kind::Text, badge, true, status)),
-    )
+    let mark = TrackedText::new(badge.to_uppercase(), TEXT, LINE, TRACKING, palette.solid)
+        .weight(FontWeight::MEDIUM);
+    let strip = div()
+        .relative()
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap(px(GAP))
+        .h(px(HEIGHT))
+        .px(px(PADDING))
+        .bg(palette.foreground)
+        .text_color(palette.solid)
+        .text_size(px(TEXT))
+        .line_height(px(LINE))
+        .child(mark)
+        .child(div().opacity(QUIET).child(status.clone()))
+        .child(change_button(app))
+        .child(probe(INDICATOR, Kind::Text, badge, true, status));
+    Some(strip)
+}
+
+fn change_button(app: &AppModel) -> Stateful<Div> {
+    let label = app.t(keys::CHANGE);
+    let page = Route::Settings {
+        tab: SettingsTab::Developer,
+    };
+    div()
+        .id(CHANGE)
+        .relative()
+        .underline()
+        .opacity(QUIET)
+        .cursor_pointer()
+        .hover(|style| style.opacity(1.0))
+        .on_click(move |_, _, cx| navigate(cx, page.clone()))
+        .child(label.clone())
+        .child(probe(CHANGE, Kind::Button, label, true, ""))
 }

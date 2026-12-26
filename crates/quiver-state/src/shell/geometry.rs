@@ -1,6 +1,11 @@
-//! Where the window controls sit relative to the rail.
+use super::{SidebarPresence, WindowButtons};
+use crate::sidebar::Overview;
 
-pub const ROW_H: u32 = 34;
+pub const HEADER_HEIGHT: f64 = 44.0;
+
+const HEADER_INSET: f64 = 8.0;
+const WINDOW_BUTTONS_INSET: f64 = 78.0;
+const PAGE_UNDER_THE_BUTTONS: f64 = 28.0;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum SidebarSide {
@@ -16,40 +21,52 @@ impl SidebarSide {
             Self::Right => "right",
         }
     }
+
+    pub fn opposite(self) -> Self {
+        match self {
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+        }
+    }
+
+    pub(crate) fn growth_sign(self) -> f64 {
+        match self {
+            Self::Left => 1.0,
+            Self::Right => -1.0,
+        }
+    }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ControlsEdge {
-    Left,
-    Right,
-}
-
-/// Space the OS paints window controls into, which our chrome must leave empty.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct WindowControls {
-    pub edge: ControlsEdge,
-    pub width: u32,
-}
-
-/// macOS paints its traffic lights over a 64 px spacer on the left; other platforms draw their own.
-pub fn window_controls(is_macos: bool) -> Option<WindowControls> {
-    is_macos.then_some(WindowControls {
-        edge: ControlsEdge::Left,
-        width: 64,
-    })
-}
-
-/// A rail owns the reserve only when it sits on the same edge as the controls; otherwise the chrome row does.
-pub fn rail_owns_controls(
-    is_macos: bool,
+fn rail_owns_controls(
+    buttons: WindowButtons,
     side: SidebarSide,
 ) -> bool {
-    window_controls(is_macos).is_some_and(|c| {
-        matches!(
-            (c.edge, side),
-            (ControlsEdge::Left, SidebarSide::Left) | (ControlsEdge::Right, SidebarSide::Right)
-        )
-    })
+    buttons == WindowButtons::OverTheApp && side == SidebarSide::Left
+}
+
+pub fn header_inset(
+    buttons: WindowButtons,
+    side: SidebarSide,
+    overview: Overview,
+) -> f64 {
+    if rail_owns_controls(buttons, side) && !overview.is_open() {
+        return WINDOW_BUTTONS_INSET;
+    }
+    HEADER_INSET
+}
+
+pub fn page_inset(
+    buttons: WindowButtons,
+    side: SidebarSide,
+    sidebar: SidebarPresence,
+) -> f64 {
+    if buttons == WindowButtons::InATitleBar {
+        return 0.0;
+    }
+    match (side, sidebar) {
+        (SidebarSide::Left, SidebarPresence::Docked) => 0.0,
+        _ => PAGE_UNDER_THE_BUTTONS,
+    }
 }
 
 #[cfg(test)]
@@ -57,26 +74,78 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_row_height_is_34() {
-        assert_eq!(ROW_H, 34);
+    fn the_window_buttons_sit_over_a_left_sidebar_where_there_is_no_title_bar() {
+        for (buttons, side, expected) in [
+            (WindowButtons::OverTheApp, SidebarSide::Left, true),
+            (WindowButtons::OverTheApp, SidebarSide::Right, false),
+            (WindowButtons::InATitleBar, SidebarSide::Left, false),
+        ] {
+            assert_eq!(rail_owns_controls(buttons, side), expected, "{side:?}");
+        }
     }
 
     #[test]
-    fn macos_reserves_64px_on_the_left_where_the_os_paints_the_lights() {
-        assert_eq!(
-            window_controls(true),
-            Some(WindowControls {
-                edge: ControlsEdge::Left,
-                width: 64
-            })
-        );
-        assert_eq!(window_controls(false), None);
+    fn the_header_leaves_room_for_the_window_buttons_until_the_overview_opens() {
+        for (buttons, side, overview, expected) in [
+            (
+                WindowButtons::OverTheApp,
+                SidebarSide::Left,
+                Overview::Closed,
+                78.0,
+            ),
+            (
+                WindowButtons::OverTheApp,
+                SidebarSide::Left,
+                Overview::Open,
+                8.0,
+            ),
+            (
+                WindowButtons::OverTheApp,
+                SidebarSide::Right,
+                Overview::Closed,
+                8.0,
+            ),
+            (
+                WindowButtons::InATitleBar,
+                SidebarSide::Left,
+                Overview::Closed,
+                8.0,
+            ),
+        ] {
+            assert_eq!(
+                header_inset(buttons, side, overview),
+                expected,
+                "{buttons:?}, {side:?}, {overview:?}"
+            );
+        }
     }
 
     #[test]
-    fn a_left_rail_owns_the_reserve_on_macos_a_right_rail_does_not() {
-        assert!(rail_owns_controls(true, SidebarSide::Left));
-        assert!(!rail_owns_controls(true, SidebarSide::Right));
-        assert!(!rail_owns_controls(false, SidebarSide::Left));
+    fn a_page_under_the_window_buttons_starts_lower() {
+        let over = WindowButtons::OverTheApp;
+        for (buttons, side, sidebar, expected) in [
+            (over, SidebarSide::Left, SidebarPresence::Docked, 0.0),
+            (over, SidebarSide::Left, SidebarPresence::Hidden, 28.0),
+            (over, SidebarSide::Left, SidebarPresence::Peeking, 28.0),
+            (over, SidebarSide::Right, SidebarPresence::Docked, 28.0),
+            (
+                WindowButtons::InATitleBar,
+                SidebarSide::Right,
+                SidebarPresence::Hidden,
+                0.0,
+            ),
+        ] {
+            assert_eq!(
+                page_inset(buttons, side, sidebar),
+                expected,
+                "{buttons:?}, {side:?}, {sidebar:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_other_side_is_the_opposite() {
+        assert_eq!(SidebarSide::Left.opposite(), SidebarSide::Right);
+        assert_eq!(SidebarSide::Right.opposite(), SidebarSide::Left);
     }
 }

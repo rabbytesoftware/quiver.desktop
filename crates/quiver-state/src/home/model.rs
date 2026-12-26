@@ -1,179 +1,123 @@
-use super::shelves::{is_snapshot_empty, visible_shelves};
-use crate::domain::{is_quiver_own_component, ArrowEntry, CollectionListItem, Home, HomeShelf};
+mod cards;
+mod home_input;
+mod home_section;
 
-pub const RECENTS_LIMIT: usize = 3;
-pub const LIBRARY_PREVIEW_LIMIT: usize = 10;
-pub const COLLECTIONS_PREVIEW_LIMIT: usize = 4;
-pub const LEAD_SHELF_LIMIT: usize = 3;
+use std::cmp::Reverse;
 
-pub struct HomeInput<'a> {
-    pub arrows: &'a [ArrowEntry],
-    pub collections: &'a [CollectionListItem],
-    pub home: Option<&'a Home>,
-    pub catalog_loading: bool,
-    pub collections_loading: bool,
-    pub home_loading: bool,
-    pub show_self_components: bool,
-}
+use super::shelves::{popular_shelf, PopularShelf};
+use crate::collections::sorted_collections;
+use crate::domain::{is_quiver_own_component, ArrowEntry, CollectionListItem};
+use crate::i18n::{en::home as text, Translator};
+use crate::theme::{NamedArt, PageArt};
+use crate::tile::TileInput;
 
-/// A shelf as Home shows it: the lead shelf is capped and links to the full page.
-#[derive(Clone, PartialEq, Debug)]
-pub struct ShelfView {
-    pub shelf: HomeShelf,
-    /// "View all N" shows only when the lead shelf was cut.
-    pub view_all: Option<usize>,
-}
+pub use home_input::HomeInput;
+pub use home_section::HomeSection;
 
-/// Sections in the order the new design stacks them (Library above Popular); each is omitted
-/// entirely when it has nothing to show.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum HomeSection {
-    Recents,
-    Library,
-    LeadShelf,
-    Skeleton,
-    Collections,
-    TrailingShelves,
-}
+const CONTINUE_LIMIT: usize = 3;
+const LIBRARY_PREVIEW: usize = 8;
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, Default, PartialEq, Debug)]
 pub struct HomeModel {
     pub empty: bool,
+    pub is_unreachable: bool,
     pub sections: Vec<HomeSection>,
     pub recents: Vec<ArrowEntry>,
+    pub popular: PopularShelf,
     pub library_preview: Vec<ArrowEntry>,
     pub library_total: usize,
-    pub collections_preview: Vec<CollectionListItem>,
-    pub collections_total: usize,
-    pub lead_shelf: Option<ShelfView>,
-    pub trailing_shelves: Vec<HomeShelf>,
-    pub show_skeleton: bool,
+    pub collections: Vec<CollectionListItem>,
 }
 
-fn by_name<T>(name: impl Fn(&T) -> &str) -> impl Fn(&T, &T) -> std::cmp::Ordering {
-    move |a, b| {
-        name(a)
-            .to_lowercase()
-            .cmp(&name(b).to_lowercase())
-            .then_with(|| name(a).cmp(name(b)))
+impl HomeModel {
+    pub fn is_awaiting_popular(&self) -> bool {
+        self.sections.contains(&HomeSection::Skeleton)
+    }
+
+    pub fn art(&self) -> Option<NamedArt> {
+        let shown = TileInput::from_listed(self.popular.hero.as_ref()?);
+        Some(NamedArt::Shown(PageArt {
+            namespace: shown.namespace,
+            banner: shown.banner,
+            icon: shown.icon,
+        }))
+    }
+
+    pub fn link_text(
+        &self,
+        section: HomeSection,
+        translator: &Translator,
+    ) -> Option<String> {
+        match section {
+            HomeSection::Continue => None,
+            HomeSection::Library if self.library_total > 1 => {
+                Some(translator.t_count(text::VIEW_ALL_ARROWS, self.library_total))
+            }
+            HomeSection::Popular
+            | HomeSection::Skeleton
+            | HomeSection::Library
+            | HomeSection::Collections => Some(translator.t(text::VIEW_ALL)),
+        }
     }
 }
 
 pub fn build_home(input: &HomeInput<'_>) -> HomeModel {
-    let all: Vec<&ArrowEntry> = input
+    let library: Vec<&ArrowEntry> = input
         .arrows
         .iter()
-        .filter(|a| input.show_self_components || !is_quiver_own_component(&a.namespace))
+        .filter(|arrow| input.show_self_components || !is_quiver_own_component(&arrow.namespace))
         .collect();
-
-    let mut used: Vec<&ArrowEntry> = all
-        .iter()
-        .copied()
-        .filter(|a| a.last_used_at.is_some())
-        .collect();
-    used.sort_by(|a, b| b.last_used_at.cmp(&a.last_used_at));
-    let recents = used.into_iter().take(RECENTS_LIMIT).cloned().collect();
-
-    let mut by = all.clone();
-    by.sort_by(|a, b| by_name(|e: &&ArrowEntry| e.name.as_str())(a, b));
-    let library_preview = by
-        .into_iter()
-        .take(LIBRARY_PREVIEW_LIMIT)
-        .cloned()
-        .collect();
-
-    let mut cols: Vec<&CollectionListItem> = input.collections.iter().collect();
-    cols.sort_by(|a, b| by_name(|c: &&CollectionListItem| c.name.as_str())(a, b));
-    let collections_preview = cols
-        .into_iter()
-        .take(COLLECTIONS_PREVIEW_LIMIT)
-        .cloned()
-        .collect();
-
-    let mut shelves = visible_shelves(input.home).into_iter();
-    let lead_shelf = shelves.next().map(|shelf| {
-        let total = shelf.arrows.len();
-        let view_all = (total > LEAD_SHELF_LIMIT).then_some(total);
-        let arrows = shelf.arrows.into_iter().take(LEAD_SHELF_LIMIT).collect();
-        ShelfView {
-            shelf: HomeShelf { arrows, ..shelf },
-            view_all,
-        }
-    });
-    let trailing_shelves: Vec<HomeShelf> = shelves.collect();
-
-    let show_skeleton = is_snapshot_empty(input.home) && input.home.is_some_and(|h| h.refreshing);
-    let empty = !input.catalog_loading
-        && !input.collections_loading
-        && !input.home_loading
-        && all.is_empty()
-        && input.collections.is_empty()
-        && lead_shelf.is_none()
-        && trailing_shelves.is_empty()
-        && !show_skeleton;
-
-    let recents: Vec<ArrowEntry> = recents;
-    let mut sections = Vec::new();
-    if !recents.is_empty() {
-        sections.push(HomeSection::Recents);
-    }
-    if !all.is_empty() {
-        sections.push(HomeSection::Library);
-    }
-    if lead_shelf.is_some() {
-        sections.push(HomeSection::LeadShelf);
-    }
-    if show_skeleton {
-        sections.push(HomeSection::Skeleton);
-    }
-    if !input.collections.is_empty() {
-        sections.push(HomeSection::Collections);
-    }
-    if !trailing_shelves.is_empty() {
-        sections.push(HomeSection::TrailingShelves);
-    }
-
+    let recents = last_used(&library);
+    let popular = popular_shelf(input.home, input.arrows, input.category);
+    let sections: Vec<HomeSection> = [
+        (HomeSection::Continue, !recents.is_empty()),
+        (HomeSection::Popular, popular.hero.is_some()),
+        (HomeSection::Skeleton, input.is_awaiting_home()),
+        (HomeSection::Library, !library.is_empty()),
+        (HomeSection::Collections, !input.collections.is_empty()),
+    ]
+    .into_iter()
+    .filter_map(|(section, has_something)| has_something.then_some(section))
+    .collect();
     HomeModel {
-        empty,
+        is_unreachable: input.is_unreachable(),
+        empty: sections.is_empty() && !input.is_loading(),
         sections,
         recents,
-        library_preview,
-        library_total: all.len(),
-        collections_preview,
-        collections_total: input.collections.len(),
-        lead_shelf,
-        trailing_shelves,
-        show_skeleton,
+        popular,
+        library_preview: first_by_name(&library),
+        library_total: library.len(),
+        collections: sorted_collections(input.collections),
     }
+}
+
+fn last_used(library: &[&ArrowEntry]) -> Vec<ArrowEntry> {
+    let mut used: Vec<&ArrowEntry> = library
+        .iter()
+        .copied()
+        .filter(|entry| entry.last_used_at.is_some())
+        .collect();
+    used.sort_by_key(|entry| Reverse(entry.last_used_at.as_deref()));
+    used.into_iter().take(CONTINUE_LIMIT).cloned().collect()
+}
+
+fn first_by_name(library: &[&ArrowEntry]) -> Vec<ArrowEntry> {
+    let mut apps: Vec<&ArrowEntry> = library
+        .iter()
+        .copied()
+        .filter(|arrow| arrow.extends.is_none())
+        .collect();
+    apps.sort_by_key(|entry| (entry.name.to_lowercase(), entry.name.clone()));
+    apps.into_iter().take(LIBRARY_PREVIEW).cloned().collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{ArrowState, SearchEntry};
-    use crate::search::relevance::fixtures::entry;
-
-    fn arrow(
-        ns: &str,
-        name: &str,
-        used: Option<&str>,
-    ) -> ArrowEntry {
-        ArrowEntry {
-            namespace: ns.into(),
-            name: name.into(),
-            description: String::new(),
-            tags: vec![],
-            icon: None,
-            banner: None,
-            version: "1".into(),
-            state: ArrowState::Ready,
-            active_run: None,
-            last_return: None,
-            last_used_at: used.map(Into::into),
-            origin: None,
-            confidence: None,
-        }
-    }
+    use crate::domain::{CollectionMedia, Home, HomeShelf, SearchEntry};
+    use crate::library::fixtures::{entry, extension, used};
+    use crate::search::relevance::fixtures::entry as found;
+    use crate::store::CatalogStatus;
 
     fn input<'a>(
         arrows: &'a [ArrowEntry],
@@ -184,9 +128,11 @@ mod tests {
             arrows,
             collections,
             home,
-            catalog_loading: false,
+            category: None,
+            catalog: CatalogStatus::Ready,
+            is_connected: true,
             collections_loading: false,
-            home_loading: false,
+            home_failed: false,
             show_self_components: true,
         }
     }
@@ -199,139 +145,221 @@ mod tests {
             tags: vec![],
             followed: true,
             arrow_count: 1,
-        }
-    }
-
-    fn open(ns: &str) -> SearchEntry {
-        SearchEntry {
-            provenance: None,
-            ..entry(ns, ns)
+            media: CollectionMedia::default(),
         }
     }
 
     fn home_of(
-        arrows: usize,
+        names: &[&str],
         refreshing: bool,
     ) -> Home {
-        let arrows = (0..arrows)
-            .map(|i| open(&format!("github.com/x/a{i}")))
+        let arrows = names
+            .iter()
+            .map(|name| SearchEntry {
+                provenance: None,
+                ..found(name, name)
+            })
             .collect();
         Home {
             shelves: vec![HomeShelf {
-                id: "p".into(),
+                id: "popular".into(),
                 title: "Popular".into(),
-                refreshed_at: None,
+                refreshed_at: Some("2026-12-25T00:00:00Z".into()),
                 arrows,
             }],
             refreshing,
         }
     }
 
+    fn names(entries: &[ArrowEntry]) -> Vec<&str> {
+        entries.iter().map(|entry| entry.name.as_str()).collect()
+    }
+
     #[test]
-    fn recents_are_the_three_latest_used_and_never_unused() {
+    fn a_host_that_answers_nothing_is_unreachable_until_something_is_known() {
+        let kept = [entry("a", "a")];
+        for (arrows, is_connected, catalog, home_failed, expected) in [
+            (&[][..], true, CatalogStatus::Ready, true, true),
+            (&[][..], false, CatalogStatus::Error, false, true),
+            (&[][..], true, CatalogStatus::Error, false, false),
+            (&kept[..], false, CatalogStatus::Error, true, false),
+        ] {
+            let model = build_home(&HomeInput {
+                catalog,
+                is_connected,
+                home_failed,
+                ..input(arrows, &[], None)
+            });
+            assert_eq!(model.is_unreachable, expected, "{catalog:?}");
+        }
+    }
+
+    #[test]
+    fn the_page_wears_the_picture_of_its_large_card() {
+        let home = home_of(&["h/o/one", "h/o/two"], false);
+        let kept = ArrowEntry {
+            banner: Some("kept.png".into()),
+            ..entry("h/o/one@stable", "one")
+        };
+        for (arrows, namespace, banner) in [
+            (&[kept][..], "h/o/one@stable", Some("kept.png")),
+            (&[][..], "h/o/one", None),
+        ] {
+            let art = PageArt {
+                namespace: namespace.into(),
+                banner: banner.map(Into::into),
+                icon: None,
+            };
+            let model = build_home(&input(arrows, &[], Some(&home)));
+            assert_eq!(model.art(), Some(NamedArt::Shown(art)));
+        }
+        assert_eq!(build_home(&input(&[], &[], None)).art(), None);
+    }
+
+    #[test]
+    fn continue_is_the_three_last_used() {
         let arrows = [
-            arrow("a", "A", Some("2026-01-01")),
-            arrow("b", "B", None),
-            arrow("c", "C", Some("2026-03-01")),
-            arrow("d", "D", Some("2026-02-01")),
-            arrow("e", "E", Some("2026-04-01")),
+            used("a", "2026-01-01"),
+            entry("b", "b"),
+            used("c", "2026-03-01"),
+            used("d", "2026-02-01"),
+            used("e", "2026-04-01"),
         ];
         let model = build_home(&input(&arrows, &[], None));
-        let names: Vec<_> = model.recents.iter().map(|a| a.name.as_str()).collect();
-        assert_eq!(names, ["E", "C", "D"]);
+        assert_eq!(names(&model.recents), ["e", "c", "d"]);
     }
 
     #[test]
-    fn the_library_preview_is_ten_by_name_and_the_total_is_all() {
-        let arrows: Vec<_> = (0..12)
-            .map(|i| arrow(&format!("n{i}"), &format!("arrow {:02}", 11 - i), None))
+    fn the_library_shows_eight_apps_by_name_and_counts_extensions_too() {
+        let mut arrows: Vec<ArrowEntry> = (0..9)
+            .map(|n| entry(&format!("n{n}"), &format!("Arrow {}", 8 - n)))
             .collect();
+        arrows.push(extension("a-theme", "n1", Some("n1")));
         let model = build_home(&input(&arrows, &[], None));
-        assert_eq!(model.library_preview.len(), 10);
-        assert_eq!(model.library_preview[0].name, "arrow 00");
-        assert_eq!(model.library_total, 12);
-    }
-
-    #[test]
-    fn quivers_own_components_hide_unless_shown() {
-        let arrows = [
-            arrow("github.com/rabbytesoftware/quiver.core", "Core", None),
-            arrow("x", "X", None),
-        ];
-        let mut i = input(&arrows, &[], None);
-        assert_eq!(build_home(&i).library_total, 2);
-        i.show_self_components = false;
-        assert_eq!(build_home(&i).library_total, 1);
-    }
-
-    #[test]
-    fn collections_preview_is_four_by_name() {
-        let cols: Vec<_> = ["e", "d", "c", "b", "a"]
-            .iter()
-            .map(|n| collection(n))
-            .collect();
-        let model = build_home(&input(&[], &cols, None));
-        assert_eq!(model.collections_preview.len(), 4);
-        assert_eq!(model.collections_preview[0].name, "a");
-        assert_eq!(model.collections_total, 5);
-    }
-
-    #[test]
-    fn the_lead_shelf_is_cut_to_three_and_links_to_the_rest() {
-        let home = home_of(5, false);
-        let model = build_home(&input(&[], &[], Some(&home)));
-        let lead = model.lead_shelf.unwrap();
-        assert_eq!(lead.shelf.arrows.len(), 3);
-        assert_eq!(lead.view_all, Some(5));
-        let small = home_of(3, false);
         assert_eq!(
-            build_home(&input(&[], &[], Some(&small)))
-                .lead_shelf
-                .unwrap()
-                .view_all,
-            None
-        );
-    }
-
-    #[test]
-    fn library_sits_above_popular() {
-        let arrows = [arrow("x", "X", Some("2026-01-01"))];
-        let cols = [collection("c")];
-        let home = home_of(2, false);
-        let model = build_home(&input(&arrows, &cols, Some(&home)));
-        assert_eq!(
-            model.sections,
+            names(&model.library_preview),
             [
-                HomeSection::Recents,
-                HomeSection::Library,
-                HomeSection::LeadShelf,
-                HomeSection::Collections
+                "Arrow 0", "Arrow 1", "Arrow 2", "Arrow 3", "Arrow 4", "Arrow 5", "Arrow 6",
+                "Arrow 7"
             ]
         );
+        assert_eq!(model.library_total, 10);
     }
 
     #[test]
-    fn the_skeleton_shows_while_an_empty_snapshot_refreshes() {
-        let refreshing = home_of(0, true);
-        let model = build_home(&input(&[], &[], Some(&refreshing)));
-        assert!(model.show_skeleton);
-        assert!(!model.empty);
-        assert_eq!(model.sections, [HomeSection::Skeleton]);
-    }
-
-    #[test]
-    fn empty_only_once_everything_finished_loading_with_nothing() {
-        assert!(build_home(&input(&[], &[], None)).empty);
-        for (c, k, h) in [
-            (true, false, false),
-            (false, true, false),
-            (false, false, true),
-        ] {
-            let mut i = input(&[], &[], None);
-            (i.catalog_loading, i.collections_loading, i.home_loading) = (c, k, h);
-            assert!(!build_home(&i).empty);
+    fn quivers_own_arrows_hide_when_the_person_hid_them() {
+        let arrows = [
+            entry("github.com/rabbytesoftware/quiver.core", "Core"),
+            entry("x", "X"),
+        ];
+        for (show_self_components, expected) in [(true, vec!["Core", "X"]), (false, vec!["X"])] {
+            let model = build_home(&HomeInput {
+                show_self_components,
+                ..input(&arrows, &[], None)
+            });
+            assert_eq!(names(&model.library_preview), expected);
         }
-        let arrows = [arrow("x", "X", None)];
-        assert!(!build_home(&input(&arrows, &[], None)).empty);
+    }
+
+    #[test]
+    fn every_followed_collection_shows_by_name() {
+        let followed = ["e", "D", "c", "b", "a"].map(collection);
+        let model = build_home(&input(&[], &followed, None));
+        assert_eq!(model.collections, ["a", "b", "c", "D", "e"].map(collection));
+    }
+
+    #[test]
+    fn the_shelves_stand_in_one_order_and_only_with_something_in_them() {
+        let arrows = [used("x", "2026-01-01")];
+        let followed = [collection("c")];
+        let filled = home_of(&["p"], false);
+        let filling = home_of(&[], true);
+        let bare = home_of(&[], false);
+        for (arrows, followed, home, expected) in [
+            (
+                &arrows[..],
+                &followed[..],
+                Some(&filled),
+                vec![
+                    HomeSection::Continue,
+                    HomeSection::Popular,
+                    HomeSection::Library,
+                    HomeSection::Collections,
+                ],
+            ),
+            (
+                &[][..],
+                &[][..],
+                Some(&filling),
+                vec![HomeSection::Skeleton],
+            ),
+            (&[][..], &[][..], None, vec![HomeSection::Skeleton]),
+            (&[][..], &[][..], Some(&bare), vec![]),
+        ] {
+            let model = build_home(&input(arrows, followed, home));
+            assert_eq!(model.empty, expected.is_empty());
+            assert_eq!(model.sections, expected);
+        }
+    }
+
+    #[test]
+    fn popular_is_awaited_until_the_first_answer_or_a_failure() {
+        let kept = [entry("a", "a")];
+        for (is_connected, catalog, home_failed, is_awaited) in [
+            (true, CatalogStatus::Ready, false, true),
+            (false, CatalogStatus::Loading, false, true),
+            (true, CatalogStatus::Ready, true, false),
+            (false, CatalogStatus::Error, false, false),
+        ] {
+            let model = build_home(&HomeInput {
+                catalog,
+                is_connected,
+                home_failed,
+                ..input(&kept, &[], None)
+            });
+            assert_eq!(
+                model.is_awaiting_popular(),
+                is_awaited,
+                "{is_connected} {catalog:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn it_is_not_empty_while_something_still_loads() {
+        let bare = home_of(&[], false);
+        for (is_catalog_loading, collections_loading) in [(true, false), (false, true)] {
+            let model = build_home(&HomeInput {
+                catalog: match is_catalog_loading {
+                    true => CatalogStatus::Loading,
+                    false => CatalogStatus::Ready,
+                },
+                collections_loading,
+                ..input(&[], &[], Some(&bare))
+            });
+            assert!(!model.empty);
+        }
+    }
+
+    #[test]
+    fn a_heading_leads_to_the_whole_list_and_counts_only_the_library() {
+        let translator = Translator::default();
+        let one = [entry("x", "X")];
+        let two = [entry("x", "X"), entry("y", "Y")];
+        for (arrows, section, link) in [
+            (&two[..], HomeSection::Continue, None),
+            (&two[..], HomeSection::Popular, Some("View all")),
+            (&two[..], HomeSection::Skeleton, Some("View all")),
+            (&two[..], HomeSection::Library, Some("View all 2 arrows")),
+            (&one[..], HomeSection::Library, Some("View all")),
+            (&one[..], HomeSection::Collections, Some("View all")),
+        ] {
+            let model = build_home(&input(arrows, &[], None));
+            assert_eq!(
+                model.link_text(section, &translator),
+                link.map(str::to_owned),
+                "{section:?}"
+            );
+        }
     }
 }

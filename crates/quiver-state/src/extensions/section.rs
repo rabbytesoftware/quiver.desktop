@@ -1,0 +1,41 @@
+use super::installed::extensions_of;
+use super::ExtensionGroup;
+use crate::domain::{AcceptedType, ArrowDetail, ArrowEntry};
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ExtensionsSection {
+    Nothing,
+    Installed(Vec<ExtensionGroup>),
+    Search,
+}
+
+fn group(
+    kind: &AcceptedType,
+    extensions: &[ArrowEntry],
+) -> ExtensionGroup {
+    let is_of_kind = |entry: &&ArrowEntry| {
+        entry
+            .extends
+            .as_ref()
+            .is_some_and(|extends| extends.extension_type == kind.key)
+    };
+    ExtensionGroup {
+        kind: kind.clone(),
+        rows: extensions.iter().filter(is_of_kind).cloned().collect(),
+    }
+}
+
+pub fn extensions_section(
+    detail: &ArrowDetail,
+    entries: &[ArrowEntry],
+) -> ExtensionsSection {
+    if detail.accepts.is_empty() {
+        return ExtensionsSection::Nothing;
+    }
+    if !detail.state.is_installed() {
+        return ExtensionsSection::Search;
+    }
+    let extensions = extensions_of(entries, &detail.namespace);
+    let groups = detail.accepts.iter().map(|kind| group(kind, &extensions));
+    ExtensionsSection::Installed(groups.collect())
+}

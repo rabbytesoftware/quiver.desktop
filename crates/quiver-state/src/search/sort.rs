@@ -1,7 +1,3 @@
-//! Sorting the answer the client holds. Core exposes no ordering parameter (`GET /v0/search` takes `q`,
-//! `limit` and `os`), so relevance is the order core returned and the other two are client-side. That is
-//! honest only because the client asks for core's cap rather than its default.
-
 use crate::domain::SearchEntry;
 use crate::i18n::{en::search, Key};
 
@@ -26,7 +22,6 @@ impl SortKey {
     }
 }
 
-/// Case-insensitive name order (the reader-locale collation, English).
 fn by_name(
     a: &SearchEntry,
     b: &SearchEntry,
@@ -45,7 +40,6 @@ pub fn sort_entries(
     match sort {
         SortKey::Relevance => {}
         SortKey::Name => sorted.sort_by(by_name),
-        // Descending; the sort is stable, so ties keep the order core ranked them in.
         SortKey::Stars => sorted.sort_by_key(|a| std::cmp::Reverse(a.stars)),
     }
     sorted
@@ -60,7 +54,7 @@ mod tests {
         [("Velocity", 12), ("Paper", 900), ("geyser", 40)]
             .into_iter()
             .map(|(name, stars)| SearchEntry {
-                stars,
+                stars: Some(stars),
                 ..entry(&format!("github.com/x/{name}"), name)
             })
             .collect()
@@ -87,12 +81,27 @@ mod tests {
     }
 
     #[test]
+    fn an_arrow_without_known_stars_comes_after_one_that_has_none() {
+        let entries: Vec<SearchEntry> = [("unknown", None), ("zero", Some(0)), ("one", Some(1))]
+            .into_iter()
+            .map(|(name, stars)| SearchEntry {
+                stars,
+                ..entry(name, name)
+            })
+            .collect();
+        assert_eq!(
+            names(&sort_entries(&entries, SortKey::Stars)),
+            ["one", "zero", "unknown"]
+        );
+    }
+
+    #[test]
     fn stars_sort_descending_and_do_not_mutate_the_input() {
         let input = entries();
         let sorted = sort_entries(&input, SortKey::Stars);
         assert_eq!(
             sorted.iter().map(|e| e.stars).collect::<Vec<_>>(),
-            [900, 40, 12]
+            [Some(900), Some(40), Some(12)]
         );
         assert_eq!(names(&input), ["Velocity", "Paper", "geyser"]);
     }

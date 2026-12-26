@@ -1,0 +1,12 @@
+pub(crate) mod cubic_bezier;
+pub(crate) mod eased_color;
+pub(crate) mod easing;
+pub(crate) mod flights;
+pub(crate) mod glide;
+pub(crate) mod moment;
+pub(crate) mod pace;
+pub(crate) mod pointer_glide;
+mod pointer_seen;
+pub(crate) mod repeated;
+pub(crate) mod repeating;
+pub(crate) mod wanted_motion;

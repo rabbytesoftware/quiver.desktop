@@ -1,15 +1,17 @@
-//! Work that must happen on the GPUI thread, requested by the bridge's I/O threads.
-
 use super::input;
+use super::refusal::Refusal;
 use gpui::{AnyWindowHandle, App, AsyncApp};
 use tokio::sync::{mpsc::UnboundedReceiver, oneshot};
 
-pub type Reply = oneshot::Sender<Result<(), String>>;
+pub type Reply = oneshot::Sender<Result<(), Refusal>>;
 
 pub enum Command {
     Click {
         id: String,
-        double: bool,
+        reply: Reply,
+    },
+    DoubleClick {
+        id: String,
         reply: Reply,
     },
     Hover {
@@ -21,12 +23,15 @@ pub enum Command {
         reply: Reply,
     },
     Type {
-        id: Option<String>,
         text: String,
         reply: Reply,
     },
+    NextFrame {
+        over: Option<String>,
+        reply: Reply,
+    },
     Key {
-        keys: String,
+        chord: String,
         reply: Reply,
     },
     Scroll {
@@ -42,7 +47,6 @@ pub enum Command {
     },
 }
 
-/// Spawns the loop that executes commands on the GPUI thread, one at a time, in arrival order.
 pub fn run(
     cx: &mut App,
     window: AnyWindowHandle,
@@ -50,51 +54,10 @@ pub fn run(
 ) {
     cx.spawn(async move |cx: &mut AsyncApp| {
         while let Some(command) = rx.recv().await {
-            // Typing into a field clicks it through the window system first; GPUI only sees that click on a later
-            // turn of its event loop. Typed at once, the text went in ahead of the click, which then moved the
-            // cursor into the middle of it ("daemo" + Enter + "n"). So the click lands before the first key.
-            let command = match command {
-                Command::Type {
-                    id: Some(id),
-                    text,
-                    reply,
-                } => {
-                    if let Err(e) = input::click(cx, window, &id, false) {
-                        let _ = reply.send(Err(e));
-                        continue;
-                    }
-                    settle_click(cx, &id).await;
-                    Command::Type {
-                        id: None,
-                        text,
-                        reply,
-                    }
-                }
-                other => other,
-            };
             execute(cx, window, command);
         }
     })
     .detach();
-}
-
-/// Waits (up to a second) for the clicked field to report focus, then one more frame for the click's own
-/// cursor placement.
-async fn settle_click(
-    cx: &mut AsyncApp,
-    id: &str,
-) {
-    let timer = |cx: &mut AsyncApp| {
-        cx.background_executor()
-            .timer(std::time::Duration::from_millis(25))
-    };
-    for _ in 0..40 {
-        if quiver_ui::inspect::find(id).is_some_and(|n| n.state.contains("[focused]")) {
-            break;
-        }
-        timer(cx).await;
-    }
-    timer(cx).await;
 }
 
 fn execute(
@@ -103,19 +66,31 @@ fn execute(
     command: Command,
 ) {
     let (result, reply) = match command {
-        Command::Click { id, double, reply } => (input::click(cx, window, &id, double), reply),
-        Command::Hover { id, reply } => (input::hover(cx, window, &id), reply),
+        Command::Click { id, reply } => (input::click(&id), reply),
+        Command::DoubleClick { id, reply } => (input::double_click(&id), reply),
+        Command::Hover { id, reply } => (input::hover(&id), reply),
         Command::RightClick { id, reply } => (input::right_click(&id), reply),
-        Command::Type { id, text, reply } => {
-            (input::type_text(cx, window, id.as_deref(), &text), reply)
+        Command::Type { text, reply } => (
+            input::type_text(cx, window, &text).map_err(Refusal::Failed),
+            reply,
+        ),
+        Command::NextFrame { over, reply } => {
+            let drawn = over.and_then(|id| input::window_over(cx, &id));
+            return input::on_next_frame(cx, drawn.unwrap_or(window), reply);
         }
-        Command::Key { keys, reply } => (input::press(cx, window, &keys), reply),
-        Command::Scroll { id, dx, dy, reply } => (input::scroll(cx, window, &id, dx, dy), reply),
+        Command::Key { chord, reply } => (
+            input::press(cx, window, &chord).map_err(Refusal::Failed),
+            reply,
+        ),
+        Command::Scroll { id, dx, dy, reply } => (input::scroll(&id, dx, dy), reply),
         Command::Resize {
             width,
             height,
             reply,
-        } => (input::resize(cx, window, width, height), reply),
+        } => (
+            input::resize(cx, window, width, height).map_err(Refusal::Failed),
+            reply,
+        ),
     };
     let _ = reply.send(result);
 }

@@ -71,8 +71,6 @@ jobs:
         echo "TAG=${TAG}" >> "$GITHUB_OUTPUT"
         echo "Computed pre-release tag: ${TAG}"
 
-  # beta/* tracks quiver.core's beta channel. hotfix/* is NOT a channel: release-native.yml pins it to the
-  # quiver.core its latest stable release recorded, so a hotfix never picks up an unrelated newer core.
   release:
     name: Pre-release
     needs: prepare

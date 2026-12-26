@@ -1,56 +1,36 @@
-//! The gallery's mutable demo state.
+use gpui::{AppContext, Context, Entity, FocusHandle, ScrollHandle, SharedString, Window};
+use quiver_theme::gradient::{Backing, SpaceTheme};
+use quiver_theme::{Mode, Tokens};
 
-use gpui::{AppContext, Context, Entity, SharedString, Window};
-use quiver_theme::Mode;
-
-use crate::InputState;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Page {
-    Actions,
-    Forms,
-    Navigation,
-    Overlays,
-    Surfaces,
-    Tiles,
-}
-
-impl Page {
-    pub const ALL: [(Page, &'static str); 6] = [
-        (Page::Actions, "actions"),
-        (Page::Forms, "forms"),
-        (Page::Navigation, "navigation"),
-        (Page::Overlays, "overlays"),
-        (Page::Surfaces, "surfaces"),
-        (Page::Tiles, "tiles"),
-    ];
-
-    pub fn from_env() -> Page {
-        let want = std::env::var("QUIVER_GALLERY_PAGE").unwrap_or_default();
-        Self::ALL
-            .iter()
-            .find(|(_, n)| *n == want)
-            .map(|(p, _)| *p)
-            .unwrap_or(Page::Actions)
-    }
-}
+use super::page::Page;
+use super::theme::words;
+use crate::style::install::install;
+use crate::{InputState, PickerEvent, ThemePicker};
 
 pub(super) struct Gallery {
     pub mode: Mode,
     pub page: Page,
     pub text: Entity<InputState>,
-    pub switch_on: bool,
+    pub code: Entity<InputState>,
+    pub is_switched_on: bool,
     pub slider: f32,
     pub latency: Option<f64>,
-    pub rate: Option<f64>,
-    pub select: Option<SharedString>,
+    pub channel: SharedString,
     pub tab: usize,
-    pub underline_tab: usize,
     pub dialog_open: bool,
+    pub popover_open: bool,
+    pub popover_focus: FocusHandle,
+    pub toast: FocusHandle,
     pub sheet_open: Option<crate::SheetSide>,
-    pub steps_open: bool,
     pub search: Entity<InputState>,
-    pub last_action: SharedString,
+    pub place: usize,
+    pub folder_open: bool,
+    pub folder_name: Entity<InputState>,
+    pub tree_scroll: ScrollHandle,
+    pub is_on_nas: bool,
+    pub reached: f32,
+    pub choice: usize,
+    pub picker: Entity<ThemePicker>,
 }
 
 impl Gallery {
@@ -59,28 +39,65 @@ impl Gallery {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let picker =
+            cx.new(|cx| ThemePicker::new(SpaceTheme::default(), Backing::Opaque, words(), cx));
+        cx.subscribe(&picker, |this, _, event, cx| this.hear(event, cx))
+            .detach();
         let open = std::env::var("QUIVER_GALLERY_OPEN").unwrap_or_default();
         Self {
             mode,
             page: Page::from_env(),
+            code: cx.new(|cx| InputState::new(window, cx).default_value("481")),
             text: cx.new(|cx| InputState::new(window, cx).placeholder("Search Arrows")),
-            switch_on: true,
+            is_switched_on: true,
             slider: 35.0,
             latency: Some(250.0),
-            rate: Some(5.0),
-            select: Some("stable".into()),
+            channel: "stable".into(),
             tab: 0,
-            underline_tab: 1,
             dialog_open: open == "dialog",
+            popover_open: open == "popover",
+            popover_focus: cx.focus_handle(),
+            toast: cx.focus_handle().tab_stop(true),
             sheet_open: (open == "sheet").then_some(crate::SheetSide::Right),
-            steps_open: false,
             search: cx.new(|cx| InputState::new(window, cx).placeholder("Search Arrows")),
-            last_action: "(nothing yet)".into(),
+            place: 0,
+            folder_open: true,
+            folder_name: cx.new(|cx| InputState::new(window, cx).default_value("Renamed")),
+            tree_scroll: ScrollHandle::new(),
+            is_on_nas: false,
+            reached: 0.45,
+            choice: 0,
+            picker,
         }
+    }
+
+    fn hear(
+        &mut self,
+        event: &PickerEvent,
+        cx: &mut Context<Self>,
+    ) {
+        if let PickerEvent::Scheme(Some(mode)) = event {
+            self.wear(*mode, cx);
+        }
+        cx.notify();
+    }
+
+    pub fn wear(
+        &mut self,
+        mode: Mode,
+        cx: &mut Context<Self>,
+    ) {
+        self.mode = mode;
+        install(
+            cx,
+            mode,
+            Backing::Opaque,
+            &Tokens::neutral(mode, Backing::Opaque),
+        );
+        cx.refresh_windows();
     }
 }
 
-/// An `on_dismiss` callback that runs `f` on the gallery and re-renders it.
 pub(super) fn dismiss(
     cx: &Context<Gallery>,
     f: fn(&mut Gallery),

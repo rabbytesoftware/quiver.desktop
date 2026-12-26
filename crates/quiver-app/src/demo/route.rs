@@ -1,68 +1,105 @@
-//! `QUIVER_DEMO_ROUTE=<route>` opens the demo on another screen (screenshots of screens Home does not
-//! link to): `recommended`, `library`, `collections`, `collection:<namespace>`, `search:<query>`,
-//! `settings[:engine|developer]`, `remote`, `arrow-app`, `arrow:<namespace>[:settings|:methods]` (the
-//! suffix opens that modal once the page has loaded; an unknown namespace is the 404 state, `arrow:error`
-//! the load-error state). `QUIVER_DEMO_THEME=dark|light` picks the theme.
+use quiver_state::domain::QUIVER_DESKTOP_NAMESPACE;
+use quiver_state::namespace::name_in;
+use quiver_state::search::AppInField;
+use quiver_state::settings::SettingsTab;
+use quiver_state::theme::Scheme;
+use quiver_theme::Mode;
 
-use crate::model::Route;
+use crate::model::{ArrowDialog, Route};
+
+const FIRST_LAUNCH: &str = "first-launch";
+const DIALOGS: [(&str, ArrowDialog); 3] = [
+    (":settings", ArrowDialog::Settings),
+    (":variables", ArrowDialog::Variables),
+    (":inspect", ArrowDialog::Inspect),
+];
 
 pub fn parse(spec: &str) -> Option<Route> {
     let (kind, rest) = spec.split_once(':').unwrap_or((spec, ""));
     Some(match kind {
+        FIRST_LAUNCH if rest == "arrow" => Route::arrow(QUIVER_DESKTOP_NAMESPACE),
+        FIRST_LAUNCH => Route::FirstLaunch,
         "recommended" => Route::Recommended,
         "library" => Route::Library,
+        "downloads" => Route::Downloads,
         "collections" => Route::Collections,
         "collection" => Route::Collection { id: rest.into() },
+        "extensions" => Route::Extensions {
+            app: AppInField {
+                namespace: rest.into(),
+                name: name_in(rest).into(),
+                icon: None,
+                accepts: Vec::new(),
+            },
+            words: String::new(),
+        },
         "search" => Route::Search { query: rest.into() },
         "settings" => Route::Settings {
             tab: match rest {
-                "engine" => quiver_state::settings::SettingsTab::Engine,
-                "developer" => quiver_state::settings::SettingsTab::Developer,
-                _ => quiver_state::settings::SettingsTab::General,
+                "appearance" => SettingsTab::Appearance,
+                "engine" => SettingsTab::Engine,
+                "developer" => SettingsTab::Developer,
+                _ => SettingsTab::General,
             },
         },
-        "remote" => Route::Remote,
-        "arrow" => Route::Arrow {
-            namespace: arrow_target(rest).0.into(),
+        "remote" => Route::Settings {
+            tab: SettingsTab::Remote,
         },
-        "arrow-app" => Route::Arrow {
-            namespace: super::screens::APP_NAMESPACE.into(),
-        },
+        "arrow" => Route::arrow(arrow_and_dialog(rest).0),
         _ => return None,
     })
 }
 
-/// `<namespace>[:settings|:methods]`: the arrow and the modal to open on it.
-fn arrow_target(rest: &str) -> (&str, Option<&str>) {
-    match rest.rsplit_once(':') {
-        Some((ns, modal @ ("settings" | "methods"))) => (ns, Some(modal)),
-        _ => (rest, None),
-    }
+fn arrow_and_dialog(asked: &str) -> (&str, Option<ArrowDialog>) {
+    DIALOGS
+        .iter()
+        .find_map(|(ending, dialog)| Some((asked.strip_suffix(ending)?, Some(*dialog))))
+        .unwrap_or((asked, None))
 }
 
-/// The modal the `arrow:<ns>:<modal>` route asks the arrow page to open.
-pub fn arrow_modal_from_environment() -> Option<&'static str> {
+pub fn dialog_from_environment() -> Option<ArrowDialog> {
     let spec = std::env::var("QUIVER_DEMO_ROUTE").ok()?;
-    let (kind, rest) = spec.split_once(':')?;
-    match (kind == "arrow").then(|| arrow_target(rest).1).flatten()? {
-        "methods" => Some("methods"),
-        _ => Some("settings"),
-    }
+    arrow_and_dialog(spec.strip_prefix("arrow:")?).1
 }
 
-/// `QUIVER_DEMO_THEME` (`dark` / `light`), for screenshots of both modes.
-pub fn theme_from_environment() -> Option<quiver_state::shell::ThemePreference> {
+pub fn never_answers() -> bool {
+    std::env::var_os("QUIVER_DEMO_NO_ANSWER").is_some()
+}
+
+pub fn scheme_from_environment() -> Option<Scheme> {
     match std::env::var("QUIVER_DEMO_THEME").ok()?.as_str() {
-        "dark" => Some(quiver_state::shell::ThemePreference::Dark),
-        "light" => Some(quiver_state::shell::ThemePreference::Light),
+        "dark" => Some(Scheme::Dark),
+        "light" => Some(Scheme::Light),
         _ => None,
     }
 }
 
-/// `QUIVER_DEMO_SIDEBAR=<left|right>[:<width>]`: the sidebar's side and width, for checking how a page lays out
-/// beside a wide sidebar or with the sidebar under the traffic lights' side of the window.
+pub fn system_from_environment() -> Option<Mode> {
+    match std::env::var("QUIVER_DEMO_THEME").ok()?.as_str() {
+        "auto-dark" => Some(Mode::Dark),
+        "auto-light" => Some(Mode::Light),
+        _ => None,
+    }
+}
+
 pub fn sidebar_from_environment() -> Option<(quiver_state::shell::SidebarSide, Option<f64>)> {
     parse_sidebar(&std::env::var("QUIVER_DEMO_SIDEBAR").ok()?)
+}
+
+pub fn asks_for_first_launch() -> bool {
+    std::env::var("QUIVER_DEMO_ROUTE").is_ok_and(|spec| spec.starts_with(FIRST_LAUNCH))
+}
+
+pub fn hides_the_strip() -> bool {
+    std::env::var("QUIVER_DEMO_STRIP").is_ok_and(|strip| strip == "none")
+}
+
+pub fn asks_for_hosts() -> bool {
+    std::env::var_os("QUIVER_DEMO_HOSTS").is_some()
+}
+
+pub fn folder_from_environment() -> Option<String> {
+    std::env::var("QUIVER_DEMO_FOLDER").ok()
 }
 
 fn parse_sidebar(spec: &str) -> Option<(quiver_state::shell::SidebarSide, Option<f64>)> {
@@ -78,7 +115,6 @@ fn parse_sidebar(spec: &str) -> Option<(quiver_state::shell::SidebarSide, Option
     Some((side, width))
 }
 
-/// The route the environment asks for, if any.
 pub fn from_environment() -> Option<Route> {
     parse(&std::env::var("QUIVER_DEMO_ROUTE").ok()?)
 }
@@ -98,6 +134,18 @@ mod tests {
     #[test]
     fn names_map_to_routes() {
         assert_eq!(parse("library"), Some(Route::Library));
+        assert_eq!(parse("downloads"), Some(Route::Downloads));
+        let app = AppInField {
+            namespace: "github.com/a/b".into(),
+            name: "b".into(),
+            icon: None,
+            accepts: Vec::new(),
+        };
+        let words = String::new();
+        assert_eq!(
+            parse("extensions:github.com/a/b"),
+            Some(Route::Extensions { app, words })
+        );
         assert_eq!(
             parse("search:rust"),
             Some(Route::Search {
@@ -110,14 +158,26 @@ mod tests {
                 id: "github.com/a/b".into()
             })
         );
+        assert_eq!(parse("first-launch"), Some(Route::FirstLaunch));
         assert_eq!(
-            parse("arrow:github.com/a/b:methods"),
-            Some(Route::Arrow {
-                namespace: "github.com/a/b".into()
-            })
+            parse("first-launch:arrow"),
+            Some(Route::arrow(QUIVER_DESKTOP_NAMESPACE))
         );
-        assert_eq!(arrow_target("github.com/a/b:settings").1, Some("settings"));
-        assert_eq!(arrow_target("github.com/a/b").1, None);
         assert_eq!(parse("nope"), None);
+    }
+
+    #[test]
+    fn a_dialog_of_an_arrow_is_named_after_it() {
+        const ARROW: &str = "github.com/a/b";
+        for (asked, dialog) in [
+            ("github.com/a/b", None),
+            ("github.com/a/b:settings", Some(ArrowDialog::Settings)),
+            ("github.com/a/b:variables", Some(ArrowDialog::Variables)),
+            ("github.com/a/b:inspect", Some(ArrowDialog::Inspect)),
+        ] {
+            assert_eq!(arrow_and_dialog(asked), (ARROW, dialog), "{asked}");
+            let route = parse(&format!("arrow:{asked}"));
+            assert_eq!(route, Some(Route::arrow(ARROW)), "{asked}");
+        }
     }
 }

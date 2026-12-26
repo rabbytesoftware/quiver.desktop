@@ -1,18 +1,17 @@
-//! Answers the helper window's protocol requests with the ported handler, so
-//! the helper process stays dumb.
-
 use std::sync::Arc;
 
 use crate::handler::handle_request;
 use crate::hosts::ArrowHosts;
-use crate::ipc::{ProtocolRequest, ProtocolResponse};
 use crate::message::ArrowRequest;
+use crate::page_messages::{ProtocolRequest, ProtocolResponse};
+use crate::redirects::{HeldAnswers, PageAnswers};
 use crate::upstream::ArrowUpstream;
 
 #[derive(Clone)]
 pub struct ProtocolService {
     hosts: Arc<ArrowHosts>,
     upstream: Arc<dyn ArrowUpstream>,
+    held: HeldAnswers,
 }
 
 impl ProtocolService {
@@ -20,11 +19,21 @@ impl ProtocolService {
         hosts: Arc<ArrowHosts>,
         upstream: Arc<dyn ArrowUpstream>,
     ) -> Self {
-        Self { hosts, upstream }
+        Self {
+            hosts,
+            upstream,
+            held: HeldAnswers::default(),
+        }
     }
 
-    /// Always produces a response (errors are 4xx/5xx pages with the CSP) with
-    /// the request's `id`.
+    #[must_use]
+    pub fn answers_of_page(
+        &self,
+        host: String,
+    ) -> PageAnswers {
+        PageAnswers::of(self.held.clone(), host)
+    }
+
     pub async fn answer(
         &self,
         req: ProtocolRequest,
@@ -39,6 +48,7 @@ impl ProtocolService {
         let resp = handle_request(
             std::future::ready(self.upstream.clone()),
             &self.hosts,
+            &self.held,
             request,
         )
         .await;
@@ -80,7 +90,7 @@ mod tests {
 
     fn service() -> (ProtocolService, String) {
         let hosts = Arc::new(ArrowHosts::new());
-        let host = hosts.register("github.com/user/chat");
+        let host = hosts.register("local", "github.com/user/chat");
         (ProtocolService::new(hosts, Arc::new(Echo)), host)
     }
 
@@ -106,7 +116,7 @@ mod tests {
         assert_eq!(resp.id, 41);
         assert_eq!(resp.status, 200);
         assert_eq!(resp.body, b"/v0/ui/github.com%2Fuser%2Fchat/a?b=1");
-        assert!(resp.headers.contains("content-security-policy"));
+        assert!(resp.headers.get("content-security-policy").is_some());
     }
 
     #[tokio::test]

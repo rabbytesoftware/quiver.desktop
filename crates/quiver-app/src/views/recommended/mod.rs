@@ -1,26 +1,29 @@
-//! Recommended (`RecommendedAfter`): "Popular" in full. Header with "N loaded", category chips, the
-//! and the tiles. The decisions come from `quiver_state::recommended`.
+use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, Context, Entity, Render, Window};
-use quiver_state::i18n::en::{design, recommended as keys};
-use quiver_state::i18n::Params;
+use gpui::{div, Context, Div, Entity, Window};
+use quiver_state::i18n::en::{design, recommended as text};
+use quiver_state::page_state::PageState;
 use quiver_state::queries::keys::home_key;
-use quiver_state::recommended::build_recommended;
-use quiver_state::tile::BadgePolicy;
-use quiver_ui::{ActiveQuiver, TileSize};
+use quiver_state::recommended::{build_recommended, RecommendedModel};
+use quiver_state::tile::TileInput;
 
-use crate::bridge::observe_store;
+use crate::bridge::{follow_store, observe_store};
 use crate::model::AppModel;
 use crate::views::grid_page::{
-    chip, error_state, grid_tile_width, notice, page, page_header, skeleton, tile_grid,
+    below_the_header, below_the_way_back, failed_read, notice, page, page_header, placeholder_tags,
+    placeholders, tag_chips,
 };
-use crate::views::screen_probe;
-use crate::views::tiles::{discovered_input, tile};
+use crate::views::tiles::Cards;
+
+const SCREEN: &str = "recommended";
+const COLUMNS: usize = 4;
+const PLACEHOLDERS: usize = 8;
 
 pub struct RecommendedView {
     app: Entity<AppModel>,
     category: Option<String>,
+    model: Rc<RecommendedModel>,
 }
 
 impl RecommendedView {
@@ -29,112 +32,105 @@ impl RecommendedView {
         cx: &mut Context<Self>,
     ) -> Self {
         let home = app.read(cx).home.store().clone();
-        observe_store(cx, &home);
-        Self {
+        follow_store(cx, &home, Self::refresh);
+        let services = app.read(cx).services.clone();
+        follow_store(cx, services.arrows.store(), Self::refresh);
+        observe_store(cx, services.downloads.store());
+        observe_store(cx, services.host.store());
+        let mut view = Self {
             app,
             category: None,
+            model: Rc::default(),
+        };
+        view.refresh(cx);
+        view
+    }
+
+    fn refresh(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let app = self.app.read(cx);
+        let read = app.home.snapshot();
+        let model = build_recommended(
+            read.data.as_ref(),
+            read.error.is_some(),
+            &app.services.arrows.entries(),
+            self.category.as_deref(),
+        );
+        if *self.model != model {
+            self.model = Rc::new(model);
+            cx.notify();
         }
     }
 
-    fn select(
+    fn failed(
+        &self,
+        cx: &Context<Self>,
+    ) -> Div {
+        let failed = failed_read(SCREEN, home_key(), &self.app, cx);
+        below_the_way_back(SCREEN, failed, &self.app, cx)
+    }
+
+    fn choose(
         &mut self,
         category: Option<String>,
         cx: &mut Context<Self>,
     ) {
         self.category = category;
+        self.refresh(cx);
         cx.notify();
+    }
+
+    fn shown(
+        &self,
+        cx: &Context<Self>,
+    ) -> Div {
+        let model = self.model.clone();
+        let (view, all) = (cx.entity(), self.app.read(cx).t(design::POPULAR_ALL));
+        let chosen = self.category.as_deref();
+        let chips = tag_chips(SCREEN, all, &model.categories, chosen, move |tag, cx| {
+            view.update(cx, |view, cx| view.choose(tag, cx));
+        });
+        let cards = Cards {
+            screen: SCREEN,
+            count: model.arrows.len(),
+            columns: COLUMNS,
+            has_heading: false,
+        };
+        let grid = cards.grid(&self.app, move |index| {
+            TileInput::from_listed(&model.arrows[index])
+        });
+        div().child(chips).child(below_the_header(grid))
     }
 }
 
 impl Render for RecommendedView {
     fn render(
         &mut self,
-        window: &mut Window,
+        _: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
-        let app = self.app.clone();
-        let home = app.read(cx).home.snapshot();
-        let model = build_recommended(home.data.as_ref(), self.category.as_deref());
-        let first_load = home.data.is_none() && home.error.is_none();
-        let (title, subtitle, all) = {
-            let a = app.read(cx);
-            (
-                a.t(design::POPULAR_TITLE),
-                a.translator
-                    .t_with(design::POPULAR_LOADED, &Params::count(model.loaded)),
-                a.t(design::POPULAR_ALL),
-            )
-        };
-        let header = page_header(&app, "recommended", title, Some(subtitle), vec![], cx);
-        let body = if home.error.is_some() && home.data.is_none() {
-            error_state("recommended", &app, home_key(), cx).into_any_element()
-        } else if first_load || model.show_skeleton {
-            skeleton("recommended", 8, TileSize::Compact.width(), cx).into_any_element()
-        } else if model.total == 0 {
-            let empty = app.read(cx).t(keys::EMPTY);
-            notice("recommended.empty", empty, String::new(), None, cx).into_any_element()
-        } else {
-            let mut chips = div().flex().flex_wrap().gap_2().mb_4();
-            chips = chips.child(chip(
-                "recommended.chip.all".into(),
-                all,
-                self.category.is_none(),
-                cx,
-                |this: &mut Self, cx| this.select(None, cx),
-            ));
-            for tag in &model.categories {
-                let value = tag.clone();
-                chips = chips.child(chip(
-                    format!("recommended.chip.{tag}"),
-                    tag.clone(),
-                    self.category.as_deref() == Some(tag.as_str()),
-                    cx,
-                    move |this: &mut Self, cx| this.select(Some(value.clone()), cx),
-                ));
+        let app = self.app.read(cx);
+        let title = app.t(design::POPULAR_TITLE);
+        let body = match self.model.state {
+            PageState::Failed => return page(SCREEN, &self.app, self.failed(cx), cx),
+            PageState::Loading => {
+                div()
+                    .child(placeholder_tags())
+                    .child(below_the_header(placeholders(
+                        SCREEN,
+                        PLACEHOLDERS,
+                        COLUMNS,
+                    )))
             }
-            let width = grid_tile_width(&app, window, model.arrows.len(), cx);
-            let tiles = model.arrows.iter().map(|entry| {
-                let input = discovered_input(entry, BadgePolicy::ActivityOnly);
-                tile("recommended", &input, TileSize::Custom(width), &app, cx).into_any_element()
-            });
-            div()
-                .child(chips)
-                .child(tile_grid(tiles))
-                .into_any_element()
+            PageState::Empty => notice("recommended.empty", app.t(text::EMPTY), None),
+            PageState::Shown => self.shown(cx),
         };
-        div()
-            .id("recommended")
-            .relative()
-            .size_full()
-            .bg(p.background)
-            .child(page(
-                "recommended.scroll",
-                p.background,
-                div().flex().flex_col().child(header).child(body),
-            ))
-            .child(screen_probe("recommended"))
+        let header = page_header(SCREEN, title, &self.app, cx);
+        page(SCREEN, &self.app, header.child(body), cx)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::views::grid_page::testing::demo_app;
-
-    #[gpui::test]
-    fn a_chip_narrows_the_grid_to_its_tag(cx: &mut gpui::TestAppContext) {
-        let app = demo_app(cx);
-        let view = cx.new(|cx| RecommendedView::new(app.clone(), cx));
-        view.update(cx, |v, cx| {
-            v.select(Some("game".into()), cx);
-            assert_eq!(v.category.as_deref(), Some("game"));
-            v.select(None, cx);
-            assert_eq!(v.category, None);
-        });
-        let model = app.read_with(cx, |m, _| {
-            build_recommended(m.home.snapshot().data.as_ref(), Some("game"))
-        });
-        assert_eq!(model.arrows.len(), 5, "the demo shelf has five game arrows");
-    }
-}
+mod tests;

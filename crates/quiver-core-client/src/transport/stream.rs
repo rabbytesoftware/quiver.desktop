@@ -1,8 +1,3 @@
-//! Everything a local transport does once it has a connected stream.
-//!
-//! A unix socket and a Windows named pipe differ only in how the stream is
-//! opened, so each transport connects and hands the stream here.
-
 use std::time::Duration;
 
 use ::http::{self, Request, Response};
@@ -16,11 +11,7 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
 use super::{AsyncReadWrite, Error, StreamResponse, WsStream, STREAM_BUFFER};
 
-/// The hyper request for `req`: request line from its path-and-query, the
-/// headers carried over, a `Host` supplied when absent.
 fn upstream_request(req: Request<Vec<u8>>) -> Result<HyperRequest<Full<Bytes>>, Error> {
-    // hyper only needs the path-and-query for the request line; the
-    // authority in `quiver://localhost/...` is meaningless over a socket.
     let path_and_query = req
         .uri()
         .path_and_query()
@@ -36,7 +27,6 @@ fn upstream_request(req: Request<Vec<u8>>) -> Result<HyperRequest<Full<Bytes>>, 
         for (name, value) in parts.headers.iter() {
             headers.insert(name, value.clone());
         }
-        // HTTP/1.1 requires a Host; a local socket has no meaningful one.
         if !headers.contains_key(http::header::HOST) {
             headers.insert(
                 http::header::HOST,
@@ -50,7 +40,6 @@ fn upstream_request(req: Request<Vec<u8>>) -> Result<HyperRequest<Full<Bytes>>, 
         .map_err(|e| Error::Protocol(e.to_string()))
 }
 
-/// Forward one request over `stream` and return the daemon's whole response.
 pub(super) async fn request_over<S>(
     stream: S,
     req: Request<Vec<u8>>,
@@ -89,13 +78,6 @@ where
         .map_err(|e| Error::Protocol(e.to_string()))
 }
 
-/// Forward one request over `stream` and hand back the response as it
-/// arrives, not once it is complete.
-///
-/// The status is known as soon as the head is, so it is returned directly; the
-/// body is pumped into the returned channel by a task that stops as soon as the
-/// receiver is dropped -- which drops the connection, and with it the
-/// request on the daemon's side. `deadline` bounds the whole exchange.
 pub(super) async fn request_stream_over<S>(
     stream: S,
     req: Request<Vec<u8>>,
@@ -123,11 +105,6 @@ where
     let (tx, rx) = mpsc::channel(STREAM_BUFFER);
     tokio::spawn(async move {
         let pump = async {
-            // `tx.closed()` is what makes an abandoned request prompt: a command
-            // that is running silently would otherwise leave this task parked on
-            // the next frame, holding the connection, until the daemon wrote
-            // something -- and the daemon only cancels the command when it sees
-            // the connection close.
             loop {
                 let frame = tokio::select! {
                     _ = tx.closed() => return,
@@ -139,7 +116,6 @@ where
                 let item = match frame {
                     Ok(frame) => match frame.into_data() {
                         Ok(data) => Ok(data.to_vec()),
-                        // Trailers carry nothing this app reads.
                         Err(_) => continue,
                     },
                     Err(e) => Err(Error::Protocol(e.to_string())),
@@ -158,8 +134,6 @@ where
     Ok(StreamResponse { status, chunks: rx })
 }
 
-/// Complete the WebSocket upgrade for `path` (a full `/v0/...` route) over
-/// `stream`.
 pub(super) async fn open_ws_over<S>(
     stream: S,
     path: &str,
@@ -171,11 +145,6 @@ where
         .into_client_request()
         .map_err(|e| Error::Protocol(e.to_string()))?;
     let boxed: Box<dyn AsyncReadWrite> = Box::new(stream);
-    // The same door `http.rs` uses, so every transport resolves to one
-    // `WsStream` type. The request is always `ws://` here — a local socket
-    // carries no TLS — so `uri_mode` picks `Mode::Plain` and this is
-    // `client_async` with an extra enum wrapper: no handshake, no
-    // certificate work, nothing on the wire that was not there before.
     let (ws, _) = tokio_tungstenite::client_async_tls_with_config(request, boxed, None, None)
         .await
         .map_err(|e| Error::Protocol(e.to_string()))?;

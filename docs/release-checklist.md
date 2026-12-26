@@ -71,6 +71,9 @@ cargo xtask resolve-core-version stable   # prints the tag, e.g. stable-26.5.1
 make fetch-sidecar                        # downloads it to target/sidecar/<triple>/quiver[.exe]
 ```
 
+A tag in `core-version.local`, on a line of its own, takes the place of the channel for `make fetch-sidecar` and
+`make dev`. Git ignores the file and CI never reads it.
+
 The printed tag must be the one cut in step 1. If quiver.core has several `stable-*` releases and the newest is
 not the one intended, that is a sequencing problem to fix before continuing. A hotfix does not resolve a channel:
 it pins to what the latest stable desktop release recorded (`cargo xtask extract-core-version stable-<tag>`
@@ -90,6 +93,11 @@ On every connection to the LOCAL daemon the app announces itself (`quiver-core-c
 | nightly | `nightly-rolling` | none | `@nightly-rolling` | no |
 | PR, local or e2e build | none | none | the repository's default channel | no |
 
+The tag of a stable build comes from the workflow, because its checkout has no tags. A local build takes the tag that
+points at its very commit, and no other. `quiver-release::build_info` checks what was stamped: anything that isn't a
+release's tag counts as no stamp. An announce later forgets only rows that Quiver itself announced, never one a person
+added.
+
 `build-label` (`QUIVER_DESKTOP_STAMP_LABEL`) is display only. A channel the repository does not publish yet falls
 back to the default one. **Known limit: only stable builds declare what is running**; a beta, hotfix or nightly
 build's row resolves to whatever its channel pointed at when first registered, so its first version check can
@@ -102,7 +110,8 @@ branch-driven workflows keep only their trigger and tag derivation and call it w
 `nightly.yml` (push to `develop`, tag `nightly-rolling`, replaced each run), `prerelease.yml` (push to
 `beta/**` / `hotfix/**`, tags `beta-<series>[-n]` / `hotfix-<v>[-n]`, then comments on the PR) and
 `stable-release.yml` (merged PR `beta/*` or `hotfix/*` into `master`, tag `stable-<series>[.patch]`, then
-`backport.yml`). It can also be run by hand (`workflow_dispatch`, `publish: false` uploads workflow artifacts
+`backport.yml`). The tag `nightly` can't be used here: GitHub keeps a name for ever
+once an immutable release had it. It can also be run by hand (`workflow_dispatch`, `publish: false` uploads workflow artifacts
 only). Its `prepare` job resolves the quiver.core tag (`cargo xtask resolve-core-version` for beta/stable/nightly;
 `extract-core-version` of the latest stable for a hotfix, also when a hotfix is promoted to stable), checks that
 release exists, and for stable creates and pushes the tag. Its `build` job runs `.github/actions/build-native` on ubuntu, macos-26 and windows: fetch the sidecar, `cargo build
@@ -120,7 +129,7 @@ Outputs land in `target/bundle/`:
 | Windows | `Quiver_<v>_x64-setup.exe` (NSIS, per-user, `%LOCALAPPDATA%\Quiver`) | |
 
 Every bundle installs `quiverdesktop[.exe]` and the quiver.core sidecar as
-`quiver[.exe]` next to each other (decision-log: "Installed binary names"). `<v>` is the numeric bundle
+`quiver[.exe]` next to each other (decision log, "Installed names"). `<v>` is the numeric bundle
 version (`0.1.0`), which does not track the git tag: the updater picks assets by suffix and architecture alias.
 
 `cargo xtask check-release-assets release/ --arrow ARROW.md` is the pre-publish gate: one asset for each of
@@ -137,8 +146,9 @@ present, and otherwise ad-hoc signs and says so in the log (it fails open to an 
   `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` ("Developer ID Application: Name (TEAMID)", the switch
   that turns signing on), `APPLE_ID`, `APPLE_PASSWORD` (app-specific), `APPLE_TEAM_ID`. With the identity but not
   the last three it signs and skips notarization, which is not enough for this step.
-- Entitlements are `installer/macos/Entitlements.plist` (JIT and unsigned executable memory: needed by the
-  WKWebView of the arrow-app helper, which is signed with the same entitlements).
+- Entitlements are `installer/macos/Entitlements.plist`, for every binary in the bundle (JIT and unsigned executable
+  memory: needed by the WKWebView that shows an arrow's page inside the app). Without them the app notarizes and then
+  ends on its first launch with `EXC_BAD_ACCESS`, which an unsigned build doesn't show.
 
 Verify the artifact, not the log, on a Mac that never saw this app:
 
@@ -153,11 +163,10 @@ macOS path (`lipo`, `hdiutil`, `codesign`, `notarytool`) has never run; the firs
 
 ## 5. Windows installer and code signing
 
-`cargo xtask package windows` compiles `installer/windows/quiver.nsi` with `makensis` (installer hooks reused from
-the earlier Tauri installer: `windows-installer-hooks.nsh` installs the VC++ runtime when missing; `QUIVER_VCREDIST_PATH`
+`cargo xtask package windows` compiles `installer/windows/quiver.nsi` with `makensis` (`windows-installer-hooks.nsh` installs the VC++ runtime when missing; `QUIVER_VCREDIST_PATH`
 must point at `vc_redist.x64.exe`, which the action downloads and checks for a Microsoft signature). The
 installer is per-user and has no elevation of its own; **a UAC prompt appears only when the VC++ runtime is
-missing** (the `runas` step). There is still no Authenticode signing in the pipeline:
+missing** (the `runas` step; `docs/installing.md` says why). There is still no Authenticode signing in the pipeline:
 
 ```powershell
 signtool sign /fd SHA256 /f <cert>.pfx /p <password> /tr http://timestamp.digicert.com /td SHA256 Quiver_*-setup.exe

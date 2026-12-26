@@ -1,221 +1,158 @@
-//! Maps `quiver_state::tile` models onto the one `quiver_ui::Tile`. Every screen that lists arrows
-//! (Home, Search, Library, Collections, Collection, Recommended) builds its tiles here.
+mod button;
+mod cards;
+mod face;
+mod menu;
+mod strip;
 
-mod launch;
-
-use gpui::{App, Entity};
-use quiver_state::arrow_details::{ArrowActionKind, RunState};
-use quiver_state::domain::{ArrowEntry, SearchEntry};
-use quiver_state::i18n::en::arrow;
+use gpui::prelude::*;
+use gpui::{App, Entity, SharedString};
 use quiver_state::namespace::bare_namespace;
-use quiver_state::queries::mutations::{Mutations, Variables};
-use quiver_state::tile::{
-    build_tile, BadgePolicy, RevealFacts, TileArt, TileBadgeKind, TileInput, TileKind, TileModel,
-};
-use quiver_ui::{
-    CardArt, Tile, TileArtKind, TileBadge, TileReveal, TileSize, TileStart, TileStatus,
-};
+use quiver_state::tile::{build_tile, heading, TileInput, TileKind};
+use quiver_ui::{ArtLook, Tile};
 
-use crate::bridge::spawn_detached;
-use crate::model::{AppModel, Route};
+use crate::model::{AppModel, OpenedCard, Route};
+use crate::views::carried_arrow::CarriedArrow;
+use crate::views::menus::AsksForMenu;
 
-fn status(kind: &TileBadgeKind) -> TileStatus {
-    match kind {
-        TileBadgeKind::Running => TileStatus::Running,
-        TileBadgeKind::NeedsAttention => TileStatus::Detached,
-        TileBadgeKind::Updating => TileStatus::Updating,
-        TileBadgeKind::Stopping => TileStatus::Stopping,
-        TileBadgeKind::Uninstalling => TileStatus::Uninstalling,
-        TileBadgeKind::Installing => TileStatus::Installing,
-        TileBadgeKind::Update => TileStatus::UpdateAvailable,
-        TileBadgeKind::Installed => TileStatus::Installed,
-        TileBadgeKind::NotInstalled => TileStatus::NotInstalled,
-        TileBadgeKind::Custom(_) => TileStatus::Custom,
-    }
-}
+pub use cards::Cards;
+pub use face::{art, icon_of, system};
+pub use strip::strip;
 
-/// The model of a library arrow. Its Start button is offered for an arrow at rest: the catalog row does
-/// not carry the manifest, so "has something to run" is left to Core (it refuses a no-op execute).
-pub fn library_input(entry: &ArrowEntry) -> TileInput {
-    TileInput {
-        description: entry.description.clone(),
-        icon: entry.icon.clone(),
-        banner: entry.banner.clone(),
-        tags: entry.tags.clone(),
-        state: Some(RunState::from(entry.state)),
-        user_installed: true,
-        start_label: Some(arrow::ACTION_START),
-        reveal: RevealFacts {
-            text: entry.version.clone(),
-            ..RevealFacts::default()
-        },
-        ..TileInput::arrow(bare_namespace(&entry.namespace), &entry.name)
-    }
-}
-
-/// The model of a search / shelf result.
-pub fn discovered_input(
-    entry: &SearchEntry,
-    policy: BadgePolicy,
-) -> TileInput {
-    TileInput {
-        kind: TileKind::Arrow,
-        description: entry.description.clone(),
-        icon: entry.icon.clone(),
-        banner: entry.banner.clone(),
-        tags: entry.tags.clone(),
-        state: Some(if entry.installed {
-            RunState::Ready
-        } else {
-            RunState::Absent
-        }),
-        user_installed: entry.installed,
-        start_label: entry.installed.then_some(arrow::ACTION_START),
-        policy,
-        // A shelf tile (old `shelf-section.tsx`) says the newest version only.
-        reveal: RevealFacts {
-            text: entry.versions.last().cloned().unwrap_or_default(),
-            ..RevealFacts::default()
-        },
-        ..TileInput::arrow(bare_namespace(&entry.namespace), &entry.name)
-    }
-}
-
-fn run_action(
-    app: &AppModel,
-    namespace: String,
-    kind: ArrowActionKind,
-) {
-    let mutations = Mutations::new(app.services.api.clone(), app.services.queries.clone());
-    spawn_detached(app.handle(), async move {
-        let vars = Variables::new();
-        let outcome = match kind {
-            ArrowActionKind::Stop => mutations.stop(&namespace, &vars).await,
-            _ => mutations.execute_arrow(&namespace, &vars).await,
-        };
-        if let Err(err) = outcome {
-            log::warn!("{kind:?} on {namespace} failed: {err}");
-        }
-    });
-}
-
-/// A tile for `input`. `screen` namespaces the e2e id: `<screen>.tile.<namespace>`. It must be unique per shelf
-/// (`home.recents`, `home.library`): it also keys the tile's hover state, so two tiles of one arrow would
-/// otherwise lift together.
 pub fn tile(
     screen: &str,
-    input: &TileInput,
-    size: TileSize,
+    card: TileInput,
+    width: f32,
     app: &Entity<AppModel>,
     cx: &App,
 ) -> Tile {
-    // A row that assumes Start (it has no manifest) gets it only once its manifest says there is something to run.
-    let gated;
-    let input = if input.start_label.is_some() && input.kind == TileKind::Arrow {
-        gated = TileInput {
-            start_label: launch::launch_of(&input.namespace, app, cx).flatten(),
-            ..input.clone()
-        };
-        &gated
-    } else {
-        input
-    };
-    let model = build_tile(input);
-    let reveal = reveal(&input.reveal, app, cx);
-    tile_from_model(screen, &model, &input.name, size, app, cx).reveal(reveal)
-}
-
-/// The strip's line: `<held> · <text>`, or `<text>` alone.
-fn reveal(
-    facts: &RevealFacts,
-    app: &Entity<AppModel>,
-    cx: &App,
-) -> TileReveal {
-    let text = match facts.held_as {
-        Some(key) if !facts.text.is_empty() => format!("{} · {}", app.read(cx).t(key), facts.text),
-        Some(key) => app.read(cx).t(key),
-        None => facts.text.clone(),
-    };
-    TileReveal {
-        text: text.into(),
-        os: facts.os,
-        stars: facts.stars.map(|n| compact(n).into()),
+    let card = as_it_stands(card, app, cx);
+    let tile = face_of(screen, &card, width, app, cx);
+    match card.kind {
+        TileKind::Arrow => handled(tile, screen, card, app, cx),
+        TileKind::Collection => leading_to_its_page(tile, &card, app),
     }
 }
 
-/// `Intl.NumberFormat(…, { notation: 'compact' })` for the stars: 950, 1.2K, 34K, 1.5M.
-fn compact(n: u64) -> String {
-    let scaled = |v: f64, unit: &str| {
-        if v < 10. {
-            let s = format!("{v:.1}");
-            format!("{}{unit}", s.trim_end_matches(".0"))
-        } else {
-            format!("{}{unit}", v.floor())
-        }
-    };
-    match n {
-        0..=999 => n.to_string(),
-        1_000..=999_999 => scaled(n as f64 / 1e3, "K"),
-        1_000_000..=999_999_999 => scaled(n as f64 / 1e6, "M"),
-        _ => scaled(n as f64 / 1e9, "B"),
-    }
-}
-
-fn tile_from_model(
-    screen: &str,
-    model: &TileModel,
-    name: &str,
-    size: TileSize,
+fn leading_to_its_page(
+    tile: Tile,
+    card: &TileInput,
     app: &Entity<AppModel>,
-    cx: &App,
 ) -> Tile {
-    let t = |key| app.read(cx).t(key);
-    let card = |drawn: &quiver_state::tile::DrawnArt| CardArt {
-        initial: drawn.initial.clone().into(),
-        name: drawn.name.clone().into(),
-        publisher: drawn.publisher.clone().into(),
-        hue: drawn.hue,
-    };
-    let art = match &model.art {
-        TileArt::Banner { drawn, .. } => TileArtKind::Banner(card(drawn)),
-        TileArt::Drawn(drawn) => TileArtKind::Drawn(card(drawn)),
-    };
-    let badge = model.badge.as_ref().map(|b| {
-        let label = match &b.kind {
-            TileBadgeKind::Custom(text) => text.clone(),
-            _ => b.label().map(t).unwrap_or_default(),
-        };
-        TileBadge::new(status(&b.kind), label)
-    });
-    let namespace = model.namespace.clone();
-    let id = format!("{screen}-tile-{namespace}");
-    let banner = match &model.art {
-        TileArt::Banner { url, .. } => Some(gpui::SharedString::from(url.clone())),
-        TileArt::Drawn(_) => None,
-    };
-    let mut tile = Tile::new(gpui::SharedString::from(id), namespace.clone(), art)
-        .media(banner, model.icon.clone().map(Into::into))
-        .size(size)
-        .caption(model.caption.clone())
-        .badge(badge)
-        .probe(format!("{screen}.tile.{namespace}"), name.to_owned());
-    if let Some(hover) = &model.hover {
-        tile = tile.hover(
-            hover.title.clone(),
-            hover.tags.iter().cloned().map(Into::into).collect(),
-        );
-    }
-    if let Some(action) = model.hover_action {
-        let (app, ns) = (app.clone(), namespace.clone());
-        tile = tile.start(Some(TileStart::new(t(action.label), move |_, _, cx| {
-            run_action(app.read(cx), ns.clone(), action.kind);
-        })));
-    }
-    let app = app.clone();
+    let (opens, id) = (app.clone(), card.opens.clone());
     tile.on_click(move |_, _, cx| {
-        let route = Route::Arrow {
-            namespace: namespace.clone(),
-        };
-        app.update(cx, |m, cx| m.navigate(route, cx));
+        let page = Route::Collection { id: id.clone() };
+        opens.update(cx, |model, cx| model.navigate(page, cx));
     })
 }
+
+pub fn as_it_stands(
+    card: TileInput,
+    app: &Entity<AppModel>,
+    cx: &App,
+) -> TileInput {
+    let services = &app.read(cx).services;
+    let host = services.host.id();
+    let card = TileInput {
+        host_platform: services.host.platform(),
+        ..card
+    };
+    let name_of = |namespace: &str| services.arrows.name_of(namespace);
+    services
+        .downloads
+        .read(&host, |downloads| card.with_downloads(downloads, name_of))
+}
+
+pub fn opened(
+    host: &str,
+    card: &TileInput,
+    place: impl Into<SharedString>,
+    look: ArtLook,
+) -> OpenedCard {
+    OpenedCard {
+        host: host.into(),
+        opens: card.opens.clone(),
+        place: place.into(),
+        look,
+        art: face::art(&build_tile(card)),
+        address: card.namespace.clone(),
+        description: card.description.clone(),
+        banner: card.banner.clone(),
+    }
+}
+
+pub fn tile_id(
+    screen: &str,
+    namespace: &str,
+) -> String {
+    format!("{screen}.tile.{namespace}")
+}
+
+pub fn face_of(
+    screen: &str,
+    card: &TileInput,
+    width: f32,
+    app: &Entity<AppModel>,
+    cx: &App,
+) -> Tile {
+    let shown = build_tile(card);
+    let model = app.read(cx);
+    let page = bare_namespace(&card.namespace);
+    let id = tile_id(screen, &card.namespace);
+    let host = model.services.host.id();
+    let downloaded = model.services.downloads.arrow_share(&host, &card.namespace);
+    let named = SharedString::from(id.clone());
+    Tile::new(named, card.namespace.clone(), width, face::art(&shown))
+        .strip(strip::strip(&id, &shown, app, cx))
+        .badge(face::badge(&shown, page, model))
+        .actions(button::button(&shown, card, app, cx))
+        .progress(card.progress(downloaded))
+        .heading(heading(card, &model.translator).map(Into::into))
+        .caption(shown.caption)
+        .probe(format!("{screen}.tile.{page}"), card.name.clone())
+}
+
+fn handled(
+    tile: Tile,
+    screen: &str,
+    card: TileInput,
+    app: &Entity<AppModel>,
+    cx: &App,
+) -> Tile {
+    let host = app.read(cx).services.host.id();
+    let carried = card.can_be_carried().then(|| {
+        let icon = face::icon_of(&card);
+        CarriedArrow::new(&host, &card.namespace, card.name.clone(), icon)
+    });
+    let tile = tile
+        .dragged(CarriedArrow::is_lifted(&host, &card.namespace, cx))
+        .when_some(carried, |tile, carried| {
+            tile.on_drag(carried, CarriedArrow::lift)
+        });
+    let place = format!("{screen}.tile.{}", card.opens);
+    opening(tile, card, place, app, cx)
+}
+
+pub fn opening(
+    tile: Tile,
+    card: TileInput,
+    place: impl Into<SharedString>,
+    app: &Entity<AppModel>,
+    cx: &App,
+) -> Tile {
+    let model = app.read(cx);
+    let host = model.services.host.id();
+    let opened = opened(&host, &card, place, ArtLook::Card);
+    let perch = model.perch_of(&opened);
+    let (opens, pressed) = (app.clone(), opened.clone());
+    let tile = tile.perch(perch).on_click(move |_, _, cx| {
+        let pressed = pressed.clone();
+        opens.update(cx, |model, cx| model.open_card(pressed, cx));
+    });
+    let app = app.clone();
+    tile.on_menu(move |place, window, cx| {
+        menu::open(&card, &opened, &app, place, window, cx);
+    })
+}
+
+#[cfg(test)]
+mod tests;

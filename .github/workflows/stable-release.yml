@@ -67,10 +67,6 @@ jobs:
         echo "TAG=${TAG}" >> "$GITHUB_OUTPUT"
         echo "Computed stable tag: ${TAG}"
 
-  # A beta/* merge resolves the stable quiver.core channel fresh. A hotfix/* merge does NOT: it pins to the
-  # quiver.core the latest stable release recorded (pin_core_to_stable), so the shipped release carries the same
-  # guarantee as its disposable pre-release. release-native.yml creates and pushes the stable tag once that
-  # core release is known to exist, and stamps it into the build (the checkout has no tags at fetch-depth 1).
   release:
     name: Stable Release
     needs: prepare

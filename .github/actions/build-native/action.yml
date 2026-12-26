@@ -56,8 +56,6 @@ runs:
         BUILD_LABEL: ${{ inputs.build-label || inputs.release-tag }}
         RELEASE_CHANNEL: ${{ inputs.release-channel }}
       run: |
-        # Anything else is dropped at runtime (quiver-release build stamp) and the app would silently behave
-        # like an unstamped dev build, so fail here where the cause is.
         if [ -n "$RELEASE_TAG" ] && ! echo "$RELEASE_TAG" | grep -Eq '^stable-[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
           echo "release-tag must be stable-<series>[.patch], got '${RELEASE_TAG}'"; exit 1
         fi
@@ -80,9 +78,6 @@ runs:
           libssl-dev libvulkan-dev libx11-dev libx11-xcb-dev libxcb-xkb-dev libxkbfile-dev libdbus-1-dev \
           libzstd-dev libasound2-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libsecret-1-dev \
           libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
-        # desktop-file-utils: appimagetool runs desktop-file-validate on the entry and refuses to build without it.
-        # appimagetool is itself an AppImage; xtask runs it with APPIMAGE_EXTRACT_AND_RUN, so no FUSE is
-        # needed. NOT VERIFIED from here: the pinned release asset name and that this version still exists.
         curl -fsSL -o /usr/local/bin/appimagetool \
           https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage \
           || { echo "could not download appimagetool 1.9.0"; exit 1; }
@@ -92,7 +87,6 @@ runs:
       uses: actions-rust-lang/setup-rust-toolchain@v1
       with:
         toolchain: ${{ inputs.rust-version }}
-        # A universal macOS binary is two cargo builds merged with lipo.
         target: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
     - name: Fetch the quiver.core sidecar(s)
@@ -102,15 +96,12 @@ runs:
         QUIVER_VERSION: ${{ inputs.quiver-version }}
       run: |
         if [ "$RUNNER_OS" = "macOS" ]; then
-          # BOTH architectures: a DMG with only arm64 installs on an Intel Mac and then cannot start its daemon.
           cargo xtask fetch-sidecar --tag "$QUIVER_VERSION" --target aarch64-apple-darwin
           cargo xtask fetch-sidecar --tag "$QUIVER_VERSION" --target x86_64-apple-darwin
         else
           cargo xtask fetch-sidecar --tag "$QUIVER_VERSION"
         fi
 
-    # The NSIS installer embeds this (installer/windows/windows-installer-hooks.nsh). aka.ms always serves the
-    # latest 14.x, so there is no stable hash to pin; the Authenticode signature proves the file is genuine.
     - name: Fetch the VC++ redistributable (Windows)
       if: runner.os == 'Windows'
       shell: pwsh
@@ -122,16 +113,11 @@ runs:
           throw "vc_redist.x64.exe is not validly signed by Microsoft (status: $($sig.Status))"
         }
         "QUIVER_VCREDIST_PATH=$path" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-        # makensis ships on windows-latest runner images; install it if a future image drops it. Neither case is
-        # guaranteed to be on PATH for the NEXT step (choco's PATH change only reaches this shell), so put the
-        # install directory on GITHUB_PATH explicitly and fail here, not deep inside the packaging step.
         if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) { choco install nsis -y --no-progress }
         $nsis = @("${env:ProgramFiles(x86)}\NSIS", "$env:ProgramFiles\NSIS") | Where-Object { Test-Path (Join-Path $_ 'makensis.exe') } | Select-Object -First 1
         if (-not $nsis) { throw 'makensis.exe not found after installing NSIS' }
         $nsis | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
-    # Signing is opt-in. An unset secret expands to an empty string; empty values are treated as absent by
-    # xtask, so an unconfigured run produces the ad-hoc signed DMG. UNVERIFIED here: needs the Apple secrets.
     - name: Import the Developer ID certificate (macOS, when configured)
       if: runner.os == 'macOS'
       shell: bash
@@ -155,8 +141,6 @@ runs:
         security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
         rm -f "$RUNNER_TEMP/certificate.p12"
 
-    # The stamps are compile-time inputs: cargo re-runs quiver-release's build.rs when they change, so a
-    # restored target/ cache cannot carry the previous release's stamp. NEVER pass --features e2e-bridge here.
     - name: Build and package
       shell: bash
       env:
@@ -177,7 +161,6 @@ runs:
     - name: Check the binaries carry no e2e bridge
       shell: bash
       run: |
-        # cargo writes target/release/ or target/<triple>/release/; only the shipped binaries, not build scripts.
         files=$(find target -maxdepth 3 -path '*release/*' -type f \
           \( -name quiver -o -name quiverdesktop -o -name 'quiver*.exe' \))
         test -n "$files" || { echo "no release binaries found"; exit 1; }

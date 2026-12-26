@@ -1,115 +1,136 @@
-//! Settings (`SettingsAfter` / `SettingsEngineAfter`): General, Engine and, in debug builds, Developer.
-//! Every decision is `quiver_state::settings`'; this view holds the loaded engine state, the update
-//! cards and the scroll position.
-
-mod parts;
+mod appearance;
+mod core;
+mod developer;
+mod engine;
+mod general;
+mod navigation;
+mod part_updates;
+pub(in crate::views) mod rows;
+#[cfg(test)]
+mod testing;
+#[cfg(test)]
+mod tests;
+mod typed_fields;
 
 use gpui::prelude::*;
-use gpui::{div, px, Context, Entity, Render, Window};
-use quiver_state::arrow_details::invoke::ActionFailure;
-use quiver_state::domain::ArrowChannel;
-use quiver_state::settings::{EngineState, PathStore, SettingsTab};
-use quiver_ui::{ActiveQuiver, ScrollArea};
+use gpui::{div, px, AnyElement, Context, Div, Entity, Render, Subscription, Window};
+use quiver_state::i18n::en::settings as keys;
+use quiver_state::settings::SettingsTab;
+use quiver_ui::{KeepsPlace, PageHeader, ThemePicker};
 
-use crate::bridge::observe_store;
+use self::core::CoreSettings;
+use self::navigation::Navigation;
+use self::typed_fields::TypedFields;
+use crate::bridge::{follow_store, observe_store};
 use crate::model::AppModel;
-use crate::views::screen_probe;
+use crate::views::grid_page::{content_width, page};
+use crate::views::remote::RemoteView;
 
-pub use parts::{applied_scenario_label, DevMock, UpdateCard};
+const BODY: &str = "settings.body";
+const SCREEN: &str = "settings";
+const BELOW_THE_TITLE: f32 = 22.0;
+const RAIL: f32 = 190.0;
+const GAP: f32 = 32.0;
+const STACKED_GAP: f32 = 22.0;
+const STACKED_UP_TO: f32 = 600.0;
+const WIDEST: f32 = 760.0;
 
 pub struct SettingsView {
-    pub(super) app: Entity<AppModel>,
-    pub(super) tab: SettingsTab,
-    pub(super) engine: EngineState,
-    pub(super) path: PathStore,
-    /// quiver.core's release channels; `None` until the fetch answered, `Err` when it failed.
-    pub(super) channels: Option<Result<Vec<ArrowChannel>, ActionFailure>>,
-    pub(super) core: UpdateCard,
-    pub(super) ports: Option<parts::PortInputs>,
-    pub(super) core_inputs: parts::CoreInputs,
-    loaded: bool,
+    app: Entity<AppModel>,
+    core: Entity<CoreSettings>,
+    remote: Entity<RemoteView>,
+    navigation: Navigation,
+    fields: TypedFields,
+    picker: Option<Entity<ThemePicker>>,
+    _following: [Subscription; 2],
 }
 
 impl SettingsView {
     pub fn new(
         app: Entity<AppModel>,
-        tab: SettingsTab,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let services = app.read(cx).services.clone();
-        observe_store(cx, services.arrows.store());
+        let connections = app.read(cx).services.connections.store().clone();
+        follow_store(cx, &connections, Self::read_tabs);
+        let core_versions = app.read(cx).core_versions.clone();
+        observe_store(cx, &core_versions);
+        cx.on_release(Self::send_what_is_left).detach();
+        let core = cx.new(|cx| CoreSettings::new(app.clone(), cx));
+        let following = [
+            cx.observe(&app, |view, _, cx| view.read_tabs(cx)),
+            cx.observe_in(&core, window, Self::follow_core),
+        ];
         let mut view = Self {
+            navigation: Navigation::new(app.read(cx).t(keys::SEARCH), window, cx),
+            remote: cx.new(|cx| RemoteView::new(app.clone(), cx)),
             app,
-            tab,
-            engine: EngineState::default(),
-            path: PathStore::default(),
-            channels: None,
-            core: UpdateCard::default(),
-            ports: None,
-            core_inputs: parts::CoreInputs::default(),
-            loaded: false,
+            core,
+            fields: TypedFields::default(),
+            picker: None,
+            _following: following,
         };
-        view.ensure_loaded(cx);
+        view.read_tabs(cx);
+        view.follow_core(view.core.clone(), window, cx);
         view
     }
 
-    pub(super) fn set_tab(
+    fn read_tabs(
         &mut self,
-        tab: SettingsTab,
         cx: &mut Context<Self>,
     ) {
-        self.tab = tab;
-        self.ensure_loaded(cx);
+        let app = self.app.clone();
+        self.navigation.read(app.read(cx), cx);
+        if self.navigation.tab().reads_config() {
+            self.core.update(cx, CoreSettings::want_config);
+        }
         cx.notify();
     }
 
-    /// The engine tab and the developer tab read the same config; it is fetched the first time either
-    /// is opened, and again by "Try again".
-    fn ensure_loaded(
+    fn follow_core(
         &mut self,
+        core: Entity<CoreSettings>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.loaded || self.tab == SettingsTab::General {
-            return;
-        }
-        self.loaded = true;
-        if self.app.read(cx).demo {
-            self.seed_demo();
-            return;
-        }
-        self.load_engine(cx);
-        self.load_channels(cx);
-        self.load_path(cx);
-    }
-}
-
-impl SettingsView {
-    fn seed_demo(&mut self) {
-        use quiver_state::settings::{ConfigView, PathStatus};
-        let config = |disk: bool| {
-            serde_json::json!({
-                "netbridge": {"ephemeral_port_start": 49152, "ephemeral_port_end": 65535},
-                "logger": {"enabled": disk, "level": "info"},
-                "arrows": {"self_update_channel": "", "auto_register": false},
-            })
+        let (typed, is_answered) = {
+            let core = core.read(cx);
+            (core.typed.clone(), !core.engine.loading)
         };
-        self.engine.loaded(Ok(ConfigView {
-            running: config(true),
-            configured: config(true),
-            defaults: config(true),
-            restart_required: Vec::new(),
-            corrected: Vec::new(),
-        }));
-        self.channels = Some(Err(ActionFailure {
-            status: None,
-            message: String::new(),
-        }));
-        self.path.loaded(Ok(PathStatus {
-            bin_dir: "/home/mock/.quiver/bin".into(),
-            on_path: false,
-            configured: false,
-            files: vec!["/home/mock/.zshrc".into(), "/home/mock/.bashrc".into()],
-        }));
+        self.follow_typed(&typed, is_answered, window, cx);
+        cx.notify();
+    }
+
+    fn body(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        match self.navigation.tab() {
+            SettingsTab::General => general::general(self, cx).into_any_element(),
+            SettingsTab::Appearance => appearance::appearance(self, cx).into_any_element(),
+            SettingsTab::Remote => self.remote.clone().into_any_element(),
+            SettingsTab::Engine => engine::engine(self, window, cx).into_any_element(),
+            SettingsTab::Developer => developer::developer(self, window, cx).into_any_element(),
+        }
+    }
+
+    fn columns(
+        &self,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Div {
+        let is_stacked = content_width(self.app.read(cx), window) <= STACKED_UP_TO;
+        let columns = div().mt(px(BELOW_THE_TITLE)).flex();
+        if is_stacked {
+            let strip = navigation::strip(self, cx);
+            return columns.flex_col().gap(px(STACKED_GAP)).child(strip);
+        }
+        let rail = navigation::rail(self, cx);
+        columns
+            .items_start()
+            .gap(px(GAP))
+            .child(div().flex_none().w(px(RAIL)).child(rail))
     }
 }
 
@@ -119,27 +140,15 @@ impl Render for SettingsView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
-        let body = match self.tab {
-            SettingsTab::General => parts::general(self, cx).into_any_element(),
-            SettingsTab::Engine => parts::engine(self, window, cx).into_any_element(),
-            SettingsTab::Developer => parts::developer(self, window, cx).into_any_element(),
-        };
-        div()
-            .id("settings")
-            .relative()
-            .size_full()
-            .flex()
-            .flex_col()
-            .bg(p.background)
-            .child(parts::tabs_bar(self, cx))
-            .child(
-                div().relative().flex_1().min_h_0().child(
-                    ScrollArea::new("settings.scroll")
-                        .fade_color(p.background)
-                        .child(div().p(px(16.)).child(body)),
-                ),
-            )
-            .child(screen_probe("settings"))
+        let title = PageHeader::new(self.app.read(cx).t(keys::TITLE));
+        let body = self.body(window, cx);
+        let body = div()
+            .keeps_place(BODY, window, cx)
+            .flex_1()
+            .min_w_0()
+            .max_w(px(WIDEST))
+            .child(body);
+        let columns = self.columns(window, cx).child(body);
+        page(SCREEN, &self.app, div().child(title).child(columns), cx)
     }
 }

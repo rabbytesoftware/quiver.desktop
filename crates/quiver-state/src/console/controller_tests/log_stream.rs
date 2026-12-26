@@ -164,3 +164,108 @@ fn ignores_frames_from_a_socket_that_is_no_longer_current() {
     rig.flush();
     assert!(rig.c.state.entries.is_empty());
 }
+
+#[test]
+fn a_frame_that_cannot_be_read_shows_once_however_often_it_is_replayed() {
+    let mut rig = live();
+    let odd = || json!({"type": "gap"});
+    rig.deliver(0, log(1, "a"));
+    rig.deliver(0, odd());
+    rig.deliver(0, ready(1));
+    rig.flush();
+    for socket in [1, 2] {
+        rig.drop_socket(socket - 1);
+        rig.backoff();
+        rig.deliver(socket, odd());
+        rig.deliver(socket, ready(1));
+        rig.flush();
+    }
+    let shown = r#"raw:{"type":"gap"}"#;
+    assert_eq!(rig.texts(), ["a", shown]);
+    rig.deliver(2, odd());
+    rig.flush();
+    assert_eq!(rig.texts(), ["a", shown, shown]);
+}
+
+#[test]
+fn it_is_reconnecting_from_the_loss_until_the_first_frame() {
+    let mut rig = live();
+    let mut seen = vec![rig.c.is_reconnecting()];
+    let mut look = |rig: &Rig| seen.push(rig.c.is_reconnecting());
+    rig.sync("local", false);
+    look(&rig);
+    rig.sync("local", true);
+    look(&rig);
+    rig.drop_socket(1);
+    look(&rig);
+    rig.backoff();
+    look(&rig);
+    rig.c.stream_opened(rig.sockets[2].0);
+    look(&rig);
+    rig.sync("local", false);
+    look(&rig);
+    rig.sync("remote", true);
+    look(&rig);
+    rig.sync("remote", false);
+    look(&rig);
+    assert_eq!(
+        seen,
+        [false, true, true, true, true, false, true, false, false]
+    );
+}
+
+#[test]
+fn a_restart_takes_the_unreadable_lines_of_the_log_and_leaves_those_of_a_command() {
+    let mut rig = live();
+    rig.deliver(0, log(40, "old"));
+    rig.deliver(0, json!({"type": "gap"}));
+    rig.deliver(0, ready(40));
+    rig.flush();
+    rig.submit("list");
+    rig.exec(0, json!({"type": "odd"}));
+    rig.drop_socket(0);
+    rig.backoff();
+    rig.deliver(1, json!({"type": "gap", "from": "new"}));
+    rig.deliver(1, json!({"type": "ready", "seq": 1, "reset": true}));
+    rig.flush();
+    assert_eq!(
+        rig.texts(),
+        [
+            "$ list",
+            r#"{"type":"odd"}"#,
+            "Restarted",
+            r#"raw:{"type":"gap","from":"new"}"#
+        ]
+    );
+}
+
+#[test]
+fn a_log_that_is_lost_still_is_when_the_console_is_opened_again() {
+    let mut rig = live();
+    rig.deliver(0, ready(1));
+    rig.drop_socket(0);
+    let mut seen = Vec::new();
+    for is_open in [false, true] {
+        rig.open(is_open);
+        seen.push(rig.c.is_reconnecting());
+    }
+    rig.learn(supported());
+    seen.push(rig.c.is_reconnecting());
+    rig.c.stream_opened(rig.sockets[1].0);
+    seen.push(rig.c.is_reconnecting());
+    assert_eq!(seen, [true, true, true, false]);
+}
+
+#[test]
+fn a_core_without_a_console_has_nothing_to_reconnect_once_it_is_back() {
+    let mut rig = Rig::default();
+    rig.open(true);
+    rig.sync("local", true);
+    rig.learn(legacy());
+    rig.sync("local", false);
+    let is_away = rig.c.is_reconnecting();
+    rig.sync("local", true);
+    let fx = rig.c.on_versions(rig.read, None);
+    rig.apply(fx);
+    assert_eq!((is_away, rig.c.is_reconnecting()), (true, false));
+}
