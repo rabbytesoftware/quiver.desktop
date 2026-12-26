@@ -26,8 +26,10 @@ const LINE_BAR: f32 = 14.0;
 const SECTIONS: [f32; 3] = [92.0, 64.0, 120.0];
 const SECTION_GAP: f32 = 20.0;
 
-pub(in crate::views) fn hero(width: f32) -> Div {
-    let fit = LargeCardFit::page(width);
+pub(in crate::views) fn hero(
+    fit: LargeCardFit,
+    width: f32,
+) -> Div {
     let words = div()
         .flex()
         .flex_col()

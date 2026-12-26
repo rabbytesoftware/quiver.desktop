@@ -7,17 +7,18 @@ mod system_clock;
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{div, px, Context, Entity, Subscription, Task, Window};
+use gpui::{div, px, App, Context, Div, Entity, Subscription, Task, Window};
 use quiver_core_client::NewRoute;
 use quiver_state::downloads::{downloads_page, Clock, DownloadsPage, DropTarget};
 use quiver_state::i18n::en::nav;
+use quiver_state::page_state::PageState;
 use quiver_ui::PageHeader;
 
 pub use self::asking::{close_failed_job, press_job};
 use self::system_clock::system_clock;
 use crate::bridge::follow_store;
 use crate::model::{AppModel, Route};
-use crate::views::grid_page::page_no_wider_than;
+use crate::views::grid_page::{content_width_within, failed, page_no_wider_than};
 use crate::views::measured_banner::MeasuredBanner;
 
 const SCREEN: &str = "downloads";
@@ -118,6 +119,37 @@ impl DownloadsView {
         cx.notify();
     }
 
+    fn width(
+        &self,
+        window: &Window,
+        cx: &App,
+    ) -> f32 {
+        content_width_within(WIDEST, self.app.read(cx), window)
+    }
+
+    fn failed(
+        &self,
+        cx: &App,
+    ) -> Div {
+        let services = self.app.read(cx).services.clone();
+        failed(SCREEN, &self.app, cx, move || {
+            services.downloads.try_again(&services.host.id());
+        })
+    }
+
+    fn shown(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let current = self.page.current.as_ref();
+        let current = current.map(|card| parts::current(self, card, window, cx));
+        div()
+            .children(current)
+            .children(parts::queue(self, cx))
+            .children(parts::finished(self, cx))
+    }
+
     fn leave(
         &self,
         cx: &mut Context<Self>,
@@ -136,17 +168,17 @@ impl Render for DownloadsView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let page = self.page.clone();
         let title = PageHeader::new(self.app.read(cx).t(nav::DOWNLOADS));
-        let nothing = page.is_empty().then(|| parts::nothing(self, cx));
-        let current = page.current.as_ref();
-        let current = current.map(|card| parts::current(self, card, window, cx));
-        let body = div()
-            .child(div().mb(px(BELOW_THE_TITLE)).child(title))
-            .children(nothing)
-            .children(current)
-            .children(parts::queue(self, cx))
-            .children(parts::finished(self, cx));
+        let title = div().mb(px(BELOW_THE_TITLE)).child(title);
+        let body = match self.page.state {
+            PageState::Failed => self.failed(cx),
+            PageState::Loading => {
+                let width = self.width(window, cx);
+                div().child(title).child(parts::loading(self, width, cx))
+            }
+            PageState::Empty => div().child(title).child(parts::nothing(self, cx)),
+            PageState::Shown => div().child(title).child(self.shown(window, cx)),
+        };
         page_no_wider_than(WIDEST, SCREEN, &self.app, body, cx)
     }
 }

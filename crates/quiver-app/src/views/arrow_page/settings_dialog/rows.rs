@@ -24,6 +24,7 @@ const DESCRIPTION_ABOVE: f32 = 2.0;
 const ADDRESS: f32 = 11.5;
 const ADDRESS_LINE: f32 = 1.45 * ADDRESS;
 const VALUE: f32 = 13.0;
+const VALUE_LINE: f32 = 1.4 * VALUE;
 const ICON_GAP: f32 = 12.0;
 const FAILED: f32 = 11.5;
 const FAILED_LINE: f32 = 1.3 * FAILED;
@@ -86,12 +87,11 @@ impl SettingRow {
             .debug_selector(move || controls)
             .min_w_0()
             .text_right();
-        let label = div()
-            .font_family(self.family.family())
-            .text_size(px(size))
-            .line_height(px(LABEL_LINE))
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(words(self.label));
+        let label = div().font_family(self.family.family()).child(
+            TrackedText::inherit_color(self.label, size, LABEL_LINE, 0.0)
+                .weight(FontWeight::SEMIBOLD)
+                .wrap(),
+        );
         let description = self.description.map(|text| described(text, palette));
         let texts = div()
             .flex_1()
@@ -173,7 +173,9 @@ pub fn mono_value(
     text: impl Into<SharedString>,
     palette: &Palette,
 ) -> Div {
-    value(text, palette).font_family(FontFamily::Mono.family())
+    let text = TrackedText::new(text, VALUE, VALUE_LINE, 0.0, palette.muted_foreground);
+    let text = text.family(FontFamily::Mono.family()).wrap();
+    div().min_w_0().child(text)
 }
 
 pub fn value(

@@ -23,6 +23,7 @@ use quiver_state::arrow_details::page::ArrowPage;
 use quiver_state::arrow_details::reading::ReadFailure;
 use quiver_state::domain::ArrowDetail;
 use quiver_state::extensions::ExtensionsSection;
+use quiver_ui::LargeCardFit;
 
 use self::extensions::Extensions;
 use self::hero::OpenPreview;
@@ -157,7 +158,7 @@ impl ArrowPageView {
         let width = content_width(app, window);
         let hero = match app.opened_card() {
             Some(card) => hero::before_it_is_read(self, card, window, cx).into_any_element(),
-            None => skeleton::hero(width).into_any_element(),
+            None => skeleton::hero(LargeCardFit::page(width), width).into_any_element(),
         };
         div()
             .child(div().mt(px(HERO_ABOVE)).child(hero))

@@ -5,7 +5,7 @@ mod states;
 use gpui::prelude::*;
 use gpui::{div, px, Context, Div, Window};
 use quiver_state::i18n::en::nav;
-use quiver_ui::PageHeader;
+use quiver_ui::{LargeCardFit, PageHeader};
 
 use super::HomeView;
 use crate::views::grid_page::{content_width, placeholder_banner};
@@ -21,10 +21,10 @@ pub(super) fn shelves(
 ) -> Div {
     let first = view.model.popular.hero.as_ref();
     let hero = first.map(|first| featured::card(view, first, window, cx));
-    let awaited = view
-        .model
-        .is_awaiting_popular()
-        .then(|| placeholder_banner(content_width(view.app.read(cx), window)));
+    let awaited = view.model.is_awaiting_popular().then(|| {
+        let width = content_width(view.app.read(cx), window);
+        placeholder_banner(LargeCardFit::page(width), width)
+    });
     let shelves = view.shelves.iter();
     let shelves = shelves.map(|(section, cards)| shelf::shelf(view, *section, cards, cx));
     let shelves: Vec<Div> = shelves.collect();
