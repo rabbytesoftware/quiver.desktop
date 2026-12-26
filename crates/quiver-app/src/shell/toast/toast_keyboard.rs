@@ -3,7 +3,7 @@ use quiver_ui::CameFrom;
 
 use crate::model::ToastLifetime;
 
-pub(super) struct ToastKeyboard {
+pub(in super::super) struct ToastKeyboard {
     pub close: FocusHandle,
     came_from: Option<CameFrom>,
 }

@@ -1,3 +1,5 @@
+mod toast_keyboard;
+
 use gpui::prelude::*;
 use gpui::{
     anchored, div, point, px, App, Corner, Entity, FocusHandle, IntoElement, SharedString, Window,
@@ -7,6 +9,8 @@ use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{layer, Toast};
 
 use crate::model::{AppModel, ToastLifetime};
+
+pub(super) use toast_keyboard::ToastKeyboard;
 
 const ABOVE_DIALOGS: usize = 20;
 const TOAST: &str = "remote.toast";

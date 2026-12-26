@@ -1,3 +1,5 @@
+mod narrow;
+
 use std::future::pending;
 
 use gpui::http_client::{AsyncBody, FakeHttpClient, Response, StatusCode};
@@ -9,6 +11,7 @@ use quiver_ui::{ArtHeader, LargeCard, LargeCardFit, Tile, TileArt};
 
 use crate::open;
 use crate::photo::PNG;
+use narrow::Narrow;
 
 const LOADING: &str = "http://pictures.example/loading.png";
 const FAILING: &str = "http://pictures.example/failing.png";
@@ -136,19 +139,6 @@ fn nothing_moves_when_the_banner_comes(cx: &mut TestAppContext) {
                 window.debug_bounds("card").unwrap()
             });
         assert_eq!([loading, failing, there], [drawn; 3]);
-    }
-}
-
-struct Narrow(f32);
-
-impl Render for Narrow {
-    fn render(
-        &mut self,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let art = TileArt::new("DOOM", "id", "D", 20.0);
-        Tile::new("narrow", "github.com/a-long-publisher/doom", self.0, art)
     }
 }
 
