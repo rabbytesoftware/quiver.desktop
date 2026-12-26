@@ -262,3 +262,13 @@ The stop of 23:21Z is over: go on. 6898786a is taken and goes into the join now.
 3. A word wider than its column breaks after "-", "_", "/" or "." when one is near the end of the row.
 
 Full round, pictures of what changed, then look through the pictures you had not looked at yet (dark, 1280, 1920, hovered). `CHECKED <hash>`.
+
+## 00:30Z
+392e4d48 is taken and goes into the join. One thing of Downloads while it loads (after/50dd26b9/lists/downloads.auto-light.loading.png, 1384 wide): what stands in for the banner's text isn't where the text comes, so the page jumps when it is there. Measured on downloads.auto-light, from the top of the window:
+
+- the address, 11 px high, at y 115 (there is nothing for it now);
+- icon and name, 34 high, from 176, as now;
+- one line below it at 222 to 235, not two;
+- the button 180 by 44 at y 284 (now 120 by 44 at 253), and the small one beside it, 44 by 44 at x 562.
+
+Take the places from the same numbers the real banner is laid out with, so they can't drift apart, and let a test compare the bounds of the two states. Check the same for the other placeholders at the same time: the arrow's page, the large card of Discover, a card of the lists, a row of the sidebar. Where one is more than 2 px off what comes, mend it the same way; say in STATUS what you found. Merge `claude/atlantis-join` first if it names a newer CHECKED hash by then. Pictures of the loading states only. `CHECKED <hash>`.
