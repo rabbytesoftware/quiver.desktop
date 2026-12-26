@@ -32,10 +32,10 @@ pub async fn popup(
     while MenuEvent::receiver().try_recv().is_ok() {}
     wear(&menu, tone);
     record::opened(&lines);
-    let shown = show(&menu, window, anchor.in_window().map(position));
+    let has_choice = show(&menu, window, anchor.in_window().map(position));
     record::closed();
-    if !shown {
-        return Picked::Unavailable;
+    if let Some(answer) = without_a_choice(has_choice) {
+        return answer;
     }
     for _ in 0..LOOKS_FOR_A_CHOICE {
         if let Some(position) = chosen(&ids) {
@@ -44,6 +44,14 @@ pub async fn popup(
         cx.background_executor().timer(BETWEEN_LOOKS).await;
     }
     Picked::Dismissed
+}
+
+fn without_a_choice(has_choice: Option<bool>) -> Option<Picked> {
+    match has_choice {
+        None => Some(Picked::Unavailable),
+        Some(false) => Some(Picked::Dismissed),
+        Some(true) => None,
+    }
 }
 
 fn fill(
@@ -103,8 +111,8 @@ fn show(
     menu: &Menu,
     window: RawWindowHandle,
     position: Option<Position>,
-) -> bool {
-    match window {
+) -> Option<bool> {
+    let has_choice = match window {
         #[cfg(target_os = "macos")]
         RawWindowHandle::AppKit(handle) => unsafe {
             menu.show_context_menu_for_nsview(handle.ns_view.as_ptr().cast(), position)
@@ -113,8 +121,9 @@ fn show(
         RawWindowHandle::Win32(handle) => unsafe {
             menu.show_context_menu_for_hwnd(handle.hwnd.get(), position)
         },
-        _ => false,
-    }
+        _ => return None,
+    };
+    Some(has_choice)
 }
 
 #[cfg(target_os = "macos")]
@@ -134,4 +143,20 @@ fn wear(
     tone: Tone,
 ) {
     quiver_platform::windows::wear_menus(tone);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_menu_that_was_closed_without_a_choice_was_shown_all_the_same() {
+        for (has_choice, wanted) in [
+            (None, Some(Picked::Unavailable)),
+            (Some(false), Some(Picked::Dismissed)),
+            (Some(true), None),
+        ] {
+            assert_eq!(without_a_choice(has_choice), wanted, "{has_choice:?}");
+        }
+    }
 }
