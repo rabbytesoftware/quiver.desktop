@@ -5,12 +5,14 @@ use crate::buttons::button::Button;
 use crate::buttons::icon_button::IconButton;
 use crate::loading::skeleton::Skeleton;
 use crate::tiles::large::card_words::{acting, CardWords, TITLE_ICON};
-use crate::tiles::large::large_card::{DESCRIPTION_LINE, SOURCE, SOURCE_LINE, TITLE_LINE};
+use crate::tiles::large::large_card::{
+    DESCRIPTION_LINE, DESCRIPTION_LINES, SOURCE, SOURCE_LINE, TITLE_LINE,
+};
 use crate::tiles::large::large_card_fit::LargeCardFit;
 
 const SOURCE_SHARE: f32 = 0.5;
 const NAME_SHARE: f32 = 0.6;
-const LINE_SHARES: [f32; 2] = [0.7, 1.0];
+const LINE_SHARES: [f32; DESCRIPTION_LINES] = [0.7, 1.0];
 
 #[derive(IntoElement)]
 pub struct LargePlaceholder {
@@ -38,7 +40,7 @@ impl LargePlaceholder {
     }
 
     pub fn two_lines(mut self) -> Self {
-        self.lines = LINE_SHARES.len();
+        self.lines = DESCRIPTION_LINES;
         self
     }
 

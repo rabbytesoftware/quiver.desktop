@@ -17,6 +17,7 @@ struct Shown {
     description: &'static str,
     has_note: bool,
     has_icon: bool,
+    is_awaited: bool,
 }
 
 const PAGE: Shown = Shown {
@@ -28,7 +29,21 @@ const PAGE: Shown = Shown {
         "Two lines of words that say what this arrow is, long enough to need the second one.",
     has_note: false,
     has_icon: false,
+    is_awaited: false,
 };
+
+impl Shown {
+    fn awaited(
+        &self,
+        fit: LargeCardFit,
+    ) -> LargePlaceholder {
+        let awaited = LargePlaceholder::new("card", fit);
+        match self.has_icon {
+            true => awaited.icon(),
+            false => awaited.two_lines(),
+        }
+    }
+}
 
 impl Render for Shown {
     fn render(
@@ -37,6 +52,9 @@ impl Render for Shown {
         _: &mut Context<Self>,
     ) -> impl IntoElement {
         let fit = (self.fit)(self.width);
+        if self.is_awaited {
+            return div().w(px(self.width)).child(self.awaited(fit));
+        }
         let art = TileArt::new(self.name, "id", "D", 20.0);
         let button = div()
             .debug_selector(|| "button".into())
@@ -224,24 +242,6 @@ fn a_title_never_breaks_inside_a_word_at_any_width(cx: &mut TestAppContext) {
     }
 }
 
-struct Awaited(Shown);
-
-impl Render for Awaited {
-    fn render(
-        &mut self,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let shown = self.0;
-        let awaited = LargePlaceholder::new("card", (shown.fit)(shown.width));
-        let awaited = match shown.has_icon {
-            true => awaited.icon(),
-            false => awaited.two_lines(),
-        };
-        div().w(px(shown.width)).child(awaited)
-    }
-}
-
 #[gpui::test]
 fn what_stands_in_for_a_banner_stands_where_its_words_come(cx: &mut TestAppContext) {
     let page = Shown {
@@ -265,7 +265,11 @@ fn what_stands_in_for_a_banner_stands_where_its_words_come(cx: &mut TestAppConte
     for shown in [page, download] {
         for width in [330.0, 618.0, 760.0, 898.0, 1002.0, 1152.0] {
             let shown = Shown { width, ..shown };
-            let (_, window) = open(cx, move |_, _| Awaited(shown));
+            let awaited = Shown {
+                is_awaited: true,
+                ..shown
+            };
+            let (_, window) = open(cx, move |_, _| awaited);
             let awaited = parts.map(|part| window.debug_bounds(part).unwrap());
             let (_, window) = open(cx, move |_, _| shown);
             let come = parts.map(|part| window.debug_bounds(part).unwrap());

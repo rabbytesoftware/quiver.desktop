@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod awaited;
 mod back_link;
 mod disconnected;
 mod failed;
