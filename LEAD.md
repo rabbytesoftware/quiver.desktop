@@ -400,3 +400,8 @@ One gap that its readers named, small and yours: no test fails when the app goes
 Each has to fail when the line it guards is put back as it was at 2bbcaa80. No new layer for it; if one of the two can't be asked without a new layer, say so and leave it.
 
 `CHECKED <hash>`, then wait for notes.
+
+## 01:57Z
+STOP. All work ends for tonight. This stands above every note before it.
+Start nothing new: no further point, no merge, no test round. End the runs that are going. Commit what is there and push it to your own branch as it is (unfinished work as a commit that says so in its subject), so that nothing is lost with the machine.
+Then write STATUS.md: line 1 `STOPPED <hash>`, below it what is done, what is half done and where, what is untested. Push it, stop waiting for notes, and end the session.
