@@ -275,3 +275,20 @@ Take the places from the same numbers the real banner is laid out with, so they 
 
 ## 00:40Z
 1ba03804: crates/quiver-ui/tests/behaviour/tiles/banner_lines.rs now declares two types, `Shown` (line 12) and `Awaited` (line 227). One type a file, tests too: give `Awaited` and its test a file of their own beside it.
+
+## 01:04Z
+c810727a is in. Go on from `claude/atlantis-join` 2bbcaa80 (merge it first).
+
+The app ran on a real Mac for the first time. The page is too dark there: 217/213/207, the same at every place of it, where the same look on Linux is 253/250/245. The desktop doesn't come through the page at all, though it does through the sidebar.
+
+Cause: GPUI 0.2.2 adds alphas up. `metal_renderer.rs` lines 1208 to 1213 and `directx_renderer.rs` lines 1242 to 1245 blend the colour with SourceAlpha and OneMinusSourceAlpha, but the alpha with One and One. So what is see-through over something see-through makes the window's alpha the SUM of both, at most 1. The glass loses that share, and nothing takes its place, which is black. The pane (alpha about 0.86) over the wash of `WindowPaint` is the large case. Every wash over the sidebar (search field, mode bar, a row on hover, lines) is a small one: it takes its alpha from the glass too and gets darker than its token says. GPUI stays as it is; nothing of it is copied or patched.
+
+Wanted on `Backing::Translucent` and `Backing::Untinted`: what is on the screen is what the tokens say when they are laid over each other in the usual way, over the glass.
+
+1. The page: one see-through layer, not two. No wash and no veil is painted under the page; the page has the colour and the alpha that wash, veil and pane together would have (`Color::over` has the formula). Where the wash is a gradient, the page keeps it, as today. The same while the sidebar slides, floats or is hidden, for both sides, for the corners of the page (no gap and no double strip there), and while the overview of the hosts is open.
+2. The washes over the sidebar: give the painted colour back what the sum takes. With `d` the alpha that is below, `a` the wash's alpha, and `g` the light of the glass in that mode, painting `c + d*g` in place of `c` at the same alpha comes out right for that `g`; look whether something simpler does it, such as painting the row's ground and wash as one. Take whatever keeps the code small. Opaque windows don't change by a single value.
+3. Tests: a small model of GPUI's blending (colour as above, alpha summed and held at 1) over a few glass colours, compared with the usual blending: the page at most 2 of 255 off for light, dark, Auto with art and three Manual presets, each wash at most 4. They must fail on today's painting. Say in the decision log what GPUI does and what follows from it, and that the look on Linux doesn't show it.
+
+Also for the first launch: with a Core that can't start (it ended at once with an error), the page of the first launch shows nothing about it for as long as it is open. Look at what every other page says then, and at what happens when the person presses Install in that state. If they are left without a word, let it say what the disconnected page says, in its place and only then.
+
+Full round, `CHECKED <hash>`. I look at it on the Mac from here.
