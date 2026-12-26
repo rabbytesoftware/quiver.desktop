@@ -53,6 +53,8 @@ final screenshot).
 The stand-in serves whatever sits in a release's directory at `releases/download/<tag>/<asset>` (including the
 `checksums.txt` quiver.core verifies against) and answers `releases/expanded_assets/<tag>`. Every tag has a commit of its
 own (`fixtures/tag-release.sh`, the same tag always the same commit), and `build.sh` stamps a Core with the commit of its tag.
+A raw file is there under the name of its branch or tag and under its commit, as on GitHub. Without the second, a Core with
+Fletcher on takes every arrow for a repository without a manifest and tries to draft one first.
 
 What the box takes care of:
 

@@ -13,6 +13,7 @@ import urllib.parse
 from pathlib import Path
 
 from held_asset import send_asset
+from refs_at import refs_at
 
 STATE = Path(os.environ.get("UPSTREAM_STATE", "/workspace/run/upstream"))
 LOG_PATH = Path(os.environ.get("UPSTREAM_LOG", "/workspace/results/upstream.log"))
@@ -50,6 +51,12 @@ def sha256_of(path):
         for chunk in iter(lambda: handle.read(1 << 20), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def raw_file(user, repo, ref, rest):
+    names = [ref, *refs_at(STATE / "git" / user / f"{repo}.git", ref)]
+    places = [STATE.joinpath("raw", user, repo, name, *rest) for name in names]
+    return next((place for place in places if place.is_file()), places[0])
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -130,8 +137,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_text(404, "raw path needs /user/repo/ref/file")
             return
         user, repo, ref, rest = parts[0], parts[1], parts[2], parts[3:]
-        target = STATE.joinpath("raw", user, repo, ref, *rest)
-        if self.send_file(target, "text/plain; charset=utf-8"):
+        if self.send_file(raw_file(user, repo, ref, rest), "text/plain; charset=utf-8"):
             log_event(event="raw.served", user=user, repo=repo, ref=ref, file="/".join(rest))
 
     def route_search(self, parsed):
