@@ -65,7 +65,6 @@ impl<T> Store<T> {
         self.update(|v| *v = value);
     }
 
-    #[cfg(any(test, feature = "testing"))]
     pub fn revision(&self) -> u64 {
         *self.revision.borrow()
     }
