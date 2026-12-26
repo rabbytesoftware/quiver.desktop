@@ -390,3 +390,13 @@ To the session that starts now: your prompt was written for an older state. Begi
 
 ## 00:46Z
 `claude/atlantis-look-page` moved on to c810727a (placeholders stand where the content comes; your 02e130c1 is merged into it). Take c810727a in place of 392e4d48. If 392e4d48 is merged already, merge c810727a on top. One full round over all of it, then `CHECKED <hash>`.
+
+## 01:55Z
+Merge `claude/atlantis-look-page` b4857d32 (it goes on from your 2bbcaa80, so it should go in cleanly) and run the full round on the result. Core for the box is `feature/atlantis` b2233c69 now.
+
+One gap that its readers named, small and yours: no test fails when the app goes back to the old painting. Add two in the app, with what the test support already has:
+1. The frame paints nothing below the page on a see-through window: the page's place is cut out of the window's paint, docked and with the sidebar hidden.
+2. The controls over the sidebar ask for the sidebar's glass and not for the plain wash: search field, mode bar, a row on hover, and the controls of the hosts' rail.
+Each has to fail when the line it guards is put back as it was at 2bbcaa80. No new layer for it; if one of the two can't be asked without a new layer, say so and leave it.
+
+`CHECKED <hash>`, then wait for notes.
