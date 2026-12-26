@@ -1,0 +1,47 @@
+name: macOS stress
+
+on:
+  push:
+    branches: [ claude/atlantis-mac-int ]
+
+permissions:
+  contents: read
+
+jobs:
+  stress:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { name: ours race, ref: b2233c6908c7e4908c4b38f639ae4f5688f58ecb, flags: -race, runs: -test.count=1 }
+        - { name: ours plain, ref: b2233c6908c7e4908c4b38f639ae4f5688f58ecb, flags: "", runs: -test.count=3 }
+        - { name: develop race, ref: develop, flags: -race, runs: -test.count=1 }
+        - { name: develop plain, ref: develop, flags: "", runs: -test.count=3 }
+    name: ${{ matrix.name }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        repository: rabbytesoftware/quiver.core
+        ref: ${{ matrix.ref }}
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: go.mod
+        cache-dependency-path: go.sum
+    - name: stress
+      run: |
+        go test -tags integration ${{ matrix.flags }} -c -o stress.test ./tests/integration/stress
+        ( while sleep 30; do date; ps -axo pid,ppid,stat,etime,%cpu,command | grep -v "ps -axo\|grep\|/System\|/usr/libexec" | awk '$4 ~ /[0-9]+:/ ' | tail -40; echo; done ) > ps.log &
+        SAMPLER=$!
+        cd tests/integration/stress
+        code=0
+        ../../../stress.test -test.timeout 2400s -test.v ${{ matrix.runs }} > run.log 2>&1 || code=1; grep -E "^ *--- |ThreadSanitizer|timeout|panic|^(FAIL|PASS)" run.log
+        kill $SAMPLER
+        exit $code
+    - if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ps ${{ matrix.name }}
+        path: ps.log
+        retention-days: 1
