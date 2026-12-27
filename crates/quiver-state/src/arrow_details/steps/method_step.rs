@@ -11,17 +11,6 @@ pub struct MethodStep {
     texts: Vec<String>,
 }
 
-fn titled(
-    title: &str,
-    kind: StepKind,
-    fact: Option<StepFact>,
-) -> (StepTitle, Option<StepFact>) {
-    if let Some(own) = StepTitle::own(title) {
-        return (own, fact);
-    }
-    (fact.map_or(StepTitle::Kind(kind), StepTitle::Fact), None)
-}
-
 fn texts(
     step: &ArrowStepDefinition,
     platform: &str,
@@ -58,11 +47,13 @@ impl MethodStep {
             _ => false,
         };
         let kind = StepKind::of(step);
-        let (title, fact) = titled(step.title(), kind, StepFact::of(step, platform));
+        let fact = StepFact::of(step, platform);
+        let title = StepTitle::of(step.title(), kind, fact.clone());
+        let is_its_own = matches!(title, StepTitle::Own(_));
         Self {
             kind,
             title,
-            fact,
+            fact: fact.filter(|_| is_its_own),
             needs_admin,
             texts: texts(step, platform),
         }

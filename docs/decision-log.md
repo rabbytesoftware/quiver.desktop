@@ -1439,6 +1439,6 @@ The edge of a banner settles the colour alone, so the icon is waited for only wh
 
 ## 2026-12-27 — A step without a title
 
-`MethodStep` decides what stands in the title's place: what the step does, or else the sentence of its kind. What went
+`StepTitle` decides what stands in the title's place: what the step does, or else the sentence of its kind. What went
 into the title isn't said a second time below it. A step of a running job has no more than its kind, because quiver.core
 sends no command and no address with it.

@@ -15,9 +15,15 @@ pub enum StepTitle {
 }
 
 impl StepTitle {
-    pub fn own(title: &str) -> Option<Self> {
-        let is_blank = title.trim().is_empty();
-        (!is_blank).then(|| Self::Own(title.into()))
+    pub fn of(
+        title: &str,
+        kind: StepKind,
+        fact: Option<StepFact>,
+    ) -> Self {
+        if !title.trim().is_empty() {
+            return Self::Own(title.into());
+        }
+        fact.map_or(Self::Kind(kind), Self::Fact)
     }
 
     pub fn read(

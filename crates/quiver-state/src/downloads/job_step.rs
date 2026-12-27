@@ -11,7 +11,7 @@ pub struct JobStep {
 }
 
 fn title_of(step: &StepProgress) -> StepTitle {
-    StepTitle::own(&step.title).unwrap_or(StepTitle::Kind(StepKind::named(&step.step_type)))
+    StepTitle::of(&step.title, StepKind::named(&step.step_type), None)
 }
 
 impl JobStep {
