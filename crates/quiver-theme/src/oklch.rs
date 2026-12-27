@@ -2,6 +2,9 @@ use std::f32::consts::TAU;
 
 use crate::color::Color;
 
+const HALVINGS: usize = 24;
+const ROUNDING: f32 = 1e-4;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Oklch {
     pub l: f32,
@@ -45,18 +48,49 @@ impl Oklch {
     }
 
     pub fn to_color(self) -> Color {
+        let channels = self.linear();
+        if can_be_shown(channels) {
+            return Color::from_linear(channels, self.a);
+        }
+        let range = (0..HALVINGS).fold([0.0, self.c], |range, _| self.nearer(range));
+        Color::from_linear(
+            Self {
+                c: range[0],
+                ..self
+            }
+            .linear(),
+            self.a,
+        )
+    }
+
+    fn nearer(
+        self,
+        [shown, beyond]: [f32; 2],
+    ) -> [f32; 2] {
+        let c = shown.midpoint(beyond);
+        if can_be_shown(Self { c, ..self }.linear()) {
+            return [c, beyond];
+        }
+        [shown, c]
+    }
+
+    fn linear(self) -> [f32; 3] {
         let hue = self.h.to_radians();
         let (green_red, blue_yellow) = (self.c * hue.cos(), self.c * hue.sin());
         let long = (self.l + 0.396_337_78 * green_red + 0.215_803_76 * blue_yellow).powi(3);
         let medium = (self.l - 0.105_561_346 * green_red - 0.063_854_17 * blue_yellow).powi(3);
         let short = (self.l - 0.089_484_18 * green_red - 1.291_485_5 * blue_yellow).powi(3);
-        let channels = [
+        [
             4.076_741_7 * long - 3.307_711_6 * medium + 0.230_969_94 * short,
             -1.268_438 * long + 2.609_757_4 * medium - 0.341_319_4 * short,
             -0.004_196_086_3 * long - 0.703_418_6 * medium + 1.707_614_7 * short,
-        ];
-        Color::from_linear(channels, self.a)
+        ]
     }
+}
+
+fn can_be_shown(channels: [f32; 3]) -> bool {
+    let shown = -ROUNDING..=1.0 + ROUNDING;
+    channels.iter().all(|channel| shown.contains(channel))
 }
 
 #[cfg(test)]
@@ -92,6 +126,19 @@ mod tests {
         for bytes in [[29, 172, 208], [33, 3, 63], [255, 255, 255], [67, 11, 12]] {
             let color = Color::from_bytes(bytes);
             assert_same(Oklch::of(color).to_color(), color);
+        }
+    }
+
+    #[test]
+    fn a_colour_no_screen_shows_keeps_its_hue_and_lightness_and_loses_chroma() {
+        for step in 0..72_u8 {
+            let asked = Oklch::new(0.44, 0.3, f32::from(step) * 5.0);
+            let found = Oklch::of(asked.to_color());
+            let turned = (found.h - asked.h + 180.0).rem_euclid(360.0) - 180.0;
+            let is_kept = turned.abs() < 1.0 && (found.l - asked.l).abs() < 0.005;
+            assert!(is_kept && found.c < asked.c, "{asked:?}: {found:?}");
+            let more = Oklch::new(asked.l, found.c + 0.005, asked.h);
+            assert!(!can_be_shown(more.linear()), "{asked:?} could be stronger");
         }
     }
 
