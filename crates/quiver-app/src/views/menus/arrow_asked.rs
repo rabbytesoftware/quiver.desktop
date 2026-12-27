@@ -159,7 +159,7 @@ impl ArrowAsked {
         window: &mut Window,
         cx: &mut App,
     ) {
-        if !self.look_at(None, |now, _| now.still_offers(removal), cx) {
+        if !self.look_at(None, |now, _| now.is_free_to_go(), cx) {
             return log::info!("{} no longer allows its removal", self.arrow);
         }
         let from = AskedFrom::page_of(self.app.read(cx));

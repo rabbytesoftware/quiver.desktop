@@ -1,6 +1,6 @@
 use crate::arrow_details::banner::Offer;
 use crate::arrow_details::live::{known_by_row, with_live};
-use crate::arrow_details::removal::{is_still_offered, removal_to_ask, Removal};
+use crate::arrow_details::removal::{offered_removals, removal_to_ask, Removal};
 use crate::arrow_details::settings_dialog::Management;
 use crate::domain::{ArrowDetail, ArrowEntry};
 use crate::downloads::HostDownloads;
@@ -52,13 +52,11 @@ impl ArrowNow<'_> {
         Management::all_of(detail, job, self.entries)
     }
 
-    pub fn still_offers(
-        &self,
-        removal: Removal,
-    ) -> bool {
+    pub fn is_free_to_go(&self) -> bool {
         self.row.is_some_and(|row| {
             let job = self.downloads.active_job(&row.namespace);
-            !self.is_leaving && is_still_offered(removal, &known_by_row(row), Some(row), job)
+            let is_free = !offered_removals(&known_by_row(row), job).is_empty();
+            !self.is_leaving && (row.awaits_state || is_free)
         })
     }
 
@@ -161,12 +159,12 @@ mod tests {
     }
 
     #[test]
-    fn a_removal_that_was_picked_counts_only_while_the_row_allows_it() {
+    fn an_arrow_can_go_until_it_runs_or_goes_already() {
         for (state, is_leaving, expected) in [
             (ArrowState::Ready, false, true),
             (ArrowState::Ready, true, false),
             (ArrowState::Running, false, false),
-            (ArrowState::Absent, false, false),
+            (ArrowState::Absent, false, true),
         ] {
             let row = ArrowEntry {
                 state,
@@ -180,7 +178,7 @@ mod tests {
                 downloads: &HostDownloads::default(),
                 platform: PLATFORM,
             };
-            assert_eq!(now.still_offers(Removal::Uninstall), expected, "{state:?}");
+            assert_eq!(now.is_free_to_go(), expected, "{state:?}");
         }
     }
 
