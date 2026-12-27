@@ -239,7 +239,7 @@ impl RenderOnce for IconButton {
         let pressable = Pressable {
             id: self.id,
             enabled: is_enabled,
-            ring: FocusRing::around(palette.tint, shape.radius, shape.border),
+            ring: FocusRing::around(self.look.ring(&palette), shape.radius, shape.border),
             on_click: self.on_click,
         };
         let (element, ring) = pressable.apart_through(&focus, window, cx);
@@ -267,7 +267,7 @@ impl RenderOnce for IconButton {
             IconButtonLook::Header
             | IconButtonLook::Sidebar
             | IconButtonLook::Dialog
-            | IconButtonLook::Art
+            | IconButtonLook::Art(_)
             | IconButtonLook::Small => plate.on(element),
         };
         element

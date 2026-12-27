@@ -1467,5 +1467,6 @@ window without a colour made it nearly black. The boards show the hash; this rep
 and lightness. Cutting off each channel turned the hue by up to 28 degrees, by another amount at each lightness.
 
 `ArtGrounds` in `quiver-ui` asks `ArtReader` for a ground whenever something is painted on it, so art in flight is right
-too. Only art that is drawn has its icon read: a banner that shows needs none. Each icon is read once, off the thread of
-the window. A collection names its icon for the window as well, because its large card shows it.
+too. A card whose banner shows doesn't have its icon read, and a large card only until the edge of its banner is known.
+Each icon is read once, off the thread of the window. A control on art takes its focus ring from the ink as well, and its
+wash is the opposite of its ink: the window has the hue of the same icon, and a black wash takes contrast from dark ink. A collection names its icon for the window as well, because its large card shows it.

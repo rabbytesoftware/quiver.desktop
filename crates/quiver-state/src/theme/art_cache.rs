@@ -149,7 +149,7 @@ impl ArtCache {
         }
     }
 
-    pub fn is_waiting(
+    fn is_waiting(
         &self,
         picture: &str,
     ) -> bool {

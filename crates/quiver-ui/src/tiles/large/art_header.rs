@@ -90,10 +90,13 @@ impl ParentElement for ArtHeader {
     }
 }
 
-fn cross((id, label, act): (ElementId, SharedString, ClickFn)) -> Div {
+fn cross(
+    (id, label, act): (ElementId, SharedString, ClickFn),
+    ink: Hsla,
+) -> Div {
     let place = id.to_string();
     let button = IconButton::new(id, IconName::X)
-        .look(IconButtonLook::Art)
+        .look(IconButtonLook::Art(ink))
         .on_click(move |event, window, cx| act(event, window, cx))
         .child(probe(place, Kind::Button, label, true, ""));
     div()
@@ -117,6 +120,7 @@ impl RenderOnce for ArtHeader {
         }
         let surface = large_art::surface(&self.art, self.surface, cx);
         let ground = ground(&surface, is_drawn, fit, Radius::CONTROL);
+        let on_the_picture = self.art.ink_on_the_picture(cx);
         let title = self.title(fit.title, ink);
         let gap = px(fit.gap);
         let art = LargeArt {
@@ -169,7 +173,7 @@ impl RenderOnce for ArtHeader {
             .child(ground)
             .child(words)
             .child(picture)
-            .children(self.close.map(cross))
+            .children(self.close.map(|close| cross(close, on_the_picture)))
     }
 }
 

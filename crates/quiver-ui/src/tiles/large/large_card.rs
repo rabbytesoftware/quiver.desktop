@@ -237,10 +237,14 @@ impl LargeCard {
         let id = child_id(&self.id, "banner");
         let name = self.art.name.clone();
         let reported = probe(format!("{}.banner", self.id), Kind::Button, name, true, "");
+        let ring = match self.art.is_drawn(cx) {
+            true => self.art.ink_on_the_picture(cx),
+            false => cx.quiver().palette.tint,
+        };
         let pressable = Pressable {
             id,
             enabled: true,
-            ring: FocusRing::around(cx.quiver().palette.tint, 0.0, 0.0),
+            ring: FocusRing::around(ring, 0.0, 0.0),
             on_click: Some(act),
         };
         let (banner, ring) = pressable.apart(window, cx);

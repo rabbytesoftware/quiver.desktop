@@ -109,6 +109,16 @@ impl TileArt {
             .is_none_or(|banner| !banner.is_loaded(cx))
     }
 
+    pub(crate) fn ink_on_the_picture(
+        &self,
+        cx: &mut App,
+    ) -> Hsla {
+        if self.is_drawn(cx) {
+            return hsla(self.ground(cx).banner(cx.quiver().mode).ink());
+        }
+        white()
+    }
+
     pub fn arrow_icon(&self) -> ArrowIcon {
         ArrowIcon::new(self.letter.clone(), self.hue).picture(self.icon.clone())
     }
