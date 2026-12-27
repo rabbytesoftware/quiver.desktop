@@ -1,10 +1,9 @@
 use gpui::prelude::*;
-use gpui::{div, px, white, App, Div, Hsla, Pixels, Size, Window};
+use gpui::{div, px, App, Div, Hsla, Pixels, Size, Window};
 
 use crate::motion::flights::art_look::ArtLook;
 use crate::pictures::dot_pattern::DotPattern;
 use crate::pictures::photo::Photo;
-use crate::style::active_quiver::ActiveQuiver;
 use crate::tiles::art::art_text;
 use crate::tiles::art::drawn_look::DrawnLook;
 use crate::tiles::art::filling::filling;
@@ -35,13 +34,28 @@ impl FlyingArt {
         }
     }
 
+    fn look(
+        &self,
+        cx: &App,
+    ) -> DrawnLook {
+        let card = self.art.look(self.size, cx);
+        let banner = large_art::look(&self.art, self.size, cx);
+        card.towards(banner, self.share)
+    }
+
     fn drawn(
         &self,
         look: &DrawnLook,
+        letter_ink: Hsla,
     ) -> Div {
-        let ink = white().opacity(GHOST_OPACITY);
+        let ink = Hsla::from(look.ink);
         let letter = self.art.letter.clone();
-        let ghost = art_text::letter(letter, look.ghost_text, GHOST_TRACKING, ink);
+        let ghost = art_text::letter(
+            letter,
+            look.ghost_text,
+            GHOST_TRACKING,
+            ink.opacity(GHOST_OPACITY),
+        );
         let icon = self
             .art
             .icon
@@ -49,7 +63,7 @@ impl FlyingArt {
             .map(|url| Photo::new(url).only_moved());
         filling()
             .bg(Hsla::from(look.ground))
-            .child(DotPattern::Art.in_color(white().opacity(look.dots)))
+            .child(DotPattern::Art.in_color(ink.opacity(look.dots)))
             .child(
                 div()
                     .absolute()
@@ -57,7 +71,7 @@ impl FlyingArt {
                     .bottom(px(look.ghost_bottom))
                     .child(ghost),
             )
-            .child(look.mark.placed(&self.art, icon))
+            .child(look.mark.placed((&self.art.letter, letter_ink), icon))
     }
 }
 
@@ -67,10 +81,7 @@ impl RenderOnce for FlyingArt {
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let (mode, tone) = (cx.quiver().mode, cx.quiver().drawn);
-        let card = self.art.look(mode, self.size);
-        let banner = large_art::look(&self.art, tone, self.size);
-        let drawn = self.drawn(&card.towards(banner, self.share));
+        let drawn = self.drawn(&self.look(cx), self.art.letter_ink(cx));
         let picture = match self.art.banner_photo() {
             Some(banner) => filling().child(banner.only_moved().stand_in(drawn)),
             None => drawn,
@@ -87,9 +98,73 @@ impl RenderOnce for FlyingArt {
 
 #[cfg(test)]
 mod tests {
-    use gpui::size;
+    use gpui::{size, SharedString, TestAppContext};
+    use quiver_theme::art::{ArtGround, Surface};
+    use quiver_theme::gradient::Backing;
+    use quiver_theme::{Color, Mode, Tokens};
 
     use super::*;
+    use crate::style::palette::hsla;
+    use crate::tiles::art::art_grounds::ArtGrounds;
+    use crate::tiles::art::icon_reader::IconReader;
+    use crate::tiles::large::large_card::LargeCard;
+
+    const RED_HUE: f32 = 25.0;
+    const LIGHT_BLUE: Color = Color::rgba(0.49, 0.78, 0.98, 1.0);
+
+    struct BlueIcons;
+
+    impl IconReader for BlueIcons {
+        fn ground(
+            &self,
+            hue: f32,
+            icon: Option<&SharedString>,
+            _: &App,
+        ) -> ArtGround {
+            icon.map_or(ArtGround::OfHue(hue), |_| ArtGround::OfIcon(LIGHT_BLUE))
+        }
+
+        fn look_at(
+            &self,
+            _: &SharedString,
+            _: &mut App,
+        ) {
+        }
+    }
+
+    fn art(icon: Option<&'static str>) -> TileArt {
+        TileArt::new("Docker", "docker", "D", RED_HUE).icon(icon.map(Into::into))
+    }
+
+    #[gpui::test]
+    fn a_card_its_banner_and_the_flight_between_them_have_the_ground_and_ink_of_the_icon(
+        cx: &mut TestAppContext
+    ) {
+        cx.update(|cx| ArtGrounds::install(BlueIcons, cx));
+        for mode in [Mode::Light, Mode::Dark] {
+            let tokens = Tokens::neutral(mode, Backing::Opaque);
+            cx.update(|cx| crate::install(cx, mode, Backing::Opaque, &tokens));
+            let hue = ArtGround::OfHue(RED_HUE);
+            for (icon, wanted) in [
+                (Some("blue"), [Surface::flat(LIGHT_BLUE); 2]),
+                (None, [hue.card(mode), hue.banner(mode)]),
+            ] {
+                let seen = [0.0, 1.0].map(|share| {
+                    let looks = [ArtLook::Card, ArtLook::Banner];
+                    let flying = FlyingArt::new(art(icon), looks, share, Size::default());
+                    let look = cx.read(|cx| flying.look(cx));
+                    [look.ground, look.ink]
+                });
+                let painted = wanted.map(|surface| {
+                    let [ground, ink] = [surface.bottom(), surface.ink()];
+                    [ground, ink].map(|color| hsla(color).into())
+                });
+                assert_eq!(seen, painted, "{icon:?} {mode:?}");
+                let words = cx.read(|cx| LargeCard::ink(&art(icon), None, cx));
+                assert_eq!(words, hsla(wanted[1].ink()), "{icon:?} {mode:?}");
+            }
+        }
+    }
 
     #[test]
     fn only_a_picture_on_its_way_to_a_card_has_the_name() {

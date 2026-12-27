@@ -1,6 +1,6 @@
 use gpui::Global;
 use quiver_theme::gradient::Backing;
-use quiver_theme::{DrawnTone, Mode, Tokens};
+use quiver_theme::{Mode, Tokens};
 
 use crate::style::palette::Palette;
 
@@ -9,7 +9,6 @@ pub struct QuiverTheme {
     pub mode: Mode,
     pub backing: Backing,
     pub palette: Palette,
-    pub(crate) drawn: DrawnTone,
 }
 
 impl Global for QuiverTheme {}
@@ -24,7 +23,6 @@ impl QuiverTheme {
             mode,
             backing,
             palette: Palette::of(tokens),
-            drawn: tokens.drawn,
         }
     }
 

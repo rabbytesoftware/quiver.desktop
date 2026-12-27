@@ -161,12 +161,12 @@ mod tests {
             ),
             (
                 "collection",
-                NamedArt::of_collection(collection, None),
+                NamedArt::of_collection(collection, [None, None]),
                 Tint::of_hue(hue),
             ),
             (
                 "collection with a banner",
-                NamedArt::of_collection(collection, Some("banner")),
+                NamedArt::of_collection(collection, [Some("banner"), None]),
                 Tint::of(RED),
             ),
             (

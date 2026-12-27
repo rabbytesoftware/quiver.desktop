@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, linear_color_stop, linear_gradient, px, relative, white, Div, Hsla};
+use gpui::{div, linear_color_stop, linear_gradient, px, relative, Div, Hsla};
 use quiver_theme::art::{Side, Surface};
 use quiver_theme::Color;
 
@@ -10,28 +10,23 @@ use crate::tiles::large::large_card_fit::LargeCardFit;
 const DOT_OPACITY: f32 = 0.14;
 
 pub(super) fn ground(
-    surface: Option<&Surface>,
+    surface: &Surface,
     is_drawn: bool,
     fit: LargeCardFit,
     corner: f32,
-    own: Hsla,
 ) -> Div {
     let whole = div()
         .absolute()
         .top_0()
         .left_0()
         .size_full()
-        .rounded_t(px(corner))
-        .bg(own);
-    let colored = match surface {
-        Some(surface) => colored(whole, surface, fit, corner),
-        None => whole,
-    };
-    colored.children(is_drawn.then(dots))
+        .rounded_t(px(corner));
+    let ink = hsla(surface.ink());
+    colored(whole, surface, fit, corner).children(is_drawn.then(|| dots(ink)))
 }
 
-fn dots() -> Div {
-    let ink = white().opacity(DOT_OPACITY);
+fn dots(ink: Hsla) -> Div {
+    let ink = ink.opacity(DOT_OPACITY);
     div()
         .debug_selector(|| "large-ground-dots".into())
         .absolute()

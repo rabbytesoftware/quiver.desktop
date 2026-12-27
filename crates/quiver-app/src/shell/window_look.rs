@@ -1,4 +1,3 @@
-use gpui::prelude::*;
 use gpui::{App, Context, Entity, Window, WindowAppearance};
 use quiver_theme::gradient::Conditions;
 use quiver_theme::{conditions, Mode, SidebarGlass};
@@ -47,7 +46,7 @@ impl WindowLook {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let art = cx.new(|_| ArtReader::default());
+        let art = ArtReader::install(cx);
         cx.observe_in(&app, window, |look, _, window, cx| look.dress(window, cx))
             .detach();
         cx.observe_in(&art, window, |look, _, window, cx| look.dress(window, cx))
@@ -205,6 +204,7 @@ mod tests {
     use futures_util::future::BoxFuture;
     use gpui::http_client::http::HeaderValue;
     use gpui::http_client::{self, AsyncBody, HttpClient, Request, Response, Url};
+    use gpui::prelude::*;
     use gpui::{div, TestAppContext, VisualTestContext};
     use quiver_state::shell::SidebarPresence;
     use quiver_state::theme::{NamedArt, PageArt, Scheme, ThemeMode};
@@ -335,7 +335,7 @@ mod tests {
         };
         go(&app, collection.clone(), cx);
         assert_eq!(worn_tint(&app, cx), hue_of(NAMESPACE), "not read yet");
-        let art = NamedArt::of_collection(COLLECTION, None);
+        let art = NamedArt::of_collection(COLLECTION, [None, None]);
         app.update(cx, |app, cx| app.name_art(collection, art, cx));
         cx.run_until_parked();
         assert_eq!(worn_tint(&app, cx), hue_of(COLLECTION));

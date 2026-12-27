@@ -12,12 +12,11 @@ use crate::buttons::icon_button::IconButton;
 use crate::buttons::icon_button_look::IconButtonLook;
 use crate::inspect::{probe, Kind};
 use crate::pictures::icon_name::IconName;
-use crate::style::active_quiver::ActiveQuiver;
 use crate::style::pressable::ClickFn;
 use crate::text::tracked_text::TrackedText;
 use crate::text::wrapped_text::wrapping_box;
 use crate::tiles::large::ground::ground;
-use crate::tiles::large::large_art::{own_color, LargeArt};
+use crate::tiles::large::large_art::{self, LargeArt};
 use crate::tiles::large::large_card::{naming, LargeCard};
 use crate::tiles::large::large_card_fit::LargeCardFit;
 use crate::tiles::tile_art::TileArt;
@@ -91,10 +90,13 @@ impl ParentElement for ArtHeader {
     }
 }
 
-fn cross((id, label, act): (ElementId, SharedString, ClickFn)) -> Div {
+fn cross(
+    (id, label, act): (ElementId, SharedString, ClickFn),
+    ink: Hsla,
+) -> Div {
     let place = id.to_string();
     let button = IconButton::new(id, IconName::X)
-        .look(IconButtonLook::Art)
+        .look(IconButtonLook::Art(ink))
         .on_click(move |event, window, cx| act(event, window, cx))
         .child(probe(place, Kind::Button, label, true, ""));
     div()
@@ -111,10 +113,14 @@ impl RenderOnce for ArtHeader {
         cx: &mut App,
     ) -> impl IntoElement {
         let fit = LargeCardFit::header(self.art_width);
-        let ink = LargeCard::ink(self.surface.as_ref());
+        let ink = LargeCard::ink(&self.art, self.surface, cx);
         let is_drawn = self.art.is_drawn(cx);
-        let own = own_color(&self.art, cx.quiver().drawn);
-        let ground = ground(self.surface.as_ref(), is_drawn, fit, Radius::CONTROL, own);
+        if self.surface.is_none() {
+            self.art.look_at_icon(cx);
+        }
+        let surface = large_art::surface(&self.art, self.surface, cx);
+        let ground = ground(&surface, is_drawn, fit, Radius::CONTROL);
+        let on_the_picture = self.art.ink_on_the_picture(cx);
         let title = self.title(fit.title, ink);
         let gap = px(fit.gap);
         let art = LargeArt {
@@ -167,7 +173,7 @@ impl RenderOnce for ArtHeader {
             .child(ground)
             .child(words)
             .child(picture)
-            .children(self.close.map(cross))
+            .children(self.close.map(|close| cross(close, on_the_picture)))
     }
 }
 

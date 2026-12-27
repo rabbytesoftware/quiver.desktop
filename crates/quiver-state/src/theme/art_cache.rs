@@ -1,5 +1,6 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
+use quiver_theme::art::ArtGround;
 use quiver_theme::Color;
 
 use super::named_art::hue_of;
@@ -9,6 +10,7 @@ use super::{ArtColors, NamedArt, PageArt, ShownArt};
 #[derive(Debug, Default)]
 pub struct ArtCache {
     readings: HashMap<String, Reading>,
+    unreadable: HashSet<String>,
     opened: Option<PageArt>,
 }
 
@@ -30,9 +32,14 @@ impl ArtCache {
             return Vec::new();
         };
         let pictures = [art.banner.clone(), art.icon.clone()].into_iter().flatten();
-        pictures
-            .filter(|picture| !self.readings.contains_key(picture))
-            .collect()
+        pictures.filter(|picture| !self.is_asked(picture)).collect()
+    }
+
+    pub fn is_asked(
+        &self,
+        picture: &str,
+    ) -> bool {
+        self.readings.contains_key(picture)
     }
 
     pub fn mark_asked(
@@ -47,6 +54,10 @@ impl ArtCache {
         picture: &str,
         measured: Option<ArtColors>,
     ) {
+        match measured {
+            Some(_) => self.unreadable.remove(picture),
+            None => self.unreadable.insert(picture.to_owned()),
+        };
         let reading = measured.map_or(Reading::Failed, Reading::Measured);
         self.readings.insert(picture.to_owned(), reading);
     }
@@ -62,6 +73,34 @@ impl ArtCache {
     ) -> Option<ShownArt> {
         self.art(named)
             .map_or(Some(ShownArt::Nothing), |art| self.color_of(art))
+    }
+
+    pub fn ground(
+        &self,
+        hue: f32,
+        icon: Option<&str>,
+    ) -> ArtGround {
+        if let Some(shown) = self.icon_of(hue, icon) {
+            return shown.ground();
+        }
+        if icon.is_some_and(|icon| self.unreadable.contains(icon)) {
+            return ArtGround::OfHue(hue);
+        }
+        ArtGround::Neutral
+    }
+
+    fn icon_of(
+        &self,
+        hue: f32,
+        icon: Option<&str>,
+    ) -> Option<ShownArt> {
+        if icon.is_some_and(|icon| self.is_waiting(icon)) {
+            return None;
+        }
+        let Some(colors) = icon.and_then(|icon| self.colors(icon)) else {
+            return Some(ShownArt::NoPicture { hue });
+        };
+        Some(colors.dominant.map_or(ShownArt::Grey, ShownArt::Colored))
     }
 
     fn art<'a>(
@@ -81,17 +120,16 @@ impl ArtCache {
         if let Some(edge) = self.edge_of(art) {
             return Some(ShownArt::Colored(edge));
         }
-        let pictures = [art.banner.as_deref(), art.icon.as_deref()];
-        if pictures.into_iter().flatten().any(|it| self.is_waiting(it)) {
+        let banner = art.banner.as_deref();
+        if banner.is_some_and(|banner| self.is_waiting(banner)) {
             return None;
         }
-        let [banner, icon] = pictures.map(|picture| self.colors(picture?));
-        if banner.is_none() && icon.is_none() {
-            let hue = hue_of(&art.namespace);
-            return Some(ShownArt::NoPicture { hue });
+        let shown = self.icon_of(hue_of(&art.namespace), art.icon.as_deref())?;
+        let is_banner_read = banner.is_some_and(|banner| self.colors(banner).is_some());
+        match shown {
+            ShownArt::NoPicture { .. } if is_banner_read => Some(ShownArt::Grey),
+            shown => Some(shown),
         }
-        let color = icon.and_then(|colors| colors.dominant);
-        Some(color.map_or(ShownArt::Grey, ShownArt::Colored))
     }
 
     fn edge_of(
@@ -186,6 +224,35 @@ mod tests {
         for (banner, icon, wanted) in cases {
             assert_eq!(shown(banner, icon), Some(wanted), "{banner:?} {icon:?}");
         }
+    }
+
+    #[test]
+    fn drawn_art_wears_its_icon_as_the_window_does() {
+        const HUE: f32 = 20.0;
+        let blue = ArtColors {
+            dominant: Some(BLUE),
+            ..GREY
+        };
+        let mut cache = ArtCache::default();
+        let drawn = |cache: &ArtCache| cache.ground(HUE, Some("icon"));
+        assert_eq!(cache.ground(HUE, None), ArtGround::OfHue(HUE), "no icon");
+        assert_eq!(drawn(&cache), ArtGround::Neutral, "not asked");
+        cache.mark_asked("icon");
+        assert_eq!(drawn(&cache), ArtGround::Neutral, "on its way");
+        cache.keep("icon", None);
+        assert_eq!(drawn(&cache), ArtGround::OfHue(HUE), "unreadable");
+        cache.forget_failed();
+        cache.mark_asked("icon");
+        assert_eq!(drawn(&cache), ArtGround::OfHue(HUE), "asked again");
+        cache.keep("icon", Some(GREY));
+        assert_eq!(drawn(&cache), ArtGround::Neutral, "a grey icon");
+        cache.keep("icon", Some(blue));
+        assert_eq!(drawn(&cache), ArtGround::OfIcon(BLUE), "a blue icon");
+        let page = NamedArt::Shown(PageArt {
+            banner: None,
+            ..art()
+        });
+        assert_eq!(cache.shown(&page), Some(ShownArt::Colored(BLUE)));
     }
 
     #[test]

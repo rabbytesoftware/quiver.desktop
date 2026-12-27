@@ -31,11 +31,11 @@ pub(super) fn hero(
     let app = view.app.read(cx);
     let fit = LargeCardFit::page(content_width(app, window));
     let surface = view.arrow.read(cx).banner().read(cx).surface();
+    let art = art_of(&page.hero, detail);
     let controls = BannerControls {
-        ink: LargeCard::ink(surface.as_ref()),
+        ink: LargeCard::ink(&art, surface, cx),
     };
     let perch = app.perch_of_banner(view.arrow.read(cx).asked());
-    let art = art_of(&page.hero, detail);
     let notice = page
         .notice
         .as_ref()

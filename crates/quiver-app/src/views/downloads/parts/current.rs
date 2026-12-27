@@ -44,10 +44,10 @@ fn large_card(
     let surface = view.banner.read(cx).surface();
     let app = view.app.read(cx);
     let fit = LargeCardFit::download(view.width(window, cx));
-    let controls = BannerControls {
-        ink: LargeCard::ink(surface.as_ref()),
-    };
     let art = tiles::art(&build_tile(&card.tile));
+    let controls = BannerControls {
+        ink: LargeCard::ink(&art, surface, cx),
+    };
     let icon = art.arrow_icon();
     let line = card.line(&app.translator);
     let place = format!("{LARGE}:{}", card.namespace);

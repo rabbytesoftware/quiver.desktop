@@ -30,13 +30,14 @@ impl NamedArt {
 
     pub fn of_collection(
         namespace: &str,
-        banner: Option<&str>,
+        [banner, icon]: [Option<&str>; 2],
     ) -> Self {
-        let banner = banner.filter(|banner| !banner.is_empty());
+        let named =
+            |picture: Option<&str>| picture.filter(|url| !url.is_empty()).map(str::to_owned);
         Self::Shown(PageArt {
             namespace: namespace.to_owned(),
-            banner: banner.map(str::to_owned),
-            icon: None,
+            banner: named(banner),
+            icon: named(icon),
         })
     }
 }
@@ -60,18 +61,22 @@ mod tests {
     }
 
     #[test]
-    fn a_collection_names_its_banner_if_it_has_one() {
+    fn a_collection_names_the_pictures_it_has() {
         let namespace = "github.com/a/collection";
-        let named = |banner: Option<&str>| {
+        let named = |[banner, icon]: [Option<&str>; 2]| {
             NamedArt::Shown(PageArt {
                 namespace: namespace.into(),
                 banner: banner.map(Into::into),
-                icon: None,
+                icon: icon.map(Into::into),
             })
         };
-        for (banner, wanted) in [(Some("wide"), Some("wide")), (Some(""), None), (None, None)] {
-            let art = NamedArt::of_collection(namespace, banner);
-            assert_eq!(art, named(wanted), "{banner:?}");
+        for (pictures, wanted) in [
+            ([Some("wide"), Some("small")], [Some("wide"), Some("small")]),
+            ([Some(""), Some("small")], [None, Some("small")]),
+            ([None, Some("")], [None, None]),
+        ] {
+            let art = NamedArt::of_collection(namespace, pictures);
+            assert_eq!(art, named(wanted), "{pictures:?}");
         }
     }
 

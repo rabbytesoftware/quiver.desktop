@@ -1,4 +1,4 @@
-use gpui::{black, transparent_black, white, Hsla};
+use gpui::{transparent_black, Hsla};
 use quiver_theme::Radius;
 
 use crate::buttons::banner_role::BannerRole;
@@ -6,7 +6,7 @@ use crate::buttons::button_tone::ButtonTone;
 use crate::buttons::face::Face;
 use crate::buttons::icon_button::IconButton;
 use crate::buttons::icon_button_shape::IconButtonShape;
-use crate::style::palette::Palette;
+use crate::style::palette::{behind, Palette};
 
 const ART_SIDE: f32 = 30.0;
 const ART_WASH: f32 = 0.34;
@@ -19,7 +19,7 @@ pub enum IconButtonLook {
     Sidebar,
     Dialog,
     Corner,
-    Art,
+    Art(Hsla),
     Small,
     Banner(BannerRole, Hsla),
 }
@@ -30,7 +30,7 @@ impl IconButtonLook {
             Self::Header | Self::Sidebar => [28.0, 16.0, Radius::ROW, 0.0],
             Self::Dialog => [28.0, 16.0, Radius::CONTROL, 0.0],
             Self::Corner => [24.0, 14.0, Radius::BADGE, 0.0],
-            Self::Art => [ART_SIDE, 16.0, ART_SIDE / 2.0, 0.0],
+            Self::Art(_) => [ART_SIDE, 16.0, ART_SIDE / 2.0, 0.0],
             Self::Small => [20.0, 12.0, Radius::BADGE, 0.0],
             Self::Banner(..) => [IconButton::BANNER_WIDTH, 18.0, Radius::CONTROL, 1.0],
         };
@@ -42,13 +42,25 @@ impl IconButtonLook {
         }
     }
 
+    pub(crate) fn ring(
+        self,
+        palette: &Palette,
+    ) -> Hsla {
+        match self {
+            Self::Art(ink) | Self::Banner(_, ink) => ink,
+            Self::Header | Self::Sidebar | Self::Dialog | Self::Corner | Self::Small => {
+                palette.tint
+            }
+        }
+    }
+
     pub(crate) fn selected(
         self,
         palette: &Palette,
     ) -> Hsla {
         match self {
             Self::Sidebar => palette.on_glass(palette.sidebar_soft_strong),
-            Self::Art => black().opacity(ART_HOVERED_WASH),
+            Self::Art(ink) => behind(ink).opacity(ART_HOVERED_WASH),
             Self::Header | Self::Dialog | Self::Corner | Self::Small | Self::Banner(..) => {
                 palette.soft_strong
             }
@@ -80,10 +92,10 @@ impl IconButtonLook {
             }
             Self::Dialog => (rest, rest),
             Self::Corner => (filled(palette.card), filled(palette.card)),
-            Self::Art => {
+            Self::Art(ink) => {
                 let over = |wash| Face {
-                    text: white(),
-                    ..filled(black().opacity(wash))
+                    text: ink,
+                    ..filled(behind(ink).opacity(wash))
                 };
                 (over(ART_WASH), over(ART_HOVERED_WASH))
             }

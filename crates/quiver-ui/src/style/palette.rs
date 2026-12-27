@@ -1,4 +1,4 @@
-use gpui::{Hsla, Rgba};
+use gpui::{black, white, Hsla, Rgba};
 use quiver_theme::{Color, SidebarGlass, Signals, Tokens};
 
 pub(crate) fn hsla(color: Color) -> Hsla {
@@ -73,6 +73,13 @@ fn on(
     glass.map_or(wash, |glass| hsla(glass.wash(color_of(wash))))
 }
 
+pub(crate) fn behind(ink: Hsla) -> Hsla {
+    if ink == white() {
+        return black();
+    }
+    white()
+}
+
 #[cfg(test)]
 mod tests {
     use quiver_theme::gradient::{Backing, SpaceTheme};
@@ -100,6 +107,28 @@ mod tests {
         for (palette, sidebar) in [(floating, wash), (docked, on_glass)] {
             let washes = (palette.on_glass(wash), palette.on_the_rail(wash));
             assert_eq!(washes, (sidebar, on_glass));
+        }
+    }
+
+    #[test]
+    fn what_stands_behind_an_ink_never_takes_contrast_from_it() {
+        use quiver_theme::art::Surface;
+        use quiver_theme::contrast;
+
+        const WASHES: [f32; 3] = [0.22, 0.34, 0.5];
+        for bytes in [
+            [230, 80, 80],
+            [29, 172, 208],
+            [250, 230, 130],
+            [29, 99, 237],
+        ] {
+            let ground = Surface::flat(Color::from_bytes(bytes));
+            let bare = contrast(ground.ink(), ground.bottom());
+            for wash in WASHES {
+                let wash = color_of(behind(hsla(ground.ink())).opacity(wash));
+                let washed = contrast(ground.ink(), wash.over(ground.bottom()));
+                assert!(washed >= bare, "{bytes:?}: {washed} under {bare}");
+            }
         }
     }
 }

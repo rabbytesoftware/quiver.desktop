@@ -23,15 +23,16 @@ impl Render for Shown {
     fn render(
         &mut self,
         _: &mut Window,
-        _: &mut Context<Self>,
+        cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let fit = LargeCardFit::page(self.width);
-        let ink = LargeCard::ink(None);
+        let art = TileArt::new("DOOM", "id", "D", 20.0);
+        let ink = LargeCard::ink(&art, None, cx);
         let cancel = IconButton::new("cancel", IconName::X)
             .look(IconButtonLook::Banner(BannerRole::Other, ink));
         let icon = IconName::ArrowUpRight;
         let details = RoundButton::new("details", icon, "Open", ink, |_, _, _| {});
-        let card = LargeCard::new("card", fit, TileArt::new("DOOM", "id", "D", 20.0), None)
+        let card = LargeCard::new("card", fit, art, None)
             .source(ADDRESS)
             .description(LONG)
             .child(ProgressBlock::new("Downloading", self.step, 0.5))

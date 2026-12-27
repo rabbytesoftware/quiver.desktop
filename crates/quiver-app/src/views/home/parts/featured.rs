@@ -33,11 +33,11 @@ pub(super) fn card(
     let featured = Featured::of(listed, &downloads, name_of, &app.translator);
     let fit = LargeCardFit::page(content_width(app, window));
     let surface = view.banner.read(cx).surface();
-    let controls = BannerControls {
-        ink: LargeCard::ink(surface.as_ref()),
-    };
     let input = TileInput::from_listed(listed);
     let art = tiles::art(&build_tile(&input));
+    let controls = BannerControls {
+        ink: LargeCard::ink(&art, surface, cx),
+    };
     let (main, block) = (featured.main.as_ref(), featured.block.as_ref());
     let at_first = main.filter(|_| block.is_none());
     let icons = main.filter(|_| block.is_some());

@@ -1,10 +1,19 @@
-use gpui::{App, Entity};
+use gpui::{App, Entity, Hsla};
 use quiver_state::i18n::en::arrow_page::page as text;
-use quiver_ui::ArtHeader;
+use quiver_ui::{ArtHeader, LargeCard};
 
 use super::art::art_of;
 use super::shown_arrow::ShownArrow;
 use crate::model::AppModel;
+
+pub(super) fn header_ink(
+    arrow: &Entity<ShownArrow>,
+    cx: &App,
+) -> Option<Hsla> {
+    let shown = arrow.read(cx);
+    let art = art_of(&shown.page()?.hero, shown.detail()?);
+    Some(LargeCard::ink(&art, shown.banner().read(cx).surface(), cx))
+}
 
 pub(super) fn dialog_header(
     cross: &'static str,

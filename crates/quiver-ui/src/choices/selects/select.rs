@@ -2,8 +2,8 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    black, div, px, transparent_black, App, Div, ElementId, Hsla, KeyDownEvent, SharedString,
-    Stateful, Window,
+    div, px, transparent_black, App, Div, ElementId, Hsla, KeyDownEvent, SharedString, Stateful,
+    Window,
 };
 use quiver_theme::Radius;
 
@@ -17,7 +17,7 @@ use crate::pictures::icon::Icon;
 use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
-use crate::style::palette::Palette;
+use crate::style::palette::{behind, Palette};
 use crate::style::pressable::{ClickFn, Pressable, DISABLED_OPACITY};
 use crate::surfaces::menus::installed_menu::open_menu;
 use crate::surfaces::menus::menu_line::MenuLine;
@@ -150,7 +150,7 @@ impl Select {
         };
         match self.look {
             SelectLook::Art(ink) => Face {
-                background: black().opacity(ART_WASH),
+                background: behind(ink).opacity(ART_WASH),
                 text: ink,
                 line: ink.opacity(ART_LINE),
             },
@@ -167,7 +167,7 @@ impl Select {
         palette: &Palette,
     ) -> Hsla {
         match self.look {
-            SelectLook::Art(_) => black().opacity(ART_WASH),
+            SelectLook::Art(ink) => behind(ink).opacity(ART_WASH),
             _ => palette.soft,
         }
     }

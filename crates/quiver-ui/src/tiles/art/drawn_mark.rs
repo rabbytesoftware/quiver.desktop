@@ -1,9 +1,8 @@
 use gpui::prelude::*;
-use gpui::{div, px, white, Div};
+use gpui::{div, px, white, Div, Hsla, SharedString};
 
 use crate::pictures::photo::Photo;
 use crate::tiles::art::art_text;
-use crate::tiles::tile_art::TileArt;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct DrawnMark {
@@ -27,11 +26,10 @@ pub(crate) fn between(
 impl DrawnMark {
     pub fn square(
         self,
-        art: &TileArt,
+        (letter, ink): (&SharedString, Hsla),
         icon: Option<Photo>,
     ) -> Div {
-        let ink = art.letter_ink();
-        let letter = art_text::letter(art.letter.clone(), self.text, self.tracking, ink);
+        let letter = art_text::letter(letter.clone(), self.text, self.tracking, ink);
         let drawn = div()
             .size_full()
             .rounded(px(self.radius))
@@ -49,10 +47,10 @@ impl DrawnMark {
 
     pub fn placed(
         self,
-        art: &TileArt,
+        letter: (&SharedString, Hsla),
         icon: Option<Photo>,
     ) -> Div {
-        let square = self.square(art, icon);
+        let square = self.square(letter, icon);
         square
             .debug_selector(|| "drawn-mark".into())
             .left(px(self.left))

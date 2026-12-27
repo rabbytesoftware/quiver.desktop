@@ -82,7 +82,7 @@ impl CollectionView {
         if *self.page == CollectionPage::Loading {
             return;
         }
-        let art = NamedArt::of_collection(&self.id, banner);
+        let art = NamedArt::of_collection(&self.id, [banner, self.page.icon()]);
         let page = Route::Collection {
             id: self.id.clone(),
         };

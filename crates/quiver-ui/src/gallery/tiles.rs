@@ -66,8 +66,8 @@ pub(super) fn page(cx: &App) -> Vec<AnyElement> {
         section(
             "Large card",
             vec![
-                large_card("g-large-card", None),
-                large_card("g-large-told", Some(told())),
+                large_card("g-large-card", None, cx),
+                large_card("g-large-told", Some(told(cx)), cx),
             ],
             cx,
         ),
@@ -78,17 +78,25 @@ pub(super) fn page(cx: &App) -> Vec<AnyElement> {
     ]
 }
 
-fn told() -> BannerNotice {
+fn postgres() -> TileArt {
+    TileArt::new("PostgreSQL", "rabbytesoftware", "P", 255.0)
+}
+
+fn told(cx: &App) -> BannerNotice {
     let size = LargeCardFit::page(LARGE_WIDTH).description;
     let line = "Couldn’t start PostgreSQL: the port 5432 is taken";
-    BannerNotice::new("g-large-notice", line, size, LargeCard::ink(None))
-        .action("Configure", |_, _, _| {})
-        .on_close("Close", |_, _, _| {})
+    BannerNotice::new(
+        "g-large-notice",
+        line,
+        size,
+        LargeCard::ink(&postgres(), None, cx),
+    )
+    .action("Configure", |_, _, _| {})
+    .on_close("Close", |_, _, _| {})
 }
 
 fn art_header() -> AnyElement {
-    let art = TileArt::new("PostgreSQL", "rabbytesoftware", "P", 255.0);
-    let header = ArtHeader::new(HEADER_ART, art, None)
+    let header = ArtHeader::new(HEADER_ART, postgres(), None)
         .source("github.com/rabbytesoftware/postgres@17.2.0")
         .on_close("g-header-close", "Close", |_, _, _| {});
     div().w(px(HEADER_WIDTH)).child(header).into_any_element()
@@ -97,8 +105,9 @@ fn art_header() -> AnyElement {
 fn large_card(
     id: &'static str,
     notice: Option<BannerNotice>,
+    cx: &App,
 ) -> AnyElement {
-    let ink = LargeCard::ink(None);
+    let ink = LargeCard::ink(&postgres(), None, cx);
     let fit = LargeCardFit::page(LARGE_WIDTH);
     let open = RoundButton::new(
         gid(format!("{id}-open")),
@@ -111,8 +120,7 @@ fn large_card(
         .tone(ButtonTone::Banner(BannerRole::Main, ink))
         .size(ButtonSize::Large)
         .label("Install");
-    let art = TileArt::new("PostgreSQL", "rabbytesoftware", "P", 255.0);
-    let card = LargeCard::new(id, fit, art, None)
+    let card = LargeCard::new(id, fit, postgres(), None)
         .source("github.com/rabbytesoftware/postgres@17.2.0")
         .description("PostgreSQL 17 with the timescale extension preinstalled.")
         .notice(notice)

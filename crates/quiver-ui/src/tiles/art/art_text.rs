@@ -1,4 +1,4 @@
-use gpui::{white, FontWeight, Hsla, SharedString};
+use gpui::{FontWeight, Hsla, SharedString};
 use quiver_theme::FontFamily;
 
 use crate::text::tracked_text::TrackedText;
@@ -13,9 +13,10 @@ const TITLE_TRACKING: f32 = -0.04;
 pub(crate) fn title(
     text: SharedString,
     size: f32,
+    ink: Hsla,
 ) -> TrackedText {
     let tracking = TITLE_TRACKING * size;
-    display(text, size, size, tracking, white()).weight(FontWeight::SEMIBOLD)
+    display(text, size, size, tracking, ink).weight(FontWeight::SEMIBOLD)
 }
 
 pub(crate) fn letter(
@@ -27,8 +28,11 @@ pub(crate) fn letter(
     display(text, size, size, tracking * size, color).weight(FontWeight::BOLD)
 }
 
-pub(crate) fn owner(text: &SharedString) -> TrackedText {
-    let ink = white().opacity(OWNER_OPACITY);
+pub(crate) fn owner(
+    text: &SharedString,
+    ink: Hsla,
+) -> TrackedText {
+    let ink = ink.opacity(OWNER_OPACITY);
     TrackedText::new(
         text.to_uppercase(),
         OWNER_TEXT,
@@ -40,8 +44,11 @@ pub(crate) fn owner(text: &SharedString) -> TrackedText {
     .family(FontFamily::Mono.family())
 }
 
-pub(crate) fn source(text: SharedString) -> TrackedText {
-    TrackedText::new(text, SOURCE_TEXT, SOURCE_LINE, 0.0, white())
+pub(crate) fn source(
+    text: SharedString,
+    ink: Hsla,
+) -> TrackedText {
+    TrackedText::new(text, SOURCE_TEXT, SOURCE_LINE, 0.0, ink)
         .weight(FontWeight::MEDIUM)
         .family(FontFamily::Mono.family())
         .wrap()
