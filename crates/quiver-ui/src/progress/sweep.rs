@@ -1,26 +1,14 @@
 use std::ops::Range;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use gpui::{Context, ElementId, Window};
+use gpui::{App, ElementId, Window};
 
 use crate::motion::repeated::Repeated;
-use crate::spinners::spinner_clock::{aligned_now, wake, STEP};
+use crate::spinners::spinner_clock::STEP;
+use crate::spinners::stepped_time::stepped_time;
 
 const STEPS: u128 = 24;
 const LENGTH: f32 = 0.2;
-
-pub(super) struct Sweep(Instant);
-
-impl Sweep {
-    fn reach(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) -> Range<f32> {
-        let now = aligned_now(cx);
-        wake(Repeated::UnknownProgress, cx.entity_id(), cx);
-        reach_after(now.saturating_duration_since(self.0))
-    }
-}
 
 fn reach_after(elapsed: Duration) -> Range<f32> {
     let step = elapsed.as_nanos() / STEP.as_nanos() % STEPS;
@@ -31,10 +19,9 @@ fn reach_after(elapsed: Duration) -> Range<f32> {
 pub(super) fn swept(
     id: ElementId,
     window: &mut Window,
-    cx: &mut gpui::App,
+    cx: &mut App,
 ) -> Range<f32> {
-    let sweep = window.use_keyed_state(id, cx, |_, cx| Sweep(aligned_now(cx)));
-    sweep.update(cx, Sweep::reach)
+    reach_after(stepped_time(Repeated::UnknownProgress, id, window, cx))
 }
 
 #[cfg(test)]

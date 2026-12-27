@@ -9,3 +9,4 @@ pub(crate) mod spinner_clock;
 mod sprite;
 mod sprites;
 pub(crate) mod status_glyph;
+pub(crate) mod stepped_time;
