@@ -26,6 +26,7 @@ pub struct SearchView {
     route: Route,
     path: SearchPath,
     session: Arc<SearchSession>,
+    host: String,
     sort: SortKey,
     selection: Selection,
     results: Rc<ResultsModel>,
@@ -48,7 +49,7 @@ impl SearchView {
         follow_store(cx, session.store.store(), Self::answered);
         follow_store(cx, services.arrows.store(), Self::refresh);
         observe_store(cx, services.downloads.store());
-        observe_store(cx, services.host.store());
+        follow_store(cx, services.host.store(), Self::follow_the_host);
         let app_filter = cx.new(|cx| InputState::new(window, cx));
         cx.subscribe(&app_filter, Self::app_filter_changed).detach();
         let mut view = Self {
@@ -56,6 +57,7 @@ impl SearchView {
             route: Route::results(path.clone()),
             path,
             session,
+            host: services.host.id(),
             sort: DEFAULT_SORT,
             selection: Selection::default(),
             results: Rc::default(),

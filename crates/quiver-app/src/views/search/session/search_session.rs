@@ -1,4 +1,5 @@
-use std::sync::{Arc, Mutex, PoisonError};
+use std::mem;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use quiver_state::core_api::CoreApi;
 use quiver_state::queries::Host;
@@ -9,9 +10,11 @@ use tokio::runtime::Handle;
 
 use crate::services::AppServices;
 
+type AskedOn = (String, SearchController);
+
 pub struct SearchSession {
     pub store: SearchStore,
-    controller: Mutex<SearchController>,
+    asked: Mutex<AskedOn>,
     api: Arc<dyn CoreApi>,
     host: Host,
     handle: Handle,
@@ -34,7 +37,7 @@ impl SearchSession {
         let store = SearchStore::default();
         let (api, host) = (services.api.clone(), services.host.clone());
         Self {
-            controller: Mutex::new(controller_of(&api, &store, &host)),
+            asked: Mutex::new((host.id(), controller_of(&api, &store, &host))),
             store,
             api,
             host,
@@ -42,11 +45,29 @@ impl SearchSession {
         }
     }
 
+    fn asked(&self) -> MutexGuard<'_, AskedOn> {
+        self.asked.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn controller(&self) -> SearchController {
-        self.controller
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        let (_, controller) = &*self.asked();
+        controller.clone()
+    }
+
+    fn begin_anew(&self) -> SearchController {
+        let fresh = controller_of(&self.api, &self.store, &self.host);
+        let begun = (self.host.id(), fresh.clone());
+        let (_, left) = mem::replace(&mut *self.asked(), begun);
+        left.dispose();
+        fresh
+    }
+
+    fn controller_for_the_host(&self) -> SearchController {
+        let (host, controller) = self.asked().clone();
+        match host == self.host.id() {
+            true => controller,
+            false => self.begin_anew(),
+        }
     }
 
     pub fn show(
@@ -54,7 +75,7 @@ impl SearchSession {
         ask: SearchAsk,
     ) {
         let _runtime = self.handle.enter();
-        self.controller().set_query(ask, true);
+        self.controller_for_the_host().set_query(ask, true);
     }
 
     pub fn request_submit(
@@ -81,13 +102,8 @@ impl SearchSession {
         ask: SearchAsk,
     ) {
         let _runtime = self.handle.enter();
-        self.controller().dispose();
+        let fresh = self.begin_anew();
         self.store.reset();
-        let fresh = controller_of(&self.api, &self.store, &self.host);
-        *self
-            .controller
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = fresh.clone();
         fresh.set_query(ask, true);
     }
 }

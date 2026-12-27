@@ -1,8 +1,9 @@
 use gpui::{size, Entity, TestAppContext, VisualTestContext};
 use gpui_component::Root;
-use quiver_state::core_api::Method;
+use quiver_state::core_api::{ApiResult, FakeCoreApi, Method};
 use quiver_state::search::AppInField;
 use serde_json::json;
+use tokio::sync::Notify;
 
 use super::*;
 use crate::views::showing::{app_of_the_boards, click};
@@ -88,4 +89,99 @@ async fn the_types_of_an_app_that_is_not_in_the_library_are_read(cx: &mut TestAp
     let (view, window) = show(&app, path, cx);
     let types = |view: &SearchView| view.path.app.as_ref().map_or(0, |app| app.accepts.len());
     wait_for(&view, window, |view| types(view) == 1).await;
+}
+
+const LAB: &str = "lab";
+const PLATFORM: &str = "/v0/system/platform";
+const HERE: &str = "/v0/search?q=rust&limit=100&os=linux%2Famd64";
+const THERE: &str = "/v0/search?q=rust&limit=100&os=darwin%2Farm64";
+
+fn finds(
+    core: &FakeCoreApi,
+    path: &str,
+    namespace: &str,
+) {
+    let found = json!([{"namespace": namespace, "name": "Rust", "known": true}]);
+    core.route(Method::Get, path, found);
+}
+
+fn go_to_the_lab(
+    app: &Entity<AppModel>,
+    core: &FakeCoreApi,
+    window: &VisualTestContext,
+) {
+    core.set_active_host(LAB);
+    core.route(Method::Get, PLATFORM, json!({"platform": "darwin/arm64"}));
+    app.read_with(window, |app, _| app.services.host.enter(LAB));
+}
+
+fn shown(view: &SearchView) -> Vec<String> {
+    let results = &view.results;
+    let shown = results.vault.iter().chain(&results.network);
+    shown.map(|found| found.found.namespace.clone()).collect()
+}
+
+#[gpui::test]
+async fn an_open_search_searches_again_on_the_host_that_is_gone_to(cx: &mut TestAppContext) {
+    let (app, core) = core_app(cx).await;
+    app.update(cx, |app, _| app.demo = false);
+    core.route(Method::Get, PLATFORM, json!({"platform": "linux/amd64"}));
+    finds(&core, HERE, "github.com/a/here");
+    let (view, window) = show(&app, SearchPath::everything("rust"), cx);
+    wait_for(&view, window, |view| shown(view) == ["github.com/a/here"]).await;
+    let answer = Arc::new(Notify::new());
+    let held = answer.clone();
+    core.route_fn(Method::Get, THERE, move |_| {
+        let held = held.clone();
+        async move {
+            held.notified().await;
+            let data =
+                Some(json!([{"namespace": "github.com/a/there", "name": "Rust", "known": true}]));
+            Ok(ApiResult { status: 200, data })
+        }
+    });
+    go_to_the_lab(&app, &core, window);
+    core.wait_call(Method::Get, THERE).await;
+    window.run_until_parked();
+    view.read_with(window, |view, _| {
+        assert_eq!(
+            shown(view),
+            Vec::<String>::new(),
+            "the old results go at once"
+        );
+        assert_eq!(view.path.words, "rust");
+        let state = view.session.store.snapshot();
+        assert_eq!((state.query.as_str(), state.local_error), ("rust", false));
+    });
+    answer.notify_one();
+    wait_for(&view, window, |view| shown(view) == ["github.com/a/there"]).await;
+}
+
+#[gpui::test]
+async fn a_search_opened_again_on_another_host_does_not_show_what_was_found_before(
+    cx: &mut TestAppContext
+) {
+    let (app, core) = core_app(cx).await;
+    app.update(cx, |app, _| app.demo = false);
+    core.route(Method::Get, PLATFORM, json!({"platform": "linux/amd64"}));
+    finds(&core, HERE, "github.com/a/here");
+    finds(&core, THERE, "github.com/a/there");
+    let (view, window) = show(&app, SearchPath::everything("rust"), cx);
+    wait_for(&view, window, |view| shown(view) == ["github.com/a/here"]).await;
+    window.update(|window, _| window.remove_window());
+    drop(view);
+    window.run_until_parked();
+    go_to_the_lab(&app, &core, window);
+    let (view, window) = show(&app, SearchPath::everything("rust"), window);
+    wait_for(&view, window, |view| shown(view) == ["github.com/a/there"]).await;
+}
+
+#[gpui::test]
+async fn without_words_another_host_is_asked_nothing(cx: &mut TestAppContext) {
+    let (app, core) = core_app(cx).await;
+    app.update(cx, |app, _| app.demo = false);
+    let (_, window) = show(&app, SearchPath::everything(" "), cx);
+    go_to_the_lab(&app, &core, window);
+    window.run_until_parked();
+    assert_eq!(core.calls(), []);
 }

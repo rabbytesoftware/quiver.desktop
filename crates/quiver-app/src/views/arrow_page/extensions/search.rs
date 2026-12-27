@@ -54,18 +54,28 @@ impl Extensions {
         self.session.show(path.ask());
     }
 
-    pub(super) fn leave_the_other_host(
+    fn ask_the_host_in_use(
         &mut self,
-        cx: &mut Context<Self>,
+        cx: &Context<Self>,
     ) {
         let host = self.app.read(cx).services.host.id();
-        if self.host == host {
+        let is_searching = !self.words.is_empty();
+        let is_unread = is_searching && self.path(cx).is_none();
+        if self.host == host || is_unread {
             return;
         }
         self.host = host;
-        if let Some(path) = self.path(cx).filter(|_| !self.words.is_empty()) {
-            self.session.restart(path.ask());
+        self.kind = None;
+        if is_searching {
+            self.ask(cx);
         }
+    }
+
+    pub(super) fn follow_the_arrow(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.ask_the_host_in_use(cx);
         self.refresh(cx);
     }
 
@@ -73,10 +83,11 @@ impl Extensions {
         &self,
         cx: &Context<Self>,
     ) -> ResultsModel {
-        let Some(path) = self.path(cx).filter(|_| !self.words.is_empty()) else {
+        let app = self.app.read(cx);
+        let is_asked = !self.words.is_empty() && self.host == app.services.host.id();
+        let Some(path) = self.path(cx).filter(|_| is_asked) else {
             return ResultsModel::default();
         };
-        let app = self.app.read(cx);
         let selection = Selection {
             extension_type: self.kind.clone(),
             ..Selection::default()

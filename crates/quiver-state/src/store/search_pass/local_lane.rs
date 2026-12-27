@@ -36,16 +36,10 @@ impl Shared {
             return;
         }
         let result = self.read_local().await;
-        if !self.query_is_current(generation) {
-            return;
-        }
-        match result {
-            Ok(found) => {
-                self.store
-                    .set_local(found.into_iter().map(to_search_entry).collect());
-            }
-            Err(_) => self.store.set_local_error(),
-        }
+        self.tell_of_the_query(generation, |store| match result {
+            Ok(found) => store.set_local(found.into_iter().map(to_search_entry).collect()),
+            Err(_) => store.set_local_error(),
+        });
     }
 
     pub(super) async fn requery(
@@ -53,15 +47,9 @@ impl Shared {
         generation: u64,
     ) {
         let result = self.read_local().await;
-        if !self.is_current(generation) {
-            return;
-        }
-        match result {
-            Ok(found) => {
-                self.store
-                    .settle(found.into_iter().map(to_search_entry).collect());
-            }
-            Err(_) => self.store.settle_failed(),
-        }
+        self.tell_of_the_pass(generation, |store| match result {
+            Ok(found) => store.settle(found.into_iter().map(to_search_entry).collect()),
+            Err(_) => store.settle_failed(),
+        });
     }
 }

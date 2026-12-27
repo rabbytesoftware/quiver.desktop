@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use gpui::Context;
 use quiver_state::queries::arrow::fetch_arrow_detail;
-use quiver_state::search::{art_of, types_of, ForGroup, ResultsModel, SearchPage};
+use quiver_state::search::{art_of, types_of, ForGroup, ResultsModel, SearchPage, Selection};
 
 use super::SearchView;
 use crate::bridge::spawn_action;
@@ -19,6 +19,21 @@ impl SearchView {
         self.session.show(self.path.ask());
         self.session.take_submit(&self.path.words);
         self.ask_for_the_types(cx);
+    }
+
+    pub(super) fn follow_the_host(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        cx.notify();
+        let host = self.app.read(cx).services.host.id();
+        if self.host == host {
+            return;
+        }
+        self.host = host;
+        self.selection = Selection::default();
+        self.ask(cx);
+        self.refresh(cx);
     }
 
     pub(super) fn answered(
@@ -95,7 +110,11 @@ impl SearchView {
                 log::warn!("the types of {namespace} are unknown: {reason}");
             })
         };
-        spawn_action(cx, &handle, read, |view: &mut Self, read, cx| {
+        let host = self.host.clone();
+        spawn_action(cx, &handle, read, move |view: &mut Self, read, cx| {
+            if view.host != host {
+                return;
+            }
             let (Ok(detail), Some(parent)) = (read, &mut view.path.app) else {
                 return;
             };

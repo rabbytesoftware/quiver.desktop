@@ -42,12 +42,9 @@ impl Shared {
         generation: u64,
         text: &str,
     ) {
-        if !self.is_current(generation) {
-            return;
-        }
         let Ok(found) = serde_json::from_str::<SearchResultDto>(text) else {
             return;
         };
-        self.store.receive(to_search_entry(found));
+        self.tell_of_the_pass(generation, |store| store.receive(to_search_entry(found)));
     }
 }

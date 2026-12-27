@@ -3,9 +3,10 @@ use gpui::{point, Modifiers, MouseButton, TestAppContext};
 use super::*;
 use crate::demo::testing::add_extensions;
 use crate::model::Route;
-use crate::views::arrow_page::testing::{page_of, PageRig};
-use crate::views::starting::testing::press;
-use quiver_state::core_api::FakeCoreApi;
+use crate::views::arrow_page::testing::{page_of, page_shown, PageRig};
+use crate::views::starting::testing::{press, wait_for, GAME};
+use quiver_state::core_api::{FakeCoreApi, Method};
+use serde_json::json;
 
 const APP: &str = "github.com/rabbyte/minecraft";
 const FAR: f32 = 40.0;
@@ -137,4 +138,56 @@ async fn an_app_without_extensions_has_no_section_until_one_is_there(cx: &mut Te
     rig.app.read_with(rig.window, |app, _| add_extensions(app));
     rig.window.run_until_parked();
     assert!(rig.window.debug_bounds(FIELD).is_some());
+}
+
+const EXTENSION: &str = "github.com/acme/maps@stable";
+const WORDS: &str = "biomes";
+const PLATFORM: &str = "/v0/system/platform";
+const HERE: &str =
+    "/v0/search?q=biomes&limit=100&os=linux%2Famd64&extends=github.com%2Facme%2Fgame";
+const THERE: &str =
+    "/v0/search?q=biomes&limit=100&os=darwin%2Farm64&extends=github.com%2Facme%2Fgame";
+
+fn finds(
+    core: &FakeCoreApi,
+    path: &str,
+    name: &str,
+) {
+    let found = json!([{
+        "namespace": format!("github.com/acme/{name}"), "name": name, "known": true,
+        "extends": "github.com/acme/game", "extension_type": "maps"
+    }]);
+    core.route(Method::Get, path, found);
+}
+
+fn names(section: &Extensions) -> Vec<String> {
+    let cards = section.shelf.cards.iter();
+    cards.map(|card| card.name.clone()).collect()
+}
+
+#[gpui::test]
+async fn an_open_search_for_extensions_searches_again_on_another_host(cx: &mut TestAppContext) {
+    let accepts = json!([{"key": "maps", "label": "Map", "plural": "Maps"}]);
+    let extra = json!({ "accepts": accepts });
+    let mut rig = page_shown(&[(GAME, None), (EXTENSION, Some(GAME))], extra, cx).await;
+    let core = rig.core.clone();
+    finds(&core, HERE, "biomes-here");
+    finds(&core, THERE, "biomes-there");
+    let section = section(&rig);
+    type_words(&mut rig, WORDS);
+    wait_for(&section, rig.window, |section| {
+        names(section) == ["biomes-here"]
+    })
+    .await;
+    core.set_active_host("lab");
+    core.route(Method::Get, PLATFORM, json!({"platform": "darwin/arm64"}));
+    rig.app
+        .read_with(rig.window, |app, _| app.services.host.enter("lab"));
+    wait_for(&section, rig.window, |section| {
+        names(section) == ["biomes-there"]
+    })
+    .await;
+    let typed = section.read_with(rig.window, |section, cx| section.field.read(cx).value());
+    assert_eq!(typed.as_ref(), WORDS);
+    assert_eq!(core.calls_to(Method::Get, HERE), 1);
 }

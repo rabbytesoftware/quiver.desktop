@@ -63,10 +63,10 @@ impl Extensions {
         let session = SearchSession::new(&services, model.handle().clone());
         follow_store(cx, session.store.store(), Self::refresh);
         follow_store(cx, services.arrows.store(), Self::refresh);
-        follow_store(cx, services.host.store(), Self::leave_the_other_host);
+        follow_store(cx, services.host.store(), Self::follow_the_arrow);
         let field = cx.new(|cx| InputState::new(window, cx));
         let following = [
-            cx.observe(&arrow, |section, _, cx| section.refresh(cx)),
+            cx.observe(&arrow, |section, _, cx| section.follow_the_arrow(cx)),
             cx.subscribe_in(&field, window, Self::typed),
         ];
         let mut section = Self {

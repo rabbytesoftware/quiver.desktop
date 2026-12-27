@@ -46,12 +46,26 @@ impl Shared {
         self.ctl().is_current(generation)
     }
 
-    pub(super) fn query_is_current(
+    pub(super) fn tell_of_the_query(
         &self,
         generation: u64,
-    ) -> bool {
-        let c = self.ctl();
-        !c.disposed && c.query_generation == generation
+        change: impl FnOnce(&SearchStore),
+    ) {
+        let control = self.ctl();
+        if !control.disposed && control.query_generation == generation {
+            change(&self.store);
+        }
+    }
+
+    pub(super) fn tell_of_the_pass(
+        &self,
+        generation: u64,
+        change: impl FnOnce(&SearchStore),
+    ) {
+        let control = self.ctl();
+        if control.is_current(generation) {
+            change(&self.store);
+        }
     }
 
     pub(super) async fn os_of(
@@ -95,13 +109,11 @@ impl Shared {
         }
         let started = self.ask_the_network(ask).await;
         let Some(started) = started else { return };
-        if !self.is_current(generation) {
-            return;
-        }
-        self.store.begin_pass(SearchJob {
+        let job = SearchJob {
             id: started.job_id.clone(),
             expires_at: started.expires_at,
-        });
+        };
+        self.tell_of_the_pass(generation, |store| store.begin_pass(job));
 
         let path = format!("/v0/search/discover/{}", started.job_id);
         let os = self.os_of(&self.api.pin().await).await;
@@ -142,7 +154,9 @@ impl Shared {
         };
         match self.leave(id, &opening, close.as_ref()) {
             AfterClose::Ignore => {}
-            AfterClose::Fail => self.store.settle_failed(),
+            AfterClose::Fail => {
+                self.tell_of_the_pass(opening.generation, SearchStore::settle_failed);
+            }
             AfterClose::Reconnect => self.connect(opening.again()),
             AfterClose::Complete => self.complete(opening).await,
         }
@@ -176,7 +190,7 @@ impl Shared {
         tokio::time::sleep(PASS_DEADLINE).await;
         if self.is_current(generation) {
             self.ctl().stop_pass();
-            self.store.settle_failed();
+            self.tell_of_the_pass(generation, SearchStore::settle_failed);
         }
     }
 
@@ -189,7 +203,10 @@ impl Shared {
             return;
         }
         match job {
-            Ok(job) => self.store.end_pass(to_discovery_summary(job)),
+            Ok(job) => {
+                let summary = to_discovery_summary(job);
+                self.tell_of_the_pass(opening.generation, |store| store.end_pass(summary));
+            }
             Err(err) => {
                 let reason = err.without_what_core_said();
                 log::debug!("the end of the search could not be read: {reason}");
