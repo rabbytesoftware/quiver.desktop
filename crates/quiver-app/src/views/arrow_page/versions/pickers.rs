@@ -76,9 +76,9 @@ impl VersionPickers<'_> {
         if channel.kind == ChannelKind::Pointer {
             return None;
         }
-        let members = channel.members.iter();
-        let options = members
-            .map(|version| SelectOption::new(version.clone(), version.clone()))
+        let versions = self.picked.versions().into_iter();
+        let options = versions
+            .map(|version| SelectOption::new(version.to_owned(), version.to_owned()))
             .collect();
         let version = self.picked.selected_version();
         Some(self.select(VersionPicker::Version, options, version))

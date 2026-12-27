@@ -1,7 +1,10 @@
 mod channel_facts;
 mod channel_kind;
 mod channel_selection;
+mod installed_release;
 mod newest_beside_the_pin;
+
+use installed_release::InstalledRelease;
 
 pub use channel_facts::ChannelFacts;
 pub use channel_kind::ChannelKind;
@@ -67,6 +70,74 @@ mod tests {
             ChannelSelection::of(&detail),
             ChannelSelection::seed("v1", expected)
         );
+    }
+
+    fn installed(
+        selector: &str,
+        version: &str,
+    ) -> ArrowDetail {
+        let of = |name: &str, kind, latest: &str, members: &[&str]| ArrowChannel {
+            name: name.into(),
+            kind,
+            latest: latest.into(),
+            count: None,
+            members: Some(members.iter().map(|member| (*member).into()).collect()),
+        };
+        let ordered = domain::ChannelKind::Ordered;
+        let pointer = domain::ChannelKind::Pointer;
+        ArrowDetail {
+            selector: selector.into(),
+            resolved_ref: version.into(),
+            state: domain::ArrowState::Ready,
+            channels: vec![
+                of("stable", ordered, "v2", &["v2", "v1"]),
+                of("beta", ordered, "v3-beta", &["v3-beta"]),
+                of("nightly", pointer, "nightly-latest", &[]),
+            ],
+            ..ArrowDetail::default()
+        }
+    }
+
+    #[test]
+    fn an_installed_release_no_channel_lists_is_named_and_can_be_kept() {
+        for (selector, version, shown, versions) in [
+            (
+                "beta",
+                "v4-beta",
+                Some("v4-beta"),
+                vec!["v4-beta", "v3-beta"],
+            ),
+            ("beta", "v3-beta", Some("v3-beta"), vec!["v3-beta"]),
+            ("stable", "v1", Some("v2"), vec!["v2", "v1"]),
+            ("stable", "", Some("v2"), vec!["v2", "v1"]),
+            ("v1", "v1", Some("v1"), vec!["v2", "v1"]),
+            ("v0", "v0", Some("v0"), vec![]),
+            ("v1.*", "v1.9", Some("v1.9"), vec![]),
+            ("nightly", "nightly-latest", Some("nightly-latest"), vec![]),
+        ] {
+            let picked = ChannelSelection::of(&installed(selector, version));
+            let seen = (picked.selected_version(), picked.versions());
+            assert_eq!(seen, (shown, versions), "{selector} {version}");
+            let follows = picked.selected_channel().map(|_| selector.to_owned());
+            assert_eq!(picked.selector(), follows, "{selector} {version}");
+        }
+        let absent = ArrowDetail {
+            state: domain::ArrowState::Absent,
+            ..installed("beta", "v4-beta")
+        };
+        let picked = ChannelSelection::of(&absent);
+        assert_eq!(picked.selected_version(), Some("v3-beta"));
+    }
+
+    #[test]
+    fn the_unlisted_release_belongs_to_the_channel_that_is_followed() {
+        let mut picked = ChannelSelection::of(&installed("beta", "v4-beta"));
+        picked.select_channel("stable");
+        let stable = (picked.selected_version(), picked.selector());
+        assert_eq!(stable, (Some("v2"), Some("stable".into())));
+        picked.select_channel("beta");
+        let beta = (picked.selected_version(), picked.selector());
+        assert_eq!(beta, (Some("v4-beta"), Some("beta".into())));
     }
 
     fn stable() -> ChannelFacts {
