@@ -11,7 +11,7 @@ use quiver_ui::MenuPlace;
 use super::show;
 use crate::demo;
 use crate::model::{AppModel, ArrowDialog};
-use crate::views::starting;
+use crate::views::starting::{self, AskedFrom};
 
 const LONGEST_WAIT: Duration = Duration::from_secs(2);
 
@@ -79,7 +79,7 @@ impl ArrowAsked {
         let translator = model.translator;
         let place = self.place;
         let on_close = move |picked: Option<MenuCommand>, window: &mut Window, cx: &mut App| {
-            let left = picked.and_then(|command| self.carry_out(command, cx));
+            let left = picked.and_then(|command| self.carry_out(command, window, cx));
             on_close(left, window, cx);
         };
         show(place, &lines, &translator, on_close, window, cx);
@@ -128,6 +128,8 @@ impl ArrowAsked {
         let now = ArrowNow {
             read,
             row: row.as_ref(),
+            entries: &services.arrows.entries(),
+            is_leaving: services.arrows.is_being_removed(&self.arrow),
             downloads: &services.downloads.of(&self.host),
             platform: &services.host.platform().unwrap_or_default(),
         };
@@ -153,6 +155,7 @@ impl ArrowAsked {
     fn carry_out(
         &self,
         command: MenuCommand,
+        window: &mut Window,
         cx: &mut App,
     ) -> Option<MenuCommand> {
         if !self.is_on_its_host(cx) {
@@ -174,6 +177,10 @@ impl ArrowAsked {
             }
             MenuCommand::ArrowSettings => self.open_dialog(ArrowDialog::Settings, cx),
             MenuCommand::Inspect => self.open_dialog(ArrowDialog::Inspect, cx),
+            MenuCommand::Remove(removal) => {
+                let from = AskedFrom::page_of(self.app.read(cx));
+                starting::remove_from(&self.app, &self.arrow, removal, from, window, cx);
+            }
             left => return Some(left),
         }
         None
@@ -194,13 +201,17 @@ mod tests {
     };
     use quiver_state::persistence::ArrowCatalogRecord;
     use quiver_state::sidebar::ArrowMenu;
+    use quiver_ui::AlertAnswer;
     use serde_json::json;
     use tokio::sync::Notify;
 
     use super::*;
+    use crate::views::alert_in_hand::AlertInHand;
     use crate::views::menus::testing::MenuInHand;
     use crate::views::showing::show as show_view;
-    use crate::views::starting::testing::{core_app, GAME, STOP_GAME};
+    use crate::views::starting::testing::{
+        core_app, is_not_installed, keep, GAME, GAME_PATH, STOP_GAME, UNINSTALL_GAME,
+    };
 
     const DETAIL: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable";
     const ANOTHER_HOST: &str = "lab";
@@ -307,6 +318,48 @@ mod tests {
             assert_eq!(asking.core.calls_to(Method::Post, STOP_GAME), 0);
             assert_eq!(asking.closed.take(), [None]);
         }
+    }
+
+    fn resting(state: &str) -> serde_json::Value {
+        json!({
+            "namespace": GAME, "name": "Game", "description": "", "state": state,
+            "user_installed": true, "methods": []
+        })
+    }
+
+    #[gpui::test]
+    async fn uninstall_in_the_menu_does_what_the_settings_do(cx: &mut TestAppContext) {
+        let mut asking = Asking::new(cx).await;
+        asking.app.read_with(asking.cx, |app, _| {
+            app.services.status.set_status(ConnectionStatus::Ready);
+            keep(app, &[(GAME, None)]);
+        });
+        asking.core.route(Method::Get, DETAIL, resting("ready"));
+        asking.ask().await;
+        assert_eq!(asking.menu.labels(), ["Open", "Settings…", "Uninstall"]);
+        asking.menu.pick("Uninstall", asking.cx);
+        asking.core.wait_call(Method::Post, UNINSTALL_GAME).await;
+        assert_eq!(asking.closed.take(), [None]);
+    }
+
+    #[gpui::test]
+    async fn what_is_not_installed_leaves_the_library_after_the_question_of_the_settings(
+        cx: &mut TestAppContext
+    ) {
+        let mut asking = Asking::new(cx).await;
+        let alert = asking.cx.update(|_, cx| AlertInHand::install(cx));
+        asking.app.read_with(asking.cx, |app, _| {
+            app.services.status.set_status(ConnectionStatus::Ready);
+            keep(app, &[(GAME, None)]);
+        });
+        is_not_installed(&asking.core);
+        asking.ask().await;
+        asking.menu.pick("Remove from Library", asking.cx);
+        let title = alert.question().map(|question| question.title);
+        assert_eq!(title, Some("Remove game?".into()));
+        assert_eq!(asking.core.calls_to(Method::Delete, GAME_PATH), 0);
+        alert.answer(AlertAnswer::Go, asking.cx);
+        asking.core.wait_call(Method::Delete, GAME_PATH).await;
     }
 
     fn shows_its_interface(app: &AppModel) {

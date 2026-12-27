@@ -1,4 +1,5 @@
 use crate::arrow_details::banner::Action;
+use crate::arrow_details::removal::Removal;
 use crate::shell::SidebarSide;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,4 +20,5 @@ pub enum MenuCommand {
     MoveToNewFolder,
     ArrowSettings,
     Inspect,
+    Remove(Removal),
 }

@@ -1,6 +1,7 @@
 use crate::arrow_details::banner::Offer;
 use crate::arrow_details::live::{known_by_row, with_live};
 use crate::arrow_details::removal::{removal_to_ask, Removal};
+use crate::arrow_details::settings_dialog::Management;
 use crate::domain::{ArrowDetail, ArrowEntry};
 use crate::downloads::HostDownloads;
 use crate::tile::Interface;
@@ -9,6 +10,8 @@ use crate::tile::Interface;
 pub struct ArrowNow<'a> {
     pub read: Option<&'a ArrowDetail>,
     pub row: Option<&'a ArrowEntry>,
+    pub entries: &'a [ArrowEntry],
+    pub is_leaving: bool,
     pub downloads: &'a HostDownloads,
     pub platform: &'a str,
 }
@@ -38,6 +41,17 @@ impl ArrowNow<'_> {
         removal_to_ask(&detail, self.downloads.active_job(&detail.namespace))
     }
 
+    pub fn removals(
+        &self,
+        detail: &ArrowDetail,
+    ) -> Vec<Management> {
+        if self.is_leaving {
+            return Vec::new();
+        }
+        let job = self.downloads.active_job(&detail.namespace);
+        Management::all_of(detail, job, self.entries)
+    }
+
     pub fn interface(&self) -> Interface {
         self.row.map(Interface::from).unwrap_or_default()
     }
@@ -58,6 +72,8 @@ mod tests {
         let now = ArrowNow {
             read,
             row: Some(row),
+            entries: &[],
+            is_leaving: false,
             downloads: &HostDownloads::default(),
             platform: PLATFORM,
         };
@@ -125,6 +141,8 @@ mod tests {
             let now = ArrowNow {
                 read: Some(&read),
                 row: Some(&row),
+                entries: &[],
+                is_leaving: false,
                 downloads: &HostDownloads::default(),
                 platform: PLATFORM,
             };

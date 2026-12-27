@@ -79,6 +79,8 @@ mod tests {
             let now = ArrowNow {
                 read: None,
                 row: None,
+                entries: &[],
+                is_leaving: false,
                 downloads,
                 platform: PLATFORM,
             };
@@ -109,6 +111,8 @@ mod tests {
         let now = ArrowNow {
             read: Some(&read),
             row: Some(&row),
+            entries: &[],
+            is_leaving: false,
             downloads: &HostDownloads::default(),
             platform: PLATFORM,
         };
@@ -144,6 +148,8 @@ mod tests {
             let now = ArrowNow {
                 read,
                 row,
+                entries: &[],
+                is_leaving: false,
                 downloads: &HostDownloads::default(),
                 platform: PLATFORM,
             };

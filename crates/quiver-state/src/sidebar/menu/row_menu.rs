@@ -30,6 +30,7 @@ mod tests {
     use super::*;
     use crate::arrow_details::banner::example_game::{GAME, PLATFORM};
     use crate::arrow_details::banner::Action;
+    use crate::arrow_details::removal::Removal;
     use crate::domain::{ArrowEntry, ArrowState};
     use crate::downloads::HostDownloads;
     use crate::library::fixtures::plain;
@@ -40,7 +41,7 @@ mod tests {
     fn offered(
         state: ArrowState,
         has_state: bool,
-    ) -> Vec<Action> {
+    ) -> Vec<MenuCommand> {
         let entry = ArrowEntry {
             state,
             ..plain(GAME)
@@ -57,13 +58,15 @@ mod tests {
         let now = ArrowNow {
             read: None,
             row: Some(&row.entry),
+            entries: &[],
+            is_leaving: false,
             downloads: &HostDownloads::default(),
             platform: PLATFORM,
         };
         let lines = row.menu(&now, &tree(vec![TreeNode::arrow(GAME)]));
         let acts = lines.into_iter().filter_map(|line| match line {
             MenuLine::Item(item) => match item.command {
-                MenuCommand::Act(action) => Some(action),
+                command @ (MenuCommand::Act(_) | MenuCommand::Remove(_)) => Some(command),
                 _ => None,
             },
             _ => None,
@@ -73,7 +76,11 @@ mod tests {
 
     #[test]
     fn a_row_whose_state_is_not_known_offers_nothing_that_depends_on_it() {
-        assert_eq!(offered(ArrowState::Absent, true), [Action::Install]);
+        let known = [
+            MenuCommand::Act(Action::Install),
+            MenuCommand::Remove(Removal::RemoveFromLibrary),
+        ];
+        assert_eq!(offered(ArrowState::Absent, true), known);
         assert_eq!(offered(ArrowState::Absent, false), []);
     }
 }
