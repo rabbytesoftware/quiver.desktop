@@ -2,7 +2,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui::{AnyWindowHandle, TestAppContext, VisualTestContext};
+use gpui::{AnyWindowHandle, TestAppContext};
 use quiver_arrow_host::{HostToWindow, WindowToHost};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::StartRequest;
@@ -16,6 +16,7 @@ use tokio::runtime::{EnterGuard, Handle};
 use super::super::testing::{fake_windows, FakeLauncher};
 use super::super::OwnWindowsDeps;
 use super::*;
+use crate::menu::CloseWindow;
 use crate::model::Route;
 use crate::services::{ArrowWindows, ParentHandle};
 use crate::views::alert_in_hand::AlertInHand;
@@ -23,9 +24,6 @@ use crate::views::consent::{CONFIRM, CONSENT_MODAL};
 use crate::views::starting::testing::{
     core_app, press, wait_for, ModalsOf, GAME, START_GAME, STOP_GAME,
 };
-
-const DETAILS: &str = "arrow-window.github.com/acme/game.details";
-const STOP: &str = "arrow-window.github.com/acme/game.stop";
 
 const A_TOAST: Duration = Duration::from_millis(2600);
 
@@ -164,11 +162,9 @@ async fn an_allowed_start_opens_the_window_once_the_interface_answers(cx: &mut T
 }
 
 #[gpui::test]
-async fn stop_in_the_window_closes_it_and_stops_the_arrow(cx: &mut TestAppContext) {
+async fn closing_the_window_by_its_key_stops_the_arrow(cx: &mut TestAppContext) {
     let (setup, window) = Setup::opened(cx).await;
-    let mut shown = VisualTestContext::from_window(window, cx);
-    shown.run_until_parked();
-    press(&mut shown, STOP);
+    cx.dispatch_action(window, CloseWindow);
     setup.core.wait_call(Method::Post, STOP_GAME).await;
     assert!(own_window(cx).is_none());
     assert!(cx.windows().is_empty());
@@ -197,11 +193,22 @@ async fn a_running_arrow_is_opened_in_its_own_window_and_then_brought_forward(
 }
 
 #[gpui::test]
-async fn details_shows_the_arrows_page_and_leaves_the_window_open(cx: &mut TestAppContext) {
+async fn an_arrow_stopped_in_the_main_window_loses_its_own(cx: &mut TestAppContext) {
+    let (setup, _) = Setup::opened(cx).await;
+    cx.update(|cx| starting::act(&setup.app, GAME, Action::Stop, cx));
+    setup.core.wait_call(Method::Post, STOP_GAME).await;
+    setup.becomes(ArrowState::Ready, None, cx);
+    assert!(cx.windows().is_empty());
+    assert_eq!(setup.stops(), 1);
+}
+
+#[gpui::test]
+async fn the_page_of_an_arrow_is_shown_and_its_window_stays_open(cx: &mut TestAppContext) {
     let (setup, window) = Setup::opened(cx).await;
-    let mut shown = VisualTestContext::from_window(window, cx);
-    shown.run_until_parked();
-    press(&mut shown, DETAILS);
+    setup
+        .app
+        .update(cx, |model, cx| model.open_arrow(GAME, None, cx));
+    cx.run_until_parked();
     let route = setup.app.read_with(cx, |model, _| model.route().clone());
     assert_eq!(route, Route::arrow(GAME));
     assert!(own_window(cx) == Some(window));

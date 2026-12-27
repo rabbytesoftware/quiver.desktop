@@ -19,24 +19,20 @@ const CORE: [&str; 2] = ["-f", "quiver[^ ]* daemon"];
 
 #[tokio::test]
 #[ignore = "runs only in the E2E box"]
-async fn the_window_leads_to_the_details_and_its_stop_ends_the_arrow() {
+async fn the_page_of_an_arrow_with_a_window_says_that_it_runs_and_its_stop_ends_both() {
     let mut open = OpenEcho::start("arrow_window_stop").await;
     let namespace = open.namespace.clone();
     let window = format!("arrow-window.{namespace}");
-    let state = format!("arrow-window.{namespace}.state");
-    let details = format!("arrow-window.{namespace}.details");
-    let stop = format!("arrow-window.{namespace}.stop");
-    assert_eq!(open.app.node(&window).await.label, ECHO);
-    open.app
-        .matching(json!({"id": state, "label_contains": "Running"}))
-        .await;
+    let bar = open.app.with_prefix("arrow-window.").await;
+    let reported: Vec<_> = bar.iter().map(|node| (&node.id, &node.label)).collect();
+    assert_eq!(reported, [(&window, &ECHO.to_owned())]);
     open.app.click("sidebar.mode.discover").await;
     open.app.gone("screen.arrow").await;
-    open.app.click(&details).await;
+    open.app.click(&format!("sidebar.row.{namespace}")).await;
     open.app.node("screen.arrow").await;
-    open.app.node("arrow.action.stop").await;
+    open.app.node(&window).await;
 
-    open.app.click(&stop).await;
+    open.app.click("arrow.action.stop").await;
     open.app.gone(&window).await;
     open.wait_stopped().await;
     open.app.node("arrow.action.start").await;

@@ -18,8 +18,8 @@ An arrow has a window of its own so that what a person sees is what runs: starti
 the window stops the arrow. In the main window an arrow could run without being seen, and menus and dialogs would have to
 hide the web view that lies over them.
 
-The header has the arrow's icon, name, state and version, Details and Stop. Details brings Quiver's main window forward
-on the arrow's page and leaves this window open. Stop does what the close button does.
+The header has the arrow's icon and name, and no control. The arrow's state, version and settings are on its page in the
+main window.
 
 A start or a restart, wherever it was asked for, opens the window when the interface answers. The main window never shows
 an arrow's interface: the arrow's page there has its status, Stop and the rest. "The window of a started arrow" in

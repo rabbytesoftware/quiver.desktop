@@ -1,4 +1,3 @@
-mod one_button;
 mod setup;
 
 use gpui::{TestAppContext, VisualTestContext};
@@ -181,7 +180,7 @@ fn reload_reaches_the_page_of_that_window(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn tab_belongs_to_the_page_and_not_to_the_buttons_above_it(cx: &mut TestAppContext) {
+fn tab_belongs_to_the_page(cx: &mut TestAppContext) {
     let setup = Setup::new(cx);
     let window = setup.open(cx);
     let cx = &mut VisualTestContext::from_window(window, cx);
@@ -207,17 +206,13 @@ fn nothing_in_the_window_holds_the_focus_while_it_has_an_alert(cx: &mut TestAppC
         cx.run_until_parked();
         cx.update(|window, cx| window.focused(cx))
     };
-    let button = {
-        let shown = &mut VisualTestContext::from_window(window, cx);
-        shown.update(|window, _| window.focus_next());
-        focused(shown)
-    };
-    assert!(button.is_some());
+    let before = focused(&mut VisualTestContext::from_window(window, cx));
+    assert!(before.is_some());
     setup.page_did_not_save("a.txt", cx);
     let shown = &mut VisualTestContext::from_window(window, cx);
     assert_eq!(focused(shown), None);
     alert.sight(AlertSight::Seen, shown);
-    assert_eq!(focused(shown), button);
+    assert_eq!(focused(shown), before);
 }
 
 #[gpui::test]
@@ -247,32 +242,15 @@ fn an_alert_of_a_window_that_leaves_says_nothing_about_the_next_one(cx: &mut Tes
 }
 
 #[gpui::test]
-fn the_window_hears_its_shortcuts_when_its_button_went_behind_an_alert(cx: &mut TestAppContext) {
+fn the_window_hears_its_shortcuts_after_an_alert(cx: &mut TestAppContext) {
     let mut setup = Setup::new(cx);
     let alert = cx.update(AlertInHand::install);
     let window = setup.open(cx);
-    let button_goes = |setup: &Setup, shown: &mut VisualTestContext| {
-        setup.has_button.set(false);
-        shown.update(|window, _| window.refresh());
-    };
-    for goes_during_the_alert in [true, false] {
-        setup.has_button.set(true);
-        let shown = &mut VisualTestContext::from_window(window, cx);
-        shown.update(|window, _| {
-            window.refresh();
-            window.focus_next();
-        });
-        shown.run_until_parked();
-        setup.page_did_not_save("a.txt", cx);
-        let shown = &mut VisualTestContext::from_window(window, cx);
-        button_goes(&setup, shown);
-        if goes_during_the_alert {
-            shown.run_until_parked();
-        }
-        alert.sight(AlertSight::Seen, shown);
-        setup.launcher.told();
-        shown.dispatch_action(ReloadPage);
-        let told = setup.launcher.told();
-        assert!(told.contains(&HostToWindow::Reload), "{told:?}");
-    }
+    setup.page_did_not_save("a.txt", cx);
+    let shown = &mut VisualTestContext::from_window(window, cx);
+    alert.sight(AlertSight::Seen, shown);
+    setup.launcher.told();
+    shown.dispatch_action(ReloadPage);
+    let told = setup.launcher.told();
+    assert!(told.contains(&HostToWindow::Reload), "{told:?}");
 }
