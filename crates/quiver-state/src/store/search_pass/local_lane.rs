@@ -1,13 +1,17 @@
 use std::sync::Arc;
 
 use super::{is_blank, Shared, SEARCH_LIMIT};
-use crate::core_api::CoreApiExt;
+use crate::core_api::{CoreApiExt, PinnedApi};
 use crate::dto::search::{to_search_entry, SearchResultDto};
 use crate::namespace::encode_uri_component;
+use crate::Result;
 
 impl Shared {
-    async fn local_path(&self) -> String {
-        let os = self.os().await;
+    async fn local_path(
+        &self,
+        pinned: &PinnedApi,
+    ) -> String {
+        let os = self.os_of(pinned).await;
         let os = os.map(|os| format!("&{os}")).unwrap_or_default();
         let ask = self.ask();
         let words = encode_uri_component(&ask.words);
@@ -18,6 +22,12 @@ impl Shared {
         format!("/v0/search?q={words}&limit={SEARCH_LIMIT}{os}{extends}")
     }
 
+    async fn read_local(&self) -> Result<Vec<SearchResultDto>> {
+        let pinned = self.api.pin().await;
+        let path = self.local_path(&pinned).await;
+        pinned.api.get(&path).await
+    }
+
     pub(super) async fn run_local(
         self: Arc<Self>,
         generation: u64,
@@ -25,8 +35,7 @@ impl Shared {
         if is_blank(&self.ask().words) {
             return;
         }
-        let path = self.local_path().await;
-        let result = self.api.get::<Vec<SearchResultDto>>(&path).await;
+        let result = self.read_local().await;
         if !self.query_is_current(generation) {
             return;
         }
@@ -43,8 +52,7 @@ impl Shared {
         self: Arc<Self>,
         generation: u64,
     ) {
-        let path = self.local_path().await;
-        let result = self.api.get::<Vec<SearchResultDto>>(&path).await;
+        let result = self.read_local().await;
         if !self.is_current(generation) {
             return;
         }

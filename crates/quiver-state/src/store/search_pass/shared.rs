@@ -4,7 +4,7 @@ use super::after_close::AfterClose;
 use super::control::Control;
 use super::opening::Opening;
 use super::{is_blank, PlatformSource, IDLE_BEFORE_PASS, PASS_DEADLINE};
-use crate::core_api::{CloseInfo, CoreApi, CoreApiExt};
+use crate::core_api::{CloseInfo, CoreApi, CoreApiExt, PinnedApi};
 use crate::dto::search::{to_discovery_summary, DiscoveryJobDto};
 use crate::namespace::encode_uri_component;
 use crate::search::SearchAsk;
@@ -54,8 +54,11 @@ impl Shared {
         !c.disposed && c.query_generation == generation
     }
 
-    pub(super) async fn os(&self) -> Option<String> {
-        let platform = self.platform_source.platform().await?;
+    pub(super) async fn os_of(
+        &self,
+        pinned: &PinnedApi,
+    ) -> Option<String> {
+        let platform = self.platform_source.platform_of(pinned).await?;
         Some(format!("os={}", encode_uri_component(&platform)))
     }
 
@@ -101,7 +104,7 @@ impl Shared {
         });
 
         let path = format!("/v0/search/discover/{}", started.job_id);
-        let os = self.os().await;
+        let os = self.os_of(&self.api.pin().await).await;
         if !self.is_current(generation) {
             return;
         }

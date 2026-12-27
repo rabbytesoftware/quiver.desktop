@@ -93,8 +93,8 @@ What the store keeps, and why:
 - New words cancel both lanes. Enter cancels only the network pass, so the local answer that is on its way still counts.
   That is why `Control` has two generation counters.
 - Closing the stream is how a pass is cancelled. quiver.core has no request for it.
-- Both lanes ask with this computer's platform. The local lane asks for quiver.core's largest `limit`, 100, because
-  sorting and narrowing work on the answer Desktop holds.
+- Both lanes ask with the platform of the host in use (`HostPlatform`), and with none when it says none. The
+  local lane asks for quiver.core's largest `limit`, 100, because sorting and narrowing work on the answer Desktop holds.
 - A typed namespace that exists is opened, and nothing is searched. Quiver asks for the arrow and the collection of that
   name at once. Core answers 500 and not 404 when an arrow's repository is asked for as a collection, so an arrow that
   exists counts all the same. A namespace with a version is never asked for as a collection.

@@ -22,7 +22,7 @@ fn controller_of(
     store: &SearchStore,
     host: &Host,
 ) -> SearchController {
-    let platform = HostPlatform::new(host.clone(), api.clone());
+    let platform = HostPlatform(host.clone());
     SearchController::new(api.clone(), store.clone(), Arc::new(platform))
 }
 
