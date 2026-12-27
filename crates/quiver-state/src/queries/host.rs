@@ -20,6 +20,10 @@ pub struct Host {
     state: Store<HostState>,
 }
 
+pub async fn fetch_platform(api: &dyn CoreApi) -> Result<String> {
+    Ok(api.get::<PlatformDto>(PLATFORM_PATH).await?.platform)
+}
+
 fn is_unknown_route(err: &Error) -> bool {
     matches!(
         err,
@@ -78,15 +82,18 @@ impl Host {
     }
 
     async fn ask_platform(&self) -> Result<String> {
-        let read = self.api.get::<PlatformDto>(PLATFORM_PATH);
-        Ok(self.ask(NewRoute::Platform, read).await?.platform)
+        let read = fetch_platform(self.api.as_ref());
+        self.ask(NewRoute::Platform, read).await
     }
 
-    pub async fn told_platform(&self) -> Result<String> {
-        match self.platform() {
-            Some(platform) => Ok(platform),
-            None => self.ask_platform().await,
-        }
+    pub fn platform_of(
+        &self,
+        host: &str,
+    ) -> Option<String> {
+        self.state.read(|s| match s.id == host {
+            true => s.platform.clone(),
+            false => None,
+        })
     }
 
     pub fn enter(
@@ -184,6 +191,17 @@ mod tests {
                 Some("linux/amd64")
             );
         }
+    }
+
+    #[tokio::test]
+    async fn a_platform_is_known_only_of_the_host_in_use() {
+        let api = FakeCoreApi::with_examples().unwrap();
+        let host = host(&api);
+        let connection = remote();
+        host.connect(&connection.id);
+        host.read_platform(&connection, THIS_COMPUTER).await;
+        let known = [connection.id.as_str(), LOCAL_CONNECTION_ID].map(|id| host.platform_of(id));
+        assert_eq!(known, [Some("linux/amd64".into()), None]);
     }
 
     #[tokio::test]

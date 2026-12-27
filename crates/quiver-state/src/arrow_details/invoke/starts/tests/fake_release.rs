@@ -2,9 +2,11 @@ use async_trait::async_trait;
 
 use super::*;
 
+type AskedRelease = (Option<String>, String);
+
 #[derive(Clone, Default)]
 pub(super) struct FakeRelease {
-    pub(super) asked: Arc<Mutex<Vec<(Option<String>, String)>>>,
+    pub(super) asked: Arc<Mutex<Vec<AskedRelease>>>,
     pub(super) failure: Arc<Mutex<Option<ReleaseFailure>>>,
 }
 

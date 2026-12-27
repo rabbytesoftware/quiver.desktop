@@ -127,7 +127,7 @@ impl ArrowAsked {
     ) -> T {
         let model = self.app.read(cx);
         let services = &model.services;
-        let row = services.arrows.row_named(&self.arrow);
+        let row = services.arrows.row_of_card(&self.arrow);
         let now = ArrowNow {
             read,
             row: row.as_ref(),
@@ -398,6 +398,27 @@ mod tests {
         assert_eq!(asking.core.calls_to(Method::Delete, GAME_PATH), 0);
         alert.answer(AlertAnswer::Go, asking.cx);
         asking.core.wait_call(Method::Delete, GAME_PATH).await;
+    }
+
+    #[gpui::test]
+    async fn a_card_that_spells_the_arrow_differently_removes_the_same_row(
+        cx: &mut TestAppContext
+    ) {
+        const ROW: &str = "github.com/Acme/Game@stable";
+        let mut asking = Asking::new(cx).await;
+        asking.app.read_with(asking.cx, |app, _| {
+            app.services.status.set_status(ConnectionStatus::Ready);
+            keep(app, &[(ROW, None)]);
+        });
+        asking.core.route(Method::Get, DETAIL, resting("ready"));
+        asking.ask().await;
+        let app = asking.app.clone();
+        let is_offered = asking.cx.update(|_, cx| {
+            let asked = ArrowAsked::new(&app, LOCAL_CONNECTION_ID, GAME);
+            asked.look_at(None, |now, _| now.still_offers(Removal::Uninstall), cx)
+        });
+        assert_eq!(asking.menu.labels(), ["Open", "Settings…", "Uninstall"]);
+        assert!(is_offered);
     }
 
     #[gpui::test]

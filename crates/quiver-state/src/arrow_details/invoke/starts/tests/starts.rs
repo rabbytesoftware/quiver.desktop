@@ -114,13 +114,17 @@ async fn a_start_that_cannot_reach_core_is_told_instead_of_the_earlier_failure()
     assert_eq!(shown(&rig), Some(told));
 }
 
-#[tokio::test]
-async fn a_switch_whose_answer_was_lost_reads_the_library_and_is_not_sent_again() {
+async fn a_lost_answer_reads_the_library_once(
+    action: Action,
+    path: &str,
+) {
     let rig = rig();
-    let switch = format!("{PATH}/switch");
+    if action == Action::AddToLibrary {
+        rig.change_detail(|detail| detail["user_installed"] = json!(false));
+    }
     let lost = ApiError::transport("connection reset");
     let error = lost.clone();
-    rig.api.route_fn(Method::Post, &switch, move |_| {
+    rig.api.route_fn(Method::Post, path, move |_| {
         let error = error.clone();
         async move { Err(error) }
     });
@@ -129,11 +133,17 @@ async fn a_switch_whose_answer_was_lost_reads_the_library_and_is_not_sent_again(
     rig.arrows.set_catalog_refresh(move || {
         counted.fetch_add(1, Ordering::SeqCst);
     });
-    let to = "beta".to_owned();
-    let answer = rig.starts.start(&request(Action::Switch { to })).await;
+    let answer = rig.starts.start(&request(action)).await;
     assert_eq!(answer, Err(lost.into()));
-    assert_eq!(rig.api.calls_to(Method::Post, &switch), 1);
+    assert_eq!(rig.api.calls_to(Method::Post, path), 1);
     assert_eq!(reads.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn a_change_whose_answer_was_lost_reads_the_library_and_is_not_sent_again() {
+    let to = "beta".to_owned();
+    a_lost_answer_reads_the_library_once(Action::Switch { to }, &format!("{PATH}/switch")).await;
+    a_lost_answer_reads_the_library_once(Action::AddToLibrary, PATH).await;
 }
 
 #[tokio::test]

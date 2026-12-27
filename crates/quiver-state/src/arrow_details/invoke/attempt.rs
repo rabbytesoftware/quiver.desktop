@@ -117,6 +117,15 @@ impl<'a> Attempt<'a> {
         }
     }
 
+    async fn register_and_send(
+        &self,
+        detail: &ArrowDetail,
+        values: &mut RunValues,
+    ) -> Result<StartAnswer> {
+        self.register(detail).await?;
+        self.send(detail, values).await
+    }
+
     async fn deliver(
         &self,
         detail: &ArrowDetail,
@@ -126,8 +135,7 @@ impl<'a> Attempt<'a> {
         if self.request.action != Action::Restart {
             self.turn.later.mark_sent();
         }
-        self.register(detail).await?;
-        let answer = self.send(detail, values).await;
+        let answer = self.register_and_send(detail, values).await;
         if answer == Ok(StartAnswer::Sent) {
             self.use_up(detail, &values.variables);
         }
