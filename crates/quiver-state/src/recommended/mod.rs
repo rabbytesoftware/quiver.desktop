@@ -179,8 +179,13 @@ mod tests {
 
     #[test]
     fn a_page_without_an_answer_waits_or_says_that_it_failed() {
+        let starting = Home {
+            shelves: vec![],
+            refreshing: true,
+        };
         for (snapshot, has_failed, state) in [
             (Some(home(vec![open(0, &[])])), true, PageState::Shown),
+            (Some(starting), false, PageState::Loading),
             (None, false, PageState::Loading),
             (None, true, PageState::Failed),
         ] {

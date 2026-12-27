@@ -116,6 +116,7 @@ mod tests {
     use super::*;
     use crate::domain::{CollectionMedia, Home, HomeShelf, SearchEntry};
     use crate::library::fixtures::{entry, extension, used};
+    use crate::library::ListedArrow;
     use crate::search::relevance::fixtures::entry as found;
     use crate::store::CatalogStatus;
 
@@ -342,12 +343,20 @@ mod tests {
             if !was_filled {
                 home.shelves[0].refreshed_at = None;
             }
+            let shown = home.shelves[0].arrows.iter();
+            let shown: Vec<_> = shown
+                .map(|found| ListedArrow::of(found.clone(), &[]))
+                .collect();
             let expected = HomeModel {
                 is_unreachable: false,
                 empty: sections.is_empty(),
                 sections,
                 recents: vec![],
-                popular: popular_shelf(Some(&home), &[], None),
+                popular: PopularShelf {
+                    hero: shown.first().cloned(),
+                    preview: shown,
+                    categories: vec![],
+                },
                 library_preview: vec![],
                 library_total: 0,
                 collections: vec![],
