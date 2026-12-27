@@ -59,6 +59,16 @@ pub fn with_selector(
     }
 }
 
+pub fn address_of(
+    ns: &str,
+    resolved: &str,
+) -> String {
+    match resolved {
+        "" => ns.to_owned(),
+        _ => with_selector(ns, resolved),
+    }
+}
+
 pub fn encode_uri_component(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for byte in input.bytes() {

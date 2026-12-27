@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use super::{HeardJobs, PendingMove};
+use super::{HeardJobs, OutsideArrows, PendingMove};
 use crate::console::frames::parse_rfc3339_ms;
 use crate::domain::{DownloadJob, DownloadProgress, DownloadQueue, DownloadStage, LastReturn};
 
@@ -14,6 +14,7 @@ pub struct HostDownloads {
     pub moving: Option<PendingMove>,
     pub closed_failures: HashSet<String>,
     pub last_returns: HashMap<String, BTreeMap<String, LastReturn>>,
+    pub outside: OutsideArrows,
 }
 
 fn moment(at: Option<&str>) -> Option<i64> {

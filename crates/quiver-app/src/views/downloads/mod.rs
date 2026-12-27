@@ -9,20 +9,22 @@ use std::rc::Rc;
 use gpui::prelude::*;
 use gpui::{div, px, App, Context, Div, Entity, Subscription, Task, Window};
 use quiver_core_client::NewRoute;
-use quiver_state::downloads::{downloads_page, Clock, DownloadsPage, DropTarget};
+use quiver_state::downloads::{
+    downloads_page, outside_to_read, Clock, DownloadsPage, DropTarget, ReadingOutside,
+};
 use quiver_state::i18n::en::nav;
 use quiver_state::page_state::PageState;
+use quiver_state::store::CatalogStatus;
 use quiver_ui::PageHeader;
 
 pub use self::asking::{close_failed_job, press_job};
 use self::system_clock::system_clock;
 use crate::bridge::follow_store;
 use crate::model::{AppModel, Route};
-use crate::views::grid_page::{content_width_within, failed, page_no_wider_than};
+use crate::views::grid_page::{content_width, failed, page};
 use crate::views::measured_banner::MeasuredBanner;
 
 const SCREEN: &str = "downloads";
-const WIDEST: f32 = 1100.0;
 const BELOW_THE_TITLE: f32 = 22.0;
 
 pub struct DownloadsView {
@@ -103,10 +105,14 @@ impl DownloadsView {
         }
         let downloads = services.downloads.of(&services.host.id());
         let arrows = &services.arrows;
-        let page = downloads_page(&downloads, |namespace| {
+        let row = |namespace: &str| {
             let row = arrows.entry(namespace);
             row.or_else(|| arrows.row_named(namespace))
-        });
+        };
+        let page = downloads_page(&downloads, row);
+        if arrows.with_status().0 == CatalogStatus::Ready {
+            self.read_outside(outside_to_read(&downloads, row), cx);
+        }
         let art = page.art();
         self.app
             .update(cx, |app, cx| app.name_art(Route::Downloads, art, cx));
@@ -123,12 +129,32 @@ impl DownloadsView {
         cx.notify();
     }
 
+    fn read_outside(
+        &self,
+        arrows: Vec<String>,
+        cx: &App,
+    ) {
+        let model = self.app.read(cx);
+        if arrows.is_empty() || model.demo {
+            return;
+        }
+        let services = &model.services;
+        let reading = ReadingOutside {
+            api: services.api.clone(),
+            downloads: services.downloads.clone(),
+            host: services.host.id(),
+            platform: services.host.platform(),
+        };
+        services.downloads.begin_outside(&reading.host, &arrows);
+        services.handle().spawn(reading.read(arrows));
+    }
+
     fn width(
         &self,
         window: &Window,
         cx: &App,
     ) -> f32 {
-        content_width_within(WIDEST, self.app.read(cx), window)
+        content_width(self.app.read(cx), window)
     }
 
     fn failed(
@@ -189,7 +215,7 @@ impl Render for DownloadsView {
             PageState::Empty => div().child(title).child(parts::nothing(self, cx)),
             PageState::Shown => div().child(title).child(self.shown(window, cx)),
         };
-        page_no_wider_than(WIDEST, SCREEN, &self.app, body, cx)
+        page(SCREEN, &self.app, body, cx)
     }
 }
 

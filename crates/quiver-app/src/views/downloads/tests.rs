@@ -1,4 +1,5 @@
 mod failed_jobs;
+mod outside;
 mod waiting_jobs;
 
 use std::cell::Cell;

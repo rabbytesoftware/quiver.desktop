@@ -73,6 +73,7 @@ mod tests {
         DownloadCard {
             job_id: "1".into(),
             namespace: "github.com/x/a@v2".into(),
+            address: "github.com/x/a@v2".into(),
             tile: TileInput::arrow("github.com/x/a@v2", "A"),
             version: "v2".into(),
             job: CardJob {

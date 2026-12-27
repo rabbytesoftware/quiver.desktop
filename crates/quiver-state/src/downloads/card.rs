@@ -1,4 +1,4 @@
-use super::tile::{entry_of, tile_of};
+use super::tile::{address_shown, entry_of, tile_of};
 use super::{job_buttons, share_of, CardJob, DownloadFacts, HostDownloads, JobButton, JobStep};
 use crate::domain::{ArrowEntry, DownloadJob};
 use crate::tile::TileInput;
@@ -9,6 +9,7 @@ const WHOLE: f32 = 1.0;
 pub struct DownloadCard {
     pub job_id: String,
     pub namespace: String,
+    pub address: String,
     pub tile: TileInput,
     pub version: String,
     pub job: CardJob,
@@ -35,7 +36,8 @@ impl DownloadCard {
         Self {
             job_id: job.id.clone(),
             namespace: job.namespace.clone(),
-            tile: tile_of(job, entry.as_ref(), row),
+            address: address_shown(job, entry.as_ref(), &downloads.outside),
+            tile: tile_of(job, entry.as_ref(), &downloads.outside, row),
             version: job.target_ref.clone(),
             job: card_job,
             facts: DownloadFacts::of(job, downloads.progress.as_ref(), paused),

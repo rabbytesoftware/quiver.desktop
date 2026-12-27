@@ -17,6 +17,7 @@ use crate::downloads::{
 };
 use crate::dto::download::{to_download_progress, to_download_queue};
 use crate::i18n::Translator;
+use crate::namespace::address_of;
 use crate::tile::TileInput;
 
 const CROWBAR: &str = "github.com/char2cs/crowbar@stable";
@@ -94,6 +95,7 @@ fn the_page_shows_the_download_and_what_waits_after_it() {
             current: Some(DownloadCard {
                 job_id: "0d6b8a54-3f1e-4c7d-9b60-2ae5d7f4c913".into(),
                 namespace: CROWBAR.into(),
+                address: address_of(CROWBAR, &row(CROWBAR).unwrap().version),
                 tile: TileInput {
                     version: "v1.5.0".into(),
                     ..TileInput::from_arrow_entry(&row(CROWBAR).unwrap())
@@ -117,6 +119,7 @@ fn the_page_shows_the_download_and_what_waits_after_it() {
             waiting: vec![DownloadCard {
                 job_id: "77af2c19-e05b-4d86-8f3a-61b9c4d20e7f".into(),
                 namespace: BLENDER.into(),
+                address: BLENDER.into(),
                 tile: TileInput {
                     opens: BLENDER.into(),
                     version: "v5.1.0".into(),

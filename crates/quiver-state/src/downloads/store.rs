@@ -4,7 +4,7 @@ use std::sync::Arc;
 use tokio::sync::futures::Notified;
 use tokio::sync::Notify;
 
-use super::{HostDownloads, PendingMove};
+use super::{HostDownloads, OutsideRead, PendingMove};
 use crate::domain::{DownloadJob, DownloadProgress, DownloadQueue, DownloadStage, LastReturn};
 use crate::observable::Store;
 
@@ -101,7 +101,10 @@ impl DownloadStore {
         &self,
         host: &str,
     ) {
-        self.change(host, |downloads| downloads.has_failed = false);
+        self.change(host, |downloads| {
+            downloads.has_failed = false;
+            downloads.outside.forget_unanswered();
+        });
     }
 
     pub fn read_failed(
@@ -159,6 +162,27 @@ impl DownloadStore {
             let kept = downloads.last_returns.entry(job_id.to_string());
             kept.or_default().extend(runs);
         });
+    }
+
+    pub fn begin_outside(
+        &self,
+        host: &str,
+        arrows: &[String],
+    ) {
+        self.change(host, |downloads| {
+            for arrow in arrows {
+                downloads.outside.note(arrow, OutsideRead::UnderWay);
+            }
+        });
+    }
+
+    pub(super) fn note_outside(
+        &self,
+        host: &str,
+        arrow: &str,
+        read: OutsideRead,
+    ) {
+        self.change(host, |downloads| downloads.outside.note(arrow, read));
     }
 
     pub fn close_failure(
