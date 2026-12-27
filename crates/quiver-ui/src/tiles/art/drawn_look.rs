@@ -5,6 +5,7 @@ use crate::tiles::art::drawn_mark::{between, DrawnMark};
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct DrawnLook {
     pub ground: Rgba,
+    pub ink: Rgba,
     pub dots: f32,
     pub ghost_text: f32,
     pub ghost_right: f32,
@@ -18,20 +19,28 @@ impl DrawnLook {
         other: Self,
         share: f32,
     ) -> Self {
-        let (from, to) = (self.ground, other.ground);
         Self {
-            ground: Rgba {
-                r: between(from.r, to.r, share),
-                g: between(from.g, to.g, share),
-                b: between(from.b, to.b, share),
-                a: between(from.a, to.a, share),
-            },
+            ground: mixed(self.ground, other.ground, share),
+            ink: mixed(self.ink, other.ink, share),
             dots: between(self.dots, other.dots, share),
             ghost_text: between(self.ghost_text, other.ghost_text, share).round(),
             ghost_right: between(self.ghost_right, other.ghost_right, share),
             ghost_bottom: between(self.ghost_bottom, other.ghost_bottom, share),
             mark: self.mark.towards(other.mark, share),
         }
+    }
+}
+
+fn mixed(
+    from: Rgba,
+    to: Rgba,
+    share: f32,
+) -> Rgba {
+    Rgba {
+        r: between(from.r, to.r, share),
+        g: between(from.g, to.g, share),
+        b: between(from.b, to.b, share),
+        a: between(from.a, to.a, share),
     }
 }
 
@@ -43,6 +52,12 @@ mod tests {
         ground: Rgba {
             r: 0.0,
             g: 0.5,
+            b: 1.0,
+            a: 1.0,
+        },
+        ink: Rgba {
+            r: 1.0,
+            g: 1.0,
             b: 1.0,
             a: 1.0,
         },

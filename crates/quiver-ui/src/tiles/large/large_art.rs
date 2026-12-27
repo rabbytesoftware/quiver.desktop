@@ -1,6 +1,6 @@
 use gpui::prelude::*;
-use gpui::{div, px, relative, white, App, Corners, Div, Hsla, Pixels, Size, Window};
-use quiver_theme::{DrawnTone, Mode, Tint};
+use gpui::{div, px, relative, App, Corners, Div, Pixels, Size, Window};
+use quiver_theme::art::Surface;
 
 use crate::pictures::photo::Photo;
 use crate::style::active_quiver::ActiveQuiver;
@@ -25,20 +25,24 @@ const MARK: DrawnMark = DrawnMark {
 };
 const MIDDLE: f32 = 0.5;
 
-pub(super) fn own_color(
-    tint: Tint,
-    mode: Mode,
-) -> Hsla {
-    hsla(DrawnTone::banner(mode).of(tint))
+pub(super) fn surface(
+    art: &TileArt,
+    measured: Option<Surface>,
+    cx: &App,
+) -> Surface {
+    measured.unwrap_or_else(|| art.ground(cx).banner(cx.quiver().mode))
 }
 
 pub(crate) fn look(
-    (tint, mode): (Tint, Mode),
+    art: &TileArt,
     size: Size<Pixels>,
+    cx: &App,
 ) -> DrawnLook {
+    let ground = surface(art, None, cx);
     let beside = |side: Pixels| (f32::from(side) - MARK.side) * MIDDLE;
     DrawnLook {
-        ground: own_color(tint, mode).into(),
+        ground: hsla(ground.bottom()).into(),
+        ink: hsla(ground.ink()).into(),
         dots: 0.0,
         ghost_text: GHOST_TEXT,
         ghost_right: GHOST_RIGHT,
@@ -60,14 +64,13 @@ pub(crate) struct LargeArt {
 impl LargeArt {
     fn drawn(
         &self,
-        window: &Window,
-        cx: &mut App,
+        cx: &App,
     ) -> Div {
-        let (tint, mode) = (self.art.tint(window, cx), cx.quiver().mode);
-        let ink = white().opacity(GHOST_OPACITY);
+        let (ground, letter_ink) = (surface(&self.art, None, cx), self.art.letter_ink(cx));
+        let ink = hsla(ground.ink()).opacity(GHOST_OPACITY);
         let ghost = art_text::letter(self.art.letter.clone(), GHOST_TEXT, GHOST_TRACKING, ink);
         let icon = self.art.icon.clone().map(Photo::new);
-        let mark = MARK.square((&self.art.letter, tint), icon);
+        let mark = MARK.square((&self.art.letter, letter_ink), icon);
         let half = px(-MARK.side * MIDDLE);
         filling()
             .debug_selector(|| "large-art-drawn".into())
@@ -75,7 +78,7 @@ impl LargeArt {
             .rounded_tr(self.corners.top_right)
             .rounded_br(self.corners.bottom_right)
             .rounded_bl(self.corners.bottom_left)
-            .bg(own_color(tint, mode))
+            .bg(hsla(ground.bottom()))
             .child(
                 div()
                     .absolute()
@@ -95,10 +98,14 @@ impl LargeArt {
 impl RenderOnce for LargeArt {
     fn render(
         self,
-        window: &mut Window,
+        _: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let drawn = self.art.is_drawn(cx).then(|| self.drawn(window, cx));
+        let is_drawn = self.art.is_drawn(cx);
+        if is_drawn {
+            self.art.look_at_icon(cx);
+        }
+        let drawn = is_drawn.then(|| self.drawn(cx));
         let banner = self.art.banner_photo();
         let banner = banner.map(|banner| banner.corners(self.corners));
         match (banner, drawn) {

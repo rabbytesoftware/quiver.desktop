@@ -2,8 +2,8 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    div, px, white, AnyElement, App, ClickEvent, Corners, Div, ElementId, FontWeight, Hsla,
-    SharedString, Window,
+    div, px, AnyElement, App, ClickEvent, Corners, Div, ElementId, FontWeight, Hsla, SharedString,
+    Window,
 };
 use quiver_theme::art::Surface;
 use quiver_theme::FontFamily;
@@ -24,7 +24,7 @@ use crate::tiles::flying::flying_art::FlyingArt;
 use crate::tiles::large::banner_notice::BannerNotice;
 use crate::tiles::large::card_words::{acting, CardWords, TITLE_ICON};
 use crate::tiles::large::ground::ground;
-use crate::tiles::large::large_art::{own_color, LargeArt};
+use crate::tiles::large::large_art::{self, LargeArt};
 use crate::tiles::large::large_card_fit::LargeCardFit;
 use crate::tiles::tile_art::TileArt;
 
@@ -82,8 +82,12 @@ impl LargeCard {
         }
     }
 
-    pub fn ink(surface: Option<&Surface>) -> Hsla {
-        surface.map_or_else(white, |surface| hsla(surface.ink()))
+    pub fn ink(
+        art: &TileArt,
+        measured: Option<Surface>,
+        cx: &App,
+    ) -> Hsla {
+        hsla(large_art::surface(art, measured, cx).ink())
     }
 
     pub fn source(
@@ -168,7 +172,7 @@ impl LargeCard {
         window: &mut Window,
         cx: &mut App,
     ) -> Div {
-        let (fit, ink) = (self.fit, Self::ink(self.surface.as_ref()));
+        let (fit, ink) = (self.fit, Self::ink(&self.art, self.surface, cx));
         let name = self.name(ink).into_any_element();
         let details = self.details.map(IntoElement::into_any_element);
         let acting = acting(&self.id, self.actions, details, fit).keeps_place(
@@ -269,14 +273,11 @@ impl RenderOnce for LargeCard {
     ) -> impl IntoElement {
         let (selector, fit) = (self.id.to_string(), self.fit);
         let banner = self.banner(window, cx);
-        let is_drawn = self.art.is_drawn(cx);
-        let ground = ground(
-            self.surface.as_ref(),
-            is_drawn,
-            fit,
-            SQUARE,
-            own_color(self.art.tint(window, cx), cx.quiver().mode),
-        );
+        if self.surface.is_none() {
+            self.art.look_at_icon(cx);
+        }
+        let surface = large_art::surface(&self.art, self.surface, cx);
+        let ground = ground(&surface, self.art.is_drawn(cx), fit, SQUARE);
         let card = div()
             .id(self.id.clone())
             .debug_selector(move || selector)

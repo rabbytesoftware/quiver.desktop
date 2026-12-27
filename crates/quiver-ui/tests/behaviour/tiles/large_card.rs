@@ -23,7 +23,7 @@ impl Render for Host {
         let [banner, open, back] = ["banner", "open", "back"].map(press);
         let fit = LargeCardFit::page(self.width);
         let art = TileArt::new("DOOM", "id", "D", 20.0);
-        let ink = LargeCard::ink(None);
+        let ink = LargeCard::ink(&art, None, cx);
         let round = RoundButton::new(
             "open",
             IconName::ArrowSquareOut,

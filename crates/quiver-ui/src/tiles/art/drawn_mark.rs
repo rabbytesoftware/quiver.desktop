@@ -1,9 +1,7 @@
 use gpui::prelude::*;
-use gpui::{div, px, white, Div, SharedString};
-use quiver_theme::{DrawnTone, Tint};
+use gpui::{div, px, white, Div, Hsla, SharedString};
 
 use crate::pictures::photo::Photo;
-use crate::style::palette::hsla;
 use crate::tiles::art::art_text;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -28,10 +26,9 @@ pub(crate) fn between(
 impl DrawnMark {
     pub fn square(
         self,
-        (letter, tint): (&SharedString, Tint),
+        (letter, ink): (&SharedString, Hsla),
         icon: Option<Photo>,
     ) -> Div {
-        let ink = hsla(DrawnTone::LETTER.of(tint));
         let letter = art_text::letter(letter.clone(), self.text, self.tracking, ink);
         let drawn = div()
             .size_full()
@@ -50,7 +47,7 @@ impl DrawnMark {
 
     pub fn placed(
         self,
-        letter: (&SharedString, Tint),
+        letter: (&SharedString, Hsla),
         icon: Option<Photo>,
     ) -> Div {
         let square = self.square(letter, icon);

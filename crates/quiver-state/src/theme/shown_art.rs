@@ -1,4 +1,5 @@
-use quiver_theme::{Color, Tint};
+use quiver_theme::art::ArtGround;
+use quiver_theme::Color;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ShownArt {
@@ -9,12 +10,11 @@ pub enum ShownArt {
 }
 
 impl ShownArt {
-    pub fn tint(self) -> Tint {
+    pub(super) fn ground(self) -> ArtGround {
         match self {
-            Self::Nothing => Tint::UNFOCUSED,
-            Self::NoPicture { hue } => Tint::of_hue(hue),
-            Self::Grey => Tint::GREY,
-            Self::Colored(color) => Tint::of(color),
+            Self::Colored(color) => ArtGround::OfIcon(color),
+            Self::NoPicture { hue } => ArtGround::OfHue(hue),
+            Self::Nothing | Self::Grey => ArtGround::Neutral,
         }
     }
 }

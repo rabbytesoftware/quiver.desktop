@@ -34,6 +34,13 @@ impl CollectionPage {
             Self::Loading | Self::Failed => None,
         }
     }
+
+    pub fn icon(&self) -> Option<&str> {
+        match self {
+            Self::Shown { detail, .. } => detail.media.icon.as_deref(),
+            Self::Loading | Self::Failed => None,
+        }
+    }
 }
 
 #[cfg(test)]

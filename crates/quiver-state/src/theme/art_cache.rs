@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
-use quiver_theme::{Color, Tint};
+use quiver_theme::art::ArtGround;
+use quiver_theme::Color;
 
 use super::named_art::hue_of;
 use super::reading::Reading;
@@ -74,18 +75,18 @@ impl ArtCache {
             .map_or(Some(ShownArt::Nothing), |art| self.color_of(art))
     }
 
-    pub fn drawn(
+    pub fn ground(
         &self,
         hue: f32,
         icon: Option<&str>,
-    ) -> Tint {
+    ) -> ArtGround {
         if let Some(shown) = self.icon_of(hue, icon) {
-            return shown.tint();
+            return shown.ground();
         }
         if icon.is_some_and(|icon| self.unreadable.contains(icon)) {
-            return ShownArt::NoPicture { hue }.tint();
+            return ArtGround::OfHue(hue);
         }
-        ShownArt::Grey.tint()
+        ArtGround::Neutral
     }
 
     fn icon_of(
@@ -233,26 +234,25 @@ mod tests {
             ..GREY
         };
         let mut cache = ArtCache::default();
-        let drawn = |cache: &ArtCache| cache.drawn(HUE, Some("icon"));
-        assert_eq!(cache.drawn(HUE, None), Tint::of_hue(HUE), "no icon");
-        assert_eq!(drawn(&cache), Tint::GREY, "not asked");
+        let drawn = |cache: &ArtCache| cache.ground(HUE, Some("icon"));
+        assert_eq!(cache.ground(HUE, None), ArtGround::OfHue(HUE), "no icon");
+        assert_eq!(drawn(&cache), ArtGround::Neutral, "not asked");
         cache.mark_asked("icon");
-        assert_eq!(drawn(&cache), Tint::GREY, "on its way");
+        assert_eq!(drawn(&cache), ArtGround::Neutral, "on its way");
         cache.keep("icon", None);
-        assert_eq!(drawn(&cache), Tint::of_hue(HUE), "unreadable");
+        assert_eq!(drawn(&cache), ArtGround::OfHue(HUE), "unreadable");
         cache.forget_failed();
         cache.mark_asked("icon");
-        assert_eq!(drawn(&cache), Tint::of_hue(HUE), "asked again");
+        assert_eq!(drawn(&cache), ArtGround::OfHue(HUE), "asked again");
         cache.keep("icon", Some(GREY));
-        assert_eq!(drawn(&cache), Tint::GREY, "a grey icon");
+        assert_eq!(drawn(&cache), ArtGround::Neutral, "a grey icon");
         cache.keep("icon", Some(blue));
-        assert_eq!(drawn(&cache), Tint::of(BLUE), "a blue icon");
+        assert_eq!(drawn(&cache), ArtGround::OfIcon(BLUE), "a blue icon");
         let page = NamedArt::Shown(PageArt {
             banner: None,
             ..art()
         });
-        let window = cache.shown(&page).map(ShownArt::tint);
-        assert_eq!(window, Some(drawn(&cache)));
+        assert_eq!(cache.shown(&page), Some(ShownArt::Colored(BLUE)));
     }
 
     #[test]

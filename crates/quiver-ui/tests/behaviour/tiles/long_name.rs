@@ -13,13 +13,13 @@ impl Render for NamedCard {
     fn render(
         &mut self,
         _: &mut Window,
-        _: &mut Context<Self>,
+        cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let fit = LargeCardFit::page(self.0);
-        let (ink, label) = (LargeCard::ink(None), "Open details");
+        let art = TileArt::new(LONG, "id", "D", 20.0);
+        let (ink, label) = (LargeCard::ink(&art, None, cx), "Open details");
         let (icon, height) = (IconName::ArrowSquareOut, fit.control_height);
         let details = RoundButton::new("details", icon, label, ink, height, |_, _, _| {});
-        let art = TileArt::new(LONG, "id", "D", 20.0);
         let card = LargeCard::new("large", fit, art, None)
             .icon(ArrowIcon::new("D", 20.0))
             .source(LONG)

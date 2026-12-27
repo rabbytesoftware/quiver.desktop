@@ -5,9 +5,9 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
+use quiver_theme::art::ArtGround;
 use quiver_theme::gradient::Backing;
-use quiver_theme::{Color, Mode, Tint, Tokens};
-use quiver_ui::AskedTint;
+use quiver_theme::{Color, Mode, Tokens};
 
 use self::icon_host::IconHost;
 use self::shown_cards::ShownCards;
@@ -34,48 +34,40 @@ fn visit<'a>(
     let icon = icon.map(Into::into);
     cx.add_window_view(|_, _| ShownCards {
         icon,
+        banner: None,
         count: CARDS,
         draws: 0,
     })
 }
 
-fn tint(
+fn ground(
     reader: &Entity<ArtReader>,
     icon: Option<&str>,
-    cards: &Entity<ShownCards>,
-    cx: &mut VisualTestContext,
-) -> Tint {
-    let asked = AskedTint {
-        hue: RED_HUE,
-        icon: icon.map(|icon| icon.to_owned().into()),
-        asker: cards.entity_id(),
-    };
-    cx.update(|_, cx| ArtReader::answer(reader, &asked, cx))
+    cx: &VisualTestContext,
+) -> ArtGround {
+    reader.read_with(cx, |reader, _| reader.ground(RED_HUE, icon))
 }
 
 #[gpui::test]
 async fn drawn_art_is_neutral_until_its_icon_is_read_and_then_has_its_colour(
     cx: &mut TestAppContext
 ) {
-    let blue = Tint::of(Color::from_bytes([0x1d, 0x63, 0xed]));
-    let hash = Tint::of_hue(RED_HUE);
+    let blue = ArtGround::OfIcon(Color::from_bytes([0x1d, 0x63, 0xed]));
+    let hash = ArtGround::OfHue(RED_HUE);
     let host = IconHost::install(cx);
     let reader = reader(cx);
     for (icon, before, after) in [
-        (Some(BLUE), Tint::GREY, blue),
-        (Some(GREY), Tint::GREY, Tint::GREY),
-        (Some(MISSING), Tint::GREY, hash),
+        (Some(BLUE), ArtGround::Neutral, blue),
+        (Some(GREY), ArtGround::Neutral, ArtGround::Neutral),
+        (Some(MISSING), ArtGround::Neutral, hash),
         (None, hash, hash),
     ] {
         let door = host.shut();
-        let (cards, cx) = visit(icon, cx);
-        assert_eq!(tint(&reader, icon, &cards, cx), before, "{icon:?}");
-        let draws = cards.read_with(cx, |cards, _| cards.draws);
+        let (_, cx) = visit(icon, cx);
+        assert_eq!(ground(&reader, icon, cx), before, "{icon:?}");
         drop(door);
         cx.run_until_parked();
-        assert_eq!(tint(&reader, icon, &cards, cx), after, "{icon:?}");
-        let later = cards.read_with(cx, |cards, _| cards.draws);
-        assert_eq!(later > draws, icon.is_some(), "{icon:?}: drawn again");
+        assert_eq!(ground(&reader, icon, cx), after, "{icon:?}");
     }
 }
 
@@ -95,4 +87,32 @@ async fn an_icon_is_read_once_for_every_card_draw_and_visit(cx: &mut TestAppCont
         cx.update(|window, _| window.remove_window());
     }
     assert_eq!((host.asked(), readings.get()), (1, 1));
+}
+
+#[gpui::test]
+async fn a_card_is_drawn_again_when_an_icon_was_read(cx: &mut TestAppContext) {
+    IconHost::install(cx);
+    let reader = reader(cx);
+    let (cards, cx) = visit(Some(BLUE), cx);
+    cx.run_until_parked();
+    let draws = |cx: &VisualTestContext| cards.read_with(cx, |cards, _| cards.draws);
+    let settled = draws(cx);
+    reader.update(cx, |_, cx| cx.notify());
+    cx.run_until_parked();
+    assert_eq!(draws(cx), settled + 1);
+}
+
+#[gpui::test]
+async fn the_icon_of_a_card_whose_banner_shows_is_not_read(cx: &mut TestAppContext) {
+    let host = IconHost::install(cx);
+    let reader = reader(cx);
+    let (_, cx) = cx.add_window_view(|_, _| ShownCards {
+        icon: Some(BLUE.into()),
+        banner: Some(GREY.into()),
+        count: CARDS,
+        draws: 0,
+    });
+    cx.run_until_parked();
+    assert_eq!(host.asked(), 1, "the banner alone");
+    assert_eq!(ground(&reader, Some(BLUE), cx), ArtGround::Neutral);
 }

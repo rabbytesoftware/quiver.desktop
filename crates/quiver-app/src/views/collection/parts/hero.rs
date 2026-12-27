@@ -34,21 +34,17 @@ pub(in crate::views::collection) fn hero(
     let surface = view.banner.read(cx).surface();
     let app = view.app.read(cx);
     let fit = LargeCardFit::page(content_width(app, window));
-    let ink = LargeCard::ink(surface.as_ref());
+    let art = tiles::art(&build_tile(&card));
+    let ink = LargeCard::ink(&art, surface, cx);
     let unresolved = unresolved_count(detail);
     let words = app
         .translator
         .t_with(design::COLLECTION_UNRESOLVED, &Params::count(unresolved));
     let follow = follow_button(view, item.followed, ink, fit.control_height, cx);
-    let card = LargeCard::new(
-        "collection.hero",
-        fit,
-        tiles::art(&build_tile(&card)),
-        surface,
-    )
-    .source(item.namespace.clone())
-    .description(item.description.clone())
-    .child(follow);
+    let card = LargeCard::new("collection.hero", fit, art, surface)
+        .source(item.namespace.clone())
+        .description(item.description.clone())
+        .child(follow);
     match unresolved {
         0 => card,
         _ => card.note(div().flex().child(Tag::new(words).tone(TagTone::OnBanner))),

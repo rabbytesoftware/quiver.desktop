@@ -3,7 +3,8 @@ use gpui::{
     black, div, linear_color_stop, linear_gradient, px, relative, transparent_black, white, App,
     Div, Hsla, Pixels, SharedString, Size, Window,
 };
-use quiver_theme::{DrawnTone, Mode, Radius, Tint};
+use quiver_theme::art::{ArtGround, Surface};
+use quiver_theme::Radius;
 
 use crate::loading::skeleton::Skeleton;
 use crate::pictures::arrow_icon::ArrowIcon;
@@ -13,9 +14,8 @@ use crate::pictures::picture_progress::PictureProgress;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::palette::{hsla, Palette};
 use crate::text::tracked_text::TrackedText;
+use crate::tiles::art::art_grounds::ArtGrounds;
 use crate::tiles::art::art_text::{self, OWNER_TEXT, SOURCE_LINE};
-use crate::tiles::art::art_tints::ArtTints;
-use crate::tiles::art::asked_tint::AskedTint;
 use crate::tiles::art::drawn_look::DrawnLook;
 use crate::tiles::art::drawn_mark::DrawnMark;
 use crate::tiles::art::filling::filling;
@@ -131,9 +131,10 @@ impl TileArt {
 
     fn address(
         &self,
+        ink: Hsla,
         window: &Window,
     ) -> Option<(TrackedText, f32)> {
-        let address = art_text::source(self.source.clone()?);
+        let address = art_text::source(self.source.clone()?, ink);
         let wanted = address.rows_at(self.width - 2.0 * MARGIN, window);
         let rows = FootFit::rows_that_fit(self.width / 2.0, SOURCE_LINE, wanted);
         Some((address.max_lines(rows), SOURCE_LINE * rows as f32))
@@ -141,40 +142,61 @@ impl TileArt {
 
     fn line(
         &self,
+        ink: Hsla,
         window: &Window,
     ) -> Option<(TrackedText, f32)> {
         let has_owner = !self.owner.is_empty();
-        let owner = has_owner.then(|| (art_text::owner(&self.owner), OWNER_TEXT));
-        self.address(window).or(owner)
+        let owner = has_owner.then(|| (art_text::owner(&self.owner, ink), OWNER_TEXT));
+        self.address(ink, window).or(owner)
     }
 
     fn fit(
         &self,
         window: &Window,
     ) -> FootFit {
-        let line = self.line(window).map_or(0.0, |(_, height)| height);
+        let line = self.line(white(), window).map_or(0.0, |(_, height)| height);
         FootFit::of(self.width / 2.0, line)
     }
 
-    pub(crate) fn tint(
+    pub(crate) fn ground(
         &self,
-        window: &Window,
+        cx: &App,
+    ) -> ArtGround {
+        ArtGrounds::of(self.hue, self.icon.as_ref(), cx)
+    }
+
+    pub(crate) fn look_at_icon(
+        &self,
         cx: &mut App,
-    ) -> Tint {
-        let asked = AskedTint {
-            hue: self.hue,
-            icon: self.icon.clone(),
-            asker: window.current_view(),
-        };
-        ArtTints::answer(asked, cx)
+    ) {
+        if let Some(icon) = &self.icon {
+            ArtGrounds::look_at(icon, cx);
+        }
+    }
+
+    fn card(
+        &self,
+        cx: &App,
+    ) -> Surface {
+        self.ground(cx).card(cx.quiver().mode)
+    }
+
+    pub(crate) fn letter_ink(
+        &self,
+        cx: &App,
+    ) -> Hsla {
+        hsla(self.ground(cx).letter())
     }
 
     pub(crate) fn look(
-        (tint, mode): (Tint, Mode),
+        &self,
         size: Size<Pixels>,
+        cx: &App,
     ) -> DrawnLook {
+        let ground = self.card(cx);
         DrawnLook {
-            ground: ground(tint, mode).into(),
+            ground: hsla(ground.bottom()).into(),
+            ink: hsla(ground.ink()).into(),
             dots: PATTERN_OPACITY,
             ghost_text: GHOST_TEXT,
             ghost_right: GHOST_RIGHT * f32::from(size.width),
@@ -186,16 +208,17 @@ impl TileArt {
     fn drawn(
         &self,
         window: &Window,
-        cx: &mut App,
+        cx: &App,
     ) -> Div {
-        let (tint, mode) = (self.tint(window, cx), cx.quiver().mode);
-        let ghost_ink = white().opacity(GHOST_OPACITY);
+        let (ground, letter_ink) = (self.card(cx), self.letter_ink(cx));
+        let ink = hsla(ground.ink());
+        let ghost_ink = ink.opacity(GHOST_OPACITY);
         let ghost = art_text::letter(self.letter.clone(), GHOST_TEXT, GHOST_TRACKING, ghost_ink);
         let icon = self.icon.clone().map(Photo::new);
         filling()
             .debug_selector(|| "tile-drawn".into())
-            .bg(ground(tint, mode))
-            .child(DotPattern::Art.in_color(white().opacity(PATTERN_OPACITY)))
+            .bg(hsla(ground.bottom()))
+            .child(DotPattern::Art.in_color(ink.opacity(PATTERN_OPACITY)))
             .child(
                 div()
                     .absolute()
@@ -206,20 +229,21 @@ impl TileArt {
             .children(
                 self.fit(window)
                     .has_mark
-                    .then(|| MARK.placed((&self.letter, tint), icon)),
+                    .then(|| MARK.placed((&self.letter, letter_ink), icon)),
             )
     }
 
     fn foot(
         &self,
         window: &Window,
+        cx: &App,
     ) -> Div {
-        let fit = self.fit(window);
-        let line = self.line(window).filter(|_| fit.has_line);
+        let (fit, ink) = (self.fit(window), hsla(self.card(cx).ink()));
+        let line = self.line(ink, window).filter(|_| fit.has_line);
         let title = (fit.title > 0.0).then(|| {
             div()
                 .debug_selector(|| "tile-drawn-name".into())
-                .child(art_text::title(self.name.clone(), fit.title))
+                .child(art_text::title(self.name.clone(), fit.title, ink))
         });
         div()
             .debug_selector(|| "tile-drawn-title".into())
@@ -263,8 +287,8 @@ impl TileArt {
                 linear_color_stop(transparent_black(), 0.0),
                 linear_color_stop(black().opacity(shade), from),
             ))
-            .child(art_text::title(self.name.clone(), BANNER_TITLE))
-            .children(self.address(window).map(|(address, _)| address))
+            .child(art_text::title(self.name.clone(), BANNER_TITLE, white()))
+            .children(self.address(white(), window).map(|(address, _)| address))
     }
 
     fn banner_progress(
@@ -283,7 +307,7 @@ impl TileArt {
         match self.banner_progress(cx) {
             PictureProgress::Loading => None,
             PictureProgress::Shown => Some(self.banner_title(window)),
-            PictureProgress::Failed => Some(self.foot(window)),
+            PictureProgress::Failed => Some(self.foot(window, cx)),
         }
     }
 }
@@ -294,21 +318,18 @@ impl RenderOnce for TileArt {
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
+        let progress = self.banner_progress(cx);
+        if progress == PictureProgress::Failed {
+            self.look_at_icon(cx);
+        }
         let named = self.named(window, cx);
-        let picture = match self.banner_progress(cx) {
+        let picture = match progress {
             PictureProgress::Failed => self.drawn(window, cx),
             PictureProgress::Loading => awaited(&cx.quiver().palette).children(self.banner_photo()),
             PictureProgress::Shown => filling().children(self.banner_photo()),
         };
         picture.children(named)
     }
-}
-
-fn ground(
-    tint: Tint,
-    mode: Mode,
-) -> Hsla {
-    hsla(DrawnTone::card(mode).of(tint))
 }
 
 fn awaited(palette: &Palette) -> Div {

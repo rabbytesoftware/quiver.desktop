@@ -11,14 +11,14 @@ use quiver_state::arrow_details::inspect::Inspected;
 use quiver_state::i18n::Translator;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    ActiveQuiver, Dialog, LargeCard, Palette, ScrollArea, Select, SelectLook, SelectOption,
-    TabItem, Tabs, TabsLook,
+    ActiveQuiver, Dialog, Palette, ScrollArea, Select, SelectLook, SelectOption, TabItem, Tabs,
+    TabsLook,
 };
 use std::rc::Rc;
 
 use self::manifest::ManifestText;
 use self::tab::Tab;
-use super::dialog_header::dialog_header;
+use super::dialog_header::{dialog_header, header_ink};
 use super::shown_arrow::ShownArrow;
 use crate::bridge::follow_store;
 use crate::model::AppModel;
@@ -224,9 +224,8 @@ impl Render for InspectDialog {
         let Some(inspected) = self.inspected.clone() else {
             return Dialog::new(INSPECT);
         };
-        let banner = self.arrow.read(cx).banner().read(cx);
-        let ink = LargeCard::ink(banner.surface().as_ref());
-        let platforms = self.platforms(&inspected, ink, cx);
+        let ink = header_ink(&self.arrow, cx);
+        let platforms = ink.and_then(|ink| self.platforms(&inspected, ink, cx));
         let header = dialog_header(CLOSE, ART_WIDTH, &self.arrow, close, cx)
             .map(|header| header.children(platforms));
         Dialog::new(INSPECT)

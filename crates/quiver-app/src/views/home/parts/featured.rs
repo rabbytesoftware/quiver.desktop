@@ -34,12 +34,12 @@ pub(super) fn card(
     let fit = LargeCardFit::page(content_width(app, window));
     let surface = view.banner.read(cx).surface();
     let lines = featured.block.as_ref().map(Progress::lines);
-    let controls = BannerControls {
-        ink: LargeCard::ink(surface.as_ref()),
-        height: fit.control_height_beside(lines.unwrap_or_default()),
-    };
     let input = TileInput::from_listed(listed);
     let art = tiles::art(&build_tile(&input));
+    let controls = BannerControls {
+        ink: LargeCard::ink(&art, surface, cx),
+        height: fit.control_height_beside(lines.unwrap_or_default()),
+    };
     let (main, block) = (featured.main.as_ref(), featured.block.as_ref());
     let at_first = main.filter(|_| block.is_none());
     let icons = main.filter(|_| block.is_some());

@@ -17,5 +17,8 @@ async fn a_collection_names_its_banner_once_it_is_read(cx: &mut TestAppContext) 
     let _view = cx.new(|cx| CollectionView::new(app.clone(), GAMES.into(), cx));
     cx.run_until_parked();
     let named = app.read_with(cx, |app, _| app.named_art());
-    assert_eq!(named, Some(NamedArt::of_collection(GAMES, Some("demo"))));
+    assert_eq!(
+        named,
+        Some(NamedArt::of_collection(GAMES, [Some("demo"), None]))
+    );
 }

@@ -15,7 +15,6 @@ mod tokens;
 mod type_scale;
 mod window_coat;
 
-pub use art::DrawnTone;
 pub use backing::system_backing;
 pub use color::Color;
 pub use contrast::{contrast, ink_on, NEAR_BLACK};

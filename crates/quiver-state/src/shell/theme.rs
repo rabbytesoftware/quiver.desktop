@@ -26,8 +26,10 @@ impl WindowTheme {
         art: ShownArt,
     ) {
         self.tint = match art {
+            ShownArt::Nothing => Tint::UNFOCUSED,
+            ShownArt::NoPicture { hue } => Tint::of_hue(hue),
             ShownArt::Grey => self.tint.drained(),
-            coloured => coloured.tint(),
+            ShownArt::Colored(color) => Tint::of(color),
         };
     }
 
@@ -159,12 +161,12 @@ mod tests {
             ),
             (
                 "collection",
-                NamedArt::of_collection(collection, None),
+                NamedArt::of_collection(collection, [None, None]),
                 Tint::of_hue(hue),
             ),
             (
                 "collection with a banner",
-                NamedArt::of_collection(collection, Some("banner")),
+                NamedArt::of_collection(collection, [Some("banner"), None]),
                 Tint::of(RED),
             ),
             (

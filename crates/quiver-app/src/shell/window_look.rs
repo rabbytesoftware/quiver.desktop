@@ -335,7 +335,7 @@ mod tests {
         };
         go(&app, collection.clone(), cx);
         assert_eq!(worn_tint(&app, cx), hue_of(NAMESPACE), "not read yet");
-        let art = NamedArt::of_collection(COLLECTION, None);
+        let art = NamedArt::of_collection(COLLECTION, [None, None]);
         app.update(cx, |app, cx| app.name_art(collection, art, cx));
         cx.run_until_parked();
         assert_eq!(worn_tint(&app, cx), hue_of(COLLECTION));

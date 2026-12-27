@@ -205,7 +205,8 @@ A page names its art (`NamedArt` in `quiver-state`), and `ArtCache` answers with
   queue.
 - **Nothing**, before any arrow was opened: the board's resting green.
 
-A collection has the colour of its banner's edge, or the hue of its name when it has no banner or could not be read.
+A collection has the colour of its banner's edge, or else that of its icon, or the hue of its name when it has neither or
+neither could be read.
 While it is being read the window keeps the colour it has.
 
 An arrow's page reads its art from its own row in the library until its details arrive. A route that names a version
@@ -1448,17 +1449,23 @@ sends no command and no address with it.
 An arrow without a banner is drawn on a ground of its own. That ground was a hash of the namespace, while the window read
 the icon, so a blue icon could stand on a red card in a blue window. `ArtCache` has the one rule for both now:
 
-- The dominant colour of the icon gives hue and strength. An icon without a real colour gives a neutral ground.
+- The ground is the dominant colour of the icon itself, the same on a card, on the large card, in light and in dark. An
+  icon without a real colour gives a neutral ground.
 - The hash is for art without an icon, or with one that can't be read. Such an icon is tried again on the next page, and
-  keeps the hash meanwhile.
+  keeps the hash meanwhile. A ground made from the hash keeps the lightness the boards give it in each place and mode.
 - Until an icon has been read the ground is neutral. Nothing fades.
 
-`DrawnTone` has the lightness and chroma of the card, the large card and the letter for each mode. They don't depend on
-the window any more: its last arrow made the large card greyer, and a Manual theme or a window without a colour made it
-nearly black. The boards show the hash; this replaces it.
+A drawn ground is a `Surface` like the edge of a banner that was measured, so the text, the dots, the ghost letter and the
+buttons take their ink from it in the same way. Full ink needs 4.5:1 and text at 75% of it 3.8:1. When neither ink gets
+there, as on some reds and blues of middle lightness, `legible` moves the lightness as little as it takes, by at most
+0.06, and never the hue.
+
+Nothing of the window goes into a ground any more: its last arrow made the large card greyer, and a Manual theme or a
+window without a colour made it nearly black. The boards show the hash; this replaces it.
 
 `Oklch::to_color` lowers the chroma of a colour that no sRGB screen can show, down to the strongest one of the same hue
 and lightness. Cutting off each channel turned the hue by up to 28 degrees, by another amount at each lightness.
 
-Drawn art asks for its tint when it is painted, through `ArtTints`, so art in flight is right too. `ArtReader` answers,
-reads each icon once, off the thread of the window, and draws only the views again that asked.
+`ArtGrounds` in `quiver-ui` asks `ArtReader` for a ground whenever something is painted on it, so art in flight is right
+too. Only art that is drawn has its icon read: a banner that shows needs none. Each icon is read once, off the thread of
+the window. A collection names its icon for the window as well, because its large card shows it.

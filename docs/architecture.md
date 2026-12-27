@@ -183,7 +183,7 @@ Quiver's own, which `OwnArrow` reads from the `ARROW.md` that is built into the 
 - GPUI ends a text in "…" only when its box has a definite width. In a box that shrinks, `TrackedText` paints the text
   and shortens it.
 - Art without a banner is drawn on the colour of its icon. `ArtCache` in `quiver-state` decides it, for the window too,
-  `ArtReader` reads the icon, and `ArtTints` in `quiver-ui` is how a card asks for it.
+  `ArtReader` reads the icon, and `ArtGrounds` in `quiver-ui` is how a card asks for it.
 - A hidden sidebar is still drawn, past the edge of the window, so the Tab key reaches it. The focus in it brings it in
   as a card, as the pointer at the edge does. `AppFrame` gives the order of the keyboard: sidebar, its edge, page.
 - The overview of the hosts is open or closed in `AppModel::overview`, and `quiver-state` decides what turns it and
