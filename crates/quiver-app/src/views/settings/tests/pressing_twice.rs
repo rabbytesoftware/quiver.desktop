@@ -27,7 +27,7 @@ fn rows_of(core: &CoreSettings) -> UpdateRows {
 async fn retry_pressed_twice_starts_no_update(cx: &mut TestAppContext) {
     for (tab, retry, presses) in [
         (SettingsTab::Engine, "settings.core.retry", 11),
-        (SettingsTab::General, "settings.about.core.retry", 7),
+        (SettingsTab::General, "settings.about.core.retry", 8),
     ] {
         for key in ["enter", "space"] {
             let (app, api) = with_two_versions(cx).await;

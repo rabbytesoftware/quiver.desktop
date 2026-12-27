@@ -7,6 +7,7 @@ use crate::domain::{
     StepStatus,
 };
 use crate::library::fixtures::plain;
+use crate::settings::AvailableVersion as Said;
 
 mod card_with_queue;
 mod newer_jobs;
@@ -406,4 +407,30 @@ fn another_version_ends_the_errors_whatever_came_between() {
             assert_eq!(has_errors(&card), is_kept, "{what} {version}");
         }
     }
+}
+
+#[test]
+fn what_the_row_knows_of_a_newer_release_is_said_before_any_check() {
+    let row = |available: Option<&str>| ArrowDetail {
+        available: available.map(|reference| AvailableVersion {
+            reference: reference.into(),
+            commit: "b2".into(),
+        }),
+        ..detail("a1", None)
+    };
+    let said = |card: &UpdateCard| card.rows().unwrap().available;
+    let mut card = UpdateCard::default();
+    card.show(entry(ArrowState::Ready, "v1"));
+    assert_eq!(said(&card), Said::Unknown, "neither knows");
+    card.read_anew(row(None));
+    assert_eq!(said(&card), Said::UpToDate, "the row has nothing newer");
+    card.show(entry(ArrowState::Outdated, "v1"));
+    card.read_anew(row(Some("v2")));
+    assert_eq!(said(&card), Said::Ahead("v2".into()), "the row knows it");
+    card.checked(Ok(None));
+    assert_eq!(said(&card), Said::UpToDate, "a check is newer");
+    card.show(entry(ArrowState::Ready, "v1"));
+    card.show(entry(ArrowState::Outdated, "v1"));
+    card.read_anew(row(Some("v3")));
+    assert_eq!(said(&card), Said::Ahead("v3".into()), "the row is newer");
 }

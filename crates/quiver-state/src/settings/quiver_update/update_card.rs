@@ -95,7 +95,8 @@ impl UpdateCard {
         if !entry.version.is_empty() {
             self.seen_version = entry.version.clone();
         }
-        self.is_offer_older |= has_another_version;
+        let has_come_ahead = entry.state == ArrowState::Outdated && self.available.is_none();
+        self.is_offer_older |= has_another_version || has_come_ahead;
         if is_updating || has_another_version {
             self.forget_errors();
         }
@@ -264,14 +265,16 @@ impl UpdateCard {
 
     pub fn rows(&self) -> Option<UpdateRows> {
         let entry = self.entry.as_ref()?;
-        let commit = self.reads.row().map(|row| row.commit.as_str());
+        let row = self.reads.row();
+        let commit = row.map(|row| row.commit.as_str());
+        let known_by_row = || row.filter(|_| !self.is_checked)?.available.as_ref();
         let installed = Release::at(&entry.version, commit.unwrap_or_default());
         Some(update_rows(&UpdateFacts {
             installed: &installed,
-            available: self.available.as_ref(),
+            available: self.available.as_ref().or_else(known_by_row),
             reads: &self.reads,
             state: entry.state,
-            is_checked: self.is_checked,
+            is_checked: self.is_checked || row.is_some(),
             is_update_sent: self.is_update_sent,
             is_check_sent: self.is_check_sent,
             update_error: self.update_error.as_ref(),
