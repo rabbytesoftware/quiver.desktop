@@ -183,6 +183,8 @@ fn a_step_without_a_title_says_what_it_does_in_its_place() {
     };
     let signal = || json!({"type": "signal", "signal": "graceful", "timeout": ""});
     let extract = || json!({"type": "extract"});
+    let fetch = || json!({"type": "fetch", "url": "https://example.com/", "to": "", "checksum": "", "timeout": ""});
+    let downloads = "Downloads a file.";
     let asks = "Asks it to stop (graceful)";
     let unpacks = "Unpacks the downloaded archive.";
     for (title, sent, expected) in [
@@ -191,6 +193,8 @@ fn a_step_without_a_title_says_what_it_does_in_its_place() {
         ("  ", signal(), row(RowIcon::Stop, asks, None)),
         ("Unpack", extract(), row(RowIcon::Folder, "Unpack", None)),
         ("", extract(), row(RowIcon::Folder, unpacks, None)),
+        ("Get it", fetch(), row(RowIcon::Download, "Get it", None)),
+        ("", fetch(), row(RowIcon::Download, downloads, None)),
     ] {
         assert_eq!(read(title, sent.clone()), [expected], "{title:?} {sent}");
     }

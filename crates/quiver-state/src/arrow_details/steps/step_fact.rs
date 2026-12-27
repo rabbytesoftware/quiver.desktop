@@ -16,22 +16,23 @@ pub enum StepFact {
     Signal(SignalKind),
 }
 
-fn is_written(text: &&String) -> bool {
+fn is_written(text: &&str) -> bool {
     !text.trim().is_empty()
 }
 
 fn download(
     url: &str,
     is_checked: bool,
-) -> StepFact {
+) -> Option<StepFact> {
     let address = url.split_once(SCHEME_END).map_or(url, |(_, rest)| rest);
     let path = address.split(['?', '#']).next().unwrap_or(address);
     let (source, below) = path.split_once(PATH).unwrap_or((path, ""));
-    StepFact::Download {
-        file: below.rsplit(PATH).next().unwrap_or(below).into(),
+    let file = below.rsplit(PATH).next().filter(is_written)?;
+    Some(StepFact::Download {
+        file: file.into(),
         source: source.into(),
         is_checked,
-    }
+    })
 }
 
 impl StepFact {
@@ -41,13 +42,13 @@ impl StepFact {
     ) -> Option<Self> {
         match step {
             ArrowStepDefinition::Run { command, .. } => {
-                let command = command.on(platform).filter(is_written);
-                command.cloned().map(Self::Command)
+                let command = command.on(platform).map(String::as_str);
+                let command = command.filter(is_written)?;
+                Some(Self::Command(command.into()))
             }
             ArrowStepDefinition::Fetch { url, checksum, .. } => {
                 let is_checked = checksum.on(platform).is_some_and(|sum| !sum.is_empty());
-                let url = url.on(platform).filter(is_written);
-                url.map(|url| download(url, is_checked))
+                download(url.on(platform)?, is_checked)
             }
             ArrowStepDefinition::Signal { signal, .. } => {
                 signal.on(platform).copied().map(Self::Signal)
@@ -115,6 +116,11 @@ mod tests {
                 None,
             ),
             (fetch("", ""), None),
+            (fetch("https://example.com", ""), None),
+            (
+                fetch("https://example.com/releases/?raw=1", "sha256:1"),
+                None,
+            ),
         ] {
             let step: ArrowStepDefinition = serde_json::from_value(sent.clone()).unwrap();
             let fact = StepFact::of(&step, "linux/amd64");
