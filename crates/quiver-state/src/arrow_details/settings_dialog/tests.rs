@@ -130,6 +130,7 @@ fn the_facts_on_disk_leave_out_what_core_does_not_know() {
         files: 1234,
         ..Usage::default()
     };
+    let nothing_measured = Usage::default();
     let read = |usage| {
         InfoLine::all_of(&detail, usage, |_| -5 * 3_600_000)
             .into_iter()
@@ -141,6 +142,7 @@ fn the_facts_on_disk_leave_out_what_core_does_not_know() {
         (keys::COMMIT, "0123456".to_string()),
     ];
     assert_eq!(read(None), known);
+    assert_eq!(read(Some(&nothing_measured)), known);
     assert_eq!(
         read(Some(&usage)),
         [

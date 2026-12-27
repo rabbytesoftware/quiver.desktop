@@ -27,6 +27,7 @@ impl InfoLine {
         usage: Option<&Usage>,
         offset_ms: fn(i64) -> i64,
     ) -> Vec<Self> {
+        let usage = usage.filter(|usage| usage.bytes > 0 || usage.files > 0);
         let commit: String = detail.installed_commit.chars().take(SHORT_COMMIT).collect();
         [
             (
