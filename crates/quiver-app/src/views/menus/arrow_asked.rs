@@ -128,11 +128,12 @@ impl ArrowAsked {
         let model = self.app.read(cx);
         let services = &model.services;
         let row = services.arrows.row_of_card(&self.arrow);
+        let listed = row.as_ref().map_or(&self.arrow, |row| &row.namespace);
         let now = ArrowNow {
             read,
             row: row.as_ref(),
             entries: &services.arrows.entries(),
-            is_leaving: services.arrows.is_being_removed(&self.arrow),
+            is_leaving: services.arrows.is_being_removed(listed),
             downloads: &services.downloads.of(&self.host),
             platform: &services.host.platform().unwrap_or_default(),
         };
@@ -419,6 +420,12 @@ mod tests {
         });
         assert_eq!(asking.menu.labels(), ["Open", "Settings…", "Uninstall"]);
         assert!(is_offered);
+        app.read_with(asking.cx, |app, _| {
+            let arrows = &app.services.arrows;
+            assert!(arrows.begin_removal(ROW, Removal::Uninstall).is_some());
+        });
+        asking.ask().await;
+        assert_eq!(asking.menu.labels(), ["Open", "Settings…"]);
     }
 
     #[gpui::test]
