@@ -21,7 +21,7 @@ pub use back_link::back_link;
 pub use disconnected::disconnected;
 pub use failed::{failed, failed_read};
 pub use feed::{start_feed, Feed};
-pub use layout::{content_width, content_width_within, page, page_no_wider_than};
+pub use layout::{content_width, page};
 pub use placeholders::{
     placeholder_chips, placeholder_tags, placeholders, placeholders_with_headings,
 };

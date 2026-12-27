@@ -6,16 +6,16 @@ use crate::model::{AppModel, Route};
 use crate::views::open_app::{OpenApp, Place, Rows, DESIGNED};
 
 const COLUMN: [Place; 10] = [
-    ("settings.search", [338.0, 96.0, 190.0, 30.0]),
-    ("Client.group", [338.0, 144.0, 190.0, 20.0]),
-    ("settings.tab.general", [338.0, 170.0, 190.0, 30.0]),
-    ("settings.tab.appearance", [338.0, 200.0, 190.0, 30.0]),
-    ("settings.tab.remote", [338.0, 230.0, 190.0, 30.0]),
-    ("Engine.group", [338.0, 282.0, 190.0, 20.0]),
-    ("settings.tab.engine", [338.0, 308.0, 190.0, 30.0]),
-    ("Developer.group", [338.0, 360.0, 190.0, 20.0]),
-    ("settings.tab.developer", [338.0, 386.0, 190.0, 30.0]),
-    ("settings.language.row", [560.0, 124.2, 760.0, 52.0]),
+    ("settings.search", [348.0, 96.0, 190.0, 30.0]),
+    ("Client.group", [348.0, 144.0, 190.0, 20.0]),
+    ("settings.tab.general", [348.0, 170.0, 190.0, 30.0]),
+    ("settings.tab.appearance", [348.0, 200.0, 190.0, 30.0]),
+    ("settings.tab.remote", [348.0, 230.0, 190.0, 30.0]),
+    ("Engine.group", [348.0, 282.0, 190.0, 20.0]),
+    ("settings.tab.engine", [348.0, 308.0, 190.0, 30.0]),
+    ("Developer.group", [348.0, 360.0, 190.0, 20.0]),
+    ("settings.tab.developer", [348.0, 386.0, 190.0, 30.0]),
+    ("settings.language.row", [570.0, 124.2, 760.0, 52.0]),
 ];
 
 async fn open(
@@ -52,7 +52,7 @@ async fn the_chips_and_the_editor_of_a_theme_stand_where_they_are_designed(
         cx.notify();
     });
     open.window.run_until_parked();
-    let field: [Place; 1] = [("theme-field", [560.0, 200.2, 342.0, 342.0])];
+    let field: [Place; 1] = [("theme-field", [570.0, 200.2, 342.0, 342.0])];
     assert_eq!(open.places(&field), field);
     let chips: [Rows; 2] = [
         ("settings.theme.auto", [136.2, 28.0]),
@@ -70,9 +70,9 @@ async fn the_connections_stand_where_they_are_designed(cx: &mut TestAppContext) 
     open.app.update(open.window, turn_on);
     open.window.run_until_parked();
     let places: [Place; 3] = [
-        ("remote.control", [1286.0, 140.2, 34.0, 20.0]),
-        ("remote.row.local", [560.0, 240.4, 760.0, 58.0]),
-        ("remote.row.mock-home-lab", [560.0, 298.4, 760.0, 58.0]),
+        ("remote.control", [1296.0, 140.2, 34.0, 20.0]),
+        ("remote.row.local", [570.0, 240.4, 760.0, 58.0]),
+        ("remote.row.mock-home-lab", [570.0, 298.4, 760.0, 58.0]),
     ];
     assert_eq!(open.places(&places), places);
     let buttons: [Rows; 2] = [
@@ -87,7 +87,7 @@ async fn the_first_controls_of_the_other_pages_stand_where_they_are_designed(
     cx: &mut TestAppContext
 ) {
     let mut open = open(SettingsTab::Engine, cx).await;
-    let field: [Place; 1] = [("settings.engine.port-start", [1224.0, 132.2, 96.0, 36.0])];
+    let field: [Place; 1] = [("settings.engine.port-start", [1234.0, 132.2, 96.0, 36.0])];
     assert_eq!(open.places(&field), field);
 }
 
@@ -101,5 +101,22 @@ async fn the_column_becomes_a_strip_when_the_page_is_600_wide(cx: &mut TestAppCo
     ] {
         open.is_as_large_as((AROUND_THE_CONTENT + content, DESIGNED.1));
         assert_eq!(open.places(&wanted), wanted, "{content}");
+    }
+}
+
+#[gpui::test]
+async fn the_title_the_column_and_the_rows_are_one_block_in_the_middle(cx: &mut TestAppContext) {
+    const BLOCK: f32 = 982.0;
+    let mut open = open(SettingsTab::General, cx).await;
+    for (width, left) in [(1384.0, 348.0), (1600.0, 456.0), (2560.0, 936.0)] {
+        open.is_as_large_as((width, DESIGNED.1));
+        let row = "settings.language.row";
+        let edges = ["page-title", "settings.search", row].map(|name| {
+            let place = open.window.debug_bounds(name).expect(name);
+            f32::from(place.left())
+        });
+        assert_eq!(edges, [left, left, left + 222.0], "{width}");
+        let end = open.window.debug_bounds(row).expect(row).right();
+        assert_eq!(f32::from(end), left + BLOCK, "{width}");
     }
 }
