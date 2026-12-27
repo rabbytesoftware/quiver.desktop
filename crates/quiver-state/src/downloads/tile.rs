@@ -143,7 +143,7 @@ mod tests {
             assert_eq!(address_shown(&job, None, &outside), job.namespace);
         }
         let arrow = OutsideArrow::of(&detail, None);
-        outside.note(&job.namespace, OutsideRead::Answered(arrow));
+        outside.note(&job.namespace, OutsideRead::Answered(Box::new(arrow)));
         let shown = TileInput {
             name: "Zen Browser".into(),
             description: "A calmer browser".into(),
@@ -170,7 +170,7 @@ mod tests {
         };
         let mut outside = OutsideArrows::default();
         let arrow = OutsideArrow::of(&detail, None);
-        outside.note(&job.namespace, OutsideRead::Answered(arrow));
+        outside.note(&job.namespace, OutsideRead::Answered(Box::new(arrow)));
         let addresses = [Some(&row), None].map(|row| address_shown(&job, row, &outside));
         let page = Hero::of(&detail).address;
         assert_eq!(addresses, [page.clone(), page]);

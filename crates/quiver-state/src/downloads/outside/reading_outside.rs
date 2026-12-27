@@ -38,9 +38,10 @@ impl ReadingOutside {
         arrow: &str,
     ) -> OutsideRead {
         match fetch_arrow_detail(api, arrow).await {
-            Ok(detail) => {
-                OutsideRead::Answered(OutsideArrow::of(&detail, self.platform.as_deref()))
-            }
+            Ok(detail) => OutsideRead::Answered(Box::new(OutsideArrow::of(
+                &detail,
+                self.platform.as_deref(),
+            ))),
             Err(err) => {
                 let reason = err.without_what_core_said();
                 log::warn!("{arrow}: its card on Downloads stays without its picture: {reason}");

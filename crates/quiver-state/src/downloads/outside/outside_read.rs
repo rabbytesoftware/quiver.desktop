@@ -4,5 +4,5 @@ use super::OutsideArrow;
 pub enum OutsideRead {
     UnderWay,
     Unanswered,
-    Answered(OutsideArrow),
+    Answered(Box<OutsideArrow>),
 }

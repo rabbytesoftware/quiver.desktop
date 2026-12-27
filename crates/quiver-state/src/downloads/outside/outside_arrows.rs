@@ -107,7 +107,7 @@ mod tests {
         for read in [
             OutsideRead::UnderWay,
             OutsideRead::Unanswered,
-            OutsideRead::Answered(OutsideArrow::default()),
+            OutsideRead::Answered(Box::default()),
         ] {
             downloads.outside.note(GAME, read);
             assert_eq!(outside_to_read(&downloads, |_| None), [MAPS]);
@@ -120,7 +120,10 @@ mod tests {
         let game = OutsideArrow::default();
         outside.note(GAME, OutsideRead::Unanswered);
         outside.note(MAPS, OutsideRead::UnderWay);
-        outside.note("github.com/a/b@v1", OutsideRead::Answered(game.clone()));
+        outside.note(
+            "github.com/a/b@v1",
+            OutsideRead::Answered(Box::new(game.clone())),
+        );
         outside.forget_unanswered();
         let asked = [GAME, MAPS, "github.com/a/b"].map(|arrow| outside.read_of(arrow).is_some());
         assert_eq!(asked, [false, true, true]);
