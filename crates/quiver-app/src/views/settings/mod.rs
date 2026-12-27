@@ -33,8 +33,6 @@ const RAIL: f32 = 190.0;
 const GAP: f32 = 32.0;
 const STACKED_GAP: f32 = 22.0;
 const STACKED_UP_TO: f32 = 600.0;
-const BODY_WIDEST: f32 = 760.0;
-const WIDEST: f32 = RAIL + GAP + BODY_WIDEST;
 
 pub struct SettingsView {
     app: Entity<AppModel>,
@@ -149,7 +147,6 @@ impl Render for SettingsView {
             .min_w_0()
             .child(body);
         let columns = self.columns(window, cx).child(body);
-        let block = div().max_w(px(WIDEST)).mx_auto();
-        page(SCREEN, &self.app, block.child(title).child(columns), cx)
+        page(SCREEN, &self.app, div().child(title).child(columns), cx)
     }
 }

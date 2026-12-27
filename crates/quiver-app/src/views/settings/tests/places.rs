@@ -7,16 +7,16 @@ use crate::model::{AppModel, Route};
 use crate::views::open_app::{OpenApp, Place, Rows, DESIGNED};
 
 const COLUMN: [Place; 10] = [
-    ("settings.search", [348.0, 96.0, 190.0, 30.0]),
-    ("Client.group", [348.0, 144.0, 190.0, 20.0]),
-    ("settings.tab.general", [348.0, 170.0, 190.0, 30.0]),
-    ("settings.tab.appearance", [348.0, 200.0, 190.0, 30.0]),
-    ("settings.tab.remote", [348.0, 230.0, 190.0, 30.0]),
-    ("Engine.group", [348.0, 282.0, 190.0, 20.0]),
-    ("settings.tab.engine", [348.0, 308.0, 190.0, 30.0]),
-    ("Developer.group", [348.0, 360.0, 190.0, 20.0]),
-    ("settings.tab.developer", [348.0, 386.0, 190.0, 30.0]),
-    ("settings.language.row", [570.0, 124.2, 760.0, 52.0]),
+    ("settings.search", [338.0, 96.0, 190.0, 30.0]),
+    ("Client.group", [338.0, 144.0, 190.0, 20.0]),
+    ("settings.tab.general", [338.0, 170.0, 190.0, 30.0]),
+    ("settings.tab.appearance", [338.0, 200.0, 190.0, 30.0]),
+    ("settings.tab.remote", [338.0, 230.0, 190.0, 30.0]),
+    ("Engine.group", [338.0, 282.0, 190.0, 20.0]),
+    ("settings.tab.engine", [338.0, 308.0, 190.0, 30.0]),
+    ("Developer.group", [338.0, 360.0, 190.0, 20.0]),
+    ("settings.tab.developer", [338.0, 386.0, 190.0, 30.0]),
+    ("settings.language.row", [560.0, 124.2, 780.0, 52.0]),
 ];
 
 async fn open(
@@ -53,7 +53,7 @@ async fn the_chips_and_the_editor_of_a_theme_stand_where_they_are_designed(
         cx.notify();
     });
     open.window.run_until_parked();
-    let field: [Place; 1] = [("theme-field", [570.0, 200.2, 342.0, 342.0])];
+    let field: [Place; 1] = [("theme-field", [560.0, 200.2, 342.0, 342.0])];
     assert_eq!(open.places(&field), field);
     let chips: [Rows; 2] = [
         ("settings.theme.auto", [136.2, 28.0]),
@@ -71,9 +71,9 @@ async fn the_connections_stand_where_they_are_designed(cx: &mut TestAppContext) 
     open.app.update(open.window, turn_on);
     open.window.run_until_parked();
     let places: [Place; 3] = [
-        ("remote.control", [1296.0, 140.2, 34.0, 20.0]),
-        ("remote.row.local", [570.0, 240.4, 760.0, 58.0]),
-        ("remote.row.mock-home-lab", [570.0, 298.4, 760.0, 58.0]),
+        ("remote.control", [1306.0, 140.2, 34.0, 20.0]),
+        ("remote.row.local", [560.0, 240.4, 780.0, 58.0]),
+        ("remote.row.mock-home-lab", [560.0, 298.4, 780.0, 58.0]),
     ];
     assert_eq!(open.places(&places), places);
     let buttons: [Rows; 2] = [
@@ -88,7 +88,7 @@ async fn the_first_controls_of_the_other_pages_stand_where_they_are_designed(
     cx: &mut TestAppContext
 ) {
     let mut open = open(SettingsTab::Engine, cx).await;
-    let field: [Place; 1] = [("settings.engine.port-start", [1234.0, 132.2, 96.0, 36.0])];
+    let field: [Place; 1] = [("settings.engine.port-start", [1244.0, 132.2, 96.0, 36.0])];
     assert_eq!(open.places(&field), field);
 }
 
@@ -105,35 +105,45 @@ async fn the_column_becomes_a_strip_when_the_page_is_600_wide(cx: &mut TestAppCo
     }
 }
 
+fn title_of(open: &mut OpenApp<'_>) -> [f32; 2] {
+    let title = open.window.debug_bounds("page-title").expect("a title");
+    [title.left(), title.top()].map(f32::from)
+}
+
+fn go_to(
+    open: &mut OpenApp<'_>,
+    route: Route,
+) {
+    open.app
+        .update(open.window, |app, cx| app.navigate(route, cx));
+    open.window.run_until_parked();
+}
+
 #[gpui::test]
-async fn the_title_the_column_and_the_rows_are_one_block_in_the_middle(cx: &mut TestAppContext) {
+async fn settings_have_the_edges_and_the_title_of_every_other_page(cx: &mut TestAppContext) {
     use SidebarPresence::{Docked, Hidden};
     use SidebarSide::{Left, Right};
-    let mut open = open(SettingsTab::General, cx).await;
-    for (presence, side, width, [left, end]) in [
-        (Docked, Left, 1000.0, [338.0, 956.0]),
-        (Docked, Left, 1384.0, [348.0, 1330.0]),
-        (Docked, Left, 2560.0, [936.0, 1918.0]),
-        (Docked, Right, 1384.0, [54.0, 1036.0]),
-        (Docked, Right, 2560.0, [642.0, 1624.0]),
-        (Hidden, Left, 1384.0, [201.0, 1183.0]),
-        (Hidden, Left, 2560.0, [789.0, 1771.0]),
-    ] {
-        open.app.update(open.window, |app, cx| {
-            app.shell.sidebar = presence;
-            app.shell.sidebar_side = side;
-            cx.notify();
-        });
-        open.is_as_large_as((width, DESIGNED.1));
-        let row = "settings.language.row";
-        let [title, column, rows] = ["page-title", "settings.search", row].map(|name| {
-            let place = open.window.debug_bounds(name).expect(name);
-            [place.left(), place.right()].map(f32::from)
-        });
-        assert_eq!(
-            [title[0], column[0], rows[0], rows[1]],
-            [left, left, left + 222.0, end],
-            "{presence:?} {side:?} {width}"
-        );
+    let mut open = OpenApp::on(Route::Downloads, cx).await;
+    for (presence, side) in [(Docked, Left), (Docked, Right), (Hidden, Left)] {
+        for width in [1000.0, 1384.0, 2560.0] {
+            open.app.update(open.window, |app, cx| {
+                app.shell.sidebar = presence;
+                app.shell.sidebar_side = side;
+                cx.notify();
+            });
+            open.is_as_large_as((width, DESIGNED.1));
+            go_to(&mut open, Route::Downloads);
+            let title = title_of(&mut open);
+            let banner = open.window.debug_bounds("downloads.current");
+            let banner = banner.expect("a large card");
+            let tab = SettingsTab::General;
+            go_to(&mut open, Route::Settings { tab });
+            let [column, row] = ["settings.search", "settings.language.row"]
+                .map(|name| open.window.debug_bounds(name).expect(name));
+            let case = format!("{presence:?} {side:?} {width}");
+            assert_eq!(title_of(&mut open), title, "{case}");
+            let edges = [column.left(), row.right()];
+            assert_eq!(edges, [banner.left(), banner.right()], "{case}");
+        }
     }
 }
