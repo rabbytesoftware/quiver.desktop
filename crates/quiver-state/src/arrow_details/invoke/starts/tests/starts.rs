@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use tokio::sync::oneshot;
 
 use super::*;
@@ -110,6 +112,28 @@ async fn a_start_that_cannot_reach_core_is_told_instead_of_the_earlier_failure()
         ..failed(Tried::Action(Action::Start)).unwrap()
     };
     assert_eq!(shown(&rig), Some(told));
+}
+
+#[tokio::test]
+async fn a_switch_whose_answer_was_lost_reads_the_library_and_is_not_sent_again() {
+    let rig = rig();
+    let switch = format!("{PATH}/switch");
+    let lost = ApiError::transport("connection reset");
+    let error = lost.clone();
+    rig.api.route_fn(Method::Post, &switch, move |_| {
+        let error = error.clone();
+        async move { Err(error) }
+    });
+    let reads = Arc::new(AtomicUsize::new(0));
+    let counted = reads.clone();
+    rig.arrows.set_catalog_refresh(move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+    });
+    let to = "beta".to_owned();
+    let answer = rig.starts.start(&request(Action::Switch { to })).await;
+    assert_eq!(answer, Err(lost.into()));
+    assert_eq!(rig.api.calls_to(Method::Post, &switch), 1);
+    assert_eq!(reads.load(Ordering::SeqCst), 1);
 }
 
 #[tokio::test]

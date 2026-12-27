@@ -25,8 +25,18 @@ fn menu_with(
     ArrowMenu::of(arrow.clone(), &now)
 }
 
+fn row_of(arrow: &ArrowDetail) -> ArrowEntry {
+    ArrowEntry {
+        state: arrow.state,
+        active_run: arrow.active_run.clone(),
+        side_run: arrow.side_run.clone(),
+        ..plain(GAME)
+    }
+}
+
 fn menu(arrow: ArrowDetail) -> ArrowMenu {
-    menu_with(arrow, &plain(GAME), &HostDownloads::default())
+    let row = row_of(&arrow);
+    menu_with(arrow, &row, &HostDownloads::default())
 }
 
 fn methods(names: &[&str]) -> Vec<MenuLine> {

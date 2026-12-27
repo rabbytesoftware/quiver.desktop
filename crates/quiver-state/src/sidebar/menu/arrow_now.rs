@@ -1,6 +1,6 @@
 use crate::arrow_details::banner::Offer;
 use crate::arrow_details::live::{known_by_row, with_live};
-use crate::arrow_details::removal::{offered_removals, removal_to_ask, Removal};
+use crate::arrow_details::removal::{is_still_offered, removal_to_ask, Removal};
 use crate::arrow_details::settings_dialog::Management;
 use crate::domain::{ArrowDetail, ArrowEntry};
 use crate::downloads::HostDownloads;
@@ -49,15 +49,18 @@ impl ArrowNow<'_> {
             return Vec::new();
         }
         let job = self.downloads.active_job(&detail.namespace);
-        Management::all_of(detail, job, self.entries)
+        Management::all_of(&with_live(detail.clone(), self.row), job, self.entries)
     }
 
-    pub fn is_free_to_go(&self) -> bool {
-        self.row.is_some_and(|row| {
-            let job = self.downloads.active_job(&row.namespace);
-            let is_free = !offered_removals(&known_by_row(row), job).is_empty();
-            !self.is_leaving && (row.awaits_state || is_free)
-        })
+    pub fn still_offers(
+        &self,
+        removal: Removal,
+    ) -> bool {
+        let Some(asked_about) = self.detail().filter(|_| !self.is_leaving) else {
+            return false;
+        };
+        let job = self.downloads.active_job(&asked_about.namespace);
+        is_still_offered(removal, &asked_about, self.row, job)
     }
 
     pub fn interface(&self) -> Interface {
@@ -69,9 +72,21 @@ impl ArrowNow<'_> {
 mod tests {
     use super::*;
     use crate::arrow_details::banner::example_game::{game, GAME, PLATFORM};
-    use crate::arrow_details::banner::Action;
-    use crate::domain::{ActiveRun, ArrowState};
+    use crate::arrow_details::banner::{Action, UNINSTALL};
+    use crate::domain::{ActiveRun, ArrowState, LastReturn, Outcome};
     use crate::library::fixtures::plain;
+
+    fn uninstall_failed() -> ArrowDetail {
+        ArrowDetail {
+            user_installed: true,
+            last_return: Some(LastReturn {
+                method: UNINSTALL.into(),
+                outcome: Outcome::Failed,
+                ..LastReturn::default()
+            }),
+            ..game(ArrowState::Ready)
+        }
+    }
 
     fn offered(
         read: Option<&ArrowDetail>,
@@ -159,26 +174,37 @@ mod tests {
     }
 
     #[test]
-    fn an_arrow_can_go_until_it_runs_or_goes_already() {
-        for (state, is_leaving, expected) in [
-            (ArrowState::Ready, false, true),
-            (ArrowState::Ready, true, false),
-            (ArrowState::Running, false, false),
-            (ArrowState::Absent, false, true),
+    fn a_removal_that_was_picked_counts_while_the_arrow_offers_it() {
+        let uninstall = (Removal::Uninstall, ArrowState::Ready);
+        let leave = (Removal::RemoveFromLibrary, ArrowState::Ready);
+        for ((removal, state), read, is_leaving, expected) in [
+            (uninstall, None, false, true),
+            (uninstall, None, true, false),
+            (
+                (Removal::Uninstall, ArrowState::Running),
+                None,
+                false,
+                false,
+            ),
+            ((Removal::Uninstall, ArrowState::Absent), None, false, false),
+            (leave, None, false, false),
+            (leave, Some(uninstall_failed()), false, true),
+            (leave, Some(game(ArrowState::Ready)), false, false),
         ] {
             let row = ArrowEntry {
                 state,
                 ..plain(GAME)
             };
             let now = ArrowNow {
-                read: None,
+                read: read.as_ref(),
                 row: Some(&row),
                 entries: &[],
                 is_leaving,
                 downloads: &HostDownloads::default(),
                 platform: PLATFORM,
             };
-            assert_eq!(now.is_free_to_go(), expected, "{state:?}");
+            let case = (removal, state, is_leaving);
+            assert_eq!(now.still_offers(removal), expected, "{case:?}");
         }
     }
 

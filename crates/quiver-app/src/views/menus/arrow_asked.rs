@@ -79,8 +79,10 @@ impl ArrowAsked {
         let model = self.app.read(cx);
         let translator = model.translator;
         let place = self.place;
+        let read = read.cloned();
         let on_close = move |picked: Option<MenuCommand>, window: &mut Window, cx: &mut App| {
-            let left = picked.and_then(|command| self.carry_out(command, window, cx));
+            let carry_out = |command| self.carry_out(command, read.as_ref(), window, cx);
+            let left = picked.and_then(carry_out);
             on_close(left, window, cx);
         };
         show(place, &lines, &translator, on_close, window, cx);
@@ -156,10 +158,11 @@ impl ArrowAsked {
     fn remove(
         &self,
         removal: Removal,
+        asked_about: Option<&ArrowDetail>,
         window: &mut Window,
         cx: &mut App,
     ) {
-        if !self.look_at(None, |now, _| now.is_free_to_go(), cx) {
+        if !self.look_at(asked_about, |now, _| now.still_offers(removal), cx) {
             return log::info!("{} no longer allows its removal", self.arrow);
         }
         let from = AskedFrom::page_of(self.app.read(cx));
@@ -169,6 +172,7 @@ impl ArrowAsked {
     fn carry_out(
         &self,
         command: MenuCommand,
+        read: Option<&ArrowDetail>,
         window: &mut Window,
         cx: &mut App,
     ) -> Option<MenuCommand> {
@@ -191,7 +195,7 @@ impl ArrowAsked {
             }
             MenuCommand::ArrowSettings => self.open_dialog(ArrowDialog::Settings, cx),
             MenuCommand::Inspect => self.open_dialog(ArrowDialog::Inspect, cx),
-            MenuCommand::Remove(removal) => self.remove(removal, window, cx),
+            MenuCommand::Remove(removal) => self.remove(removal, read, window, cx),
             left => return Some(left),
         }
         None
@@ -380,6 +384,11 @@ mod tests {
         asking.app.read_with(asking.cx, |app, _| {
             app.services.status.set_status(ConnectionStatus::Ready);
             keep(app, &[(GAME, None)]);
+            app.services.arrows.apply_runtime_update(RuntimeUpdate {
+                namespace: GAME.into(),
+                state: ArrowState::Absent,
+                ..RuntimeUpdate::default()
+            });
         });
         is_not_installed(&asking.core);
         asking.ask().await;
@@ -389,6 +398,25 @@ mod tests {
         assert_eq!(asking.core.calls_to(Method::Delete, GAME_PATH), 0);
         alert.answer(AlertAnswer::Go, asking.cx);
         asking.core.wait_call(Method::Delete, GAME_PATH).await;
+    }
+
+    #[gpui::test]
+    async fn after_an_uninstall_that_only_the_answer_knows_failed_the_arrow_can_leave(
+        cx: &mut TestAppContext
+    ) {
+        let mut asking = Asking::new(cx).await;
+        let alert = asking.cx.update(|_, cx| AlertInHand::install(cx));
+        asking.app.read_with(asking.cx, |app, _| {
+            app.services.status.set_status(ConnectionStatus::Ready);
+            keep(app, &[(GAME, None)]);
+        });
+        let mut answer = resting("ready");
+        answer["last_return"] = json!({"method": "_uninstall", "outcome": "failed"});
+        asking.core.route(Method::Get, DETAIL, answer);
+        asking.ask().await;
+        asking.menu.pick("Remove from Library", asking.cx);
+        let title = alert.question().map(|question| question.title);
+        assert_eq!(title, Some("Remove game?".into()));
     }
 
     fn shows_its_interface(app: &AppModel) {

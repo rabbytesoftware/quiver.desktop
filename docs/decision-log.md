@@ -1467,6 +1467,9 @@ Settings are narrower inside the same frame: the title, the rail and the rows ar
 - **Quiver Core** follows a channel and nothing else, so its section offers no single version.
 - Its channel in Settings is the one of its row, and the setting is read again when the row changes. Only while the
   setting waits for a restart of Core, as it does on a Core that can't switch itself, Settings show the setting.
+- Core doesn't give the job of a switch again when it is asked twice: the old name is gone and the new one exists. So
+  the library is read again after every request that changes a row, also when its answer was lost, and nothing is asked
+  a second time.
 
 ## 2026-12-27 — An arrow on Downloads that isn't in the library
 

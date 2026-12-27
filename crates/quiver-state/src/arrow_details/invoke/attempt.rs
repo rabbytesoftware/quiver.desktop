@@ -127,12 +127,12 @@ impl<'a> Attempt<'a> {
             self.turn.later.mark_sent();
         }
         self.register(detail).await?;
-        let answer = self.send(detail, values).await?;
-        if answer == StartAnswer::Sent {
+        let answer = self.send(detail, values).await;
+        if answer == Ok(StartAnswer::Sent) {
             self.use_up(detail, &values.variables);
         }
         self.read_again();
-        Ok(answer)
+        answer
     }
 
     fn has_stopped_already(&self) -> bool {
