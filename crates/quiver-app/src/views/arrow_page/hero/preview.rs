@@ -99,7 +99,6 @@ pub(super) fn preview(
     view: &ArrowPageView,
     action: &Action,
     info: &StepPreview,
-    button_height: f32,
     cx: &mut Context<ArrowPageView>,
 ) -> Div {
     let palette = cx.quiver().palette;
@@ -137,7 +136,8 @@ pub(super) fn preview(
     div()
         .absolute()
         .left_0()
-        .top(px(button_height + BELOW_THE_BUTTON))
+        .top_full()
+        .mt(px(BELOW_THE_BUTTON))
         .child(card)
 }
 

@@ -33,10 +33,8 @@ pub(super) fn card(
     let featured = Featured::of(listed, &downloads, name_of, &app.translator);
     let fit = LargeCardFit::page(content_width(app, window));
     let surface = view.banner.read(cx).surface();
-    let lines = featured.block.as_ref().map(Progress::lines);
     let controls = BannerControls {
         ink: LargeCard::ink(surface.as_ref()),
-        height: fit.control_height_beside(lines.unwrap_or_default()),
     };
     let input = TileInput::from_listed(listed);
     let art = tiles::art(&build_tile(&input));
@@ -66,7 +64,6 @@ fn progress(
     ProgressBlock::new(verb, line, block.share.unwrap_or_default())
         .keeping_end(block.kept_end.clone())
         .ink(controls.ink)
-        .height(controls.height)
         .tooltip(PROGRESS, tooltip(block.details.clone()))
         .child(reported)
 }
@@ -116,7 +113,7 @@ fn details(
         app.update(cx, |model, cx| model.open_card(opened.clone(), cx));
     };
     let (id, icon) = ("home.featured.details", IconName::ArrowUpRight);
-    RoundButton::new(id, icon, label, controls.ink, controls.height, open)
+    RoundButton::new(id, icon, label, controls.ink, open)
 }
 
 fn running(

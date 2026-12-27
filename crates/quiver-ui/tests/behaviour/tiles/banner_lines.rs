@@ -146,7 +146,7 @@ fn every_line_of_a_banner_stands_where_it_is_designed(cx: &mut TestAppContext) {
             vec![
                 ("card", 0.0, 251.4),
                 ("card.source", 12.0, 30.8),
-                ("button", 181.8, 34.0),
+                ("button", 174.5, 44.0),
             ],
         ),
         (at(600.0, ONE_LINE), vec![("card", 0.0, 496.1)]),

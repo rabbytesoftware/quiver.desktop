@@ -44,7 +44,6 @@ pub struct IconButton {
     status: Option<HostStatus>,
     is_mirrored: bool,
     look: IconButtonLook,
-    height: Option<f32>,
     is_selected: bool,
     is_disabled: bool,
     is_still: bool,
@@ -68,7 +67,6 @@ impl IconButton {
             status: None,
             is_mirrored: false,
             look: IconButtonLook::default(),
-            height: None,
             is_selected: false,
             is_disabled: false,
             is_still: false,
@@ -101,14 +99,6 @@ impl IconButton {
         look: IconButtonLook,
     ) -> Self {
         self.look = look;
-        self
-    }
-
-    pub fn height(
-        mut self,
-        height: f32,
-    ) -> Self {
-        self.height = Some(height);
         self
     }
 
@@ -258,7 +248,7 @@ impl RenderOnce for IconButton {
             .items_center()
             .justify_center()
             .w(px(shape.side))
-            .h(px(self.height.unwrap_or(shape.side)))
+            .h(px(shape.side))
             .text_color(face.text)
             .when(self.is_disabled, |element| element.opacity(OFF_OPACITY));
         let element = match self.look {

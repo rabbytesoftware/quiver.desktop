@@ -11,7 +11,6 @@ const ICON: f32 = 18.0;
 #[derive(Clone, Copy)]
 pub struct BannerControls {
     pub ink: Hsla,
-    pub height: f32,
 }
 
 impl BannerControls {
@@ -30,7 +29,6 @@ impl BannerControls {
         Button::new(id.clone())
             .tone(ButtonTone::Banner(role, self.ink))
             .size(ButtonSize::Large)
-            .height(self.height)
             .children(icon.map(Self::icon))
             .label(label.clone())
             .child(probe(id, Kind::Button, label, true, ""))
@@ -45,7 +43,6 @@ impl BannerControls {
         let id: SharedString = id.into();
         IconButton::new(id.clone(), icon)
             .look(IconButtonLook::Banner(BannerRole::Other, self.ink))
-            .height(self.height)
             .tooltip(tooltip(label.clone()))
             .child(probe(id, Kind::Button, label, true, ""))
     }

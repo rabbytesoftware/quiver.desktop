@@ -17,6 +17,7 @@ use crate::style::pressable::{ClickFn, Pressable};
 use crate::surfaces::tooltips::tip::tooltip;
 use crate::surfaces::tooltips::tip_ext::TipExt;
 
+const SIDE: f32 = 44.0;
 const ICON: f32 = 20.0;
 const WASH: f32 = 0.2;
 const HOVERED_WASH: f32 = 0.34;
@@ -33,7 +34,6 @@ pub struct RoundButton {
     icon: IconName,
     label: SharedString,
     ink: Hsla,
-    side: f32,
     is_on_picture: bool,
     on_click: ClickFn,
 }
@@ -44,7 +44,6 @@ impl RoundButton {
         icon: IconName,
         label: impl Into<SharedString>,
         ink: Hsla,
-        side: f32,
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
         Self {
@@ -52,7 +51,6 @@ impl RoundButton {
             icon,
             label: label.into(),
             ink,
-            side,
             is_on_picture: false,
             on_click: Rc::new(on_click),
         }
@@ -100,7 +98,7 @@ impl RenderOnce for RoundButton {
         let pressable = Pressable {
             id: self.id,
             enabled: true,
-            ring: FocusRing::around(self.ink, self.side / 2.0, 0.0),
+            ring: FocusRing::around(self.ink, SIDE / 2.0, 0.0),
             on_click: Some(self.on_click),
         };
         pressable
@@ -108,7 +106,7 @@ impl RenderOnce for RoundButton {
             .flex()
             .items_center()
             .justify_center()
-            .size(px(self.side))
+            .size(px(SIDE))
             .rounded_full()
             .bg(wash)
             .text_color(self.ink)

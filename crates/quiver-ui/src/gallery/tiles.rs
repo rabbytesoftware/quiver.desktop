@@ -105,13 +105,11 @@ fn large_card(
         IconName::ArrowUpRight,
         "Open details",
         ink,
-        fit.control_height,
         |_, _, _| {},
     );
     let install = Button::new(gid(format!("{id}-install")))
         .tone(ButtonTone::Banner(BannerRole::Main, ink))
         .size(ButtonSize::Large)
-        .height(fit.control_height)
         .label("Install");
     let art = TileArt::new("PostgreSQL", "rabbytesoftware", "P", 255.0);
     let card = LargeCard::new(id, fit, art, None)

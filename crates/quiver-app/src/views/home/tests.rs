@@ -107,12 +107,12 @@ async fn the_row_of_the_large_card_is_as_high_as_the_block_of_its_job(cx: &mut T
     let (view, window) = show(cx, |cx| HomeView::new(shown, cx));
     let hero = view.read_with(window, |view, _| view.model.popular.hero.clone());
     let namespace = TileInput::from_listed(&hero.unwrap()).namespace;
-    for (card, total, height) in [
-        (761.0, Some(168_000_000), 44.0),
-        (761.0, None, 34.0),
-        (900.0, Some(168_000_000), 44.0),
-        (901.0, None, 44.0),
-    ] {
+    let widths = [700.0, 761.0, 900.0, 901.0, 1152.0];
+    let totals = [Some(168_000_000), None];
+    for (card, total) in widths
+        .into_iter()
+        .flat_map(|card| totals.map(|total| (card, total)))
+    {
         let waiting = DownloadJob {
             id: "job-1".into(),
             namespace: namespace.clone(),
@@ -134,7 +134,8 @@ async fn the_row_of_the_large_card_is_as_high_as_the_block_of_its_job(cx: &mut T
         let width = window.debug_bounds("home.featured").unwrap().size.width;
         assert_eq!(width, px(card));
         let row = ["progress-block", "home.featured.details"]
-            .map(|part| window.debug_bounds(part).unwrap().size.height);
-        assert_eq!(row, [px(height); 2], "{total:?} at {card}");
+            .map(|part| window.debug_bounds(part).unwrap().size);
+        assert_eq!(row[0].height, px(44.0), "{total:?} at {card}");
+        assert_eq!(row[1], size(px(44.0), px(44.0)), "{total:?} at {card}");
     }
 }

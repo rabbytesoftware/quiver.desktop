@@ -12,8 +12,6 @@ const TIGHT_PADDING_X: f32 = 20.0;
 const TIGHT_PADDING_Y: f32 = 12.0;
 const TIGHT_GAP: f32 = 4.0;
 const TIGHT_DESCRIPTION: f32 = 13.0;
-const TIGHT_CONTROL_HEIGHT: f32 = 34.0;
-const LINES_THAT_FIT_TIGHT: usize = 1;
 
 const HEADER_PADDING_X: f32 = 26.0;
 const HEADER_PADDING_Y: f32 = 14.0;
@@ -87,16 +85,6 @@ impl LargeCardFit {
         }
     }
 
-    pub fn control_height_beside(
-        &self,
-        lines: usize,
-    ) -> f32 {
-        if lines > LINES_THAT_FIT_TIGHT {
-            return CONTROL_HEIGHT;
-        }
-        self.control_height
-    }
-
     pub fn banner_height(&self) -> f32 {
         self.banner_width / 2.0
     }
@@ -128,7 +116,6 @@ impl LargeCardFit {
         Self {
             padding_x: TIGHT_PADDING_X,
             description: TIGHT_DESCRIPTION,
-            control_height: TIGHT_CONTROL_HEIGHT,
             ..roomy
         }
     }
@@ -145,36 +132,21 @@ mod tests {
     #[test]
     fn a_wide_page_puts_the_banner_beside_the_words_and_a_narrow_one_above() {
         let cases = [
-            (600.0, true, 600.0, 44.0),
-            (760.0, true, 760.0, 44.0),
-            (800.0, false, 448.0, 34.0),
-            (900.0, false, 504.0, 34.0),
-            (1100.0, false, 616.0, 44.0),
-            (1240.0, false, 694.0, 44.0),
-            (1400.0, false, 720.0, 44.0),
+            (600.0, true, 600.0),
+            (760.0, true, 760.0),
+            (800.0, false, 448.0),
+            (900.0, false, 504.0),
+            (1100.0, false, 616.0),
+            (1240.0, false, 694.0),
+            (1400.0, false, 720.0),
         ];
-        for (width, is_stacked, banner, control) in cases {
+        for (width, is_stacked, banner) in cases {
             for fit in [LargeCardFit::page(width), LargeCardFit::download(width)] {
                 let seen = (fit.is_stacked, fit.control_height);
-                assert_eq!(seen, (is_stacked, control), "at {width}");
+                assert_eq!(seen, (is_stacked, CONTROL_HEIGHT), "at {width}");
                 assert!((fit.banner_width - banner).abs() < 0.01, "at {width}");
                 assert!((fit.banner_height() * 2.0 - banner).abs() < 0.01);
             }
-        }
-    }
-
-    #[test]
-    fn a_block_of_two_lines_has_its_full_height_on_a_tight_card_too() {
-        for (width, least) in [
-            (760.0, 44.0),
-            (761.0, 34.0),
-            (816.0, 34.0),
-            (900.0, 34.0),
-            (901.0, 44.0),
-        ] {
-            let fit = LargeCardFit::page(width);
-            let heights = [0, 1, 2].map(|lines| fit.control_height_beside(lines));
-            assert_eq!(heights, [least, least, 44.0], "at {width}");
         }
     }
 

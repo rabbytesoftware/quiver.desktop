@@ -29,7 +29,6 @@ pub struct ProgressBlock {
     step: SharedString,
     fraction: f32,
     ink: Hsla,
-    height: f32,
     tooltip: Option<(ElementId, Tip)>,
     children: Vec<AnyElement>,
 }
@@ -46,7 +45,6 @@ impl ProgressBlock {
             step: step.into(),
             fraction,
             ink: white(),
-            height: HEIGHT,
             tooltip: None,
             children: Vec::new(),
         }
@@ -57,14 +55,6 @@ impl ProgressBlock {
         ink: Hsla,
     ) -> Self {
         self.ink = ink;
-        self
-    }
-
-    pub fn height(
-        mut self,
-        height: f32,
-    ) -> Self {
-        self.height = height;
         self
     }
 
@@ -159,7 +149,7 @@ impl RenderOnce for ProgressBlock {
             .when(is_one_line, |block| block.items_center())
             .overflow_hidden()
             .w(width)
-            .h(px(self.height))
+            .h(px(HEIGHT))
             .px(px(PADDING))
             .rounded(px(Radius::CONTROL))
             .bg(face.background)

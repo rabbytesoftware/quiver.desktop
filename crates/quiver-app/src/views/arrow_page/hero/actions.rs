@@ -73,7 +73,7 @@ fn main(
     let popover = view
         .preview
         .is_open()
-        .then(|| preview(view, action, info, controls.height, cx));
+        .then(|| preview(view, action, info, cx));
     row.child(button.joined())
         .child(
             div()
@@ -108,7 +108,6 @@ fn progress(
     ProgressBlock::new(verb, line, block.share.unwrap_or_default())
         .keeping_end(block.kept_end.clone())
         .ink(controls.ink)
-        .height(controls.height)
         .tooltip(PROGRESS, tooltip(block.details.clone()))
         .child(reported)
 }

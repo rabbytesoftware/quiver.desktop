@@ -1,4 +1,4 @@
-use gpui::{px, TestAppContext};
+use gpui::{px, size, TestAppContext};
 use quiver_state::core_api::Method;
 use quiver_state::domain::{DownloadJob, DownloadQueue, DownloadStage};
 use quiver_state::shell::SIDEBAR_DEFAULT;
@@ -73,18 +73,16 @@ async fn a_name_of_short_words_stays_on_one_line(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-async fn the_row_beside_a_job_is_as_high_as_its_block(cx: &mut TestAppContext) {
+async fn every_button_of_the_banner_is_as_high_as_the_block_of_a_job(cx: &mut TestAppContext) {
     const AROUND_THE_PAGE: f32 = 88.0;
     const ROW: [&str; 2] = ["progress-block", "arrow.job.cancel"];
     let mut rig = page_shown(&[(GAME, None)], json!({}), cx).await;
-    for (card, total, height) in [
-        (761.0, Some(168_000_000), 44.0),
-        (761.0, None, 34.0),
-        (816.0, Some(168_000_000), 44.0),
-        (900.0, Some(168_000_000), 44.0),
-        (900.0, None, 34.0),
-        (901.0, None, 44.0),
-    ] {
+    let widths = [700.0, 761.0, 816.0, 900.0, 901.0, 1152.0];
+    let totals = [Some(168_000_000), None];
+    for (card, total) in widths
+        .into_iter()
+        .flat_map(|card| totals.map(|total| (card, total)))
+    {
         let waiting = DownloadJob {
             id: "job-1".into(),
             namespace: GAME.into(),
@@ -103,7 +101,8 @@ async fn the_row_beside_a_job_is_as_high_as_its_block(cx: &mut TestAppContext) {
         rig.in_a_window_of(card + AROUND_THE_PAGE + SIDEBAR_DEFAULT as f32);
         let hero = rig.window.debug_bounds("arrow.hero").unwrap();
         assert_eq!(hero.size.width, px(card));
-        let row = ROW.map(|part| rig.window.debug_bounds(part).unwrap().size.height);
-        assert_eq!(row, [px(height); 2], "{total:?} at {card}");
+        let row = ROW.map(|part| rig.window.debug_bounds(part).unwrap().size);
+        assert_eq!(row[0].height, px(44.0), "{total:?} at {card}");
+        assert_eq!(row[1], size(px(44.0), px(44.0)), "{total:?} at {card}");
     }
 }

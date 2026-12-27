@@ -17,8 +17,8 @@ impl Render for NamedCard {
     ) -> impl IntoElement {
         let fit = LargeCardFit::page(self.0);
         let (ink, label) = (LargeCard::ink(None), "Open details");
-        let (icon, height) = (IconName::ArrowSquareOut, fit.control_height);
-        let details = RoundButton::new("details", icon, label, ink, height, |_, _, _| {});
+        let icon = IconName::ArrowSquareOut;
+        let details = RoundButton::new("details", icon, label, ink, |_, _, _| {});
         let art = TileArt::new(LONG, "id", "D", 20.0);
         let card = LargeCard::new("large", fit, art, None)
             .icon(ArrowIcon::new("D", 20.0))

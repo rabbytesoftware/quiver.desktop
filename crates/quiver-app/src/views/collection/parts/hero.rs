@@ -39,7 +39,7 @@ pub(in crate::views::collection) fn hero(
     let words = app
         .translator
         .t_with(design::COLLECTION_UNRESOLVED, &Params::count(unresolved));
-    let follow = follow_button(view, item.followed, ink, fit.control_height, cx);
+    let follow = follow_button(view, item.followed, ink, cx);
     let card = LargeCard::new(
         "collection.hero",
         fit,
@@ -59,7 +59,6 @@ fn follow_button(
     view: &CollectionView,
     is_followed: bool,
     ink: Hsla,
-    height: f32,
     cx: &Context<CollectionView>,
 ) -> Button {
     let label = view.app.read(cx).t(follow_label(is_followed));
@@ -72,7 +71,6 @@ fn follow_button(
     Button::new(id)
         .tone(ButtonTone::Banner(BannerRole::Main, ink))
         .size(ButtonSize::Large)
-        .height(height)
         .disabled(!is_free)
         .child(BannerControls::icon(icon))
         .label(label)

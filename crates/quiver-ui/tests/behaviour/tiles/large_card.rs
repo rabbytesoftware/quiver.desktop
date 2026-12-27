@@ -29,7 +29,6 @@ impl Render for Host {
             IconName::ArrowSquareOut,
             "Open details",
             ink,
-            fit.control_height,
             move |_, _, cx| open(cx),
         );
         let link = BackLink::new(

@@ -46,7 +46,6 @@ fn large_card(
     let fit = LargeCardFit::download(view.width(window, cx));
     let controls = BannerControls {
         ink: LargeCard::ink(surface.as_ref()),
-        height: fit.control_height,
     };
     let art = tiles::art(&build_tile(&card.tile));
     let icon = art.arrow_icon();
@@ -59,7 +58,7 @@ fn large_card(
     let buttons = card.buttons.iter();
     let buttons = buttons.map(|button| banner_button(card, *button, controls, view, cx));
     LargeCard::new(LARGE, fit, art, surface)
-        .source(card.namespace.clone())
+        .source(card.address.clone())
         .icon(icon)
         .description(line)
         .perch(perch)
