@@ -44,6 +44,7 @@ pub(super) fn pickers(
     let channel = picker_row(tr.t(text::CHANNEL), pickers.channel(tr));
     let version = pickers
         .version()
+        .filter(|_| !side.only_channels)
         .map(|version| picker_row(tr.t(text::VERSION), version));
     let own = own_rows(view, side, tr, palette, cx);
     Some(heading.child(channel).children(version).children(own))

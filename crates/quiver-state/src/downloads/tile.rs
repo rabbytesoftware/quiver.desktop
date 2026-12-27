@@ -66,7 +66,8 @@ pub(super) fn address_shown(
     if let Some(entry) = entry {
         return address_of(&entry.namespace, &entry.version);
     }
-    let resolved = outside.get(&job.namespace);
+    let read = outside.get(&job.namespace);
+    let resolved = read.filter(|arrow| arrow.namespace == job.namespace);
     let resolved = resolved.map(|arrow| arrow.version.as_str());
     address_of(&job.namespace, resolved.unwrap_or_default())
 }
@@ -172,6 +173,14 @@ mod tests {
         let arrow = OutsideArrow::of(&detail, None);
         outside.note(&job.namespace, OutsideRead::Answered(Box::new(arrow)));
         let addresses = [Some(&row), None].map(|row| address_shown(&job, row, &outside));
+        let of_another_version = DownloadJob {
+            namespace: "github.com/zen-browser/desktop@twilight".into(),
+            ..DownloadJob::default()
+        };
+        assert_eq!(
+            address_shown(&of_another_version, None, &outside),
+            of_another_version.namespace
+        );
         let page = Hero::of(&detail).address;
         assert_eq!(addresses, [page.clone(), page]);
     }

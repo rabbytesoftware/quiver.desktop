@@ -1,6 +1,6 @@
 use crate::arrow_details::banner::Offer;
 use crate::arrow_details::live::{known_by_row, with_live};
-use crate::arrow_details::removal::{removal_to_ask, Removal};
+use crate::arrow_details::removal::{is_still_offered, removal_to_ask, Removal};
 use crate::arrow_details::settings_dialog::Management;
 use crate::domain::{ArrowDetail, ArrowEntry};
 use crate::downloads::HostDownloads;
@@ -50,6 +50,16 @@ impl ArrowNow<'_> {
         }
         let job = self.downloads.active_job(&detail.namespace);
         Management::all_of(detail, job, self.entries)
+    }
+
+    pub fn still_offers(
+        &self,
+        removal: Removal,
+    ) -> bool {
+        self.row.is_some_and(|row| {
+            let job = self.downloads.active_job(&row.namespace);
+            !self.is_leaving && is_still_offered(removal, &known_by_row(row), Some(row), job)
+        })
     }
 
     pub fn interface(&self) -> Interface {
@@ -147,6 +157,30 @@ mod tests {
                 platform: PLATFORM,
             };
             assert_eq!(now.removal_to_ask(), expected, "{row:?}");
+        }
+    }
+
+    #[test]
+    fn a_removal_that_was_picked_counts_only_while_the_row_allows_it() {
+        for (state, is_leaving, expected) in [
+            (ArrowState::Ready, false, true),
+            (ArrowState::Ready, true, false),
+            (ArrowState::Running, false, false),
+            (ArrowState::Absent, false, false),
+        ] {
+            let row = ArrowEntry {
+                state,
+                ..plain(GAME)
+            };
+            let now = ArrowNow {
+                read: None,
+                row: Some(&row),
+                entries: &[],
+                is_leaving,
+                downloads: &HostDownloads::default(),
+                platform: PLATFORM,
+            };
+            assert_eq!(now.still_offers(Removal::Uninstall), expected, "{state:?}");
         }
     }
 

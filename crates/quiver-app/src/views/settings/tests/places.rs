@@ -1,5 +1,6 @@
 use gpui::TestAppContext;
 use quiver_state::settings::{RemoteControl, SettingsTab};
+use quiver_state::shell::{SidebarPresence, SidebarSide};
 use quiver_state::theme::ThemeMode;
 
 use crate::model::{AppModel, Route};
@@ -106,17 +107,33 @@ async fn the_column_becomes_a_strip_when_the_page_is_600_wide(cx: &mut TestAppCo
 
 #[gpui::test]
 async fn the_title_the_column_and_the_rows_are_one_block_in_the_middle(cx: &mut TestAppContext) {
-    const BLOCK: f32 = 982.0;
+    use SidebarPresence::{Docked, Hidden};
+    use SidebarSide::{Left, Right};
     let mut open = open(SettingsTab::General, cx).await;
-    for (width, left) in [(1384.0, 348.0), (1600.0, 456.0), (2560.0, 936.0)] {
+    for (presence, side, width, [left, end]) in [
+        (Docked, Left, 1000.0, [338.0, 956.0]),
+        (Docked, Left, 1384.0, [348.0, 1330.0]),
+        (Docked, Left, 2560.0, [936.0, 1918.0]),
+        (Docked, Right, 1384.0, [54.0, 1036.0]),
+        (Docked, Right, 2560.0, [642.0, 1624.0]),
+        (Hidden, Left, 1384.0, [201.0, 1183.0]),
+        (Hidden, Left, 2560.0, [789.0, 1771.0]),
+    ] {
+        open.app.update(open.window, |app, cx| {
+            app.shell.sidebar = presence;
+            app.shell.sidebar_side = side;
+            cx.notify();
+        });
         open.is_as_large_as((width, DESIGNED.1));
         let row = "settings.language.row";
-        let edges = ["page-title", "settings.search", row].map(|name| {
+        let [title, column, rows] = ["page-title", "settings.search", row].map(|name| {
             let place = open.window.debug_bounds(name).expect(name);
-            f32::from(place.left())
+            [place.left(), place.right()].map(f32::from)
         });
-        assert_eq!(edges, [left, left, left + 222.0], "{width}");
-        let end = open.window.debug_bounds(row).expect(row).right();
-        assert_eq!(f32::from(end), left + BLOCK, "{width}");
+        assert_eq!(
+            [title[0], column[0], rows[0], rows[1]],
+            [left, left, left + 222.0, end],
+            "{presence:?} {side:?} {width}"
+        );
     }
 }

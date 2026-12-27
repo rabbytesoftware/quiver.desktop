@@ -4,6 +4,7 @@ use crate::tile::Marks;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OutsideArrow {
+    pub namespace: String,
     pub name: String,
     pub description: String,
     pub icon: Option<String>,
@@ -23,6 +24,7 @@ impl OutsideArrow {
             false => &detail.name,
         };
         Self {
+            namespace: detail.namespace.clone(),
             name: name.to_owned(),
             description: detail.description.clone(),
             icon: shown(&detail.media.icon),

@@ -1,7 +1,9 @@
 use super::{PageLink, PortLine, Requirement};
 use crate::arrow_details::inference::{build_match, BuildMatch};
 use crate::arrow_details::release_variables::is_self_arrow;
-use crate::domain::{is_inferred, is_quiver_own_component, ArrowCredit, ArrowDetail};
+use crate::domain::{
+    is_inferred, is_quiver_core, is_quiver_own_component, ArrowCredit, ArrowDetail,
+};
 use crate::namespace::bare_namespace;
 use crate::tile::PlatformMark;
 
@@ -11,6 +13,7 @@ const CORE_LINK: &str = "github.com/rabbytesoftware/quiver.core";
 pub struct SideCard {
     pub has_version_pickers: bool,
     pub has_own_versions: bool,
+    pub only_channels: bool,
     pub build_match: Option<BuildMatch>,
     pub maintainers: Vec<ArrowCredit>,
     pub ports: Vec<PortLine>,
@@ -52,6 +55,7 @@ impl SideCard {
         Self {
             has_version_pickers: !detail.user_installed && !detail.channels.is_empty(),
             has_own_versions: is_own,
+            only_channels: is_quiver_core(&detail.namespace),
             build_match: build_match(detail, Some(platform)),
             maintainers,
             ports: detail

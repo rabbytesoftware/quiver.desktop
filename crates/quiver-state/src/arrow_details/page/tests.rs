@@ -416,14 +416,20 @@ fn the_pickers_are_only_for_an_arrow_that_is_not_kept_yet() {
         namespace: "github.com/rabbytesoftware/quiver.desktop@stable".into(),
         ..browsed.clone()
     };
-    for (detail, pickers, own_versions) in [
-        (&browsed, true, false),
-        (&kept, false, false),
-        (&own, true, true),
+    let core = ArrowDetail {
+        namespace: "github.com/rabbytesoftware/quiver.core@stable".into(),
+        ..browsed.clone()
+    };
+    for (detail, pickers, own_versions, only_channels) in [
+        (&browsed, true, false, false),
+        (&kept, false, false, false),
+        (&own, true, true, false),
+        (&core, true, true, true),
     ] {
         let side = SideCard::of(detail, PLATFORM);
         assert_eq!(side.has_version_pickers, pickers);
         assert_eq!(side.has_own_versions, own_versions);
+        assert_eq!(side.only_channels, only_channels);
     }
     let labels = |detail: &ArrowDetail| {
         SideCard::of(detail, PLATFORM)

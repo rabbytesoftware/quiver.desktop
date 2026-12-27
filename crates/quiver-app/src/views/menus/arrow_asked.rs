@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use gpui::{App, Entity, Task, Window};
 use quiver_state::arrow_details::invoke::StartRequest;
+use quiver_state::arrow_details::removal::Removal;
 use quiver_state::domain::ArrowDetail;
 use quiver_state::queries::arrow::fetch_arrow_detail;
 use quiver_state::sidebar::{ArrowNow, MenuCommand, MenuLine};
@@ -152,6 +153,19 @@ impl ArrowAsked {
             .update(cx, |app, cx| app.open_arrow(&self.arrow, Some(dialog), cx));
     }
 
+    fn remove(
+        &self,
+        removal: Removal,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        if !self.look_at(None, |now, _| now.still_offers(removal), cx) {
+            return log::info!("{} no longer allows its removal", self.arrow);
+        }
+        let from = AskedFrom::page_of(self.app.read(cx));
+        starting::remove_from(&self.app, &self.arrow, removal, from, window, cx);
+    }
+
     fn carry_out(
         &self,
         command: MenuCommand,
@@ -177,10 +191,7 @@ impl ArrowAsked {
             }
             MenuCommand::ArrowSettings => self.open_dialog(ArrowDialog::Settings, cx),
             MenuCommand::Inspect => self.open_dialog(ArrowDialog::Inspect, cx),
-            MenuCommand::Remove(removal) => {
-                let from = AskedFrom::page_of(self.app.read(cx));
-                starting::remove_from(&self.app, &self.arrow, removal, from, window, cx);
-            }
+            MenuCommand::Remove(removal) => self.remove(removal, window, cx),
             left => return Some(left),
         }
         None
@@ -340,6 +351,24 @@ mod tests {
         asking.menu.pick("Uninstall", asking.cx);
         asking.core.wait_call(Method::Post, UNINSTALL_GAME).await;
         assert_eq!(asking.closed.take(), [None]);
+    }
+
+    #[gpui::test]
+    async fn an_arrow_that_started_while_its_menu_was_open_is_not_uninstalled(
+        cx: &mut TestAppContext
+    ) {
+        let mut asking = Asking::new(cx).await;
+        asking.app.read_with(asking.cx, |app, _| {
+            app.services.status.set_status(ConnectionStatus::Ready);
+            keep(app, &[(GAME, None)]);
+        });
+        asking.core.route(Method::Get, DETAIL, resting("ready"));
+        asking.ask().await;
+        asking
+            .app
+            .read_with(asking.cx, |app, _| shows_its_interface(app));
+        asking.menu.pick("Uninstall", asking.cx);
+        assert_eq!(asking.core.calls_to(Method::Post, UNINSTALL_GAME), 0);
     }
 
     #[gpui::test]
