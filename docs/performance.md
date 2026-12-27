@@ -80,9 +80,11 @@ publishes once, only if the result differs; the first load still always publishe
 | idle wake-ups/s | 202 | 77 |
 | idle frames/s (bridge build) | 0.37 | 0.03 |
 
-Animations: whatever repeats without an end (the spinner, the dots of a running arrow, the bar without a number, the
-band of light on placeholders) is drawn by `SpinnerClock`, once in 90 ms for all of it together. None runs at Home with
-no busy and no running arrow (0.03 frames/s above).
+Animations: spinners (FlickerSpinner, Spinner, StatusGlyph Running, WavyLine) are `with_animation` elements that only
+exist while a busy state is shown; none runs at Home with no busy arrows (0.03 frames/s above). While one is visible
+GPUI redraws at the display rate: the unmodified `--demo` (several busy arrows in the sidebar) used about 300 % CPU
+in this box. On a GPU that is cheap, but a software-rendered machine pays for it; FlickerSpinner only has 8 steps per
+second, so throttling its redraw to 8 Hz would be a cheap future win (not done).
 
 ## Long lists and a huge README (demo, calm mode)
 
