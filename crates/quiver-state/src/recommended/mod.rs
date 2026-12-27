@@ -1,5 +1,8 @@
+use std::collections::HashSet;
+
 use crate::domain::{ArrowEntry, Home, SearchEntry};
 use crate::library::ListedArrow;
+use crate::namespace::bare_namespace;
 use crate::page_state::PageState;
 
 const CATEGORY_TAKE: usize = 8;
@@ -17,11 +20,7 @@ pub fn build_recommended(
     library: &[ArrowEntry],
     category: Option<&str>,
 ) -> RecommendedModel {
-    let all: Vec<SearchEntry> = home
-        .into_iter()
-        .flat_map(|home| &home.shelves)
-        .flat_map(|shelf| shelf.arrows.iter().cloned())
-        .collect();
+    let all = home.map(each_arrow_once).unwrap_or_default();
     let categories = categories_of(&all);
     let state = state_of(home, has_failed, all.is_empty());
     let arrows: Vec<ListedArrow> = all
@@ -34,6 +33,15 @@ pub fn build_recommended(
         categories,
         arrows,
     }
+}
+
+fn each_arrow_once(home: &Home) -> Vec<SearchEntry> {
+    let mut seen = HashSet::new();
+    let on_shelves = home.shelves.iter().flat_map(|shelf| &shelf.arrows);
+    on_shelves
+        .filter(|entry| seen.insert(bare_namespace(&entry.namespace).to_ascii_lowercase()))
+        .cloned()
+        .collect()
 }
 
 fn state_of(
@@ -116,6 +124,40 @@ mod tests {
                     state: PageState::Shown,
                     categories: ["game", "chat", "database"].map(str::to_owned).to_vec(),
                     arrows: shown.into_iter().map(|i| new(&arrows[i])).collect(),
+                },
+                "{category:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_arrow_on_two_shelves_is_shown_once_where_it_came_first() {
+        let first = open(0, &["game"]);
+        let again = SearchEntry {
+            namespace: "github.com/X/a0@beta".into(),
+            tags: vec!["music".into()],
+            ..first.clone()
+        };
+        let (before, after) = (open(1, &["chat"]), open(2, &["game"]));
+        let shelf = |arrows: &[&SearchEntry]| HomeShelf {
+            arrows: arrows.iter().map(|entry| (*entry).clone()).collect(),
+            ..home(vec![]).shelves.remove(0)
+        };
+        let home = Home {
+            shelves: vec![shelf(&[&before, &first]), shelf(&[&again, &after])],
+            refreshing: false,
+        };
+        for (category, shown) in [
+            (None, vec![&before, &first, &after]),
+            (Some("game"), vec![&first, &after]),
+            (Some("music"), vec![]),
+        ] {
+            assert_eq!(
+                build_recommended(Some(&home), false, &[], category),
+                RecommendedModel {
+                    state: PageState::Shown,
+                    categories: ["chat", "game"].map(str::to_owned).to_vec(),
+                    arrows: shown.into_iter().map(new).collect(),
                 },
                 "{category:?}"
             );
