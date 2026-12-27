@@ -8,6 +8,7 @@ use quiver_theme::Radius;
 use crate::loading::sheen::Sheen;
 use crate::loading::sheen_clock::SheenClock;
 use crate::motion::repeated::Repeated;
+use crate::spinners::spinner_clock::wake;
 use crate::style::active_quiver::ActiveQuiver;
 
 const HIGHLIGHT_ON_LIGHT: f32 = 0.64;
@@ -120,7 +121,7 @@ fn shine(
             window.paint_quad(paint.corner_radii(corners_in(seen, block, corner)));
         }
     }
-    window.request_animation_frame();
+    wake(Repeated::Sheen, window.current_view(), cx);
 }
 
 fn strips_of(block: Bounds<Pixels>) -> impl Iterator<Item = Bounds<Pixels>> {
@@ -162,14 +163,59 @@ fn corners_in(
 
 #[cfg(test)]
 mod tests {
-    use gpui::{point, size};
+    use std::cell::Cell;
+    use std::rc::Rc;
+    use std::time::Duration;
+
+    use gpui::{point, size, Context, TestAppContext};
+    use quiver_theme::gradient::Backing;
+    use quiver_theme::{Mode, Tokens};
 
     use super::*;
+    use crate::motion::wanted_motion::WantedMotion;
+    use crate::spinners::spinner_clock::STEP;
+
+    const JUST_BEFORE: Duration = Duration::from_millis(1);
 
     const BLOCK: Bounds<Pixels> = Bounds {
         origin: point(px(10.0), px(20.0)),
         size: size(px(100.0), px(20.0)),
     };
+
+    struct Host {
+        draws: Rc<Cell<usize>>,
+    }
+
+    impl Render for Host {
+        fn render(
+            &mut self,
+            _: &mut Window,
+            _: &mut Context<Self>,
+        ) -> impl IntoElement {
+            self.draws.set(self.draws.get() + 1);
+            let (width, height) = (BLOCK.size.width, BLOCK.size.height);
+            div().children([Skeleton::new(width, height), Skeleton::new(width, height)])
+        }
+    }
+
+    #[gpui::test]
+    fn the_band_is_drawn_once_a_step_or_never_when_less_motion_is_wanted(cx: &mut TestAppContext) {
+        let tokens = Tokens::neutral(Mode::Light, Backing::Opaque);
+        cx.update(|cx| crate::install(cx, Mode::Light, Backing::Opaque, &tokens));
+        for (wanted, expected) in [(WantedMotion::Full, 1), (WantedMotion::Reduced, 0)] {
+            cx.update(|cx| wanted.install(cx));
+            let draws = Rc::new(Cell::new(0));
+            let (_, cx) = cx.add_window_view(|_, _| Host {
+                draws: Rc::clone(&draws),
+            });
+            draws.set(0);
+            cx.executor().advance_clock(STEP - JUST_BEFORE);
+            assert_eq!(draws.get(), 0, "{wanted:?}");
+            cx.executor().advance_clock(JUST_BEFORE);
+            assert_eq!(draws.get(), expected, "{wanted:?}");
+            cx.update(|window, _| window.remove_window());
+        }
+    }
 
     #[test]
     fn the_strips_of_a_block_fill_it() {

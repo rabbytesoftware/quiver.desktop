@@ -1429,3 +1429,11 @@ kept the colour of the page before, until something else changed. `AppModel::nam
 Downloads, which gives way to Discover on a host without downloads, does so after the drawing too.
 
 The edge of a banner settles the colour alone, so the icon is waited for only where there is no such edge.
+
+## 2026-12-27 — What repeats without an end has one clock
+
+- The dots of a running arrow asked for every frame of the display, so one arrow that ran kept the whole window drawing.
+  They are read at the steps of `SpinnerClock` now, as the spinner and the bar without a number are.
+- The band of light on placeholders goes by the same steps. Discover and Popular show placeholders for as long as
+  quiver.core says that it still fills its shelves, and Quiver sets no limit to that.
+- GPUI's `with_animation` and `request_animation_frame` stay for a movement that ends by itself.
