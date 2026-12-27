@@ -107,13 +107,13 @@ fn cross((id, label, act): (ElementId, SharedString, ClickFn)) -> Div {
 impl RenderOnce for ArtHeader {
     fn render(
         self,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
         let fit = LargeCardFit::header(self.art_width);
         let ink = LargeCard::ink(self.surface.as_ref());
         let is_drawn = self.art.is_drawn(cx);
-        let own = own_color(&self.art, cx.quiver().drawn);
+        let own = own_color(self.art.tint(window, cx), cx.quiver().mode);
         let ground = ground(self.surface.as_ref(), is_drawn, fit, Radius::CONTROL, own);
         let title = self.title(fit.title, ink);
         let gap = px(fit.gap);

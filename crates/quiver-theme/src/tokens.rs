@@ -1,4 +1,3 @@
-use crate::art::DrawnTone;
 use crate::color::Color;
 use crate::gradient::Backing;
 use crate::mode::Mode;
@@ -22,7 +21,6 @@ pub struct Tokens {
     pub block_deep: Color,
     pub on_white: Color,
     pub console: Color,
-    pub drawn: DrawnTone,
     pub signals: Signals,
     pub sidebar_foreground: Color,
     pub sidebar_muted_foreground: Color,

@@ -26,10 +26,8 @@ impl WindowTheme {
         art: ShownArt,
     ) {
         self.tint = match art {
-            ShownArt::Nothing => Tint::UNFOCUSED,
-            ShownArt::NoPicture { hue } => Tint::of_hue(hue),
             ShownArt::Grey => self.tint.drained(),
-            ShownArt::Colored(color) => Tint::of(color),
+            coloured => coloured.tint(),
         };
     }
 

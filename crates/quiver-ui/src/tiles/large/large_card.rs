@@ -275,7 +275,7 @@ impl RenderOnce for LargeCard {
             is_drawn,
             fit,
             SQUARE,
-            own_color(&self.art, cx.quiver().drawn),
+            own_color(self.art.tint(window, cx), cx.quiver().mode),
         );
         let card = div()
             .id(self.id.clone())

@@ -3,7 +3,7 @@ use gpui::{
     black, div, linear_color_stop, linear_gradient, px, relative, transparent_black, white, App,
     Div, Hsla, Pixels, SharedString, Size, Window,
 };
-use quiver_theme::{Mode, Oklch, Radius};
+use quiver_theme::{DrawnTone, Mode, Radius, Tint};
 
 use crate::loading::skeleton::Skeleton;
 use crate::pictures::arrow_icon::ArrowIcon;
@@ -14,6 +14,8 @@ use crate::style::active_quiver::ActiveQuiver;
 use crate::style::palette::{hsla, Palette};
 use crate::text::tracked_text::TrackedText;
 use crate::tiles::art::art_text::{self, OWNER_TEXT, SOURCE_LINE};
+use crate::tiles::art::art_tints::ArtTints;
+use crate::tiles::art::asked_tint::AskedTint;
 use crate::tiles::art::drawn_look::DrawnLook;
 use crate::tiles::art::drawn_mark::DrawnMark;
 use crate::tiles::art::filling::filling;
@@ -40,8 +42,6 @@ const MARK: DrawnMark = DrawnMark {
     tracking: 0.0,
     opacity: 0.94,
 };
-const INK_LIGHTNESS: f32 = 0.45;
-const INK_CHROMA: f32 = 0.17;
 const BANNER_TITLE: f32 = 22.0;
 const BANNER_GAP: f32 = 5.0;
 const BANNER_TOP: f32 = 34.0;
@@ -55,7 +55,7 @@ pub struct TileArt {
     pub(crate) name: SharedString,
     owner: SharedString,
     pub(crate) letter: SharedString,
-    pub(crate) hue: f32,
+    hue: f32,
     pub(crate) icon: Option<SharedString>,
     banner: Option<SharedString>,
     source: Option<SharedString>,
@@ -156,28 +156,25 @@ impl TileArt {
         FootFit::of(self.width / 2.0, line)
     }
 
-    fn background(
+    pub(crate) fn tint(
         &self,
-        mode: Mode,
-    ) -> Hsla {
-        let (lightness, chroma) = match mode {
-            Mode::Light => (0.5, 0.15),
-            Mode::Dark => (0.38, 0.11),
+        window: &Window,
+        cx: &mut App,
+    ) -> Tint {
+        let asked = AskedTint {
+            hue: self.hue,
+            icon: self.icon.clone(),
+            asker: window.current_view(),
         };
-        hsla(Oklch::new(lightness, chroma, self.hue).to_color())
-    }
-
-    pub(crate) fn letter_ink(&self) -> Hsla {
-        hsla(Oklch::new(INK_LIGHTNESS, INK_CHROMA, self.hue).to_color())
+        ArtTints::answer(asked, cx)
     }
 
     pub(crate) fn look(
-        &self,
-        mode: Mode,
+        (tint, mode): (Tint, Mode),
         size: Size<Pixels>,
     ) -> DrawnLook {
         DrawnLook {
-            ground: self.background(mode).into(),
+            ground: ground(tint, mode).into(),
             dots: PATTERN_OPACITY,
             ghost_text: GHOST_TEXT,
             ghost_right: GHOST_RIGHT * f32::from(size.width),
@@ -188,15 +185,16 @@ impl TileArt {
 
     fn drawn(
         &self,
-        mode: Mode,
         window: &Window,
+        cx: &mut App,
     ) -> Div {
+        let (tint, mode) = (self.tint(window, cx), cx.quiver().mode);
         let ghost_ink = white().opacity(GHOST_OPACITY);
         let ghost = art_text::letter(self.letter.clone(), GHOST_TEXT, GHOST_TRACKING, ghost_ink);
         let icon = self.icon.clone().map(Photo::new);
         filling()
             .debug_selector(|| "tile-drawn".into())
-            .bg(self.background(mode))
+            .bg(ground(tint, mode))
             .child(DotPattern::Art.in_color(white().opacity(PATTERN_OPACITY)))
             .child(
                 div()
@@ -205,7 +203,11 @@ impl TileArt {
                     .bottom(relative(GHOST_BOTTOM))
                     .child(ghost),
             )
-            .children(self.fit(window).has_mark.then(|| MARK.placed(self, icon)))
+            .children(
+                self.fit(window)
+                    .has_mark
+                    .then(|| MARK.placed((&self.letter, tint), icon)),
+            )
     }
 
     fn foot(
@@ -294,12 +296,19 @@ impl RenderOnce for TileArt {
     ) -> impl IntoElement {
         let named = self.named(window, cx);
         let picture = match self.banner_progress(cx) {
-            PictureProgress::Failed => self.drawn(cx.quiver().mode, window),
+            PictureProgress::Failed => self.drawn(window, cx),
             PictureProgress::Loading => awaited(&cx.quiver().palette).children(self.banner_photo()),
             PictureProgress::Shown => filling().children(self.banner_photo()),
         };
         picture.children(named)
     }
+}
+
+fn ground(
+    tint: Tint,
+    mode: Mode,
+) -> Hsla {
+    hsla(DrawnTone::card(mode).of(tint))
 }
 
 fn awaited(palette: &Palette) -> Div {

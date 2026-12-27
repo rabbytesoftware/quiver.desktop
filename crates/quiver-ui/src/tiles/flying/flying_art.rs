@@ -1,5 +1,6 @@
 use gpui::prelude::*;
 use gpui::{div, px, white, App, Div, Hsla, Pixels, Size, Window};
+use quiver_theme::{Mode, Tint};
 
 use crate::motion::flights::art_look::ArtLook;
 use crate::pictures::dot_pattern::DotPattern;
@@ -35,9 +36,20 @@ impl FlyingArt {
         }
     }
 
+    fn look(
+        &self,
+        tint: Tint,
+        mode: Mode,
+    ) -> DrawnLook {
+        let card = TileArt::look((tint, mode), self.size);
+        let banner = large_art::look((tint, mode), self.size);
+        card.towards(banner, self.share)
+    }
+
     fn drawn(
         &self,
         look: &DrawnLook,
+        tint: Tint,
     ) -> Div {
         let ink = white().opacity(GHOST_OPACITY);
         let letter = self.art.letter.clone();
@@ -57,7 +69,7 @@ impl FlyingArt {
                     .bottom(px(look.ghost_bottom))
                     .child(ghost),
             )
-            .child(look.mark.placed(&self.art, icon))
+            .child(look.mark.placed((&self.art.letter, tint), icon))
     }
 }
 
@@ -67,10 +79,8 @@ impl RenderOnce for FlyingArt {
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
-        let (mode, tone) = (cx.quiver().mode, cx.quiver().drawn);
-        let card = self.art.look(mode, self.size);
-        let banner = large_art::look(&self.art, tone, self.size);
-        let drawn = self.drawn(&card.towards(banner, self.share));
+        let (tint, mode) = (self.art.tint(window, cx), cx.quiver().mode);
+        let drawn = self.drawn(&self.look(tint, mode), tint);
         let picture = match self.art.banner_photo() {
             Some(banner) => filling().child(banner.only_moved().stand_in(drawn)),
             None => drawn,
@@ -87,9 +97,67 @@ impl RenderOnce for FlyingArt {
 
 #[cfg(test)]
 mod tests {
-    use gpui::size;
+    use gpui::{size, Context, TestAppContext};
+    use quiver_theme::{Color, DrawnTone};
 
     use super::*;
+    use crate::style::palette::hsla;
+    use crate::tiles::art::art_tints::ArtTints;
+
+    const BLUE: Color = Color::rgba(0.0, 0.0, 1.0, 1.0);
+    const RED_HUE: f32 = 25.0;
+    const MODES: [Mode; 2] = [Mode::Light, Mode::Dark];
+
+    struct Seen {
+        icon: Option<&'static str>,
+        tint: Tint,
+    }
+
+    impl Render for Seen {
+        fn render(
+            &mut self,
+            window: &mut Window,
+            cx: &mut Context<Self>,
+        ) -> impl IntoElement {
+            let art = TileArt::new("PostgreSQL", "rabbyte", "P", RED_HUE);
+            self.tint = art.icon(self.icon.map(Into::into)).tint(window, cx);
+            div()
+        }
+    }
+
+    #[gpui::test]
+    fn a_card_its_banner_and_the_flight_between_them_stand_on_the_colour_of_the_icon(
+        cx: &mut TestAppContext
+    ) {
+        let answer = |asked: &Option<_>| match asked {
+            Some(_) => Tint::of(BLUE),
+            None => Tint::of_hue(RED_HUE),
+        };
+        cx.update(|cx| ArtTints::install(move |asked, _| answer(&asked.icon), cx));
+        for (icon, tint) in [
+            (Some("blue.svg"), Tint::of(BLUE)),
+            (None, Tint::of_hue(RED_HUE)),
+        ] {
+            let start = Seen {
+                icon,
+                tint: Tint::GREY,
+            };
+            let (seen, cx) = cx.add_window_view(|_, _| start);
+            let found = seen.read_with(cx, |seen, _| seen.tint);
+            assert_eq!(found, tint, "{icon:?}");
+            for mode in MODES {
+                let grounds = [0.0, 1.0].map(|share| {
+                    let art = TileArt::new("PostgreSQL", "rabbyte", "P", RED_HUE);
+                    let looks = [ArtLook::Card, ArtLook::Banner];
+                    let flying = FlyingArt::new(art, looks, share, Size::default());
+                    flying.look(found, mode).ground
+                });
+                let tones = [DrawnTone::card(mode), DrawnTone::banner(mode)];
+                let wanted = tones.map(|tone| hsla(tone.of(tint)).into());
+                assert_eq!(grounds, wanted, "{icon:?} {mode:?}");
+            }
+        }
+    }
 
     #[test]
     fn only_a_picture_on_its_way_to_a_card_has_the_name() {

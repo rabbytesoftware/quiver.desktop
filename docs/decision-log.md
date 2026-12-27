@@ -1442,3 +1442,23 @@ The edge of a banner settles the colour alone, so the icon is waited for only wh
 `StepTitle` decides what stands in the title's place: what the step does, or else the sentence of its kind. What went
 into the title isn't said a second time below it. A step of a running job has no more than its kind, because quiver.core
 sends no command and no address with it.
+
+## 2026-12-27 — Drawn art has the colour of its icon
+
+An arrow without a banner is drawn on a ground of its own. That ground was a hash of the namespace, while the window read
+the icon, so a blue icon could stand on a red card in a blue window. `ArtCache` has the one rule for both now:
+
+- The dominant colour of the icon gives hue and strength. An icon without a real colour gives a neutral ground.
+- The hash is for art without an icon, or with one that can't be read. Such an icon is tried again on the next page, and
+  keeps the hash meanwhile.
+- Until an icon has been read the ground is neutral. Nothing fades.
+
+`DrawnTone` has the lightness and chroma of the card, the large card and the letter for each mode. They don't depend on
+the window any more: its last arrow made the large card greyer, and a Manual theme or a window without a colour made it
+nearly black. The boards show the hash; this replaces it.
+
+`Oklch::to_color` lowers the chroma of a colour that no sRGB screen can show, down to the strongest one of the same hue
+and lightness. Cutting off each channel turned the hue by up to 28 degrees, by another amount at each lightness.
+
+Drawn art asks for its tint when it is painted, through `ArtTints`, so art in flight is right too. `ArtReader` answers,
+reads each icon once, off the thread of the window, and draws only the views again that asked.
