@@ -1430,6 +1430,13 @@ Downloads, which gives way to Discover on a host without downloads, does so afte
 
 The edge of a banner settles the colour alone, so the icon is waited for only where there is no such edge.
 
+## 2026-12-27 — The dots of a running arrow go by the spinners' clock
+
+- They asked for every frame of the display, so one arrow that ran kept the whole window drawing. They are read at the
+  steps of `SpinnerClock` now, as the spinner and the bar without a number are.
+- The band of light on placeholders still asks for every frame. It crosses the whole window, and at one step in 90 ms it
+  jumps instead of moving. A small mark of dots bears the steps. Placeholders end when their content comes.
+
 ## 2026-12-27 — A step without a title
 
 `MethodStep` decides what stands in the title's place: what the step does, or else the sentence of its kind. What went
