@@ -1480,8 +1480,8 @@ the queue. One that got no answer is asked for again when the queue is read anew
 
 quiver.core sends no level for this computer when an arrow has no build for it. So the origin says whether there is a
 mark, and the level only how sure it is: the one of this computer, or else the overall one. `auto_made` has the rule for
-the cards and for the arrow's page. The members of a collection come without an origin, so one that isn't in the library
-has no mark.
+the cards and for the arrow's page. quiver.core sends the origin and both levels for the members of a collection too. An
+older one doesn't, so there a member that isn't in the library has no mark.
 
 ## 2026-12-27 — The controls of a banner have one height
 

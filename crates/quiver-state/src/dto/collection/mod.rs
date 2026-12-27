@@ -4,7 +4,10 @@ mod collection_list_item_dto;
 mod collection_media_dto;
 
 use super::extension::{to_accepted_types, to_extends};
-use crate::domain::{CollectionArrow, CollectionDetail, CollectionListItem, CollectionMedia};
+use crate::domain::{
+    parse_arrow_origin, parse_inference_confidence, CollectionArrow, CollectionDetail,
+    CollectionListItem, CollectionMedia,
+};
 use crate::namespace::split_namespace;
 
 pub use collection_arrow_dto::CollectionArrowDto;
@@ -33,6 +36,9 @@ pub fn to_collection_arrow(dto: CollectionArrowDto) -> CollectionArrow {
         banner: non_empty(media.banner),
         extends: dto.extends.map(to_extends),
         accepts: to_accepted_types(dto.accepts),
+        origin: Some(parse_arrow_origin(dto.origin.as_deref())),
+        confidence: parse_inference_confidence(dto.confidence.as_deref()),
+        host_confidence: parse_inference_confidence(dto.host_confidence.as_deref()),
     }
 }
 
@@ -75,6 +81,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::domain::{ArrowOrigin, InferenceConfidence};
 
     fn arrow(value: serde_json::Value) -> CollectionArrow {
         to_collection_arrow(serde_json::from_value(value).unwrap())
@@ -100,6 +107,25 @@ mod tests {
         assert_eq!((a.icon.as_deref(), a.banner), (Some("i.png"), None));
         let a = arrow(json!({"namespace": "n@1", "resolved": false}));
         assert!(!a.resolved && a.name.is_none() && a.description.is_none() && a.icon.is_none());
+    }
+
+    #[test]
+    fn a_member_says_whether_it_is_auto_made_and_an_older_core_does_not() {
+        let known = arrow(json!({
+            "namespace": "n@1", "resolved": true,
+            "origin": "inferred", "confidence": "medium", "host_confidence": "high"
+        }));
+        let untold = arrow(json!({"namespace": "n@1", "resolved": true}));
+        let told = [known, untold].map(|a| (a.origin, a.confidence, a.host_confidence));
+        let expected = [
+            (
+                Some(ArrowOrigin::Inferred),
+                Some(InferenceConfidence::Medium),
+                Some(InferenceConfidence::High),
+            ),
+            (Some(ArrowOrigin::Declared), None, None),
+        ];
+        assert_eq!(told, expected);
     }
 
     #[test]

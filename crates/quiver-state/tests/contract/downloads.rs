@@ -23,6 +23,9 @@ pub const CHECKS: &[Check] = &[
     ("download_jobs_finished.json", |example| {
         assert_reads(example, finished_jobs());
     }),
+    ("download_job_waiting.json", |example| {
+        assert_reads(example, waiting_switch());
+    }),
     ("download_progress.json", |example| {
         assert_reads(example, DownloadMessageDto::Progress(known_size()));
     }),
@@ -124,6 +127,16 @@ fn mismatched_switch() -> DownloadJobDto {
         }),
         finished_at: Some("2026-12-23T13:46:05Z".into()),
         waiting_for: None,
+    }
+}
+
+fn waiting_switch() -> DownloadJobDto {
+    DownloadJobDto {
+        stage: "installing".into(),
+        failure: None,
+        finished_at: None,
+        waiting_for: Some(CROWBAR.into()),
+        ..mismatched_switch()
     }
 }
 
