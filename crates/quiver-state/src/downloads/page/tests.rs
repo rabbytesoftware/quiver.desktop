@@ -6,6 +6,7 @@ use super::*;
 use crate::arrow_details::banner::Action;
 use crate::arrow_details::invoke::StartRequest;
 use crate::arrow_details::job_failure::JobReason;
+use crate::arrow_details::steps::StepTitle;
 use crate::core_api::fake_examples::{DOWNLOAD_PROGRESS, DOWNLOAD_QUEUE};
 use crate::domain::{
     example_step, ActiveRun, DownloadFailure, DownloadQueue, DownloadVerb, LastReturn, Outcome,
@@ -179,7 +180,7 @@ fn an_installing_job_stays_large_until_the_next_one_downloads() {
         Some(JobStep {
             number: 1,
             total: 1,
-            title: "Unpacking".into(),
+            title: StepTitle::Own("Unpacking".into()),
         })
     );
 
@@ -193,7 +194,7 @@ fn an_installing_job_stays_large_until_the_next_one_downloads() {
     let still_unpacking = JobStep {
         number: 1,
         total: 1,
-        title: "Unpacking".into(),
+        title: StepTitle::Own("Unpacking".into()),
     };
     assert_eq!(page.waiting[0].step, Some(still_unpacking));
 }

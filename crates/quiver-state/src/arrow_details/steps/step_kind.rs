@@ -30,6 +30,20 @@ impl StepKind {
         }
     }
 
+    pub fn named(name: &str) -> Self {
+        match name {
+            "run" => Self::Run,
+            "fetch" => Self::Fetch,
+            "extract" => Self::Extract,
+            "portable" => Self::Portable,
+            "signal" => Self::Signal,
+            "dependencies" => Self::Dependencies,
+            "expose" => Self::Expose,
+            "unexpose" => Self::Unexpose,
+            _ => Self::Other,
+        }
+    }
+
     pub fn sentence(self) -> Key {
         match self {
             Self::Run => steps::RUN,

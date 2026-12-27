@@ -35,7 +35,7 @@ fn preview(
 ) -> Option<StepPreview> {
     let line = |title: &&str| StepLine {
         title: (*title).into(),
-        line: "Runs a command.".into(),
+        line: Some("Runs a command.".into()),
     };
     Some(StepPreview {
         steps: steps.iter().map(line).collect(),

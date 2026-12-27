@@ -1437,3 +1437,9 @@ The edge of a banner settles the colour alone, so the icon is waited for only wh
 - The band of light on placeholders goes by the same steps. Discover and Popular show placeholders for as long as
   quiver.core says that it still fills its shelves, and Quiver sets no limit to that.
 - GPUI's `with_animation` and `request_animation_frame` stay for a movement that ends by itself.
+
+## 2026-12-27 — A step without a title
+
+`MethodStep` decides what stands in the title's place: what the step does, or else the sentence of its kind. What went
+into the title isn't said a second time below it. A step of a running job has no more than its kind, because quiver.core
+sends no command and no address with it.

@@ -40,12 +40,12 @@ fn step(
         .line_height(px(SMALL_LINE))
         .text_color(quiet)
         .child(number.to_string());
-    let line = (!step.line.is_empty()).then(|| {
+    let line = step.line.clone().map(|line| {
         div()
             .text_size(px(SMALL))
             .line_height(px(SMALL_LINE))
             .text_color(quiet)
-            .child(step.line.clone())
+            .child(line)
     });
     let words = div()
         .flex()

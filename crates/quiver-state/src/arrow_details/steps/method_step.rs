@@ -11,6 +11,17 @@ pub struct MethodStep {
     texts: Vec<String>,
 }
 
+fn titled(
+    title: &str,
+    kind: StepKind,
+    fact: Option<StepFact>,
+) -> (StepTitle, Option<StepFact>) {
+    if let Some(own) = StepTitle::own(title) {
+        return (own, fact);
+    }
+    (fact.map_or(StepTitle::Kind(kind), StepTitle::Fact), None)
+}
+
 fn texts(
     step: &ArrowStepDefinition,
     platform: &str,
@@ -46,10 +57,12 @@ impl MethodStep {
             }
             _ => false,
         };
+        let kind = StepKind::of(step);
+        let (title, fact) = titled(step.title(), kind, StepFact::of(step, platform));
         Self {
-            kind: StepKind::of(step),
-            title: StepTitle::Own(step.title().into()),
-            fact: StepFact::of(step, platform),
+            kind,
+            title,
+            fact,
             needs_admin,
             texts: texts(step, platform),
         }
@@ -80,9 +93,10 @@ impl MethodStep {
         &self,
         tr: &Translator,
     ) -> StepLine {
+        let is_said_already = self.title == StepTitle::Kind(self.kind);
         StepLine {
             title: self.title.read(tr),
-            line: tr.t(self.kind.sentence()),
+            line: (!is_said_already).then(|| tr.t(self.kind.sentence())),
         }
     }
 }

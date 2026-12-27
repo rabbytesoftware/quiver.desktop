@@ -16,6 +16,10 @@ pub enum StepFact {
     Signal(SignalKind),
 }
 
+fn is_written(text: &&String) -> bool {
+    !text.trim().is_empty()
+}
+
 fn download(
     url: &str,
     is_checked: bool,
@@ -37,11 +41,13 @@ impl StepFact {
     ) -> Option<Self> {
         match step {
             ArrowStepDefinition::Run { command, .. } => {
-                command.on(platform).cloned().map(Self::Command)
+                let command = command.on(platform).filter(is_written);
+                command.cloned().map(Self::Command)
             }
             ArrowStepDefinition::Fetch { url, checksum, .. } => {
                 let is_checked = checksum.on(platform).is_some_and(|sum| !sum.is_empty());
-                url.on(platform).map(|url| download(url, is_checked))
+                let url = url.on(platform).filter(is_written);
+                url.map(|url| download(url, is_checked))
             }
             ArrowStepDefinition::Signal { signal, .. } => {
                 signal.on(platform).copied().map(Self::Signal)
@@ -104,6 +110,11 @@ mod tests {
                 Some("Asks it to stop (graceful)"),
             ),
             (json!({"type": "extract", "title": ""}), None),
+            (
+                json!({"type": "run", "title": "", "elevated": false, "timeout": "", "command": " "}),
+                None,
+            ),
+            (fetch("", ""), None),
         ] {
             let step: ArrowStepDefinition = serde_json::from_value(sent.clone()).unwrap();
             let fact = StepFact::of(&step, "linux/amd64");

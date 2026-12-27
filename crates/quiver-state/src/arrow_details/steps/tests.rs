@@ -1,6 +1,10 @@
+use serde_json::json;
+
 use super::*;
 use crate::arrow_details::banner::example_game::{game, step, PLATFORM};
-use crate::domain::{ArrowDetail, ArrowState, ExposedEntry, Exposes, MethodKind};
+use crate::domain::{
+    ArrowDetail, ArrowState, ArrowStepDefinition, ExposedEntry, Exposes, MethodKind,
+};
 use crate::i18n::Translator;
 
 fn entry(name: &str) -> ExposedEntry {
@@ -97,4 +101,42 @@ fn methods_come_in_cores_order_or_from_the_manifest_on_an_older_host() {
         method_names(&detail, PLATFORM).last(),
         Some(&("wipe".to_string(), MethodKind::Custom))
     );
+}
+
+#[test]
+fn a_step_without_a_title_has_no_empty_line_before_a_start() {
+    let signal =
+        |title: &str| json!({"type": "signal", "title": title, "signal": "kill", "timeout": ""});
+    let sends = "Sends a signal to the running process.";
+    let unpacks = "Unpacks the downloaded archive.";
+    let extract = |title: &str| json!({"type": "extract", "title": title});
+    for (sent, title, line) in [
+        (signal("End it"), "End it", Some(sends)),
+        (signal(" \t"), "Asks it to stop (kill)", Some(sends)),
+        (extract("Unpack"), "Unpack", Some(unpacks)),
+        (extract(""), unpacks, None),
+    ] {
+        let step = MethodStep::declared(&serde_json::from_value(sent.clone()).unwrap(), PLATFORM);
+        let expected = StepLine {
+            title: title.into(),
+            line: line.map(Into::into),
+        };
+        assert_eq!(step.line(&Translator::default()), expected, "{sent}");
+    }
+}
+
+#[test]
+fn a_kind_of_step_is_known_by_the_name_core_gives_it() {
+    for name in [
+        "extract",
+        "portable",
+        "dependencies",
+        "expose",
+        "unexpose",
+        "mount",
+    ] {
+        let sent = json!({"type": name, "title": ""});
+        let step: ArrowStepDefinition = serde_json::from_value(sent).unwrap();
+        assert_eq!(StepKind::named(name), StepKind::of(&step), "{name}");
+    }
 }

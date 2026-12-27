@@ -2,6 +2,7 @@ use super::own_arrow::OwnArrow;
 use super::{FirstLaunch, INSTALL_STEPS, QUIVER_BANNER, QUIVER_ICON};
 use crate::arrow_details::banner::{Action, ActionRow, ProgressBlock};
 use crate::arrow_details::page::MetaRow;
+use crate::arrow_details::steps::StepTitle;
 use crate::domain::{ArrowDetail, ArrowEntry, ArrowMedia, ArrowState, QUIVER_DESKTOP_NAMESPACE};
 use crate::downloads::JobStep;
 use crate::i18n::{
@@ -90,7 +91,7 @@ impl FirstLaunch {
         let step = JobStep {
             number: index + 1,
             total,
-            title: tr.t(INSTALL_STEPS[index]),
+            title: StepTitle::Own(tr.t(INSTALL_STEPS[index])),
         };
         let line = step.text(tr);
         Some(ProgressBlock {

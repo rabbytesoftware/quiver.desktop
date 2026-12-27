@@ -1,5 +1,8 @@
+use serde_json::{json, Value};
+
 use super::*;
 use crate::arrow_details::banner::example_game::{game, step, PLATFORM};
+use crate::arrow_details::banner::STOP;
 use crate::domain::{ArrowDetail, ArrowOrigin, ArrowPort, ArrowState, ArrowTarget, PortProtocol};
 use crate::i18n::Translator;
 
@@ -159,4 +162,36 @@ fn a_command_that_needs_an_administrator_is_marked() {
         .map(|row| row.needs_admin)
         .collect();
     assert_eq!(marks, [false, true]);
+}
+
+#[test]
+fn a_step_without_a_title_says_what_it_does_in_its_place() {
+    let read = |title: &str, sent: Value| {
+        let mut sent = sent;
+        sent["title"] = title.into();
+        let mut detail = game(ArrowState::Ready);
+        detail.targets[0].lifecycle.stop = vec![serde_json::from_value(sent).unwrap()];
+        let groups = inspected(&detail, None).groups;
+        let stop = groups.into_iter().find(|group| group.method == STOP);
+        stop.unwrap().rows
+    };
+    let row = |icon, title: &str, line: Option<&str>| StepRow {
+        icon,
+        title: title.into(),
+        line: line.map(Into::into),
+        needs_admin: false,
+    };
+    let signal = || json!({"type": "signal", "signal": "graceful", "timeout": ""});
+    let extract = || json!({"type": "extract"});
+    let asks = "Asks it to stop (graceful)";
+    let unpacks = "Unpacks the downloaded archive.";
+    for (title, sent, expected) in [
+        ("Stop", signal(), row(RowIcon::Stop, "Stop", Some(asks))),
+        ("", signal(), row(RowIcon::Stop, asks, None)),
+        ("  ", signal(), row(RowIcon::Stop, asks, None)),
+        ("Unpack", extract(), row(RowIcon::Folder, "Unpack", None)),
+        ("", extract(), row(RowIcon::Folder, unpacks, None)),
+    ] {
+        assert_eq!(read(title, sent.clone()), [expected], "{title:?} {sent}");
+    }
 }

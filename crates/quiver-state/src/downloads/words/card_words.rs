@@ -56,6 +56,7 @@ impl DownloadCard {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arrow_details::steps::StepTitle;
     use crate::domain::DownloadVerb;
     use crate::downloads::{CardJob, CardStage, DownloadFacts, JobStep};
     use crate::tile::TileInput;
@@ -97,7 +98,7 @@ mod tests {
         let step = JobStep {
             number: 2,
             total: 4,
-            title: "Unpacking".into(),
+            title: StepTitle::Own("Unpacking".into()),
         };
         let total = Some(168_000_000);
         let facts = |stage: &str, size: &str| CardFacts {
