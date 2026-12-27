@@ -1,14 +1,11 @@
-use std::time::Duration;
-
 use gpui::prelude::*;
 use gpui::{div, px, App, Div, ElementId, Hsla, Window};
 
-use crate::motion::repeated::Repeated;
 use crate::spinners::dot_grid::{dot_grid, dots_from_bits, Dots};
 use crate::spinners::flicker_spinner::FlickerSpinner;
-use crate::spinners::glyph_dots::{running_dots, ARROW_UP, BANG};
+use crate::spinners::glyph_dots::{ARROW_UP, BANG};
 use crate::spinners::glyph_kind::GlyphKind;
-use crate::spinners::stepped_time::stepped_time;
+use crate::spinners::run_dots::run_dots;
 
 const SIZE: f32 = 16.0;
 
@@ -69,21 +66,10 @@ impl RenderOnce for StatusGlyph {
                 still(dots_from_bits(&ARROW_UP), size, color).into_any_element()
             }
             GlyphKind::Running => {
-                still(dots_of_a_run(self.id, window, cx), size, color).into_any_element()
+                still(run_dots(self.id, window, cx), size, color).into_any_element()
             }
         }
     }
-}
-
-fn dots_of_a_run(
-    id: ElementId,
-    window: &mut Window,
-    cx: &mut App,
-) -> Dots {
-    if !Repeated::RunningDots.goes_on(cx) {
-        return running_dots(Duration::ZERO);
-    }
-    running_dots(stepped_time(Repeated::RunningDots, id, window, cx))
 }
 
 fn still(
@@ -99,8 +85,9 @@ fn still(
 
 #[cfg(test)]
 mod tests {
-    use std::cell::{Cell, RefCell};
+    use std::cell::Cell;
     use std::rc::Rc;
+    use std::time::Duration;
 
     use gpui::{Context, Entity, TestAppContext, VisualTestContext};
 
@@ -126,22 +113,6 @@ mod tests {
             self.draws.set(self.draws.get() + 1);
             let marks = self.marks.iter().enumerate();
             div().children(marks.map(|(index, kind)| StatusGlyph::new(index, *kind)))
-        }
-    }
-
-    struct Run {
-        drawn: Rc<RefCell<Vec<Dots>>>,
-    }
-
-    impl Render for Run {
-        fn render(
-            &mut self,
-            window: &mut Window,
-            cx: &mut Context<Self>,
-        ) -> impl IntoElement {
-            let dots = dots_of_a_run("run".into(), window, cx);
-            self.drawn.borrow_mut().push(dots);
-            div()
         }
     }
 
@@ -199,35 +170,5 @@ mod tests {
             assert_eq!(draws.get(), expected, "{wanted:?}");
             cx.update(|window, _| window.remove_window());
         }
-    }
-
-    #[gpui::test]
-    fn a_run_shows_the_dots_of_its_last_step(cx: &mut TestAppContext) {
-        const STEPS: u32 = 20;
-        let drawn = Rc::new(RefCell::new(Vec::new()));
-        let (run, cx) = cx.add_window_view(|_, _| Run {
-            drawn: Rc::clone(&drawn),
-        });
-        drawn.take();
-        cx.executor().advance_clock(STEP * STEPS + STEP / 2);
-        run.update(cx, |_, cx| cx.notify());
-        cx.run_until_parked();
-        let steps = (1..=STEPS).chain([STEPS]);
-        let expected: Vec<Dots> = steps.map(|step| running_dots(STEP * step)).collect();
-        assert_eq!(drawn.take(), expected);
-    }
-
-    #[gpui::test]
-    fn a_run_stands_on_its_first_dots_when_less_motion_is_wanted(cx: &mut TestAppContext) {
-        cx.update(|cx| WantedMotion::Reduced.install(cx));
-        let drawn = Rc::new(RefCell::new(Vec::new()));
-        let (run, cx) = cx.add_window_view(|_, _| Run {
-            drawn: Rc::clone(&drawn),
-        });
-        drawn.take();
-        cx.executor().advance_clock(STEP * 3);
-        run.update(cx, |_, cx| cx.notify());
-        cx.run_until_parked();
-        assert_eq!(drawn.take(), [running_dots(Duration::ZERO)]);
     }
 }
