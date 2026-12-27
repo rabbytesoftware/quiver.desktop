@@ -429,7 +429,10 @@ fn what_the_row_knows_of_a_newer_release_is_said_before_any_check() {
     assert_eq!(said(&card), Said::Ahead("v2".into()), "the row knows it");
     card.checked(Ok(None));
     assert_eq!(said(&card), Said::UpToDate, "a check is newer");
+    card.checked(Ok(Some(Release::named("v2"))));
     card.show(entry(ArrowState::Ready, "v1"));
+    card.read_anew(row(None));
+    assert_eq!(said(&card), Said::UpToDate, "it was withdrawn");
     card.show(entry(ArrowState::Outdated, "v1"));
     card.read_anew(row(Some("v3")));
     assert_eq!(said(&card), Said::Ahead("v3".into()), "the row is newer");

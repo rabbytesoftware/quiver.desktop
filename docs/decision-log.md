@@ -1448,7 +1448,7 @@ sends no command and no address with it.
 
 A page is at most 1240 wide and stands in the middle of the space beside the sidebar, docked or not. Downloads was
 narrower and a page beside a docked sidebar stood at its left edge, so the banner moved from one page to the next.
-Settings are narrower inside the same frame: the title, the rail and the rows are one block.
+Settings have the same edges: the rail stands at the left one and the rows end at the right one.
 
 ## 2026-12-27 — The switch of Quiver's own two arrows
 
@@ -1473,6 +1473,17 @@ Settings are narrower inside the same frame: the title, the rail and the rows ar
 - Core doesn't give the job of a switch again when it is asked twice: the old name is gone and the new one exists. So
   the library is read again after every request that changes a row, also when its answer was lost, and nothing is asked
   a second time.
+
+## 2026-12-27 — An installed release that no channel lists
+
+A release that was withdrawn, or a build that was never published, isn't among the releases of the channel its row
+follows. The row "Version" names it all the same, and it stands first in the menu. Keeping it follows the channel, as
+keeping the newest one does.
+
+## 2026-12-27 — What a part of Quiver knows of a newer release
+
+A check and the row both know it. A check wins until the row changes and is read again. Without a check
+the row speaks, and only when that wasn't read either the version is unknown.
 
 ## 2026-12-27 — An arrow on Downloads that isn't in the library
 

@@ -183,12 +183,11 @@ impl ShownArrow {
         &mut self,
         found: Option<&ArrowDetail>,
     ) {
-        let versions = |detail: &ArrowDetail| (detail.selector.clone(), detail.channels.clone());
-        let before = self.shown.detail.as_deref().map(versions);
-        if found.map(versions) == before {
-            return;
+        let before = self.shown.detail.as_deref().map(ChannelSelection::of);
+        let now = found.map(ChannelSelection::of);
+        if now != before {
+            self.picked = now.unwrap_or_default();
         }
-        self.picked = found.map(ChannelSelection::of).unwrap_or_default();
     }
 }
 

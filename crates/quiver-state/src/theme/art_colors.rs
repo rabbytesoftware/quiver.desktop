@@ -16,7 +16,7 @@ impl ArtColors {
             surface: Surface::of(picture),
             edge: edge_color(picture),
             dominant,
-            tone: common_tone(picture).filter(|_| dominant.is_none()),
+            tone: dominant.is_none().then(|| common_tone(picture)).flatten(),
         }
     }
 }
