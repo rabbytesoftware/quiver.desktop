@@ -42,6 +42,8 @@ mod glyphs;
 mod headless_update;
 #[path = "scenarios/versions/held_at_one.rs"]
 mod held_at_one;
+#[path = "scenarios/core/left_by_an_older_core.rs"]
+mod left_by_an_older_core;
 #[path = "scenarios/method_beside.rs"]
 mod method_beside;
 #[path = "scenarios/modals.rs"]
@@ -80,8 +82,6 @@ mod server_port;
 mod service_beside;
 #[path = "scenarios/versions/set_aside.rs"]
 mod set_aside;
-#[path = "scenarios/core/started_by_an_older_core.rs"]
-mod started_by_an_older_core;
 #[path = "scenarios/downloads/switch_waits.rs"]
 mod switch_waits;
 #[path = "scenarios/versions/switched_and_removed.rs"]

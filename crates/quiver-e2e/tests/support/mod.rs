@@ -15,6 +15,7 @@ pub mod leftovers;
 pub mod lifecycle;
 pub mod older_core;
 pub mod procs;
+pub mod refused_stop;
 pub mod sandbox;
 pub mod screen;
 pub mod switching;

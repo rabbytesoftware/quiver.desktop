@@ -191,7 +191,8 @@ async fn a_build_that_never_becomes_healthy_is_rolled_back() {
         .matching(json!({"id": "arrow.action.update", "enabled": true}))
         .await;
     s.app.shot("11-offered-again").await;
-    assert_eq!(job["stage"], "done", "its steps have ended: {job}");
+    assert_eq!(job["stage"], "failed", "{job}");
+    assert_eq!(job["failure"]["code"], "interrupted", "{job}");
 }
 
 #[tokio::test]
