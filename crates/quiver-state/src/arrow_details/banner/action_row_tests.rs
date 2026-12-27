@@ -370,6 +370,28 @@ fn quivers_own_arrows_only_install_and_update() {
 }
 
 #[test]
+fn a_switch_of_quivers_own_arrows_that_failed_is_offered_again() {
+    for name in ["quiver.desktop", "quiver.core"] {
+        let own = ArrowDetail {
+            namespace: format!("github.com/rabbytesoftware/{name}@stable"),
+            ..game(S::Ready)
+        };
+        let mut downloads = job(DownloadVerb::Switch, DownloadStage::Failed, None);
+        downloads.queue.jobs[0].namespace = own.namespace.clone();
+        let again = Action::Switch {
+            to: "nightly".into(),
+        };
+        assert_eq!(
+            row_with(&own, &downloads),
+            ActionRow {
+                main: Some(again),
+                ..ActionRow::default()
+            }
+        );
+    }
+}
+
+#[test]
 fn an_older_host_offers_the_manifests_methods_by_name() {
     let mut older = ArrowDetail {
         methods: None,

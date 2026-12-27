@@ -60,8 +60,12 @@ impl Offer {
     }
 
     fn only_versions(self) -> Self {
+        let kept = |main| match main {
+            Action::Switch { .. } => Some(main),
+            other => other.of_a_version(),
+        };
         Self {
-            main: self.main.and_then(Action::of_a_version),
+            main: self.main.and_then(kept),
             ..Self::default()
         }
     }
