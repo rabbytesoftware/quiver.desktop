@@ -180,8 +180,72 @@ async fn a_search_opened_again_on_another_host_does_not_show_what_was_found_befo
 async fn without_words_another_host_is_asked_nothing(cx: &mut TestAppContext) {
     let (app, core) = core_app(cx).await;
     app.update(cx, |app, _| app.demo = false);
-    let (_, window) = show(&app, SearchPath::everything(" "), cx);
+    let (view, window) = show(&app, SearchPath::everything(" "), cx);
     go_to_the_lab(&app, &core, window);
+    wait_for(&view, window, |view| view.host == LAB).await;
+    view.update(window, |view, cx| {
+        view.path = SearchPath::everything("rust");
+        view.ask(cx);
+    });
+    core.wait_call(Method::Get, THERE).await;
+    let asked = core.calls().into_iter().map(|call| call.path);
+    assert_eq!(asked.take(2).collect::<Vec<_>>(), [PLATFORM, THERE]);
+}
+
+fn comes_back(
+    app: &Entity<AppModel>,
+    window: &VisualTestContext,
+) {
+    app.read_with(window, |app, _| {
+        app.services.host.connect(&app.services.host.id());
+    });
     window.run_until_parked();
-    assert_eq!(core.calls(), []);
+}
+
+#[gpui::test]
+async fn the_same_host_that_comes_back_is_asked_nothing(cx: &mut TestAppContext) {
+    let (app, core) = core_app(cx).await;
+    app.update(cx, |app, _| app.demo = false);
+    core.route(Method::Get, PLATFORM, json!({"platform": "linux/amd64"}));
+    finds(&core, HERE, "github.com/a/here");
+    let (view, window) = show(&app, SearchPath::everything("rust"), cx);
+    wait_for(&view, window, |view| shown(view) == ["github.com/a/here"]).await;
+    comes_back(&app, window);
+    view.read_with(window, |view, _| {
+        let kept = view.session.store.snapshot().local.into_iter();
+        let kept: Vec<_> = kept.map(|entry| entry.namespace).collect();
+        assert_eq!(kept, ["github.com/a/here"]);
+    });
+}
+
+#[gpui::test]
+async fn a_search_that_failed_is_repeated_once_its_host_is_there(cx: &mut TestAppContext) {
+    let (app, core) = core_app(cx).await;
+    app.update(cx, |app, _| app.demo = false);
+    core.route(Method::Get, PLATFORM, json!({"platform": "linux/amd64"}));
+    core.route_error(Method::Get, HERE, 502, "no answer");
+    let (view, window) = show(&app, SearchPath::everything("rust"), cx);
+    wait_for(&view, window, |view| view.session.has_failed()).await;
+    finds(&core, HERE, "github.com/a/here");
+    comes_back(&app, window);
+    wait_for(&view, window, |view| shown(view) == ["github.com/a/here"]).await;
+}
+
+#[gpui::test]
+async fn enter_pressed_for_a_search_on_another_host_is_kept(cx: &mut TestAppContext) {
+    let (app, core) = core_app(cx).await;
+    let window = cx.add_empty_window();
+    go_to_the_lab(&app, &core, window);
+    let session = app.read_with(window, |app, _| {
+        let session = SearchSession::new(&app.services, app.handle().clone());
+        app.services.host.enter("another");
+        session
+    });
+    session.request_submit("rust");
+    session.show(SearchPath::everything("rust").ask());
+    let state = session.store.snapshot();
+    assert_eq!(
+        (state.query.as_str(), state.submit_query.as_deref()),
+        ("rust", Some("rust"))
+    );
 }

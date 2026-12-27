@@ -97,6 +97,10 @@ impl SearchSession {
         self.controller().submit();
     }
 
+    pub fn has_failed(&self) -> bool {
+        self.store.store().read(|state| state.local_error)
+    }
+
     pub fn restart(
         &self,
         ask: SearchAsk,

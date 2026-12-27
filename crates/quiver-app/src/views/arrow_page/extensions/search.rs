@@ -71,6 +71,17 @@ impl Extensions {
         }
     }
 
+    pub(super) fn follow_the_host(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let path = self.path(cx).filter(|_| self.session.has_failed());
+        if let Some(path) = path.filter(|_| !self.words.is_empty()) {
+            self.session.restart(path.ask());
+        }
+        self.follow_the_arrow(cx);
+    }
+
     pub(super) fn follow_the_arrow(
         &mut self,
         cx: &mut Context<Self>,

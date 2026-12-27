@@ -5,15 +5,7 @@ use crate::core_api::ApiResult;
 
 struct Held {
     answer: Arc<Notify>,
-    ended: mpsc::UnboundedReceiver<()>,
-}
-
-struct TellsItsEnd(mpsc::UnboundedSender<()>);
-
-impl Drop for TellsItsEnd {
-    fn drop(&mut self) {
-        self.0.send(()).expect("somebody waits for the end");
-    }
+    taken: mpsc::UnboundedReceiver<()>,
 }
 
 fn hold(
@@ -22,24 +14,24 @@ fn hold(
     found: &'static str,
 ) -> Held {
     let answer = Arc::new(Notify::new());
-    let (tell, ended) = mpsc::unbounded_channel();
+    let (tell, taken) = mpsc::unbounded_channel();
     let waiting = answer.clone();
     api.route_fn(Method::Get, path, move |_| {
-        let (waiting, end) = (waiting.clone(), TellsItsEnd(tell.clone()));
+        let (waiting, tell) = (waiting.clone(), tell.clone());
         async move {
             waiting.notified().await;
-            drop(end);
+            tell.send(()).expect("somebody waits for the answer");
             let data = Some(json!([result(found)]));
             Ok(ApiResult { status: 200, data })
         }
     });
-    Held { answer, ended }
+    Held { answer, taken }
 }
 
 impl Held {
     async fn answers(mut self) {
         self.answer.notify_one();
-        self.ended.recv().await.expect("the answer was taken");
+        self.taken.recv().await.expect("the answer was taken");
     }
 }
 

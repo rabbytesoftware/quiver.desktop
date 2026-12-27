@@ -12,13 +12,23 @@ impl SearchView {
         &self,
         cx: &mut Context<Self>,
     ) {
+        self.search(cx);
+        let library = self.app.read(cx).services.arrows.entries();
+        if types_of(&self.path, &library).is_empty() {
+            self.read_the_types(cx);
+        }
+    }
+
+    fn search(
+        &self,
+        cx: &Context<Self>,
+    ) {
         if self.app.read(cx).demo {
             crate::demo::search::seed(&self.session.store, &self.path.ask());
             return;
         }
         self.session.show(self.path.ask());
         self.session.take_submit(&self.path.words);
-        self.ask_for_the_types(cx);
     }
 
     pub(super) fn follow_the_host(
@@ -27,12 +37,26 @@ impl SearchView {
     ) {
         cx.notify();
         let host = self.app.read(cx).services.host.id();
-        if self.host == host {
-            return;
+        if self.host != host {
+            return self.begin_on(host, cx);
         }
+        if self.session.has_failed() {
+            self.session.restart(self.path.ask());
+        }
+    }
+
+    fn begin_on(
+        &mut self,
+        host: String,
+        cx: &mut Context<Self>,
+    ) {
         self.host = host;
         self.selection = Selection::default();
-        self.ask(cx);
+        if let Some(app) = &mut self.path.app {
+            app.accepts.clear();
+        }
+        self.search(cx);
+        self.read_the_types(cx);
         self.refresh(cx);
     }
 
@@ -89,7 +113,7 @@ impl SearchView {
         self.app.update(cx, |app, cx| app.name_art(page, art, cx));
     }
 
-    fn ask_for_the_types(
+    fn read_the_types(
         &self,
         cx: &mut Context<Self>,
     ) {
@@ -97,8 +121,7 @@ impl SearchView {
             return;
         };
         let app = self.app.read(cx);
-        let library = app.services.arrows.entries();
-        if !types_of(&self.path, &library).is_empty() {
+        if app.demo {
             return;
         }
         let (api, handle) = (app.services.api.clone(), app.handle().clone());

@@ -96,7 +96,8 @@ What the store keeps, and why:
 - Both lanes ask with the platform of the host in use (`HostPlatform`), and with none when it says none. The
   local lane asks for quiver.core's largest `limit`, 100, because sorting and narrowing work on the answer Desktop holds.
 - `SearchSession` keeps the host its search was asked on. On another host the same words are searched anew: what was
-  found goes at once, and an answer of the host before is dropped (`Control`). Without words nothing is asked.
+  found goes at once, and an answer of the host before is dropped (`Control`). Without words nothing is asked. A host
+  that comes back is asked again only when the search on it had failed.
 - A typed namespace that exists is opened, and nothing is searched. Quiver asks for the arrow and the collection of that
   name at once. Core answers 500 and not 404 when an arrow's repository is asked for as a collection, so an arrow that
   exists counts all the same. A namespace with a version is never asked for as a collection.
