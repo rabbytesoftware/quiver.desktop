@@ -17,9 +17,12 @@ pub fn strip(
 ) -> TileStrip {
     let icon = face::art(model).arrow_icon();
     let made = app.read(cx).t(design::TILE_AUTO_MADE);
-    let strip = TileStrip::new(icon, model.version.clone())
-        .auto_made(model.level.map(face::level), made)
-        .stars(model.stars.map(|count| stars_text(count).into()));
+    let strip = TileStrip::new(icon, model.version.clone());
+    let strip = match model.auto_made {
+        Some(auto_made) => strip.auto_made(auto_made.level.map(face::level), made),
+        None => strip,
+    };
+    let strip = strip.stars(model.stars.map(|count| stars_text(count).into()));
     match &model.corner {
         TileCorner::Platforms(marks) => {
             let (systems, own) = face::systems(marks);

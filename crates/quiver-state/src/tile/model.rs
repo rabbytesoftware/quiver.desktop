@@ -8,7 +8,7 @@ mod tile_kind;
 
 use super::badge::{badge_of, TileBadge};
 use super::{CardButton, TileCorner};
-use crate::domain::InferenceConfidence;
+use crate::domain::AutoMade;
 use crate::namespace::{bare_namespace, owner_of};
 
 pub use drawn_art::DrawnArt;
@@ -28,7 +28,7 @@ pub struct TileModel {
     pub button: Option<CardButton>,
     pub corner: TileCorner,
     pub stars: Option<u64>,
-    pub level: Option<InferenceConfidence>,
+    pub auto_made: Option<AutoMade>,
     pub icon: Option<String>,
 }
 
@@ -59,7 +59,7 @@ pub fn build_tile(input: &TileInput) -> TileModel {
             .marks
             .corner(input.page_of.as_deref(), input.host_platform.as_deref()),
         stars: input.marks.stars,
-        level: input.marks.level,
+        auto_made: input.marks.auto_made,
         icon: input.icon.clone().filter(|url| !url.is_empty()),
     }
 }
@@ -202,7 +202,7 @@ mod tests {
             extends: Some(extends.clone()),
             compatible_os: vec!["linux/amd64".into()],
             stars: Some(57),
-            level: Some(InferenceConfidence::High),
+            auto_made: Some(AutoMade::default()),
         };
         let platforms = marks.platforms(Some("linux/amd64"));
         for (page_of, corner) in [
@@ -219,8 +219,8 @@ mod tests {
                 ..installed(ArrowState::Ready)
             });
             assert_eq!(
-                (tile.corner, tile.stars, tile.level),
-                (corner, Some(57), Some(InferenceConfidence::High))
+                (tile.corner, tile.stars, tile.auto_made),
+                (corner, Some(57), Some(AutoMade::default()))
             );
         }
     }

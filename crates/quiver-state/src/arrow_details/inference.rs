@@ -1,4 +1,4 @@
-use crate::domain::{is_inferred, ArrowDetail, InferenceConfidence};
+use crate::domain::{is_inferred, ArrowDetail, ArrowOrigin, AutoMade, InferenceConfidence};
 use crate::i18n::{en::arrow, Key};
 pub fn warning_key(code: &str) -> Option<Key> {
     Some(match code {
@@ -17,21 +17,33 @@ pub struct BuildMatch {
     pub warnings: Vec<Key>,
 }
 
+pub fn auto_made(
+    origin: Option<ArrowOrigin>,
+    here: Option<InferenceConfidence>,
+    overall: Option<InferenceConfidence>,
+) -> Option<AutoMade> {
+    is_inferred(origin).then(|| AutoMade {
+        level: here.or(overall),
+    })
+}
+
+pub fn auto_made_of(
+    detail: &ArrowDetail,
+    host_platform: Option<&str>,
+) -> Option<AutoMade> {
+    let own = host_platform.and_then(|platform| detail.platform_inferences.get(platform));
+    let here = own.and_then(|own| own.confidence);
+    auto_made(detail.origin, here, detail.confidence)
+}
+
 pub fn build_match(
     detail: &ArrowDetail,
     host_platform: Option<&str>,
 ) -> Option<BuildMatch> {
-    if !is_inferred(detail.origin) {
-        return None;
-    }
+    let AutoMade { level } = auto_made_of(detail, host_platform)?;
     let own = host_platform.and_then(|platform| detail.platform_inferences.get(platform));
-    let (level, codes) = match own {
-        Some(own) => (own.confidence, [&own.warnings, &detail.general_warnings]),
-        None => (
-            detail.confidence,
-            [&detail.warnings, &detail.general_warnings],
-        ),
-    };
+    let warned = own.map_or(&detail.warnings, |own| &own.warnings);
+    let codes = [warned, &detail.general_warnings];
     let mut warnings: Vec<Key> = Vec::new();
     for key in codes.into_iter().flatten().filter_map(|c| warning_key(c)) {
         if !warnings.contains(&key) {
@@ -44,7 +56,23 @@ pub fn build_match(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{ArrowOrigin, PlatformInference};
+    use crate::domain::PlatformInference;
+
+    #[test]
+    fn the_origin_says_whether_there_is_a_mark_and_this_machine_comes_before_the_whole() {
+        use InferenceConfidence::{High, Low};
+        let inferred = Some(ArrowOrigin::Inferred);
+        let marked = |level| Some(AutoMade { level });
+        for (origin, here, overall, expected) in [
+            (inferred, Some(High), Some(Low), marked(Some(High))),
+            (inferred, None, Some(Low), marked(Some(Low))),
+            (inferred, None, None, marked(None)),
+            (Some(ArrowOrigin::Declared), Some(High), Some(Low), None),
+            (None, None, Some(Low), None),
+        ] {
+            assert_eq!(auto_made(origin, here, overall), expected);
+        }
+    }
 
     #[test]
     fn known_codes_map_and_unknown_ones_do_not() {

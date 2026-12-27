@@ -2,7 +2,8 @@ mod platform_family;
 mod platform_mark;
 mod tile_corner;
 
-use crate::domain::{ArrowEntry, Extends, InferenceConfidence, SearchEntry};
+use crate::arrow_details::inference::{auto_made, auto_made_of};
+use crate::domain::{ArrowDetail, ArrowEntry, AutoMade, Extends, SearchEntry};
 use crate::namespace::bare_namespace;
 
 pub use platform_family::PlatformFamily;
@@ -14,7 +15,7 @@ pub struct Marks {
     pub extends: Option<Extends>,
     pub compatible_os: Vec<String>,
     pub stars: Option<u64>,
-    pub level: Option<InferenceConfidence>,
+    pub auto_made: Option<AutoMade>,
 }
 
 impl From<&ArrowEntry> for Marks {
@@ -23,7 +24,7 @@ impl From<&ArrowEntry> for Marks {
             extends: entry.extends.clone(),
             compatible_os: entry.compatible_os.clone(),
             stars: entry.stars,
-            level: entry.host_confidence,
+            auto_made: auto_made(entry.origin, entry.host_confidence, entry.confidence),
         }
     }
 }
@@ -34,12 +35,25 @@ impl From<&SearchEntry> for Marks {
             extends: entry.extends.clone(),
             compatible_os: entry.compatible_os.clone(),
             stars: entry.stars,
-            level: entry.host_confidence,
+            auto_made: auto_made(entry.origin, entry.host_confidence, entry.confidence),
         }
     }
 }
 
 impl Marks {
+    pub fn of_detail(
+        detail: &ArrowDetail,
+        host_platform: Option<&str>,
+    ) -> Self {
+        let platforms = detail.targets.iter();
+        Self {
+            extends: detail.extends.clone(),
+            compatible_os: platforms.map(|target| target.platform.clone()).collect(),
+            stars: detail.stars,
+            auto_made: auto_made_of(detail, host_platform),
+        }
+    }
+
     pub fn platforms(
         &self,
         host_platform: Option<&str>,
@@ -64,6 +78,7 @@ impl Marks {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::{ArrowOrigin, InferenceConfidence};
 
     fn jira() -> Marks {
         Marks {
@@ -73,26 +88,33 @@ mod tests {
             }),
             compatible_os: vec!["darwin/arm64".into(), "linux/amd64".into()],
             stars: Some(0),
-            level: Some(InferenceConfidence::High),
+            auto_made: Some(AutoMade {
+                level: Some(InferenceConfidence::High),
+            }),
         }
     }
 
     #[test]
     fn a_row_and_a_result_carry_the_same_marks_and_an_unknown_number_stays_unknown() {
-        for stars in [Some(0), None] {
+        let high = Some(InferenceConfidence::High);
+        for (stars, here, overall) in [(Some(0), high, None), (None, None, high)] {
             let marks = Marks { stars, ..jira() };
             let row = ArrowEntry {
                 extends: marks.extends.clone(),
                 compatible_os: marks.compatible_os.clone(),
                 stars,
-                host_confidence: marks.level,
+                origin: Some(ArrowOrigin::Inferred),
+                host_confidence: here,
+                confidence: overall,
                 ..ArrowEntry::default()
             };
             let found = SearchEntry {
                 extends: marks.extends.clone(),
                 compatible_os: marks.compatible_os.clone(),
                 stars,
-                host_confidence: marks.level,
+                origin: Some(ArrowOrigin::Inferred),
+                host_confidence: here,
+                confidence: overall,
                 ..SearchEntry::default()
             };
             assert_eq!(

@@ -39,7 +39,7 @@ fn origin(
     frame: &Value,
     known: &ArrowCatalogRecord,
 ) -> ArrowOrigin {
-    match text(frame, "origin") {
+    match text(frame, "origin").filter(|wire| !wire.is_empty()) {
         Some(wire) => parse_arrow_origin(Some(&wire)),
         None => known.origin.unwrap_or(ArrowOrigin::Declared),
     }
@@ -108,6 +108,28 @@ mod tests {
             compatible_os: vec!["linux/amd64".into()],
             stars: Some(7),
             ..ArrowCatalogRecord::default()
+        }
+    }
+
+    #[test]
+    fn a_message_without_an_origin_takes_no_mark_from_an_auto_made_arrow() {
+        let inferred = ArrowCatalogRecord {
+            origin: Some(ArrowOrigin::Inferred),
+            confidence: Some(InferenceConfidence::Low),
+            host_confidence: Some(InferenceConfidence::High),
+            ..known()
+        };
+        for origin in [json!(null), json!("")] {
+            let frame = json!({"namespace": inferred.namespace, "name": "Old", "origin": origin});
+            let read = live_record(&frame, &inferred.namespace, inferred.clone());
+            assert_eq!(
+                (read.origin, read.confidence, read.host_confidence),
+                (
+                    inferred.origin,
+                    inferred.confidence,
+                    inferred.host_confidence
+                )
+            );
         }
     }
 

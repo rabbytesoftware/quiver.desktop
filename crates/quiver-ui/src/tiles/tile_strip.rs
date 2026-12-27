@@ -31,7 +31,7 @@ const PARENT_MARGIN: f32 = 2.0;
 pub struct TileStrip {
     icon: ArrowIcon,
     version: SharedString,
-    auto_made: Option<(Level, SharedString)>,
+    auto_made: Option<(Option<Level>, SharedString)>,
     parent: Option<ParentBadge>,
     systems: Vec<System>,
     own_system: Option<System>,
@@ -59,7 +59,7 @@ impl TileStrip {
         level: Option<Level>,
         tip: impl Into<SharedString>,
     ) -> Self {
-        self.auto_made = level.zip(Some(tip.into()));
+        self.auto_made = Some((level, tip.into()));
         self
     }
 
@@ -162,7 +162,7 @@ impl RenderOnce for TileStrip {
 }
 
 fn made(
-    level: Level,
+    level: Option<Level>,
     tip: SharedString,
     gap: f32,
 ) -> Div {
@@ -179,5 +179,5 @@ fn made(
         .items_center()
         .gap(px(gap))
         .child(feather)
-        .child(LevelMeter::small(level))
+        .children(level.map(LevelMeter::small))
 }
