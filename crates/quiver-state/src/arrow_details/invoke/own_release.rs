@@ -7,5 +7,6 @@ pub trait OwnRelease: Send + Sync {
     async fn variables(
         &self,
         tag: Option<&str>,
+        platform: &str,
     ) -> Result<Vec<(String, String)>, ReleaseFailure>;
 }

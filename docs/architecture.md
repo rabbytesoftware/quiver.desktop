@@ -342,7 +342,8 @@ over every other answer, and every answer that comes after Settings was closed.
 A `StartRequest` names its host. A start takes one `PinnedApi` for that host and uses it to the end, so a switch in
 between can't send one host's secrets to another. A request made for another host answers `HostChanged`.
 
-A run, an update or a switch of Quiver's own row also carries its release, which `OwnRelease` finds.
+A run, an update or a switch of Quiver's own row also carries its release, which `OwnRelease` finds. The file is the
+one for the platform of the host (`Host::told_platform`), which isn't always this computer's.
 
 ### The page of an arrow
 

@@ -4,18 +4,24 @@ use crate::{Error, Result};
 fn platform_suffix(os: &str) -> Option<&'static str> {
     match os {
         "linux" => Some(".appimage"),
-        "macos" => Some(".dmg"),
+        "macos" | "darwin" => Some(".dmg"),
         "windows" => Some("-setup.exe"),
         _ => None,
     }
 }
 
+const NAMES_OF_AMD64: &[&str] = &["amd64", "x86_64", "x64"];
+const NAMES_OF_ARM64: &[&str] = &["arm64", "aarch64"];
+
 fn arch_aliases(arch: &str) -> &'static [&'static str] {
-    match arch {
-        "x86_64" => &["amd64", "x86_64", "x64"],
-        "aarch64" => &["arm64", "aarch64"],
-        _ => &[],
-    }
+    [NAMES_OF_AMD64, NAMES_OF_ARM64]
+        .into_iter()
+        .find(|names| names.contains(&arch))
+        .unwrap_or_default()
+}
+
+fn names_no_arch(name: &str) -> bool {
+    !names_arch(name, NAMES_OF_AMD64) && !names_arch(name, NAMES_OF_ARM64)
 }
 
 fn names_arch(
@@ -37,24 +43,18 @@ pub fn select_asset<'a>(
         )));
     };
 
-    let candidates: Vec<&ReleaseAsset> = assets
-        .iter()
-        .filter(|asset| asset.name.to_ascii_lowercase().ends_with(suffix))
-        .collect();
-
-    let Some(first) = candidates.first().copied() else {
-        return Err(Error::NoAsset(format!(
-            "this release publishes no *{suffix} asset for {os}/{arch}"
-        )));
-    };
-
+    let is_of_the_system =
+        |asset: &&ReleaseAsset| asset.name.to_ascii_lowercase().ends_with(suffix);
+    let of_the_system = || assets.iter().filter(is_of_the_system);
     let aliases = arch_aliases(arch);
-    let narrowed = candidates
-        .iter()
-        .copied()
-        .find(|asset| names_arch(&asset.name, aliases));
-
-    Ok(narrowed.unwrap_or(first))
+    of_the_system()
+        .find(|asset| names_arch(&asset.name, aliases))
+        .or_else(|| of_the_system().find(|asset| names_no_arch(&asset.name)))
+        .ok_or_else(|| {
+            Error::NoAsset(format!(
+                "this release publishes no *{suffix} asset for {os}/{arch}"
+            ))
+        })
 }
 
 #[cfg(test)]
@@ -129,12 +129,28 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_architecture_does_not_narrow() {
-        let assets = vec![asset("quiver-desktop_0.1.0_amd64.AppImage")];
-        assert_eq!(
-            select_asset(&assets, "linux", "powerpc64").unwrap().name,
-            "quiver-desktop_0.1.0_amd64.AppImage"
-        );
+    fn a_file_for_another_architecture_is_not_taken() {
+        for (os, arch) in [
+            ("linux", "aarch64"),
+            ("linux", "powerpc64"),
+            ("macos", "x86_64"),
+            ("windows", "aarch64"),
+        ] {
+            let err = select_asset(&full_release(), os, arch).unwrap_err();
+            assert_eq!(err.kind(), NO_ASSET, "{os}/{arch}");
+        }
+    }
+
+    #[test]
+    fn a_platform_named_as_core_names_it_gets_the_same_file() {
+        let assets = full_release();
+        for (os, arch, name) in [
+            ("linux", "amd64", "quiver-desktop_0.1.0_amd64.AppImage"),
+            ("darwin", "arm64", "Quiver_0.1.0_aarch64.dmg"),
+            ("windows", "amd64", "Quiver_0.1.0_x64-setup.exe"),
+        ] {
+            assert_eq!(select_asset(&assets, os, arch).unwrap().name, name);
+        }
     }
 
     #[test]

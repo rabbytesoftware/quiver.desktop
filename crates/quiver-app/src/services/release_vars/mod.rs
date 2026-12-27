@@ -13,9 +13,10 @@ pub use release_source::ReleaseSource;
 pub async fn asset_variables(
     source: &dyn ReleaseSource,
     tag: Option<&str>,
+    platform: &str,
 ) -> Result<Vec<(String, String)>, ReleaseFailure> {
     let asset = source
-        .resolve_release_asset(tag)
+        .resolve_release_asset(tag, platform)
         .await
         .map_err(|e| ReleaseFailure {
             kind: ReleaseResolveErrorKind::parse(e.kind()).unwrap_or(ReleaseResolveErrorKind::Http),
@@ -38,9 +39,11 @@ mod tests {
 
     use super::*;
 
+    const HOST: &str = "windows/amd64";
+
     struct Fake {
         reply: Mutex<Option<Result<ResolvedAsset, quiver_release::Error>>>,
-        asked: Mutex<Vec<Option<String>>>,
+        asked: Mutex<Vec<(Option<String>, String)>>,
     }
 
     impl Fake {
@@ -57,8 +60,12 @@ mod tests {
         async fn resolve_release_asset(
             &self,
             tag: Option<&str>,
+            platform: &str,
         ) -> Result<ResolvedAsset, quiver_release::Error> {
-            self.asked.lock().unwrap().push(tag.map(str::to_owned));
+            self.asked
+                .lock()
+                .unwrap()
+                .push((tag.map(str::to_owned), platform.to_owned()));
             self.reply.lock().unwrap().take().unwrap()
         }
 
@@ -77,9 +84,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn quivers_own_row_gets_the_url_and_the_checksum_for_the_requested_tag() {
+    async fn quivers_own_row_gets_the_url_and_the_checksum_for_the_tag_and_the_host() {
         let source = Fake::new(Ok(asset(Some("ab12"))));
-        let vars = asset_variables(&source, Some("stable-26.5")).await.unwrap();
+        let vars = asset_variables(&source, Some("stable-26.5"), HOST)
+            .await
+            .unwrap();
         assert_eq!(
             vars,
             vec![
@@ -92,21 +101,21 @@ mod tests {
         );
         assert_eq!(
             *source.asked.lock().unwrap(),
-            vec![Some("stable-26.5".to_string())]
+            vec![(Some("stable-26.5".to_string()), HOST.to_string())]
         );
     }
 
     #[tokio::test]
     async fn an_asset_without_a_published_checksum_is_refused_not_installed_anyway() {
         let source = Fake::new(Ok(asset(None)));
-        let failure = asset_variables(&source, None).await.unwrap_err();
+        let failure = asset_variables(&source, None, HOST).await.unwrap_err();
         assert_eq!(failure.kind, ReleaseResolveErrorKind::Unverifiable);
     }
 
     #[tokio::test]
     async fn a_resolver_failure_keeps_its_kind_and_detail() {
         let source = Fake::new(Err(quiver_release::Error::RateLimited("slow down".into())));
-        let failure = asset_variables(&source, None).await.unwrap_err();
+        let failure = asset_variables(&source, None, HOST).await.unwrap_err();
         assert_eq!(failure.kind, ReleaseResolveErrorKind::RateLimited);
         assert_eq!(failure.detail, "slow down");
     }

@@ -4,7 +4,7 @@ use super::*;
 
 #[derive(Clone, Default)]
 pub(super) struct FakeRelease {
-    pub(super) asked: Arc<Mutex<Vec<Option<String>>>>,
+    pub(super) asked: Arc<Mutex<Vec<(Option<String>, String)>>>,
     pub(super) failure: Arc<Mutex<Option<ReleaseFailure>>>,
 }
 
@@ -13,8 +13,10 @@ impl OwnRelease for FakeRelease {
     async fn variables(
         &self,
         tag: Option<&str>,
+        platform: &str,
     ) -> std::result::Result<Vec<(String, String)>, ReleaseFailure> {
-        self.asked.lock().unwrap().push(tag.map(str::to_string));
+        let asked = (tag.map(str::to_string), platform.to_string());
+        self.asked.lock().unwrap().push(asked);
         if let Some(failure) = self.failure.lock().unwrap().clone() {
             return Err(failure);
         }

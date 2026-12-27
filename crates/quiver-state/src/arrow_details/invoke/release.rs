@@ -5,6 +5,7 @@ use crate::arrow_details::release_variables::{
 };
 use crate::domain::{ArrowChannel, ArrowDetail};
 use crate::queries::arrow::fetch_channels;
+use crate::Error;
 
 fn followed_tag(
     selector: &str,
@@ -14,6 +15,13 @@ fn followed_tag(
         .iter()
         .find(|channel| channel.name == selector && !channel.latest.is_empty());
     followed.map_or(selector, |channel| &channel.latest).into()
+}
+
+fn unread(err: &Error) -> ReleaseFailure {
+    ReleaseFailure {
+        kind: ReleaseResolveErrorKind::Http,
+        detail: err.without_what_core_said(),
+    }
 }
 
 fn brings_release(
@@ -34,10 +42,7 @@ impl Attempt<'_> {
     ) -> Result<String, ReleaseFailure> {
         let namespace = &self.request.namespace;
         let read = fetch_channels(self.api.as_ref(), namespace).await;
-        let channels = read.map_err(|err| ReleaseFailure {
-            kind: ReleaseResolveErrorKind::Http,
-            detail: err.without_what_core_said().to_string(),
-        })?;
+        let channels = read.map_err(|err| unread(&err))?;
         Ok(followed_tag(selector, &channels))
     }
 
@@ -62,6 +67,9 @@ impl Attempt<'_> {
             return Ok(Vec::new());
         }
         let tag = self.wanted_tag(detail).await?;
-        self.starts.release.variables(tag.as_deref()).await
+        let platform = self.starts.host.told_platform().await;
+        let platform = platform.map_err(|err| unread(&err))?;
+        let release = &self.starts.release;
+        release.variables(tag.as_deref(), &platform).await
     }
 }

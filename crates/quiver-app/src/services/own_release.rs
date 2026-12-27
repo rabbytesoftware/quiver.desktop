@@ -21,7 +21,8 @@ impl OwnRelease for ReleaseOfThisApp {
     async fn variables(
         &self,
         tag: Option<&str>,
+        platform: &str,
     ) -> Result<Vec<(String, String)>, ReleaseFailure> {
-        asset_variables(self.source.as_ref(), tag).await
+        asset_variables(self.source.as_ref(), tag, platform).await
     }
 }

@@ -8,6 +8,7 @@ pub trait ReleaseSource: Send + Sync {
     async fn resolve_release_asset(
         &self,
         tag: Option<&str>,
+        platform: &str,
     ) -> Result<ResolvedAsset, quiver_release::Error>;
 
     fn build_info(&self) -> BuildInfo;

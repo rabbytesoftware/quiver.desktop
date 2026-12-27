@@ -82,6 +82,13 @@ impl Host {
         Ok(self.ask(NewRoute::Platform, read).await?.platform)
     }
 
+    pub async fn told_platform(&self) -> Result<String> {
+        match self.platform() {
+            Some(platform) => Ok(platform),
+            None => self.ask_platform().await,
+        }
+    }
+
     pub fn enter(
         &self,
         id: &str,

@@ -26,8 +26,9 @@ impl ReleaseSource for NativeReleaseSource {
     async fn resolve_release_asset(
         &self,
         tag: Option<&str>,
+        platform: &str,
     ) -> Result<ResolvedAsset, quiver_release::Error> {
-        quiver_release::resolve_own_release(tag).await
+        quiver_release::resolve_own_release(tag, platform).await
     }
 
     fn build_info(&self) -> BuildInfo {

@@ -9,6 +9,7 @@ impl OwnRelease for NoRelease {
     async fn variables(
         &self,
         _: Option<&str>,
+        _: &str,
     ) -> Result<Vec<(String, String)>, ReleaseFailure> {
         Ok(Vec::new())
     }

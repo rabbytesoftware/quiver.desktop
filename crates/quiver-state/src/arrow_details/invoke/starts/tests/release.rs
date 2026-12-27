@@ -3,6 +3,16 @@ use super::*;
 const CHANNELS: &str = "/v0/arrow/github.com%2Facme%2Fgame/channels";
 const SWITCH: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable/switch";
 
+const PLATFORM: &str = "/v0/system/platform";
+const HOST: &str = "linux/amd64";
+
+fn asked(
+    tag: &str,
+    platform: &str,
+) -> (Option<String>, String) {
+    (Some(tag.into()), platform.into())
+}
+
 fn quiver_itself(rig: &Rig) {
     rig.change_detail(|detail| {
         detail["namespace"] = json!(format!("{QUIVER_DESKTOP_NAMESPACE}@stable"));
@@ -29,7 +39,7 @@ async fn quiver_itself_is_updated_with_the_release_it_moves_to() {
             (format!("{RUN}/update"), sent)
         ]
     );
-    let tags = [Some("v1".to_string()), Some("v2".to_string())];
+    let tags = ["v1", "v2"].map(|tag| asked(tag, HOST));
     assert_eq!(*rig.release.asked.lock().unwrap(), tags);
 }
 
@@ -64,7 +74,7 @@ async fn quiver_itself_is_switched_with_the_release_the_channel_or_the_version_n
         let switch = Action::Switch { to: to.into() };
         assert_eq!(rig.ask(switch).await, StartAnswer::Sent);
     }
-    let tags = [Some("beta-3".to_string()), Some("v1".to_string())];
+    let tags = ["beta-3", "v1"].map(|tag| asked(tag, HOST));
     assert_eq!(*rig.release.asked.lock().unwrap(), tags);
     let sent = |selector: &str| {
         let release = json!({
@@ -122,4 +132,31 @@ async fn another_arrow_needs_no_release_and_asks_nobody() {
         assert_eq!(rig.ask(action).await, StartAnswer::Sent);
     }
     assert!(rig.release.asked.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn the_release_is_the_one_for_the_host_that_runs_the_steps() {
+    for platform in ["linux/amd64", "windows/amd64", "linux/arm64"] {
+        let rig = rig();
+        quiver_itself(&rig);
+        rig.api
+            .route(Method::Get, PLATFORM, json!({"platform": platform}));
+        assert_eq!(rig.ask(Action::Update).await, StartAnswer::Sent);
+        let release = rig.release.asked.lock().unwrap().clone();
+        assert_eq!(release, [asked("v2", platform)]);
+    }
+}
+
+#[tokio::test]
+async fn a_host_that_does_not_say_its_platform_gets_no_release() {
+    let rig = rig();
+    quiver_itself(&rig);
+    rig.api
+        .route_error(Method::Get, PLATFORM, 404, "404 page not found");
+    let StartAnswer::ReleaseFailed(failure) = rig.ask(Action::Update).await else {
+        panic!("a release for an unknown computer");
+    };
+    assert_eq!(failure.kind, ReleaseResolveErrorKind::Http);
+    assert!(rig.release.asked.lock().unwrap().is_empty());
+    assert_eq!(rig.posts(), []);
 }

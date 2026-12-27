@@ -38,13 +38,10 @@ pub async fn resolve(
     })
 }
 
-pub async fn resolve_own_release(tag: Option<&str>) -> Result<ResolvedAsset> {
-    resolve(
-        DEFAULT_ORIGIN,
-        DEFAULT_REPO,
-        tag,
-        std::env::consts::OS,
-        std::env::consts::ARCH,
-    )
-    .await
+pub async fn resolve_own_release(
+    tag: Option<&str>,
+    platform: &str,
+) -> Result<ResolvedAsset> {
+    let (os, arch) = platform.split_once('/').unwrap_or((platform, ""));
+    resolve(DEFAULT_ORIGIN, DEFAULT_REPO, tag, os, arch).await
 }
