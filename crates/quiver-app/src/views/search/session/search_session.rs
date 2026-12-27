@@ -1,32 +1,43 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use quiver_state::core_api::CoreApi;
+use quiver_state::queries::Host;
 use quiver_state::search::SearchAsk;
-use quiver_state::store::search_pass::SearchController;
+use quiver_state::store::search_pass::{HostPlatform, SearchController};
 use quiver_state::store::SearchStore;
 use tokio::runtime::Handle;
 
-use super::native_platform::NativePlatform;
+use crate::services::AppServices;
 
 pub struct SearchSession {
     pub store: SearchStore,
     controller: Mutex<SearchController>,
     api: Arc<dyn CoreApi>,
+    host: Host,
     handle: Handle,
+}
+
+fn controller_of(
+    api: &Arc<dyn CoreApi>,
+    store: &SearchStore,
+    host: &Host,
+) -> SearchController {
+    let platform = HostPlatform::new(host.clone(), api.clone());
+    SearchController::new(api.clone(), store.clone(), Arc::new(platform))
 }
 
 impl SearchSession {
     pub fn new(
-        api: Arc<dyn CoreApi>,
+        services: &AppServices,
         handle: Handle,
     ) -> Self {
         let store = SearchStore::default();
-        let controller =
-            SearchController::new(api.clone(), store.clone(), Arc::new(NativePlatform));
+        let (api, host) = (services.api.clone(), services.host.clone());
         Self {
+            controller: Mutex::new(controller_of(&api, &store, &host)),
             store,
-            controller: Mutex::new(controller),
             api,
+            host,
             handle,
         }
     }
@@ -72,11 +83,7 @@ impl SearchSession {
         let _runtime = self.handle.enter();
         self.controller().dispose();
         self.store.reset();
-        let fresh = SearchController::new(
-            self.api.clone(),
-            self.store.clone(),
-            Arc::new(NativePlatform),
-        );
+        let fresh = controller_of(&self.api, &self.store, &self.host);
         *self
             .controller
             .lock()

@@ -97,7 +97,8 @@ impl<'a> Attempt<'a> {
         detail: &ArrowDetail,
         sent: &Variables,
     ) {
-        let platform = self.starts.host.platform().unwrap_or_default();
+        let host = &self.starts.host;
+        let platform = host.platform_of(&self.request.host).unwrap_or_default();
         let read = run_that_reads(&self.request.action)
             .map(|run| variables_read(detail, &platform, &run))
             .unwrap_or_default();

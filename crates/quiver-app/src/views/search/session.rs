@@ -1,4 +1,3 @@
-mod native_platform;
 mod search_session;
 
 use std::sync::Arc;
@@ -18,8 +17,7 @@ pub fn session(cx: &mut App) -> Arc<SearchSession> {
         return global.0.clone();
     }
     let model = app_model(cx).read(cx);
-    let (api, handle) = (model.services.api.clone(), model.handle().clone());
-    let session = Arc::new(SearchSession::new(api, handle));
+    let session = Arc::new(SearchSession::new(&model.services, model.handle().clone()));
     cx.set_global(GlobalSearch(session.clone()));
     session
 }

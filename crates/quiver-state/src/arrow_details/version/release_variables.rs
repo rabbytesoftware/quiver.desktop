@@ -1,4 +1,4 @@
-use crate::i18n::{en::arrow, Key};
+use crate::i18n::{en::arrow, Key, Params, Translator};
 use crate::namespace::bare_namespace;
 
 pub use super::release_failure::ReleaseFailure;
@@ -31,6 +31,26 @@ pub fn release_error_message_key(kind: &str) -> Key {
             arrow::RELEASE_UNAVAILABLE
         }
     }
+}
+
+fn message_key_for_a_host(kind: ReleaseResolveErrorKind) -> Option<Key> {
+    match kind {
+        ReleaseResolveErrorKind::NoAsset => Some(arrow::RELEASE_NO_ASSET_FOR_HOST),
+        ReleaseResolveErrorKind::UnsupportedPlatform => Some(arrow::RELEASE_UNSUPPORTED_HOST),
+        _ => None,
+    }
+}
+
+pub fn release_error_text(
+    kind: ReleaseResolveErrorKind,
+    other_host: Option<&str>,
+    tr: &Translator,
+) -> String {
+    let named = other_host.zip(message_key_for_a_host(kind));
+    let Some((host, key)) = named else {
+        return tr.t(release_error_message_key(kind.wire()));
+    };
+    tr.t_with(key, &Params::new().with("host", host))
 }
 
 pub fn release_variables(
@@ -124,6 +144,38 @@ mod tests {
             release_error_message_key("from-the-future"),
             arrow::RELEASE_UNAVAILABLE
         );
+    }
+
+    #[test]
+    fn a_missing_file_names_the_host_when_it_is_another_one() {
+        use ReleaseResolveErrorKind::{NoAsset, Offline, UnsupportedPlatform};
+        let tr = Translator::default();
+        for (kind, host, text) in [
+            (
+                NoAsset,
+                None,
+                "This Quiver release doesn't include a download for this computer.",
+            ),
+            (
+                NoAsset,
+                Some("Lab"),
+                "This Quiver release doesn't include a download for Lab.",
+            ),
+            (
+                UnsupportedPlatform,
+                None,
+                "Quiver does not publish a download for this kind of computer.",
+            ),
+            (
+                UnsupportedPlatform,
+                Some("Lab"),
+                "Quiver does not publish a download for Lab.",
+            ),
+        ] {
+            assert_eq!(release_error_text(kind, host, &tr), text);
+        }
+        let offline = |host| release_error_text(Offline, host, &tr);
+        assert_eq!(offline(Some("Lab")), offline(None));
     }
 
     #[test]

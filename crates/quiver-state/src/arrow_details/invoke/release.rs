@@ -5,7 +5,6 @@ use crate::arrow_details::release_variables::{
 };
 use crate::domain::{ArrowChannel, ArrowDetail};
 use crate::queries::arrow::fetch_channels;
-use crate::queries::fetch_platform;
 use crate::Error;
 
 fn followed_tag(
@@ -59,15 +58,6 @@ impl Attempt<'_> {
         }
     }
 
-    async fn platform_of_the_steps(&self) -> Result<String, ReleaseFailure> {
-        let known = self.starts.host.platform_of(&self.request.host);
-        if let Some(platform) = known {
-            return Ok(platform);
-        }
-        let read = fetch_platform(self.api.as_ref()).await;
-        read.map_err(|err| unread(&err))
-    }
-
     pub(super) async fn release_variables(
         &self,
         detail: &ArrowDetail,
@@ -77,7 +67,9 @@ impl Attempt<'_> {
             return Ok(Vec::new());
         }
         let tag = self.wanted_tag(detail).await?;
-        let platform = self.platform_of_the_steps().await?;
+        let host = &self.starts.host;
+        let told = host.platform_told_by(&self.request.host, self.api.as_ref());
+        let platform = told.await.map_err(|err| unread(&err))?;
         let release = &self.starts.release;
         release.variables(tag.as_deref(), &platform).await
     }

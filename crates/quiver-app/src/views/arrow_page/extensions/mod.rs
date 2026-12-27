@@ -60,7 +60,7 @@ impl Extensions {
     ) -> Self {
         let model = app.read(cx);
         let services = model.services.clone();
-        let session = SearchSession::new(services.api.clone(), model.handle().clone());
+        let session = SearchSession::new(&services, model.handle().clone());
         follow_store(cx, session.store.store(), Self::refresh);
         follow_store(cx, services.arrows.store(), Self::refresh);
         follow_store(cx, services.host.store(), Self::leave_the_other_host);

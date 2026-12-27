@@ -20,7 +20,7 @@ pub struct Host {
     state: Store<HostState>,
 }
 
-pub async fn fetch_platform(api: &dyn CoreApi) -> Result<String> {
+async fn fetch_platform(api: &dyn CoreApi) -> Result<String> {
     Ok(api.get::<PlatformDto>(PLATFORM_PATH).await?.platform)
 }
 
@@ -57,6 +57,17 @@ impl Host {
 
     pub fn platform(&self) -> Option<String> {
         self.state.read(|s| s.platform.clone())
+    }
+
+    pub async fn platform_told_by(
+        &self,
+        host: &str,
+        api: &dyn CoreApi,
+    ) -> Result<String> {
+        match self.platform_of(host) {
+            Some(platform) => Ok(platform),
+            None => fetch_platform(api).await,
+        }
     }
 
     pub fn supports(

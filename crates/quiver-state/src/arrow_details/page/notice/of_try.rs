@@ -3,7 +3,7 @@ use super::because::because;
 use super::said::Said;
 use super::{NoticeAction, NoticeSource, PageNotice};
 use crate::arrow_details::platform::platform_name;
-use crate::arrow_details::release_variables::release_error_message_key;
+use crate::arrow_details::release_variables::release_error_text;
 use crate::arrow_details::tries::{FailedTry, Tried, TryFailure};
 use crate::arrow_details::variable_form::FieldError;
 use crate::i18n::en::arrow_page::{failed_tries, page};
@@ -50,7 +50,9 @@ fn reason(
             &Params::new().with("platform", platform_name(platform)),
         ),
         TryFailure::FixValues(fields) => fields_line(fields),
-        TryFailure::ReleaseFailed(failure) => tr.t(release_error_message_key(failure.kind.wire())),
+        TryFailure::ReleaseFailed(failure) => {
+            release_error_text(failure.kind, about.other_host, tr)
+        }
     }
 }
 

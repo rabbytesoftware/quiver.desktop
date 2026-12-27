@@ -1485,6 +1485,12 @@ keeping the newest one does.
 A check and the row both know it. A check wins until the row changes and is read again. Without a check
 the row speaks, and only when that wasn't read either the version is unknown.
 
+## 2026-12-27 — What fits is asked of the host
+
+The search filters by the platform of the host in use, as the release file of Quiver is chosen by it: the one the host
+said when it was connected, or else one more question. A host that gives no answer gets no filter, because one that is
+wrong hides arrows that fit, and one without a filter only shows some that don't.
+
 ## 2026-12-27 — An arrow on Downloads that isn't in the library
 
 Its card needs a name and pictures that only quiver.core has. They are read once for each arrow and host and kept beside

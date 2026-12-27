@@ -1,5 +1,6 @@
 mod after_close;
 mod control;
+mod host_platform;
 mod local_lane;
 mod network_lane;
 mod opening;
@@ -14,6 +15,7 @@ use crate::core_api::CoreApi;
 use crate::search::SearchAsk;
 use shared::Shared;
 
+pub use host_platform::HostPlatform;
 pub use platform_source::PlatformSource;
 
 pub const IDLE_BEFORE_PASS: Duration = Duration::from_millis(600);
@@ -41,7 +43,6 @@ impl SearchController {
                 api,
                 store,
                 platform_source,
-                platform: tokio::sync::OnceCell::new(),
                 control: Mutex::default(),
             }),
         }

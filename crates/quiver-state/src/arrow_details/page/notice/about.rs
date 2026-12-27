@@ -6,6 +6,7 @@ pub(super) struct About<'a> {
     pub name: &'a str,
     pub namespace: &'a str,
     pub parent: Option<&'a str>,
+    pub other_host: Option<&'a str>,
     entries: &'a [ArrowEntry],
 }
 
@@ -13,8 +14,10 @@ impl<'a> About<'a> {
     pub fn page(
         detail: &'a ArrowDetail,
         entries: &'a [ArrowEntry],
+        other_host: Option<&'a str>,
     ) -> Self {
         Self {
+            other_host,
             name: &detail.name,
             namespace: &detail.namespace,
             parent: parent_of(detail.parent.as_deref(), detail.extends.as_ref()),
@@ -27,6 +30,7 @@ impl<'a> About<'a> {
         entries: &'a [ArrowEntry],
     ) -> Self {
         Self {
+            other_host: None,
             name: &entry.name,
             namespace: &entry.namespace,
             parent: parent_of(entry.parent.as_deref(), entry.extends.as_ref()),

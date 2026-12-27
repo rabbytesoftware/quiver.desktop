@@ -14,7 +14,6 @@ pub(super) struct Shared {
     pub(super) api: Arc<dyn CoreApi>,
     pub(super) store: SearchStore,
     pub(super) platform_source: Arc<dyn PlatformSource>,
-    pub(super) platform: tokio::sync::OnceCell<String>,
     pub(super) control: Mutex<Control>,
 }
 
@@ -55,10 +54,9 @@ impl Shared {
         !c.disposed && c.query_generation == generation
     }
 
-    pub(super) async fn platform(&self) -> &str {
-        self.platform
-            .get_or_init(|| self.platform_source.platform())
-            .await
+    pub(super) async fn os(&self) -> Option<String> {
+        let platform = self.platform_source.platform().await?;
+        Some(format!("os={}", encode_uri_component(&platform)))
     }
 
     pub(super) fn arm(self: &Arc<Self>) {
@@ -103,7 +101,7 @@ impl Shared {
         });
 
         let path = format!("/v0/search/discover/{}", started.job_id);
-        let os = encode_uri_component(self.platform().await);
+        let os = self.os().await;
         if !self.is_current(generation) {
             return;
         }

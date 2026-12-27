@@ -59,7 +59,7 @@ impl Attempt<'_> {
         if !is_new || self.request.platform_check == PlatformCheck::Accepted {
             return None;
         }
-        let platform = self.starts.host.platform()?;
+        let platform = self.starts.host.platform_of(&self.request.host)?;
         let is_supported = is_platform_supported(&detail.targets, &platform);
         (!is_supported).then_some(StartAnswer::OtherPlatform(platform))
     }

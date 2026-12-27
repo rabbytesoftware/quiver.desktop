@@ -7,14 +7,15 @@ use crate::namespace::encode_uri_component;
 
 impl Shared {
     async fn local_path(&self) -> String {
-        let os = encode_uri_component(self.platform().await);
+        let os = self.os().await;
+        let os = os.map(|os| format!("&{os}")).unwrap_or_default();
         let ask = self.ask();
         let words = encode_uri_component(&ask.words);
         let extends = ask
             .extends
             .map(|app| format!("&extends={}", encode_uri_component(&app)))
             .unwrap_or_default();
-        format!("/v0/search?q={words}&limit={SEARCH_LIMIT}&os={os}{extends}")
+        format!("/v0/search?q={words}&limit={SEARCH_LIMIT}{os}{extends}")
     }
 
     pub(super) async fn run_local(

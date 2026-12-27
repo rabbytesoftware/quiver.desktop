@@ -129,8 +129,7 @@ async fn a_search_that_is_asked_again_gets_no_picture(cx: &mut TestAppContext) {
     opened_from(search(), SEARCH_CARD, &app, cx);
     let answer = Arc::new(Notify::new());
     let held = answer.clone();
-    let os = quiver_platform::platform_key().replace('/', "%2F");
-    let asked = format!("/v0/search?q={FACTORIO}&limit=100&os={os}");
+    let asked = format!("/v0/search?q={FACTORIO}&limit=100&os=linux%2Famd64");
     core.route_fn(Method::Get, &asked, move |_| {
         let held = held.clone();
         async move {

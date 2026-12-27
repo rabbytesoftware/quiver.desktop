@@ -8,6 +8,7 @@ use serde_json::json;
 use super::*;
 use crate::arrow_details::banner::example_game::*;
 use crate::arrow_details::banner::Action;
+use crate::arrow_details::release_variables::{ReleaseFailure, ReleaseResolveErrorKind};
 use crate::arrow_details::tries::{ClosedRun, FailedTry, Tried, TryFailure};
 use crate::arrow_details::variable_form::FieldError;
 use crate::domain::{
@@ -46,6 +47,7 @@ fn input<'a>(
         entries: &[],
         downloads,
         platform: PLATFORM,
+        other_host: None,
         failed_try: None,
         closed_runs: &NONE_CLOSED,
     }
@@ -474,4 +476,30 @@ fn an_empty_readme_is_none() {
         page_of(&input(&detail, &HostDownloads::default())).readme,
         None
     );
+}
+
+#[test]
+fn a_release_without_a_file_for_another_host_names_that_host() {
+    let detail = game(S::Ready);
+    let failed = FailedTry {
+        shown_on: GAME.into(),
+        acts_on: GAME.into(),
+        tried: Tried::Action(Action::Update),
+        failure: TryFailure::ReleaseFailed(ReleaseFailure {
+            kind: ReleaseResolveErrorKind::NoAsset,
+            detail: String::new(),
+        }),
+    };
+    for (other_host, ending) in [(None, "this computer."), (Some("Lab"), "Lab.")] {
+        let page = page_of(&PageInput {
+            failed_try: Some(&failed),
+            other_host,
+            ..input(&detail, &HostDownloads::default())
+        });
+        let line = page.notice.map(|notice| notice.line);
+        let wanted = format!(
+            "Couldn't update Game: This Quiver release doesn't include a download for {ending}"
+        );
+        assert_eq!(line, Some(wanted));
+    }
 }

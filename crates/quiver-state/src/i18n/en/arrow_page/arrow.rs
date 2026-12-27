@@ -27,6 +27,8 @@ pub const RELEASE_RATE_LIMITED: Key = Key::new("arrow.release.rateLimited");
 pub const RELEASE_NO_RELEASE: Key = Key::new("arrow.release.noRelease");
 pub const RELEASE_NO_ASSET: Key = Key::new("arrow.release.noAsset");
 pub const RELEASE_UNSUPPORTED_PLATFORM: Key = Key::new("arrow.release.unsupportedPlatform");
+pub const RELEASE_NO_ASSET_FOR_HOST: Key = Key::new("arrow.release.noAssetForHost");
+pub const RELEASE_UNSUPPORTED_HOST: Key = Key::new("arrow.release.unsupportedHost");
 pub const RELEASE_UNVERIFIABLE: Key = Key::new("arrow.release.unverifiable");
 pub const RELEASE_UNAVAILABLE: Key = Key::new("arrow.release.unavailable");
 pub const RELEASE_NOTHING_AHEAD: Key = Key::new("arrow.release.nothingAhead");
@@ -66,6 +68,8 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (RELEASE_NO_RELEASE, Message::Text("There is no published Quiver release to download yet.")),
     (RELEASE_NO_ASSET, Message::Text("This Quiver release doesn't include a download for this computer.")),
     (RELEASE_UNSUPPORTED_PLATFORM, Message::Text("Quiver does not publish a download for this kind of computer.")),
+    (RELEASE_NO_ASSET_FOR_HOST, Message::Text("This Quiver release doesn't include a download for {host}.")),
+    (RELEASE_UNSUPPORTED_HOST, Message::Text("Quiver does not publish a download for {host}.")),
     (RELEASE_UNVERIFIABLE, Message::Text("This Quiver release doesn't publish a checksum, so the download can't be verified. Quiver won't replace itself with a file it can't check.")),
     (RELEASE_UNAVAILABLE, Message::Text("Quiver couldn't work out which file to download. Try again later.")),
     (RELEASE_NOTHING_AHEAD, Message::Text("There is nothing newer to update to. The page now shows what Quiver knows.")),

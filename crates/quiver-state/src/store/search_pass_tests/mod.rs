@@ -1,4 +1,4 @@
-mod linux;
+mod made_for;
 mod rig;
 
 use std::sync::Arc;
@@ -12,7 +12,7 @@ use super::search_pass::{SearchController, IDLE_BEFORE_PASS, PASS_DEADLINE};
 use crate::core_api::{FakeCoreApi, Method};
 use crate::domain::SearchEntry;
 use crate::search::SearchAsk;
-use linux::Linux;
+use made_for::MadeFor;
 use rig::Rig;
 
 const LANE_A: &str = "/v0/search?q=server&limit=100&os=linux%2Famd64";
@@ -25,6 +25,10 @@ fn result(namespace: &str) -> serde_json::Value {
 }
 
 fn rig() -> Rig {
+    rig_for(Some("linux/amd64"))
+}
+
+fn rig_for(platform: Option<&'static str>) -> Rig {
     let api = FakeCoreApi::new();
     api.route(Method::Get, LANE_A, json!([result("github.com/a/local")]));
     api.route(
@@ -38,7 +42,11 @@ fn rig() -> Rig {
         json!({"job_id": "job-1", "status": "completed", "query": "server", "found": 2, "verified": 1, "skipped": 0, "providers": []}),
     );
     let store = SearchStore::default();
-    let controller = SearchController::new(Arc::new(api.clone()), store.clone(), Arc::new(Linux));
+    let controller = SearchController::new(
+        Arc::new(api.clone()),
+        store.clone(),
+        Arc::new(MadeFor(platform)),
+    );
     Rig {
         api,
         store,
@@ -53,6 +61,18 @@ async fn lane_a_answers_without_waiting_for_the_idle_timer() {
     rig.wait_phase(SearchPhase::Local).await;
     assert_eq!(rig.store.snapshot().local.len(), 1);
     assert_eq!(rig.api.calls_to(Method::Post, DISCOVER), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn without_a_platform_neither_lane_filters_by_one() {
+    const EVERYTHING: &str = "/v0/search?q=server&limit=100";
+    let rig = rig_for(None);
+    let found = json!([result("github.com/a/local")]);
+    rig.api.route(Method::Get, EVERYTHING, found);
+    rig.controller.set_query("server", true);
+    rig.wait_phase(SearchPhase::Discovering).await;
+    assert_eq!(rig.api.calls_to(Method::Get, EVERYTHING), 1);
+    rig.api.wait_stream(JOB, 0).await;
 }
 
 #[tokio::test(start_paused = true)]

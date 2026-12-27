@@ -73,7 +73,7 @@ pub(super) fn notice(
     tr: &Translator,
 ) -> Option<PageNotice> {
     let (detail, downloads) = (input.detail, input.downloads);
-    let about = About::page(detail, input.entries);
+    let about = About::page(detail, input.entries, input.other_host);
     if let Some(failed) = input.failed_try {
         return Some(of_try(failed, &about, tr));
     }
