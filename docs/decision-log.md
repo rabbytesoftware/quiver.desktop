@@ -1442,3 +1442,38 @@ The edge of a banner settles the colour alone, so the icon is waited for only wh
 `StepTitle` decides what stands in the title's place: what the step does, or else the sentence of its kind. What went
 into the title isn't said a second time below it. A step of a running job has no more than its kind, because quiver.core
 sends no command and no address with it.
+
+## 2026-12-27 — One frame for every page
+
+A page is at most 1240 wide and stands in the middle of the space beside the sidebar, docked or not. Downloads was
+narrower and a page beside a docked sidebar stood at its left edge, so the banner moved from one page to the next.
+Settings are narrower inside the same frame: the title, the rail and the rows are one block.
+
+## 2026-12-27 — The switch of Quiver's own two arrows
+
+- **Quiver Desktop** runs the update steps of the version it goes to, which need the address and the checksum of its
+  file. So a switch brings a release as an update does: the newest one of a channel, or the version picked. When Quiver
+  isn't installed nothing runs, and no release is looked for.
+- The record of the rows that Quiver announced itself decides which row follows the channel of the build. A row that was
+  switched is the person's, so both its names leave the record at once. Otherwise a channel that was left and chosen
+  again would count as Quiver's own, and the next start would move it.
+- **Quiver Core** follows a channel and nothing else, so its section offers no single version.
+- Its channel in Settings is the one of its row, and the setting is read again when the row changes. Only while the
+  setting waits for a restart of Core, as it does on a Core that can't switch itself, Settings show the setting.
+
+## 2026-12-27 — An arrow on Downloads that isn't in the library
+
+Its card needs a name and pictures that only quiver.core has. They are read once for each arrow and host and kept beside
+the queue. One that got no answer is asked for again when the queue is read anew, which is at a new connection.
+
+## 2026-12-27 — The mark of an auto-made arrow
+
+quiver.core sends no level for this computer when an arrow has no build for it. So the origin says whether there is a
+mark, and the level only how sure it is: the one of this computer, or else the overall one. `auto_made` has the rule for
+the cards and for the arrow's page. The members of a collection come without an origin, so one that isn't in the library
+has no mark.
+
+## 2026-12-27 — The controls of a banner have one height
+
+They are 44 high at every width. At 34 the icon buttons weren't square, and everything jumped while the window was
+resized. Between 761 and 900 only the padding, the gap and the text are tighter.

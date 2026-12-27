@@ -84,7 +84,10 @@ arrow to its new name and leaves it where it is, so they look for the folder und
 `e2e-replaced` brings its app in a folder of its own with a `portable` step, so its update replaces the whole folder while the
 app is open.
 
-No scenario covers sideloading yet, nor the update of the desktop itself.
+`own_desktop_channel` switches the desktop itself, whose release is a script that starts the same program. `own_core_channel`
+needs a Core that switches its own row.
+
+No scenario covers sideloading yet.
 `headless_update` is a Core without an app that updates itself.
 
 The chat scenario needs a checkout of quiver.chat, from `QUIVER_CHAT_DEV_PATH` (`../quiver.chat` if unset), with its
@@ -196,9 +199,8 @@ A row that shows a value has it as the label of `<row>.value`.
 | Part | Ids |
 | --- | --- |
 | The window | `arrow-window.<ns>` (label: the name) |
-| Its header | `arrow-window.<ns>.state` (label: the state in words), `arrow-window.<ns>.details`, `arrow-window.<ns>.stop` |
 
-They are asked for like every other id, whichever window is in front, and are gone with the window. The page below the
+It is asked for like every other id, whichever window is in front, and is gone with the window. The page below the
 header is the arrow's own and has no ids. `state.dump` has the open windows and what their pages asked for
 (`arrowWindows`), and in the tree of X windows a window has the arrow's name as its title.
 

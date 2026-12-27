@@ -198,8 +198,7 @@ A control can go while it has the keyboard, be it the button that opened a dialo
 smallest place around it that is still drawn then holds the keyboard (`TabPlace`): Enter and Space do nothing there, and
 Tab goes on to its first control. The kit's containers are such places: a card, the buttons of a large card, a list of
 rows, the rail of the hosts, a `ScrollArea` with the body of a page or a dialog, a dialog or sheet itself. The shell adds
-the groups of the sidebar (header, search, modes, footer), its page, and one around the whole window. The header of an
-arrow's own window is one too.
+the groups of the sidebar (header, search, modes, footer), its page, and one around the whole window.
 Another container becomes one with `keeps_place`. A control that is only disabled keeps the keyboard.
 A place never takes a click: one on its empty space is left to what is around it.
 
@@ -341,7 +340,7 @@ over every other answer, and every answer that comes after Settings was closed.
 A `StartRequest` names its host. A start takes one `PinnedApi` for that host and uses it to the end, so a switch in
 between can't send one host's secrets to another. A request made for another host answers `HostChanged`.
 
-A run or an update of Quiver's own row also carries its release, which `OwnRelease` finds.
+A run, an update or a switch of Quiver's own row also carries its release, which `OwnRelease` finds.
 
 ### The page of an arrow
 
@@ -568,8 +567,8 @@ Core looks as if it were down. So Quiver raises the limit first of all, as far a
 
 ### Quiver's own row
 
-Nothing in the manifest of Quiver Desktop can name the file to install, so its URL and checksum are found when Install
-or Update is clicked. A release without a checksum is refused: quiver.core checks it, and would fail after the app was
+Nothing in the manifest of Quiver Desktop can name the file to install, so its URL and checksum are found when Install,
+Update or another channel or version is chosen. A release without a checksum is refused: quiver.core checks it, and would fail after the app was
 already closed.
 
 ## Arrow apps
