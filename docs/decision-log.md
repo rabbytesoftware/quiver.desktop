@@ -1455,6 +1455,9 @@ Settings are narrower inside the same frame: the title, the rail and the rows ar
 - **Quiver Desktop** runs the update steps of the version it goes to, which need the address and the checksum of its
   file. So a switch brings a release as an update does: the newest one of a channel, or the version picked. When Quiver
   isn't installed nothing runs, and no release is looked for.
+- One of those steps ends the running Quiver, and Quiver ends the Core it started. That Core runs the very job, which was
+  then over before the new Quiver was installed. So while Core installs Quiver, quitting leaves it running, for an update
+  as for a switch. The new Quiver uses that Core and doesn't end it.
 - The record of the rows that Quiver announced itself decides which row follows the channel of the build. A row that was
   switched is the person's, so both its names leave the record at once. Otherwise a channel that was left and chosen
   again would count as Quiver's own, and the next start would move it.

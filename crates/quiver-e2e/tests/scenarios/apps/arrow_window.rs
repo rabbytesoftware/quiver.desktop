@@ -1,5 +1,3 @@
-use serde_json::json;
-
 use crate::support::app::App;
 use crate::support::arrow_windows::{wait_at_rest, wait_no_window, wait_open, wait_window};
 use crate::support::arrows::wait_arrow;

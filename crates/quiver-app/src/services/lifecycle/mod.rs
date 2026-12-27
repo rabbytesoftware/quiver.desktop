@@ -18,7 +18,7 @@ use quiver_state::connection::{
 };
 use quiver_state::core_api::CoreApi;
 use quiver_state::domain::LOCAL_CONNECTION_ID;
-use quiver_state::downloads::DownloadStore;
+use quiver_state::downloads::{DownloadStore, HostDownloads};
 use quiver_state::first_launch::DataFolder;
 use quiver_state::library::LibraryStore;
 use quiver_state::listeners::{setup_listeners, AnnouncedRows, ListenerDeps, Listeners};
@@ -247,8 +247,18 @@ impl AppServices {
             .unwrap_or_else(PoisonError::into_inner)
             .take();
         self.console.cancel_all();
-        self.manager.shutdown().await;
+        self.end_our_core().await;
         *done = true;
+    }
+
+    async fn end_our_core(&self) {
+        let is_replaced = self
+            .downloads
+            .read(LOCAL_CONNECTION_ID, HostDownloads::is_installing_quiver);
+        if is_replaced {
+            return log::info!("quiver.core goes on, because it installs another Quiver");
+        }
+        self.manager.shutdown().await;
     }
 
     pub fn shutdown(&self) {

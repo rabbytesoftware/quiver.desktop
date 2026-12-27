@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::{HeardJobs, OutsideArrows, PendingMove};
+use crate::arrow_details::release_variables::is_self_arrow;
 use crate::console::frames::parse_rfc3339_ms;
 use crate::domain::{DownloadJob, DownloadProgress, DownloadQueue, DownloadStage, LastReturn};
 
@@ -73,6 +74,11 @@ impl HostDownloads {
     ) -> Option<&LastReturn> {
         let last = self.last_returns.get(&job.id)?.get(row);
         last.filter(|last| last.is_of(&job.id))
+    }
+
+    pub fn is_installing_quiver(&self) -> bool {
+        let mut jobs = self.queue.jobs.iter();
+        jobs.any(|job| job.stage == DownloadStage::Installing && is_self_arrow(&job.namespace))
     }
 
     pub fn is_paused(
@@ -170,6 +176,24 @@ mod tests {
             let answers = [&first, &last].map(|job| downloads.was_the_last_to_run(job));
             assert_eq!(answers, [false, true], "{early} {late}");
             assert_eq!(downloads.latest_job("a@stable"), Some(&last), "{early}");
+        }
+    }
+
+    #[test]
+    fn quiver_is_installed_only_while_the_steps_of_its_own_job_run() {
+        let of = |namespace: &str, stage| DownloadJob {
+            namespace: namespace.into(),
+            ..job("1", stage, "")
+        };
+        const OWN: &str = "github.com/rabbytesoftware/quiver.desktop@stable";
+        for (job, expected) in [
+            (of(OWN, DownloadStage::Installing), true),
+            (of(OWN, DownloadStage::Downloading), false),
+            (of(OWN, DownloadStage::Done), false),
+            (of("a@stable", DownloadStage::Installing), false),
+        ] {
+            let downloads = downloads(vec![job.clone()]);
+            assert_eq!(downloads.is_installing_quiver(), expected, "{job:?}");
         }
     }
 
