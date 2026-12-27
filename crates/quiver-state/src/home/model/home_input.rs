@@ -24,7 +24,7 @@ impl HomeInput<'_> {
         let Some(home) = self.home else {
             return !self.home_failed && !self.has_lost_core();
         };
-        home.is_filling() && is_snapshot_empty(self.home)
+        home.refreshing && is_snapshot_empty(self.home)
     }
 
     fn has_lost_core(&self) -> bool {

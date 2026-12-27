@@ -24,8 +24,8 @@ pub async fn fetch_home(
 }
 
 pub fn refetch_interval(read: &QueryState<Home>) -> Option<Duration> {
-    let is_filling = read.data.as_ref().is_some_and(Home::is_filling);
-    (is_filling || read.error.is_some()).then_some(POLL)
+    let is_incomplete = read.data.as_ref().is_some_and(Home::is_incomplete);
+    (is_incomplete || read.error.is_some()).then_some(POLL)
 }
 
 #[cfg(test)]
@@ -85,6 +85,8 @@ mod tests {
         for (data, error, is_read_again) in [
             (home(vec![], true), None, true),
             (home(vec![stamped.clone(), shelf(None)], false), None, true),
+            (home(vec![shelf(None)], false), None, true),
+            (home(vec![stamped.clone()], true), None, true),
             (home(vec![stamped.clone()], false), None, false),
             (home(vec![stamped], false), failed.clone(), true),
             (None, failed, true),

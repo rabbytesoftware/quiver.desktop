@@ -326,6 +326,38 @@ mod tests {
     }
 
     #[test]
+    fn placeholders_show_only_while_quiver_core_fills_an_empty_snapshot() {
+        let (awaited, popular) = (vec![HomeSection::Skeleton], vec![HomeSection::Popular]);
+        for (refreshing, was_filled, arrows, sections) in [
+            (true, true, &[][..], awaited.clone()),
+            (true, false, &[], awaited),
+            (false, true, &[], vec![]),
+            (false, false, &[], vec![]),
+            (true, true, &["p"], popular.clone()),
+            (true, false, &["p"], popular.clone()),
+            (false, true, &["p"], popular.clone()),
+            (false, false, &["p"], popular),
+        ] {
+            let mut home = home_of(arrows, refreshing);
+            if !was_filled {
+                home.shelves[0].refreshed_at = None;
+            }
+            let expected = HomeModel {
+                is_unreachable: false,
+                empty: sections.is_empty(),
+                sections,
+                recents: vec![],
+                popular: popular_shelf(Some(&home), &[], None),
+                library_preview: vec![],
+                library_total: 0,
+                collections: vec![],
+            };
+            let model = build_home(&input(&[], &[], Some(&home)));
+            assert_eq!(model, expected, "{refreshing} {was_filled} {arrows:?}");
+        }
+    }
+
+    #[test]
     fn it_is_not_empty_while_something_still_loads() {
         let bare = home_of(&[], false);
         for (is_catalog_loading, collections_loading) in [(true, false), (false, true)] {

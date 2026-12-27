@@ -43,7 +43,7 @@ fn state_of(
 ) -> PageState {
     match home {
         None => PageState::unread(has_failed),
-        Some(home) if is_empty && home.is_filling() => PageState::Loading,
+        Some(home) if is_empty && home.refreshing => PageState::Loading,
         Some(_) if is_empty => PageState::Empty,
         Some(_) => PageState::Shown,
     }
@@ -148,19 +148,38 @@ mod tests {
     }
 
     #[test]
-    fn placeholders_show_only_while_an_empty_snapshot_fills() {
-        let filling = Home {
-            shelves: vec![],
-            refreshing: true,
-        };
-        let refreshing = Home {
-            refreshing: true,
-            ..home(vec![open(0, &[])])
-        };
+    fn placeholders_show_only_while_quiver_core_fills_an_empty_snapshot() {
+        let found = open(0, &[]);
+        for (refreshing, was_filled, arrows, state) in [
+            (true, true, vec![], PageState::Loading),
+            (true, false, vec![], PageState::Loading),
+            (false, true, vec![], PageState::Empty),
+            (false, false, vec![], PageState::Empty),
+            (true, true, vec![found.clone()], PageState::Shown),
+            (true, false, vec![found.clone()], PageState::Shown),
+            (false, true, vec![found.clone()], PageState::Shown),
+            (false, false, vec![found], PageState::Shown),
+        ] {
+            let mut snapshot = Home {
+                refreshing,
+                ..home(arrows.clone())
+            };
+            if !was_filled {
+                snapshot.shelves[0].refreshed_at = None;
+            }
+            let expected = RecommendedModel {
+                state,
+                categories: vec![],
+                arrows: arrows.iter().map(new).collect(),
+            };
+            let model = build_recommended(Some(&snapshot), false, &[], None);
+            assert_eq!(model, expected, "{refreshing} {was_filled}");
+        }
+    }
+
+    #[test]
+    fn a_page_without_an_answer_waits_or_says_that_it_failed() {
         for (snapshot, has_failed, state) in [
-            (Some(filling), false, PageState::Loading),
-            (Some(refreshing), false, PageState::Shown),
-            (Some(home(vec![])), false, PageState::Empty),
             (Some(home(vec![open(0, &[])])), true, PageState::Shown),
             (None, false, PageState::Loading),
             (None, true, PageState::Failed),

@@ -40,7 +40,8 @@ They stand in this order, and a shelf with nothing in it is left out.
 
 ## While it loads
 
-- Placeholders stand in for Popular while quiver.core fills an empty snapshot for the first time.
+- Placeholders stand in for Popular while quiver.core refreshes and no shelf has an arrow. A shelf that was never filled
+  and isn't being filled is an empty one. The page still asks every 3 seconds until each shelf was filled once.
 - When quiver.core can't be reached and nothing is known yet, the page says so and offers to try again.
 - The page is empty only when nothing is left to load and no shelf has anything. Until each list has answered or failed,
   it isn't called empty, so the empty page never flashes before the lists arrive.
