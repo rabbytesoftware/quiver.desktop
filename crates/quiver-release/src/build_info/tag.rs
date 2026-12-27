@@ -1,14 +1,10 @@
+use super::release_number::is_release_number;
+
 const BAKED_TAG: Option<&str> = option_env!("QUIVER_DESKTOP_BUILD_TAG");
 
 fn is_release_tag(candidate: &str) -> bool {
-    let Some(series) = candidate.strip_prefix("stable-") else {
-        return false;
-    };
-    let parts: Vec<&str> = series.split('.').collect();
-    matches!(parts.len(), 2 | 3)
-        && parts
-            .iter()
-            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+    let number = candidate.strip_prefix("stable-");
+    number.is_some_and(is_release_number)
 }
 
 pub(crate) fn resolve_tag(baked: Option<&str>) -> Option<&str> {
@@ -34,6 +30,9 @@ mod tests {
         assert_eq!(resolve_tag(Some("stable-26.5")), Some("stable-26.5"));
         assert_eq!(resolve_tag(Some("stable-26.5.1")), Some("stable-26.5.1"));
         assert_eq!(resolve_tag(Some("stable-0.1.12")), Some("stable-0.1.12"));
+        for dated in ["stable-2026-10-13", "stable-2026-10-13.1"] {
+            assert_eq!(resolve_tag(Some(dated)), Some(dated));
+        }
     }
 
     #[test]
@@ -57,6 +56,7 @@ mod tests {
     fn a_commit_past_a_tag_is_not_a_release_tag() {
         assert_eq!(resolve_tag(Some("stable-26.5-3-gabc1234")), None);
         assert_eq!(resolve_tag(Some("stable-26.5.1-1-gdeadbee")), None);
+        assert_eq!(resolve_tag(Some("stable-2026-10-13-598-g42d87f0")), None);
     }
 
     #[test]
@@ -64,7 +64,10 @@ mod tests {
         for other in [
             "beta-26.6",
             "beta-26.6-2",
+            "beta-2026-10-13",
             "hotfix-26.5.1",
+            "hotfix-2026-10-13.1",
+            "nightly-rolling",
             "nightly-latest",
             "develop",
             "master",
@@ -84,6 +87,9 @@ mod tests {
             "stable-26.5 rc1",
             "Stable-26.5",
             "stable-26.5.1a",
+            "stable-2026-13-01",
+            "stable-2026-10-32",
+            "stable-2026-10-13-1",
         ] {
             assert_eq!(
                 resolve_tag(Some(malformed)),

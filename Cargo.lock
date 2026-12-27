@@ -5674,6 +5674,7 @@ dependencies = [
  "indexmap",
  "log",
  "quiver-core-client",
+ "quiver-release",
  "quiver-theme",
  "serde",
  "serde_json",

@@ -10,7 +10,7 @@ on:
         type: choice
         options: [stable, beta, hotfix, nightly-rolling]
       tag:
-        description: 'Release tag to publish as (stable-26.6, beta-26.6-1, hotfix-26.6.1-1; nightly-rolling for nightly)'
+        description: 'Release tag to publish as (stable-2026-10-13, stable-26.6, beta-26.6-1, hotfix-26.6.1-1; nightly-rolling for nightly)'
         required: true
         type: string
       core_version:
@@ -81,8 +81,7 @@ jobs:
         if [ -n "$REQUESTED" ]; then
           CORE_VERSION="$REQUESTED"
         elif [ "$CHANNEL" = "hotfix" ] || [ "$PIN_TO_STABLE" = "true" ]; then
-          LATEST_STABLE=$(git tag -l "stable-*" | sort -V | tail -1)
-          test -n "$LATEST_STABLE" || { echo "a hotfix needs an existing stable release"; exit 1; }
+          LATEST_STABLE=$(cargo xtask release-tag latest)
           CORE_VERSION=$(cargo xtask extract-core-version "$LATEST_STABLE")
         else
           case "$CHANNEL" in

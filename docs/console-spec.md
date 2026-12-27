@@ -36,7 +36,7 @@ app   nightly 10-04 14:02
 | Build             | What the line says                                         |
 | ----------------- | ---------------------------------------------------------- |
 | rolling (nightly) | `nightly MM-DD HH:mm`, the build time in the viewer's zone |
-| stable            | `stable 26.5.1`                                            |
+| stable            | `stable 26.5.1`, `stable 2026-10-13`                       |
 | beta, hotfix      | `beta 26.5 #4`: series and the tag's trailing build count  |
 | unstamped         | `dev`                                                      |
 

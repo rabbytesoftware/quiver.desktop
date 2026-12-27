@@ -7,7 +7,7 @@ const PLACES: usize = 4;
 const DIGITS_OF_A_DATE: [usize; 3] = [4, 2, 2];
 const YEARS: RangeInclusive<u32> = 2000..=2099;
 
-fn rank_key(version: &str) -> Option<[u32; PLACES]> {
+pub fn rank_key(version: &str) -> Option<[u32; PLACES]> {
     if let Some(key) = date_key(version) {
         return key;
     }
@@ -42,7 +42,7 @@ fn date_key(version: &str) -> Option<Option<[u32; PLACES]>> {
     Some(Some([year - YEARS.start(), month, day, patch]))
 }
 
-fn is_digits(text: &str) -> bool {
+pub fn is_digits(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
 }
 

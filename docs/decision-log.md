@@ -1517,3 +1517,13 @@ and lightness. Cutting off each channel turned the hue by up to 28 degrees, by a
 too. A card whose banner shows doesn't have its icon read, and a large card only until the edge of its banner is known.
 Each icon is read once, off the thread of the window. A control on art takes its focus ring from the ink as well, and its
 wash is the opposite of its ink: the window has the hue of the same icon, and a black wash takes contrast from dark ink. A collection names its icon for the window as well, because its large card shows it.
+
+## 2026-12-27 — A release is numbered with dots or by its date
+
+`stable-26.5.1` and `stable-2026-10-13.1` are both releases. `is_release_number` in `quiver-release` is the rule for the
+build's own tag, its label and the line of the console. A date is one when its month and day are in range, as Core's
+classifier has it. A name with anything behind it, such as `stable-2026-10-13-598-g42d87f0`, is a commit past a release.
+
+`xtask` keeps its own reading in `core_version.rs`, because it ranks releases and must build without the network crates of
+`quiver-release`. The workflows ask `cargo xtask release-tag` for the next tag: in shell, the patch after
+`stable-2026-10-13` came out as `stable-2026-10-13.2004`.

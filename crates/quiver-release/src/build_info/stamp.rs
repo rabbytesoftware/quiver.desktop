@@ -1,5 +1,7 @@
 use serde::Serialize;
 
+use super::release_number::{is_count, is_release_number};
+
 const BAKED_COMMIT: Option<&str> = option_env!("QUIVER_DESKTOP_BUILD_COMMIT");
 const BAKED_EPOCH: Option<&str> = option_env!("QUIVER_DESKTOP_BUILD_EPOCH");
 const BAKED_LABEL: Option<&str> = option_env!("QUIVER_DESKTOP_BUILD_LABEL");
@@ -24,29 +26,16 @@ fn valid_label(candidate: &str) -> Option<&str> {
     let label = candidate.trim();
     let (channel, rest) = label.split_once('-')?;
     let is_valid = match channel {
-        "stable" => is_dotted(rest) && matches!(rest.split('.').count(), 2 | 3),
-        "beta" | "hotfix" => is_numbered_series(rest),
+        "stable" => is_release_number(rest),
+        "beta" | "hotfix" => is_built_again(rest) || is_release_number(rest),
         _ => false,
     };
     is_valid.then_some(label)
 }
 
-fn is_numbered_series(rest: &str) -> bool {
-    let parts: Vec<&str> = rest.split('-').collect();
-    match parts.as_slice() {
-        [series] => is_dotted(series),
-        [series, count] => is_dotted(series) && is_digits(count),
-        [_year, _month, _day] | [_year, _month, _day, _] => parts.iter().all(|p| is_digits(p)),
-        _ => false,
-    }
-}
-
-fn is_dotted(text: &str) -> bool {
-    text.split('.').all(is_digits)
-}
-
-fn is_digits(text: &str) -> bool {
-    !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
+fn is_built_again(rest: &str) -> bool {
+    let counted = rest.rsplit_once('-');
+    counted.is_some_and(|(number, count)| is_release_number(number) && is_count(count))
 }
 
 fn resolve_stamp(
@@ -119,6 +108,11 @@ mod tests {
             "beta-2026-09-27-1",
             "hotfix-26.5.1",
             "hotfix-26.5.1-2",
+            "stable-2026-10-13",
+            "stable-2026-10-13.1",
+            "beta-2026-10-13",
+            "hotfix-2026-09-27.1",
+            "hotfix-2026-09-27.1-1",
         ] {
             assert_eq!(
                 resolve_stamp(None, None, Some(ok)).label.as_deref(),
@@ -143,6 +137,9 @@ mod tests {
             "beta-26.5-x",
             "beta-26.5-1-2",
             "Beta-26.5",
+            "stable-2026-10-13-1",
+            "stable-2026-10-13-598-g42d87f0",
+            "beta-2026-13-01",
             "v26.5",
         ] {
             assert_eq!(resolve_stamp(None, None, Some(bad)).label, None, "{bad:?}");

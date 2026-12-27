@@ -73,6 +73,7 @@ mod tests {
         use BuildChannel::{Beta, Dev, Hotfix, Nightly, Stable};
         for (channel, version, expected) in [
             (Stable, Some("stable-26.5.1"), "stable 26.5.1"),
+            (Stable, Some("stable-2026-10-13.1"), "stable 2026-10-13.1"),
             (Beta, Some("beta-26.5-4"), "beta 26.5 #4"),
             (Hotfix, Some("26.5-2"), "hotfix 26.5 #2"),
             (Beta, Some("weird"), "beta weird"),

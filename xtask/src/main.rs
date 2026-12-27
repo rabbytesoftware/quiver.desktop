@@ -11,6 +11,7 @@ mod package_layout;
 mod perf;
 mod release_artifact;
 mod release_assets;
+mod release_tag;
 mod sidecar;
 mod structure;
 mod target;
@@ -19,6 +20,7 @@ mod verify_update;
 use anyhow::{bail, Context, Result};
 
 const TASKS: &str = "gate, check-deps, check-layout, check-ids, resolve-core-version <channel>, extract-core-version <tag>, \
+release-tag <latest | stable <branch> | prerelease <branch>>, \
 fetch-sidecar, package [macos|windows|linux], check-release-artifact <path>..., check-release-assets <dir>, checksums <dir>, verify-update, perf <build|startup|scroll|all>, compare-boards --shots <dir> --boards <dir>";
 
 fn main() -> Result<()> {
@@ -50,6 +52,7 @@ fn main() -> Result<()> {
             );
             Ok(())
         }
+        Some("release-tag") => release_tag::run(rest),
         Some("fetch-sidecar") => sidecar::run(rest),
         Some("package") => package::run(rest),
         Some("check-release-artifact") => release_artifact::run(rest),

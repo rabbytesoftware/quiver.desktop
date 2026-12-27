@@ -110,7 +110,7 @@ branch-driven workflows keep only their trigger and tag derivation and call it w
 `nightly.yml` (push to `develop`, tag `nightly-rolling`, replaced each run), `prerelease.yml` (push to
 `beta/**` / `hotfix/**`, tags `beta-<series>[-n]` / `hotfix-<v>[-n]`, then comments on the PR) and
 `stable-release.yml` (merged PR `beta/*` or `hotfix/*` into `master`, tag `stable-<series>[.patch]`, then
-`backport.yml`). The tag `nightly` can't be used here: GitHub keeps a name for ever
+`backport.yml`). A series is `26.5` or a date, `2026-10-13`; `cargo xtask release-tag` derives the tag for both. The tag `nightly` can't be used here: GitHub keeps a name for ever
 once an immutable release had it. It can also be run by hand (`workflow_dispatch`, `publish: false` uploads workflow artifacts
 only). Its `prepare` job resolves the quiver.core tag (`cargo xtask resolve-core-version` for beta/stable/nightly;
 `extract-core-version` of the latest stable for a hotfix, also when a hotfix is promoted to stable), checks that

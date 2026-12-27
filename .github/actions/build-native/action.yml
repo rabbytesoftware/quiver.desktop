@@ -56,10 +56,11 @@ runs:
         BUILD_LABEL: ${{ inputs.build-label || inputs.release-tag }}
         RELEASE_CHANNEL: ${{ inputs.release-channel }}
       run: |
-        if [ -n "$RELEASE_TAG" ] && ! echo "$RELEASE_TAG" | grep -Eq '^stable-[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+        NUMBER='([0-9]+\.[0-9]+(\.[0-9]+)?|20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(\.[0-9]+)?)'
+        if [ -n "$RELEASE_TAG" ] && ! echo "$RELEASE_TAG" | grep -Eq "^stable-${NUMBER}$"; then
           echo "release-tag must be stable-<series>[.patch], got '${RELEASE_TAG}'"; exit 1
         fi
-        if [ -n "$BUILD_LABEL" ] && ! echo "$BUILD_LABEL" | grep -Eq '^(stable-[0-9]+\.[0-9]+(\.[0-9]+)?|(beta|hotfix)-([0-9]+(\.[0-9]+)+|[0-9]{4}-[0-9]{2}-[0-9]{2})(-[0-9]+)?)$'; then
+        if [ -n "$BUILD_LABEL" ] && ! echo "$BUILD_LABEL" | grep -Eq "^(stable-${NUMBER}|(beta|hotfix)-${NUMBER}(-[0-9]+)?)$"; then
           echo "build-label must be a stable, beta or hotfix tag, got '${BUILD_LABEL}'"; exit 1
         fi
         case "$RELEASE_CHANNEL" in
