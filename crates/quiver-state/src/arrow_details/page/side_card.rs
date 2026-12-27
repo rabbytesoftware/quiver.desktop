@@ -50,7 +50,7 @@ impl SideCard {
             .map(|target| target.platform.clone())
             .collect();
         Self {
-            has_version_pickers: !is_own && !detail.user_installed && !detail.channels.is_empty(),
+            has_version_pickers: !detail.user_installed && !detail.channels.is_empty(),
             has_own_versions: is_own,
             build_match: build_match(detail, Some(platform)),
             maintainers,

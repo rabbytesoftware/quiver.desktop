@@ -34,6 +34,15 @@ impl CoreSettings {
         self.engine_changed(cx);
     }
 
+    pub(super) fn read_the_config_again(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        if self.is_config_wanted && !self.app.read(cx).demo {
+            self.load_config(cx);
+        }
+    }
+
     pub fn load_config(
         &mut self,
         cx: &mut Context<Self>,

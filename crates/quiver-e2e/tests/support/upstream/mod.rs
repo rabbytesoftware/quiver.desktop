@@ -17,6 +17,7 @@ pub struct Upstream {
 }
 
 const CORE_REPO: &str = "rabbytesoftware/quiver.core";
+const DESKTOP_REPO: &str = "rabbytesoftware/quiver.desktop";
 
 impl Upstream {
     pub fn load() -> Self {
@@ -133,6 +134,20 @@ impl Upstream {
         .expect("LATEST");
         self.tag(CORE_REPO, tag);
         asset
+    }
+
+    pub fn publish_desktop_release(
+        &self,
+        tag: &str,
+        app: &str,
+    ) {
+        let manifest = PathBuf::from(required("QUIVER_E2E_DESKTOP_MANIFEST"));
+        self.publish_manifest(DESKTOP_REPO, tag, &manifest);
+        let release = self.state.join("releases").join(DESKTOP_REPO).join(tag);
+        std::fs::create_dir_all(&release).expect("release dir");
+        let arch = std::env::consts::ARCH;
+        let asset = release.join(format!("Quiver_{tag}_{arch}.AppImage"));
+        std::fs::write(asset, app).expect("write the asset of Quiver");
     }
 
     pub fn publish_repo_tag(

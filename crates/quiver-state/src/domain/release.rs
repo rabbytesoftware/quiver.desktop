@@ -7,6 +7,10 @@ pub fn is_quiver_own_component(namespace: &str) -> bool {
     bare == QUIVER_DESKTOP_NAMESPACE || bare == QUIVER_CORE_NAMESPACE
 }
 
+pub fn is_quiver_core(namespace: &str) -> bool {
+    crate::namespace::bare_namespace(namespace) == QUIVER_CORE_NAMESPACE
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

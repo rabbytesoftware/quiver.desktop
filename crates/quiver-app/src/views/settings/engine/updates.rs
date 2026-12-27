@@ -84,7 +84,8 @@ fn channel_select(
         .iter()
         .map(|channel| SelectOption::new(channel.name.clone(), channel.name.clone()))
         .collect();
-    let current: Option<SharedString> = row.channel.clone().map(Into::into);
+    let shown = &core.read(cx).updates.card(QuiverPart::Core).entry;
+    let current: Option<SharedString> = row.followed(shown.as_ref(), channels).map(Into::into);
     let state = format!("value={}", current.clone().unwrap_or_default());
     let select = Select::new(CHANNEL_SELECT)
         .options(options)

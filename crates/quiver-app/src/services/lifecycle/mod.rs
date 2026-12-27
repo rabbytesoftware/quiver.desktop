@@ -17,10 +17,11 @@ use quiver_state::connection::{
     setup_connection_listeners, Backend, ConnectionListeners, ConnectionStore,
 };
 use quiver_state::core_api::CoreApi;
+use quiver_state::domain::LOCAL_CONNECTION_ID;
 use quiver_state::downloads::DownloadStore;
 use quiver_state::first_launch::DataFolder;
 use quiver_state::library::LibraryStore;
-use quiver_state::listeners::{setup_listeners, ListenerDeps, Listeners};
+use quiver_state::listeners::{setup_listeners, AnnouncedRows, ListenerDeps, Listeners};
 use quiver_state::persistence::{EntityCache, KeyValueStore};
 use quiver_state::queries::{Host, QueryClient};
 use quiver_state::saved_settings::SavedSettings;
@@ -111,12 +112,13 @@ impl AppServices {
             Arc::new(move || arrows.refresh_catalog())
         };
         let build = config.release.build_info();
+        let announced_rows = Arc::new(AnnouncedRows::open(key_value.clone(), LOCAL_CONNECTION_ID));
         let announce: Arc<dyn SelfAnnounce> = Arc::new(LocalSelfAnnounce::new(
             SelfAnnounceConfig {
                 build_tag: build.tag,
                 build_channel: build.channel,
             },
-            Some(Arc::new(StoredRows::local(key_value.clone()))),
+            Some(Arc::new(StoredRows::new(announced_rows.clone()))),
             Some(on_adopted),
         ));
 
@@ -163,6 +165,7 @@ impl AppServices {
             saved: saved.clone(),
             queries: Some(queries.clone()),
             announce: Arc::new(NoAnnounce),
+            announced_rows,
         })
         .await;
         if config.start_local {

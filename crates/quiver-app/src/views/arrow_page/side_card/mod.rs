@@ -108,7 +108,7 @@ pub(super) fn side_card(
     let palette = cx.quiver().palette;
     let tr = view.app.read(cx).translator;
     let sections: Vec<AnyElement> = [
-        versions::pickers(view, side, &tr, cx),
+        versions::pickers(view, side, &tr, &palette, cx),
         versions::own(view, side, &tr, &palette, cx),
         build_match::build_match(side, &tr, &palette, cx),
         maintainers::maintainers(side, &tr, cx),

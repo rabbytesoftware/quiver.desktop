@@ -16,9 +16,31 @@ fn a_switch_to_a_channel_names_the_version_it_goes_to_as_well() {
         can_pick: true,
         target: Some("stable".into()),
         note: Some("Game v1 becomes Game v2 · stable. Its folder and its data stay.".into()),
-        older: None,
+        ..VersionPanel::default()
     };
     assert_eq!(panel, wanted);
+}
+
+#[test]
+fn quiver_core_offers_its_channels_and_no_single_version() {
+    let tr = Translator::default();
+    for (name, only_channels) in [("quiver.core", true), ("quiver.desktop", false)] {
+        let detail = ArrowDetail {
+            namespace: format!("github.com/rabbytesoftware/{name}@stable"),
+            selector: "stable".into(),
+            resolved_ref: "v2".into(),
+            ..game(S::Ready)
+        };
+        let picked = ChannelSelection::seed("stable", channels());
+        let panel = VersionPanel::of(&detail, SwitchAffordance::Enabled, &picked, &tr);
+        let wanted = VersionPanel {
+            following: "v2 · stable".into(),
+            can_pick: true,
+            only_channels,
+            ..VersionPanel::default()
+        };
+        assert_eq!(panel, wanted, "{name}");
+    }
 }
 
 #[test]

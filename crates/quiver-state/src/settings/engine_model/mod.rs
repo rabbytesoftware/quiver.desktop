@@ -86,6 +86,7 @@ fn channel_row(configs: &Configs<'_>) -> ChannelRow {
     let channel = configs.text(CHANNEL).filter(|channel| !channel.is_empty());
     ChannelRow {
         channel: channel.map(str::to_owned),
+        is_pending: configs.is_pending(CHANNEL),
         can_reset: configs.differs(CHANNEL),
         problem: configs.problem(CHANNEL),
     }

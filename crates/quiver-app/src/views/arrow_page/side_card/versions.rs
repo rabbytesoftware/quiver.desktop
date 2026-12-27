@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{Context, Div};
+use gpui::{div, Context, Div};
 use quiver_platform::clock::offset_ms;
 use quiver_state::arrow_details::page::SideCard;
 use quiver_state::console::build_info::BuildDescriptor;
@@ -22,6 +22,7 @@ pub(super) fn pickers(
     view: &ArrowPageView,
     side: &SideCard,
     tr: &Translator,
+    palette: &Palette,
     cx: &mut Context<ArrowPageView>,
 ) -> Option<Div> {
     if !side.has_version_pickers {
@@ -44,7 +45,8 @@ pub(super) fn pickers(
     let version = pickers
         .version()
         .map(|version| picker_row(tr.t(text::VERSION), version));
-    Some(heading.child(channel).children(version))
+    let own = own_rows(view, side, tr, palette, cx);
+    Some(heading.child(channel).children(version).children(own))
 }
 
 fn versions_of(app: &AppModel) -> (String, Option<String>) {
@@ -55,7 +57,7 @@ fn versions_of(app: &AppModel) -> (String, Option<String>) {
     (desktop_build(&app.services).words(offset_ms), core)
 }
 
-pub(super) fn own(
+fn own_rows(
     view: &ArrowPageView,
     side: &SideCard,
     tr: &Translator,
@@ -71,10 +73,24 @@ pub(super) fn own(
         None => format!("app {app}"),
     };
     let core = core.map(|core| row(tr.t(text::CORE), mono(core, palette)));
-    let shown = section_of_rows(text::VERSION, tr, cx)
+    let shown = div()
         .relative()
         .child(row(tr.t(text::APP), mono(app, palette)))
         .children(core)
         .child(probe(OWN, Kind::Text, tr.t(text::VERSION), true, spoken));
     Some(shown)
+}
+
+pub(super) fn own(
+    view: &ArrowPageView,
+    side: &SideCard,
+    tr: &Translator,
+    palette: &Palette,
+    cx: &Context<ArrowPageView>,
+) -> Option<Div> {
+    if side.has_version_pickers {
+        return None;
+    }
+    let rows = own_rows(view, side, tr, palette, cx)?;
+    Some(section_of_rows(text::VERSION, tr, cx).child(rows))
 }

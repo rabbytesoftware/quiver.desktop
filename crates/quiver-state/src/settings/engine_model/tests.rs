@@ -82,6 +82,7 @@ fn untouched_model() -> EngineModel {
         },
         channel: ChannelRow {
             channel: Some("stable".into()),
+            is_pending: false,
             can_reset: false,
             problem: None,
         },
@@ -119,6 +120,7 @@ fn only_what_was_changed_can_be_reset() {
     };
     wanted.channel = ChannelRow {
         channel: Some("nightly".into()),
+        is_pending: false,
         can_reset: true,
         problem: None,
     };

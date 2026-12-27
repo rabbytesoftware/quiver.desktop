@@ -4,7 +4,10 @@ use async_trait::async_trait;
 use gpui::{Entity, TestAppContext};
 use quiver_state::connection::FakeBackend;
 use quiver_state::core_api::FakeCoreApi;
-use quiver_state::listeners::{setup_listeners, ListenerDeps, Listeners, SelfAnnounceHook};
+use quiver_state::domain::LOCAL_CONNECTION_ID;
+use quiver_state::listeners::{
+    setup_listeners, AnnouncedRows, ListenerDeps, Listeners, SelfAnnounceHook,
+};
 use quiver_state::transport::ws_manager::WsManager;
 
 use crate::model::AppModel;
@@ -38,6 +41,10 @@ pub async fn follow(
             saved: services.saved.clone(),
             queries: Some(services.queries.clone()),
             announce: Arc::new(Nobody),
+            announced_rows: Arc::new(AnnouncedRows::open(
+                services.key_value.clone(),
+                LOCAL_CONNECTION_ID,
+            )),
         };
         (setup_listeners(deps), model.handle().clone())
     });

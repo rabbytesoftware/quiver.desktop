@@ -2,11 +2,13 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use super::announced_rows::AnnouncedRows;
 use super::host_link::HostLink;
 use super::library_keeper::LibraryKeeper;
 use super::streams::ListenerDeps;
+use crate::arrow_details::release_variables::is_self_arrow;
 use crate::core_api::{CoreApi, CoreApiExt};
-use crate::domain::RuntimeUpdate;
+use crate::domain::{RuntimeUpdate, LOCAL_CONNECTION_ID};
 use crate::dto::arrow::{
     to_arrow_catalog_records, to_initial_runtime_updates, ArrowListResponseItemDto,
 };
@@ -31,6 +33,7 @@ struct Catalog {
     connection_id: String,
     link: HostLink,
     keeper: LibraryKeeper,
+    announced_rows: Arc<AnnouncedRows>,
     seeded: Mutex<Vec<RuntimeUpdate>>,
     listed: Mutex<Option<BTreeSet<String>>>,
     reseeder: Mutex<Option<Reseeder>>,
@@ -155,6 +158,10 @@ impl Catalog {
             self.arrows.follow_replacement(replaced, namespace);
         }
         self.keeper.replaced(replaced, namespace);
+        if self.connection_id == LOCAL_CONNECTION_ID && is_self_arrow(namespace) {
+            self.announced_rows.drop_identity(replaced);
+            self.announced_rows.drop_identity(namespace);
+        }
     }
 
     fn options(self: &Arc<Self>) -> SubscribeArrowStreamOptions {
@@ -195,6 +202,7 @@ pub(super) fn open_catalog(
         connection_id: keeper.host().to_string(),
         link,
         keeper,
+        announced_rows: deps.announced_rows.clone(),
         seeded: Mutex::default(),
         listed: Mutex::default(),
         reseeder: Mutex::default(),

@@ -176,7 +176,8 @@ impl VersionSection {
                 });
             }),
         };
-        let version = pickers.version().unwrap_or_else(|| {
+        let versions = pickers.version().filter(|_| !self.panel.only_channels);
+        let version = versions.unwrap_or_else(|| {
             let shown = self.picked.selected_version().unwrap_or_default();
             mono_value(shown.to_string(), palette).into_any_element()
         });
@@ -232,6 +233,7 @@ impl Render for VersionSection {
 mod tests {
     use gpui::TestAppContext;
     use quiver_state::core_api::Method;
+    use quiver_state::namespace::encode_uri_component;
     use quiver_ui::install_menu;
     use serde_json::json;
 
@@ -307,5 +309,65 @@ mod tests {
             ..VersionPanel::default()
         };
         assert_eq!(panel_of(&rig), only_told);
+    }
+
+    fn own(name: &str) -> (String, String) {
+        let row = format!("github.com/rabbytesoftware/{name}@stable");
+        let switch = format!("/v0/arrow/{}/switch", encode_uri_component(&row));
+        (row, switch)
+    }
+
+    #[gpui::test]
+    async fn quiver_s_own_two_arrows_have_the_section_and_core_only_its_channels(
+        cx: &mut TestAppContext
+    ) {
+        for (name, has_versions) in [("quiver.desktop", true), ("quiver.core", false)] {
+            let (row, _) = own(name);
+            let mut rig = shown_pinned(&row, json!({}), cx).await;
+            turn_to(&mut rig, SettingsSection::Version).await;
+            let panel = panel_of(&rig);
+            assert_eq!((panel.can_pick, panel.only_channels), (true, !has_versions));
+            let shown = ["channel", "version"].map(|picker| {
+                let id = format!("{PICKERS}.{picker}").leak();
+                rig.window.debug_bounds(id).is_some()
+            });
+            assert_eq!(shown, [true, has_versions], "{name}");
+        }
+    }
+
+    #[gpui::test]
+    async fn a_channel_of_quiver_is_asked_for_like_any_other(cx: &mut TestAppContext) {
+        let (row, switch) = own("quiver.desktop");
+        let mut rig = shown_pinned(&row, json!({"state": "absent"}), cx).await;
+        rig.core.route_status(Method::Post, &switch, 200, None);
+        rig.window.update(|_, cx| install_menu(cx, PicksTheLast));
+        turn_to(&mut rig, SettingsSection::Version).await;
+        press(rig.window, "arrow.settings.version.channel");
+        press(rig.window, APPLY);
+        rig.core.wait_call(Method::Post, &switch).await;
+        let calls = rig.core.calls();
+        let asked = calls.iter().find(|call| call.path == switch).unwrap();
+        assert_eq!(asked.body.as_ref().unwrap()["selector"], json!("nightly"));
+    }
+
+    #[gpui::test]
+    async fn a_core_that_does_not_switch_itself_says_so_in_its_own_words(cx: &mut TestAppContext) {
+        let (row, switch) = own("quiver.core");
+        let mut rig = shown_pinned(&row, json!({}), cx).await;
+        let words = "Quiver's channel is a setting";
+        rig.core.route_error(Method::Post, &switch, 422, words);
+        rig.window.update(|_, cx| install_menu(cx, PicksTheLast));
+        turn_to(&mut rig, SettingsSection::Version).await;
+        press(rig.window, "arrow.settings.version.channel");
+        press(rig.window, APPLY);
+        wait_for(&rig.arrow, rig.window, |arrow| {
+            arrow.page().is_some_and(|page| page.notice.is_some())
+        })
+        .await;
+        let line = rig.arrow.read_with(rig.window, |arrow, _| {
+            let notice = arrow.page().and_then(|page| page.notice.clone());
+            notice.unwrap().line
+        });
+        assert_eq!(line, format!("Couldn't switch quiver.core: {words}"));
     }
 }

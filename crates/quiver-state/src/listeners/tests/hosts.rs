@@ -74,6 +74,24 @@ async fn a_row_that_replaces_another_keeps_its_state_and_leads_from_the_old_name
 }
 
 #[tokio::test]
+async fn a_row_of_quiver_that_was_switched_is_no_longer_one_quiver_announced() {
+    const OWN: &str = "github.com/rabbytesoftware/quiver.desktop";
+    let rig = rig();
+    let [stable, nightly] = ["stable", "nightly"].map(|channel| format!("{OWN}@{channel}"));
+    for row in [&stable, &nightly] {
+        rig.announced_rows.add(row);
+    }
+    let _l = rig.ready().await;
+    let arrow = rig.api.wait_stream("/v0/arrow", 0).await;
+    arrow.send_json(json!({
+        "event": "upserted", "namespace": nightly, "name": "Quiver", "replaces": stable
+    }));
+    rig.wait_arrows(|arrows| arrows.successor(&stable).is_some())
+        .await;
+    assert_eq!(rig.announced_rows.list(), Vec::<String>::new());
+}
+
+#[tokio::test]
 async fn an_arrow_that_leaves_the_library_takes_its_settings_with_it() {
     let rig = rig();
     let _l = rig.ready().await;

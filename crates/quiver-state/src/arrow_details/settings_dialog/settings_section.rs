@@ -1,5 +1,5 @@
 use crate::arrow_details::variable_form::settable;
-use crate::domain::{is_quiver_own_component, AcceptedType, ArrowDetail, ArrowEntry};
+use crate::domain::{AcceptedType, ArrowDetail, ArrowEntry};
 use crate::extensions::extensions_of;
 use crate::i18n::en::arrow_page::arrow_settings as keys;
 use crate::i18n::{Key, Translator};
@@ -16,7 +16,7 @@ pub enum SettingsSection {
 fn has_a_version_to_choose(detail: &ArrowDetail) -> bool {
     let is_kept = detail.user_installed;
     let is_behind = detail.state.is_installed() && detail.has_update();
-    (is_kept || is_behind) && !is_quiver_own_component(&detail.namespace)
+    is_kept || is_behind
 }
 
 impl SettingsSection {

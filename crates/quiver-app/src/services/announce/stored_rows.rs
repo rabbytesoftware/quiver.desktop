@@ -1,16 +1,12 @@
 use std::sync::Arc;
 
 use quiver_core_client::AnnouncedRows;
-use quiver_state::persistence::KeyValueStore;
 
-pub struct StoredRows(quiver_state::listeners::AnnouncedRows);
+pub struct StoredRows(Arc<quiver_state::listeners::AnnouncedRows>);
 
 impl StoredRows {
-    pub fn local(store: Arc<dyn KeyValueStore>) -> Self {
-        Self(quiver_state::listeners::AnnouncedRows::open(
-            store,
-            quiver_state::domain::LOCAL_CONNECTION_ID,
-        ))
+    pub fn new(rows: Arc<quiver_state::listeners::AnnouncedRows>) -> Self {
+        Self(rows)
     }
 }
 
@@ -36,17 +32,22 @@ impl AnnouncedRows for StoredRows {
 
 #[cfg(test)]
 mod tests {
-    use quiver_state::persistence::InMemoryKeyValueStore;
+    use quiver_state::domain::LOCAL_CONNECTION_ID;
+    use quiver_state::persistence::{InMemoryKeyValueStore, KeyValueStore};
 
     use super::*;
 
     #[test]
     fn rows_are_kept_in_the_store_under_the_local_connection() {
         let kv: Arc<dyn KeyValueStore> = Arc::new(InMemoryKeyValueStore::new());
-        let rows = StoredRows::local(kv.clone());
+        let stored = |kv: Arc<dyn KeyValueStore>| {
+            let rows = quiver_state::listeners::AnnouncedRows::open(kv, LOCAL_CONNECTION_ID);
+            StoredRows::new(Arc::new(rows))
+        };
+        let rows = stored(kv.clone());
         rows.add("ns@stable");
         rows.add("ns@beta");
         rows.drop_identity("ns@beta");
-        assert_eq!(StoredRows::local(kv).list(), vec!["ns@stable"]);
+        assert_eq!(stored(kv).list(), vec!["ns@stable"]);
     }
 }

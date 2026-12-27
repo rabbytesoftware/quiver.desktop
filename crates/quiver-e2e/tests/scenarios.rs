@@ -50,6 +50,10 @@ mod method_beside;
 mod modals;
 #[path = "scenarios/core/needs_attention.rs"]
 mod needs_attention;
+#[path = "scenarios/versions/own_core_channel.rs"]
+mod own_core_channel;
+#[path = "scenarios/versions/own_desktop_channel.rs"]
+mod own_desktop_channel;
 #[path = "scenarios/apps/page_links.rs"]
 mod page_links;
 #[path = "scenarios/extensions/parent_removed_from_library.rs"]

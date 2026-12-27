@@ -9,6 +9,7 @@ use crate::domain::ConnectionStatus;
 use crate::downloads::DownloadStore;
 use crate::library::LibraryStore;
 use crate::listeners::streams::{setup_listeners, ListenerDeps, Listeners};
+use crate::listeners::AnnouncedRows;
 use crate::persistence::{EntityCache, InMemoryKeyValueStore};
 use crate::queries::{Host, QueryClient};
 use crate::saved_settings::SavedSettings;
@@ -29,6 +30,7 @@ pub(super) struct Rig {
     pub(super) queries: QueryClient,
     pub(super) announced: mpsc::UnboundedReceiver<()>,
     pub(super) announced_tx: mpsc::UnboundedSender<()>,
+    pub(super) announced_rows: Arc<AnnouncedRows>,
 }
 
 impl Rig {
@@ -54,6 +56,7 @@ impl Rig {
                 announced: self.announced_tx.clone(),
                 park,
             }),
+            announced_rows: self.announced_rows.clone(),
         })
         .await
     }

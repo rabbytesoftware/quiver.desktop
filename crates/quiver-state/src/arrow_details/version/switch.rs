@@ -2,7 +2,7 @@ use quiver_core_client::NewRoute;
 
 use super::channel::ChannelFacts;
 use super::SwitchAffordance;
-use crate::domain::{is_quiver_own_component, ArrowDetail, ArrowState, DownloadJob};
+use crate::domain::{ArrowDetail, ArrowState, DownloadJob};
 use crate::queries::Host;
 
 pub fn is_at_rest(state: ArrowState) -> bool {
@@ -21,7 +21,7 @@ pub fn switch_affordance(
         .into_iter()
         .all(|route| host.supports(route));
     let has_choice = detail.user_installed && !detail.channels.is_empty();
-    if !host_can_switch || !has_choice || is_quiver_own_component(&detail.namespace) {
+    if !host_can_switch || !has_choice {
         return SwitchAffordance::Hidden;
     }
     let has_run = detail.active_run.is_some() || detail.side_run.is_some();
@@ -122,16 +122,6 @@ mod tests {
     fn it_is_hidden_where_there_is_nothing_to_switch() {
         let ready = detail(ArrowState::Ready);
         let hidden = SwitchAffordance::Hidden;
-        for namespace in [
-            "github.com/rabbytesoftware/quiver.desktop@stable",
-            "github.com/rabbytesoftware/quiver.core@stable",
-        ] {
-            let own = ArrowDetail {
-                namespace: namespace.into(),
-                ..ready.clone()
-            };
-            assert_eq!(switch_affordance(&own, &host(), None), hidden);
-        }
         let single = ArrowDetail {
             channels: vec![],
             ..ready.clone()
@@ -142,6 +132,23 @@ mod tests {
             ..ready
         };
         assert_eq!(switch_affordance(&browsed, &host(), None), hidden);
+    }
+
+    #[test]
+    fn quiver_s_own_two_arrows_switch_like_any_other() {
+        for namespace in [
+            "github.com/rabbytesoftware/quiver.desktop@stable",
+            "github.com/rabbytesoftware/quiver.core@stable",
+        ] {
+            let own = |state| ArrowDetail {
+                namespace: namespace.into(),
+                ..detail(state)
+            };
+            let offered = [ArrowState::Ready, ArrowState::Updating]
+                .map(|state| switch_affordance(&own(state), &host(), None));
+            let wanted = [SwitchAffordance::Enabled, SwitchAffordance::Disabled];
+            assert_eq!(offered, wanted, "{namespace}");
+        }
     }
 
     #[test]

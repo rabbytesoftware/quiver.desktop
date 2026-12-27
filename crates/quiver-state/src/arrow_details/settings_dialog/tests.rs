@@ -76,10 +76,11 @@ fn a_section_is_there_only_when_it_has_something_to_show() {
         ..with_update(state)
     };
     let with_version = vec![T::General, T::Variables, T::Version];
-    let own = ArrowDetail {
-        namespace: "github.com/rabbytesoftware/quiver.core@stable".into(),
+    let own = |name: &str| ArrowDetail {
+        namespace: format!("github.com/rabbytesoftware/{name}@stable"),
         ..plain.clone()
     };
+    let (desktop, core) = (own("quiver.desktop"), own("quiver.core"));
     for (detail, entries, expected) in [
         (needing_docker(), &library[..], T::ALL.to_vec()),
         (plain, &library[..1], vec![T::General, T::Version]),
@@ -88,7 +89,8 @@ fn a_section_is_there_only_when_it_has_something_to_show() {
         (needed_and_behind(S::Running), &[][..], with_version.clone()),
         (needed_and_behind(S::Outdated), &[][..], with_version),
         (needed_and_behind(S::Absent), &[][..], vec![T::Variables]),
-        (own, &[][..], vec![T::General]),
+        (desktop, &[][..], vec![T::General, T::Version]),
+        (core, &[][..], vec![T::General, T::Version]),
         (ArrowDetail::default(), &[][..], vec![]),
     ] {
         assert_eq!(settings_sections(&detail, entries), expected);

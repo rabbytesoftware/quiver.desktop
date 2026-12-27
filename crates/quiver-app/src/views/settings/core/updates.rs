@@ -19,6 +19,7 @@ impl CoreSettings {
         cx: &mut Context<Self>,
     ) {
         let entries = self.app.read(cx).services.arrows.entries();
+        let followed = self.core_row();
         for part in QuiverPart::ALL {
             let entry = version_shown(&entries, part.namespace())
                 .filter(|_| part.is_updated_by(&self.host))
@@ -28,7 +29,15 @@ impl CoreSettings {
             }
         }
         self.read_jobs(cx);
+        if followed.is_some() && followed != self.core_row() {
+            self.read_the_config_again(cx);
+        }
         cx.notify();
+    }
+
+    fn core_row(&self) -> Option<String> {
+        let entry = &self.updates.card(QuiverPart::Core).entry;
+        entry.as_ref().map(|entry| entry.namespace.clone())
     }
 
     pub(super) fn read_again_once_core_is_back(
@@ -181,11 +190,15 @@ fn words_of(
 mod tests {
     use gpui::TestAppContext;
     use quiver_state::core_api::Method;
+    use quiver_state::persistence::ArrowCatalogRecord;
 
     use super::*;
+    use crate::demo::settings::config;
     use crate::views::settings::core::testing::{
-        check_of, core_settings, failure, with_two_versions,
+        check_of, core_settings, failure, know, nightly, stable, with_two_versions,
     };
+    use crate::views::settings::testing::envelope;
+    use crate::views::starting::testing::wait_for;
 
     const CORE: QuiverPart = QuiverPart::Core;
 
@@ -202,6 +215,30 @@ mod tests {
         settings.read_with(cx, |settings, _| {
             assert!(!settings.updates.card(CORE).is_check_sent);
         });
+    }
+
+    #[gpui::test]
+    async fn the_config_is_read_again_once_core_follows_another_channel(cx: &mut TestAppContext) {
+        const CONFIG: &str = "/v0/config";
+        let (app, core) = with_two_versions(cx).await;
+        core.route(Method::Get, CONFIG, envelope(&config()));
+        know(&core, &nightly());
+        app.update(cx, |app, _| app.demo = false);
+        let settings = core_settings(app.clone(), cx);
+        settings.update(cx, |settings, cx| settings.want_config(cx));
+        wait_for(&settings, cx, |settings| settings.model.is_some()).await;
+        assert_eq!(core.calls_to(Method::Get, CONFIG), 1);
+        app.read_with(cx, |app, _| {
+            let arrows = &app.services.arrows;
+            arrows.follow_replacement(&stable(), &nightly());
+            arrows.show_rows(&[ArrowCatalogRecord {
+                namespace: nightly(),
+                ..ArrowCatalogRecord::default()
+            }]);
+        });
+        wait_for(&settings, cx, |_| core.calls_to(Method::Get, CONFIG) == 2).await;
+        let row = settings.read_with(cx, |settings, _| settings.core_row());
+        assert_eq!(row, Some(nightly()));
     }
 
     #[gpui::test]

@@ -1,7 +1,7 @@
 use crate::arrow_details::version::channel::ChannelSelection;
 use crate::arrow_details::version::switch::is_older;
 use crate::arrow_details::version::SwitchAffordance;
-use crate::domain::ArrowDetail;
+use crate::domain::{is_quiver_core, ArrowDetail};
 use crate::i18n::en::arrow_page::{arrow_settings as keys, settings};
 use crate::i18n::{Params, Translator};
 
@@ -11,6 +11,7 @@ const SEPARATOR: &str = " · ";
 pub struct VersionPanel {
     pub following: String,
     pub can_pick: bool,
+    pub only_channels: bool,
     pub target: Option<String>,
     pub note: Option<String>,
     pub older: Option<String>,
@@ -52,6 +53,7 @@ impl VersionPanel {
         Self {
             following: version_and_selector(&detail.resolved_ref, &detail.selector),
             can_pick,
+            only_channels: is_quiver_core(&detail.namespace),
             target,
             note,
             older: is_older.then(|| tr.t(settings::OLDER_DATA)),

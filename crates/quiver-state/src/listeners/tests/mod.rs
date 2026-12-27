@@ -13,10 +13,11 @@ use crate::connection::{ConnectionsSnapshot, FakeBackend};
 use crate::core_api::{FakeCoreApi, FakeStreamHandle, Method};
 use crate::domain::{
     local_connection, ArrowState, ArrowVariable, ConnectionConfig, ConnectionKind,
-    ConnectionStatus, Outcome, VariableType,
+    ConnectionStatus, Outcome, VariableType, LOCAL_CONNECTION_ID,
 };
 use crate::downloads::DownloadStore;
 use crate::library::LibraryStore;
+use crate::listeners::AnnouncedRows;
 use crate::persistence::version::{CACHE_VERSION_KEY, QUIVER_CACHE_VERSION};
 use crate::persistence::{EntityCache, InMemoryKeyValueStore, KeyValueStore};
 use crate::queries::keys::{arrow_detail_key, collection_key, followed_collections_key, home_key};
@@ -56,6 +57,7 @@ fn rig() -> Rig {
     Rig {
         backend: Arc::new(FakeBackend::new()),
         cache: Arc::new(EntityCache::in_memory()),
+        announced_rows: Arc::new(AnnouncedRows::open(kv.clone(), LOCAL_CONNECTION_ID)),
         kv,
         arrows: ArrowStore::default(),
         library: LibraryStore::new(Arc::new(InMemoryKeyValueStore::new())),

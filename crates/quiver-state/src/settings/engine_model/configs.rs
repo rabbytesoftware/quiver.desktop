@@ -48,6 +48,14 @@ impl<'a> Configs<'a> {
         self.configured([section, key]) != default
     }
 
+    pub fn is_pending(
+        &self,
+        [section, key]: [&str; 2],
+    ) -> bool {
+        let running = self.view.running.get(section).and_then(|it| it.get(key));
+        self.configured([section, key]) != running
+    }
+
     pub fn problem(
         &self,
         [section, key]: [&str; 2],
