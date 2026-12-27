@@ -5,7 +5,7 @@ use crate::oklch::Oklch;
 const BINS: usize = 36;
 const DEGREES: f32 = 360.0;
 const REAL_CHROMA: f32 = 0.06;
-const REAL_LIGHTNESS: std::ops::RangeInclusive<f32> = 0.2..=0.92;
+pub(crate) const REAL_LIGHTNESS: std::ops::RangeInclusive<f32> = 0.2..=0.92;
 const NOTICEABLE_SHARE: f32 = 0.02;
 
 pub(crate) fn is_real(color: Oklch) -> bool {
@@ -26,7 +26,7 @@ pub fn dominant_color(picture: &Picture) -> Option<Color> {
         weights[bin] += measured.c;
     }
     let colored: usize = bins.iter().map(Vec::len).sum();
-    if (colored as f32) < seen as f32 * NOTICEABLE_SHARE {
+    if !is_noticeable(colored, seen) {
         return None;
     }
     let (heaviest, _) = weights
@@ -34,6 +34,13 @@ pub fn dominant_color(picture: &Picture) -> Option<Color> {
         .enumerate()
         .max_by(|(_, first), (_, second)| first.total_cmp(second))?;
     mean(bins[heaviest].iter().copied())
+}
+
+pub(crate) fn is_noticeable(
+    points: usize,
+    seen: usize,
+) -> bool {
+    points as f32 >= seen as f32 * NOTICEABLE_SHARE
 }
 
 fn bin_of(hue: f32) -> usize {

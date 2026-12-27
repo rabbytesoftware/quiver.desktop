@@ -80,6 +80,9 @@ impl ArtCache {
         hue: f32,
         icon: Option<&str>,
     ) -> ArtGround {
+        if let Some(tone) = icon.and_then(|icon| self.colors(icon)?.tone) {
+            return ArtGround::OfIcon(tone);
+        }
         if let Some(shown) = self.icon_of(hue, icon) {
             return shown.ground();
         }
@@ -168,6 +171,7 @@ mod tests {
         surface: None,
         edge: None,
         dominant: None,
+        tone: None,
     };
 
     fn art() -> PageArt {
@@ -245,7 +249,17 @@ mod tests {
         cache.mark_asked("icon");
         assert_eq!(drawn(&cache), ArtGround::OfHue(HUE), "asked again");
         cache.keep("icon", Some(GREY));
-        assert_eq!(drawn(&cache), ArtGround::Neutral, "a grey icon");
+        assert_eq!(drawn(&cache), ArtGround::Neutral, "a white icon");
+        let black = ArtColors {
+            tone: Some(Color::BLACK),
+            ..GREY
+        };
+        cache.keep("icon", Some(black));
+        assert_eq!(
+            drawn(&cache),
+            ArtGround::OfIcon(Color::BLACK),
+            "a black icon"
+        );
         cache.keep("icon", Some(blue));
         assert_eq!(drawn(&cache), ArtGround::OfIcon(BLUE), "a blue icon");
         let page = NamedArt::Shown(PageArt {
@@ -253,6 +267,8 @@ mod tests {
             ..art()
         });
         assert_eq!(cache.shown(&page), Some(ShownArt::Colored(BLUE)));
+        cache.keep("icon", Some(black));
+        assert_eq!(cache.shown(&page), Some(ShownArt::Grey), "the window");
     }
 
     #[test]

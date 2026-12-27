@@ -103,6 +103,7 @@ mod tests {
             surface: None,
             edge: None,
             dominant: Some(color),
+            tone: None,
         }
     }
 

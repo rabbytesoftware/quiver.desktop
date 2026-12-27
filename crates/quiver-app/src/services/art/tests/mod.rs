@@ -16,7 +16,8 @@ use super::ArtReader;
 const RED_HUE: f32 = 25.0;
 const CARDS: usize = 3;
 const BLUE: &str = "http://icons.example/1d63ed";
-const GREY: &str = "http://icons.example/808080";
+const BLACK: &str = "http://icons.example/000000";
+const WHITE: &str = "http://icons.example/ffffff";
 const MISSING: &str = "http://icons.example/missing";
 
 fn reader(cx: &mut TestAppContext) -> Entity<ArtReader> {
@@ -53,12 +54,14 @@ async fn drawn_art_is_neutral_until_its_icon_is_read_and_then_has_its_colour(
     cx: &mut TestAppContext
 ) {
     let blue = ArtGround::OfIcon(Color::from_bytes([0x1d, 0x63, 0xed]));
+    let black = ArtGround::OfIcon(Color::BLACK);
     let hash = ArtGround::OfHue(RED_HUE);
     let host = IconHost::install(cx);
     let reader = reader(cx);
     for (icon, before, after) in [
         (Some(BLUE), ArtGround::Neutral, blue),
-        (Some(GREY), ArtGround::Neutral, ArtGround::Neutral),
+        (Some(BLACK), ArtGround::Neutral, black),
+        (Some(WHITE), ArtGround::Neutral, ArtGround::Neutral),
         (Some(MISSING), ArtGround::Neutral, hash),
         (None, hash, hash),
     ] {
@@ -108,7 +111,7 @@ async fn the_icon_of_a_card_whose_banner_shows_is_not_read(cx: &mut TestAppConte
     let reader = reader(cx);
     let (_, cx) = cx.add_window_view(|_, _| ShownCards {
         icon: Some(BLUE.into()),
-        banner: Some(GREY.into()),
+        banner: Some(WHITE.into()),
         count: CARDS,
         draws: 0,
     });

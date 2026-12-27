@@ -1,4 +1,5 @@
 mod art_ground;
+mod common_tone;
 mod dominant_color;
 mod drawn_tone;
 mod edge_color;
@@ -10,6 +11,7 @@ mod side;
 mod surface;
 
 pub use art_ground::ArtGround;
+pub use common_tone::common_tone;
 pub use dominant_color::dominant_color;
 pub use foot::Foot;
 pub use picture::Picture;

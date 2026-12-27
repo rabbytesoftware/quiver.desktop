@@ -58,6 +58,9 @@ mod tests {
     const NAVY: [u8; 3] = [20, 33, 80];
     const GOLD: [u8; 3] = [245, 181, 10];
     const LIGHT_BLUE: [u8; 3] = [125, 200, 250];
+    const BLACK: [u8; 3] = [0, 0, 0];
+    const NIGHT: [u8; 3] = [26, 26, 35];
+    const BROWN: [u8; 3] = [96, 77, 63];
     const MODES: [Mode; 2] = [Mode::Light, Mode::Dark];
     const NEAR: f32 = 0.02;
     const OPACITIES: [f32; 4] = [1.0, 0.86, 0.8, 0.75];
@@ -86,7 +89,7 @@ mod tests {
 
     #[test]
     fn the_ground_is_the_colour_of_the_icon_on_every_place_and_in_both_modes() {
-        for bytes in [CORAL, NAVY, GOLD, LIGHT_BLUE] {
+        for bytes in [CORAL, NAVY, GOLD, LIGHT_BLUE, BLACK, NIGHT, BROWN] {
             let icon = Color::from_bytes(bytes);
             let ground = ArtGround::OfIcon(icon);
             for mode in MODES {

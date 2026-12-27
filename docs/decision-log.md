@@ -1497,7 +1497,8 @@ An arrow without a banner is drawn on a ground of its own. That ground was a has
 the icon, so a blue icon could stand on a red card in a blue window. `ArtCache` has the one rule for both now:
 
 - The ground is the dominant colour of the icon itself, the same on a card, on the large card, in light and in dark. An
-  icon without a real colour gives a neutral ground.
+  icon without a real colour gives its commonest tone (`common_tone`): a black icon stands on black. Near-white is left
+  out, so an icon that is white all over has a neutral ground. The window stays grey for all of them.
 - The hash is for art without an icon, or with one that can't be read. Such an icon is tried again on the next page, and
   keeps the hash meanwhile. A ground made from the hash keeps the lightness the boards give it in each place and mode.
 - Until an icon has been read the ground is neutral. Nothing fades.

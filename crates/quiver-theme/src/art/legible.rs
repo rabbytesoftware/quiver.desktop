@@ -33,13 +33,14 @@ mod tests {
 
     const MOST_MOVED: f32 = 0.06;
     const SAME_HUE: f32 = 1.5;
+    const GREY: f32 = 0.001;
 
     fn of_every_kind() -> impl Iterator<Item = Oklch> {
         let hues = (0..36_u8).map(|step| f32::from(step) * 10.0);
         hues.flat_map(|hue| {
             let lights = (10..47_u8).map(|step| f32::from(step) / 50.0);
             lights.flat_map(move |light| {
-                [0.06, 0.12, 0.2].map(|chroma| Oklch::new(light, chroma, hue))
+                [0.0, 0.03, 0.06, 0.12, 0.2].map(|chroma| Oklch::new(light, chroma, hue))
             })
         })
     }
@@ -53,7 +54,8 @@ mod tests {
             let moved = (before.l - after.l).abs();
             let turned = (after.h - before.h + 180.0).rem_euclid(360.0) - 180.0;
             assert!(moved <= MOST_MOVED, "{before:?}: {after:?}");
-            assert!(turned.abs() < SAME_HUE, "{before:?}: {after:?}");
+            let is_grey = before.c < GREY;
+            assert!(is_grey || turned.abs() < SAME_HUE, "{before:?}: {after:?}");
         }
     }
 
@@ -64,6 +66,10 @@ mod tests {
             [20, 33, 80],
             [245, 181, 10],
             [125, 200, 250],
+            [0, 0, 0],
+            [26, 26, 35],
+            [34, 34, 37],
+            [96, 77, 63],
         ] {
             let color = Color::from_bytes(bytes);
             assert_eq!(legible(color), color, "{bytes:?}");
