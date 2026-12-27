@@ -92,6 +92,13 @@ impl Computer {
         }
     }
 
+    pub fn that_takes_over(before: &StarterId) -> Self {
+        Self {
+            starter: StarterId::taken_over(&before.to_string()).unwrap(),
+            ..Self::without_a_core()
+        }
+    }
+
     pub fn whose_core_starts_slowly() -> Self {
         Self::whose_core_starts_as(Socket::Refuses)
     }

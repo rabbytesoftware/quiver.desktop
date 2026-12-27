@@ -3,19 +3,21 @@ use std::path::{Path, PathBuf};
 use crate::support::app::App;
 use crate::support::arrows::{library, wait_arrow};
 use crate::support::checks::queue::wait_job;
+use crate::support::core_update::daemons;
 use crate::support::daemon::Daemon;
 use crate::support::desktop::native_menu::opened;
 use crate::support::desktop::version_menu::{choose_channel, wait_channel, IN_SETTINGS};
+use crate::support::desktop::window_manager::close;
 use crate::support::env::Env;
-use crate::support::events::folder_events::FolderEvents;
 use crate::support::events::process_end::end_of;
 use crate::support::events::wait::{within, LONG};
 use crate::support::home::Home;
-use crate::support::procs::{kill, pgrep};
+use crate::support::procs::pgrep;
+use crate::support::screen::until_shown;
 use crate::support::upstream::Upstream;
 
 const DESKTOP: &str = "github.com/rabbytesoftware/quiver.desktop";
-const FIRST: &str = "stable";
+const QUIVER: &str = "Quiver";
 const OTHER: &str = "beta";
 const OTHER_RELEASE: &str = "beta-1.0";
 const FIRST_MENU: usize = 1;
@@ -49,20 +51,6 @@ async fn open_versions(
     app.click("arrow.open-settings").await;
     app.click("arrow.settings.version").await;
     app.node(IN_SETTINGS).await;
-}
-
-async fn announced(home: &Home) {
-    let data = home.root.join(".local/share/com.rabbytesoftware.quiver");
-    let first = format!("{DESKTOP}@{FIRST}");
-    let changes = FolderEvents::of(vec![data.clone()]);
-    loop {
-        changes.watch_what_is_there();
-        let kept = std::fs::read_to_string(data.join("state.json")).expect("read what Quiver kept");
-        if !kept.contains(&first) {
-            return;
-        }
-        changes.next().await;
-    }
 }
 
 async fn rows_of(core: &Daemon) -> Vec<String> {
@@ -102,15 +90,28 @@ async fn quiver_goes_to_another_channel_and_its_next_start_stays_on_it() {
         arrow.state == "ready" && arrow.resolved_ref.as_deref() == Some(OTHER_RELEASE)
     })
     .await;
-    within("the new Quiver to announce itself", LONG, announced(&home)).await;
     assert_eq!(rows_of(&core).await, [OTHER]);
 
     let relaunched = pgrep(&["-x", "quiverdesktop"]);
     assert_eq!(relaunched.len(), 1, "{relaunched:?}");
-    kill(relaunched[0]);
+    let is_open = until_shown(QUIVER, |windows| windows.len() == 1);
+    within("the window of the new Quiver", LONG, is_open).await;
+    let cores = daemons();
+    assert_eq!(cores.len(), 1, "{cores:?}");
+    close(QUIVER);
     within("the new Quiver to end", LONG, end_of(relaunched[0])).await;
+    within(
+        "the Core that was left for it to end",
+        LONG,
+        end_of(cores[0]),
+    )
+    .await;
+    assert_eq!(daemons(), Vec::<u32>::new());
+
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;
+    app.signal("connection.announced:local").await;
+    assert_eq!(rows_of(&core).await, [OTHER]);
     open_versions(&mut app, DESKTOP).await;
     wait_channel(&mut app, IN_SETTINGS, OTHER).await;
     app.shot("after").await;

@@ -28,7 +28,7 @@ pub struct SidecarManager {
     socket: Arc<Overheard>,
     own: CoreSlot,
     leaving: Leaving,
-    has_started_one: Arc<AtomicBool>,
+    has_one_to_end: Arc<AtomicBool>,
 }
 
 impl SidecarManager {
@@ -43,6 +43,7 @@ impl SidecarManager {
         transport: Arc<dyn Transport>,
         starter: StarterId,
     ) -> Self {
+        let has_one_to_end = starter.is_taken_over();
         let [own, left] = [CoreSlot::default(), CoreSlot::default()];
         let cores = [own.clone(), left.clone()];
         let socket = Arc::new(Overheard::by(cores, transport, starter));
@@ -51,7 +52,7 @@ impl SidecarManager {
             socket: Arc::clone(&socket),
             own,
             leaving: Leaving::of(left, socket),
-            has_started_one: Arc::default(),
+            has_one_to_end: Arc::new(AtomicBool::new(has_one_to_end)),
         }
     }
 
@@ -71,7 +72,7 @@ impl SidecarManager {
         }
         while !self.somebody_answers().await {
             let core = self.program.start().await?;
-            self.has_started_one.store(true, Ordering::SeqCst);
+            self.has_one_to_end.store(true, Ordering::SeqCst);
             self.own.put(HeldCore::just_started(core));
             if self.hear_from_ours().await == Reply::Good {
                 return Ok(());
@@ -152,8 +153,8 @@ impl SidecarManager {
 
     async fn let_ours_go(&self) {
         self.let_go();
-        let has_started_one = self.has_started_one.load(Ordering::SeqCst);
-        if self.leaving.is_running() || !has_started_one {
+        let has_one_to_end = self.has_one_to_end.load(Ordering::SeqCst);
+        if self.leaving.is_running() || !has_one_to_end {
             return;
         }
         let heard = self.socket.health().await;

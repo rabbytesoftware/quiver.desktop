@@ -8,7 +8,7 @@ use quiver_arrow_host::ArrowHosts;
 use quiver_core_client::console::ConsoleExecManager;
 use quiver_core_client::self_announce::LocalSelfAnnounce;
 use quiver_core_client::{
-    ConnectionManager, ManagerDeps, MissingRoutes, SelfAnnounce, SelfAnnounceConfig,
+    ConnectionManager, LocalConfig, ManagerDeps, MissingRoutes, SelfAnnounce, SelfAnnounceConfig,
 };
 use quiver_platform::presence::{Comeback, Presence, Returns};
 use quiver_platform::{fdlimit, ARROW_SETTINGS_FILE, LIBRARY_FILE};
@@ -22,7 +22,7 @@ use quiver_state::downloads::{DownloadStore, HostDownloads};
 use quiver_state::first_launch::DataFolder;
 use quiver_state::library::LibraryStore;
 use quiver_state::listeners::{setup_listeners, AnnouncedRows, ListenerDeps, Listeners};
-use quiver_state::persistence::{EntityCache, KeyValueStore};
+use quiver_state::persistence::{EntityCache, KeyValueStore, LeftCore};
 use quiver_state::queries::{Host, QueryClient};
 use quiver_state::saved_settings::SavedSettings;
 use quiver_state::settings::ConfigQueues;
@@ -33,7 +33,7 @@ use tokio::runtime::{Handle, Runtime};
 use crate::services::announce::{NoAnnounce, StoredRows};
 use crate::services::arrow_host::CoreUpstream;
 use crate::services::arrow_windows::{ArrowWindows, EmbeddedPages, PageLauncher};
-use crate::services::backend::NativeBackend;
+use crate::services::backend::{tell_when_announced, NativeBackend};
 use crate::services::core_api::TransportCoreApi;
 use crate::services::events::ChannelEvents;
 use crate::services::own_release::ReleaseOfThisApp;
@@ -69,10 +69,26 @@ pub struct AppServices {
     pub pages: Option<Arc<EmbeddedPages>>,
     pub release: Arc<dyn ReleaseSource>,
     pub console: Arc<ConsoleExecManager>,
+    left_core: LeftCore,
+    starter: String,
     handle: Handle,
     shut_down: tokio::sync::Mutex<bool>,
     listeners: Mutex<Option<(Listeners, ConnectionListeners)>>,
     runtime: Mutex<Option<Runtime>>,
+}
+
+fn taking_over(
+    left_core: &LeftCore,
+    local: LocalConfig,
+) -> LocalConfig {
+    match left_core.take() {
+        Ok(Some(starter)) => local.taking_over(&starter),
+        Ok(None) => local,
+        Err(why) => {
+            log::warn!("whether a quiver.core was left for this Quiver is not known: {why}");
+            local
+        }
+    }
 }
 
 impl AppServices {
@@ -112,6 +128,9 @@ impl AppServices {
             Arc::new(move || arrows.refresh_catalog())
         };
         let build = config.release.build_info();
+        let left_core = LeftCore::new(key_value.clone());
+        let local = taking_over(&left_core, config.local);
+        let starter = local.starter();
         let announced_rows = Arc::new(AnnouncedRows::open(key_value.clone(), LOCAL_CONNECTION_ID));
         let announce: Arc<dyn SelfAnnounce> = Arc::new(LocalSelfAnnounce::new(
             SelfAnnounceConfig {
@@ -125,7 +144,7 @@ impl AppServices {
         let presence = Presence::default();
         let sight = presence.clone();
         let manager = Arc::new(ConnectionManager::new(ManagerDeps {
-            local: config.local,
+            local,
             settings,
             secrets: config.secrets,
             events: events.clone(),
@@ -170,7 +189,11 @@ impl AppServices {
         .await;
         if config.start_local {
             let start = manager.clone();
-            tokio::spawn(async move { start.start().await });
+            tokio::spawn(async move {
+                let announcing = start.start().await;
+                let told = crate::e2e_bridge::signal;
+                tell_when_announced(LOCAL_CONNECTION_ID.into(), announcing, told).await;
+            });
         }
 
         let upstream = Arc::new(CoreUpstream::new(manager.clone()));
@@ -212,6 +235,8 @@ impl AppServices {
             pages: config.pages,
             release: config.release,
             console: Arc::new(ConsoleExecManager::new()),
+            left_core,
+            starter,
             handle: Handle::current(),
             shut_down: tokio::sync::Mutex::new(false),
             listeners: Mutex::new(Some((listeners, connection_listeners))),
@@ -255,10 +280,13 @@ impl AppServices {
         let is_replaced = self
             .downloads
             .read(LOCAL_CONNECTION_ID, HostDownloads::is_installing_quiver);
-        if is_replaced {
-            return log::info!("quiver.core goes on, because it installs another Quiver");
+        if !is_replaced {
+            return self.manager.shutdown().await;
         }
-        self.manager.shutdown().await;
+        if let Err(why) = self.left_core.keep(&self.starter) {
+            log::error!("the next Quiver won't know the quiver.core that is left: {why}");
+        }
+        log::info!("quiver.core goes on, because it installs another Quiver");
     }
 
     pub fn shutdown(&self) {
@@ -297,9 +325,11 @@ impl Drop for AppServices {
 #[cfg(test)]
 mod tests {
     use quiver_core_client::stores::MemorySecretStore;
-    use quiver_core_client::LocalConfig;
     use std::path::Path;
 
+    use quiver_state::domain::{
+        DownloadJob, DownloadQueue, DownloadStage, QUIVER_DESKTOP_NAMESPACE,
+    };
     use quiver_state::first_launch::FirstLaunch;
     use quiver_state::saved_settings::MemorySecrets;
 
@@ -350,6 +380,51 @@ mod tests {
             assert_eq!(services.saved.unreadable().snapshot(), is_damaged);
             assert_eq!(services.library.unreadable().snapshot(), is_damaged);
             services.shutdown_async().await;
+        }
+    }
+
+    fn runs(
+        stage: DownloadStage,
+        services: &AppServices,
+    ) {
+        let own = DownloadJob {
+            namespace: QUIVER_DESKTOP_NAMESPACE.into(),
+            stage,
+            ..DownloadJob::default()
+        };
+        let queue = DownloadQueue {
+            jobs: vec![own],
+            ..DownloadQueue::default()
+        };
+        services.downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+    }
+
+    #[tokio::test]
+    async fn the_core_that_installs_quiver_is_left_for_the_run_that_comes_next() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = built_in(dir.path(), DataFolder::InUse).await;
+        runs(DownloadStage::Installing, &first);
+        first.shutdown_async().await;
+        let next = built_in(dir.path(), DataFolder::InUse).await;
+        assert_eq!(next.starter, first.starter);
+        assert_eq!(next.left_core.take(), Ok(None));
+        runs(DownloadStage::Installing, &next);
+        next.shutdown_async().await;
+        let last = built_in(dir.path(), DataFolder::InUse).await;
+        assert_eq!(last.starter, first.starter);
+        last.shutdown_async().await;
+        let after = built_in(dir.path(), DataFolder::InUse).await;
+        assert_ne!(after.starter, first.starter);
+    }
+
+    #[tokio::test]
+    async fn no_other_quit_keeps_who_started_core() {
+        let dir = tempfile::tempdir().unwrap();
+        for stage in [DownloadStage::Downloading, DownloadStage::Done] {
+            let services = built_in(dir.path(), DataFolder::InUse).await;
+            runs(stage, &services);
+            services.shutdown_async().await;
+            assert_eq!(services.left_core.take(), Ok(None), "{stage:?}");
         }
     }
 }

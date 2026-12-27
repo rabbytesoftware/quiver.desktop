@@ -92,7 +92,7 @@ async fn a_connection_that_comes_back_says_so_and_only_a_local_one_is_announced_
         connection.transport = core.clone();
         let (announce, mut announced) = mpsc::unbounded_channel();
         let h = harness(Box::new(connection), Some(Arc::new(Announcing(announce))));
-        if let Some(announcing) = h.manager.start_active().await {
+        if let Some(announcing) = h.manager.start().await {
             announcing.await.unwrap();
             announced.recv().await.unwrap();
         }

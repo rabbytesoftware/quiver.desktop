@@ -58,6 +58,42 @@ async fn a_core_left_by_an_earlier_run_is_adopted_and_stays() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_core_left_for_an_update_is_taken_over_and_asked_to_stop_once() {
+    let before = StarterId::new();
+    let computer = Arc::new(Computer::that_takes_over(&before));
+    computer.names(&before);
+    computer.now(Socket::Answers);
+    let sidecar = computer.sidecar();
+    sidecar.ensure_running().await.unwrap();
+    assert_eq!(computer.counted(), [0, 0]);
+    assert_eq!(asked_to_stop(&computer, &sidecar).await, 1);
+    assert_eq!(asked_to_stop(&computer, &sidecar).await, 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_strangers_core_is_not_asked_by_a_run_that_took_an_id_over() {
+    let computer = Arc::new(Computer::that_takes_over(&StarterId::new()));
+    computer.names(STRANGER);
+    computer.now(Socket::Answers);
+    let sidecar = computer.sidecar();
+    sidecar.ensure_running().await.unwrap();
+    sidecar.reap().await;
+    assert_eq!(asked_to_stop(&computer, &sidecar).await, 0);
+    assert_eq!(computer.counted(), [0, 0]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_id_with_no_core_behind_it_starts_one_like_any_other() {
+    let before = StarterId::new();
+    let computer = Arc::new(Computer::that_takes_over(&before));
+    computer.names(&before);
+    let sidecar = computer.sidecar();
+    sidecar.ensure_running().await.unwrap();
+    assert_eq!(computer.counted(), [1, 0]);
+    assert_eq!(asked_to_stop(&computer, &sidecar).await, 1);
+}
+
+#[tokio::test(start_paused = true)]
 async fn an_older_core_that_names_nobody_is_ours_by_its_handle() {
     let computer = Arc::new(Computer::without_a_core());
     let sidecar = computer.sidecar();

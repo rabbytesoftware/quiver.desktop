@@ -1457,7 +1457,10 @@ Settings are narrower inside the same frame: the title, the rail and the rows ar
   isn't installed nothing runs, and no release is looked for.
 - One of those steps ends the running Quiver, and Quiver ends the Core it started. That Core runs the very job, which was
   then over before the new Quiver was installed. So while Core installs Quiver, quitting leaves it running, for an update
-  as for a switch. The new Quiver uses that Core and doesn't end it.
+  as for a switch. Its `StarterId` is
+  kept in `state.json` (`LeftCore`) before Quiver goes. The next start takes it out and goes by the same id, so the Core
+  is its own: it uses it, and asks it to stop at its end. A start that finds an id with no Core behind it, or a Core that
+  names somebody else, is a start like any other.
 - The record of the rows that Quiver announced itself decides which row follows the channel of the build. A row that was
   switched is the person's, so both its names leave the record at once. Otherwise a channel that was left and chosen
   again would count as Quiver's own, and the next start would move it.

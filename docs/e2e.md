@@ -145,7 +145,7 @@ freshly seeded stand-in, and `QUIVER_E2E_TEST_NAME`). Ids the views report are l
 itself), `remote.toast` (label: what it says) with `remote.toast.close` while it is pinned,
 `tile.<namespace>.badge` (label: the badge text) and the `[focused]`
 suffix on `sidebar.search`'s state. App signals: `first-frame`, `core.ready`, `connection.ready:<id>`,
-`connection.announced:<id>` (after a switch: announcing Quiver to that Core is over, or was left out),
+`connection.announced:<id>` (after a start or a switch: announcing Quiver to that Core is over, or was left out),
 `route:<path>`.
 
 The tabs of the sidebar are `sidebar.mode.{discover,library,downloads}` (state `selected`). Only the page of a

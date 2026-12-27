@@ -24,6 +24,18 @@ impl LocalConfig {
         }
     }
 
+    pub fn taking_over(
+        self,
+        kept: &str,
+    ) -> Self {
+        let started_by = StarterId::taken_over(kept).unwrap_or(self.started_by);
+        Self { started_by, ..self }
+    }
+
+    pub fn starter(&self) -> String {
+        self.started_by.to_string()
+    }
+
     pub fn bundled_next_to_current_exe() -> Option<PathBuf> {
         let name = if cfg!(windows) {
             "quiver.exe"

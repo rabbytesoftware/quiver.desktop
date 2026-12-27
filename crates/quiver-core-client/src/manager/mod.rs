@@ -83,11 +83,7 @@ impl ConnectionManager {
         }
     }
 
-    pub async fn start(&self) {
-        self.start_active().await;
-    }
-
-    async fn start_active(&self) -> Option<JoinHandle<()>> {
+    pub async fn start(&self) -> Announcing {
         let active = self.in_place().await;
         let wish = self.wishes.first(&active.config().id)?;
         let started = self.start_first(&wish, &*active).await;

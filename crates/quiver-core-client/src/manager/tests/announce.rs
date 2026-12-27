@@ -94,7 +94,7 @@ async fn starting_the_local_connection_announces_it() {
 
     let handle = h
         .manager
-        .start_active()
+        .start()
         .await
         .expect("a ready local connection must start an announce");
     handle.await.expect("the announce task must not panic");
@@ -110,5 +110,5 @@ async fn starting_an_active_remote_connection_announces_nothing() {
         Some(hook),
     );
 
-    assert!(h.manager.start_active().await.is_none());
+    assert!(h.manager.start().await.is_none());
 }

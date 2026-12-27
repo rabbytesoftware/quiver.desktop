@@ -40,7 +40,7 @@ fn backend_error(err: quiver_core_client::Error) -> Error {
     }
 }
 
-async fn tell_when_announced(
+pub(super) async fn tell_when_announced(
     id: String,
     announcing: Announcing,
     tell: impl FnOnce(&str),

@@ -630,7 +630,7 @@ Light or dark is the person's choice, or the system's while Quiver runs: `shell/
 theme's to paint. A new window that would lie exactly on another opens 24 px further down and to the right.
 
 Closing the main window or quitting closes the arrows' windows first, sends no Stop, and ends the Core that Quiver
-started. A Core that Quiver only found is left alone, and so is one that installs another Quiver. The first Ctrl+C or termination signal quits that way. A second
+started. A Core that Quiver only found is left alone, and so is one that installs another Quiver, which the next Quiver takes over and ends. The first Ctrl+C or termination signal quits that way. A second
 one ends the process at once, for a quit that hangs. A terminal that hangs up is never a second one.
 
 ## E2E
