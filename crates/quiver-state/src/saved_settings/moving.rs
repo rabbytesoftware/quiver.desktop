@@ -1,5 +1,7 @@
 use std::collections::HashSet;
+use std::sync::MutexGuard;
 
+use super::writing::Writing;
 use super::{hold, SavedArrow, SavedHost, SavedSettings};
 use crate::domain::ArrowVariable;
 
@@ -76,12 +78,34 @@ impl SavedSettings {
         })
     }
 
+    pub fn keep_when_taken_back(
+        &self,
+        host: &str,
+        arrow: &str,
+    ) {
+        let name = (host.to_owned(), arrow.to_owned());
+        hold(&self.writing).taken_back.insert(name);
+    }
+
+    pub fn was_not_taken_back(
+        &self,
+        host: &str,
+        arrow: &str,
+    ) {
+        let name = (host.to_owned(), arrow.to_owned());
+        hold(&self.writing).taken_back.remove(&name);
+    }
+
     pub fn forget(
         &self,
         host: &str,
         arrow: &str,
     ) -> crate::Result<()> {
-        let writing = hold(&self.writing);
+        let mut writing = hold(&self.writing);
+        let name = (host.to_owned(), arrow.to_owned());
+        if writing.taken_back.remove(&name) {
+            return self.leave_library(&writing, host, arrow);
+        }
         self.departures.count(host, arrow);
         self.change_if_listed(&writing, host, |saved, unsaved| {
             unsaved.forget(|name| name.belongs_to(host, arrow));
@@ -91,6 +115,17 @@ impl SavedSettings {
                 return;
             };
             saved.discard(host, removed);
+        })
+    }
+
+    pub(super) fn leave_library(
+        &self,
+        writing: &MutexGuard<'_, Writing>,
+        host: &str,
+        arrow: &str,
+    ) -> crate::Result<()> {
+        self.change_if_listed(writing, host, |saved, _| {
+            saved.library.remove(arrow);
         })
     }
 

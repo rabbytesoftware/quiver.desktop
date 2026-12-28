@@ -95,3 +95,43 @@ async fn an_arrow_stays_once_its_start_is_taken_or_when_it_was_only_added() {
         assert_eq!(changes(&rig), wanted);
     }
 }
+
+async fn fill_in(rig: &Rig) {
+    let port = variable("GAME_PORT", "number", false);
+    rig.save(GAME, &port, "25570").await;
+}
+
+fn port_once_it_has_left(rig: &Rig) -> Option<String> {
+    rig.saved.forget(LOCAL_CONNECTION_ID, GAME).unwrap();
+    let mut saved = rig.saved.of(LOCAL_CONNECTION_ID, GAME);
+    saved.values.remove("GAME_PORT")
+}
+
+#[tokio::test]
+async fn values_filled_in_before_stay_when_the_arrow_is_taken_back() {
+    let rig = rig_where_it_is(false);
+    fill_in(&rig).await;
+    refuse(&rig, Method::Post, INSTALL);
+    assert_eq!(install(&rig).await, refusal());
+    assert_eq!(port_once_it_has_left(&rig).as_deref(), Some("25570"));
+}
+
+#[tokio::test]
+async fn values_go_with_an_arrow_that_could_not_be_taken_back_and_is_removed_later() {
+    let rig = rig_where_it_is(false);
+    fill_in(&rig).await;
+    refuse(&rig, Method::Post, INSTALL);
+    rig.api.route_error(Method::Delete, PATH, 500, "busy");
+    assert_eq!(install(&rig).await, refusal());
+    assert_eq!(port_once_it_has_left(&rig), None);
+}
+
+#[tokio::test]
+async fn values_go_when_a_person_removes_the_arrow() {
+    let rig = rig_where_it_is(true);
+    fill_in(&rig).await;
+    let starts = &rig.starts;
+    let removed = starts.remove_from_library(LOCAL_CONNECTION_ID, GAME).await;
+    assert_eq!((removed, changes(&rig)), (Ok(()), vec![taken_out()]));
+    assert_eq!(port_once_it_has_left(&rig), None);
+}

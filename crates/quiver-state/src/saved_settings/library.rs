@@ -129,12 +129,31 @@ impl SavedSettings {
         })
     }
 
+    fn follow_taken_back(
+        &self,
+        host: &str,
+        library: &BTreeSet<String>,
+    ) -> crate::Result<()> {
+        let mut writing = hold(&self.writing);
+        let has_left = |(on, arrow): &(String, String)| on == host && !library.contains(arrow);
+        let (gone, waiting) = std::mem::take(&mut writing.taken_back)
+            .into_iter()
+            .partition(has_left);
+        writing.taken_back = waiting;
+        let gone: BTreeSet<_> = gone;
+        for (_, arrow) in &gone {
+            self.leave_library(&writing, host, arrow)?;
+        }
+        Ok(())
+    }
+
     pub fn keep_library(
         &self,
         host: &str,
         library: &BTreeSet<String>,
         jobs: &[DownloadJob],
     ) -> crate::Result<()> {
+        self.follow_taken_back(host, library)?;
         for job in jobs {
             self.follow_finished(host, library, job)?;
         }

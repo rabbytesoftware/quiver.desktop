@@ -57,7 +57,7 @@ impl<'a> Attempt<'a> {
     async fn take_out_again(&self) {
         let (host, namespace) = (&self.request.host, &self.request.namespace);
         let api = Arc::clone(&self.api);
-        if let Err(err) = self.starts.leave_by(api, host, namespace).await {
+        if let Err(err) = self.starts.take_back(api, host, namespace).await {
             let reason = err.without_what_core_said();
             log::warn!("{namespace} stays in the library though its start was refused: {reason}");
         }

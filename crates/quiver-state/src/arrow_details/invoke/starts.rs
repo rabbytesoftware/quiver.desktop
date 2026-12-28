@@ -177,26 +177,54 @@ impl Starts {
         namespace: &str,
     ) -> Result<()> {
         let api = self.pinned_to(host).await?;
-        self.leave_by(api, host, namespace).await
+        match self.that_can_leave(&api, host, namespace).await? {
+            Some(_) => self.take_out(api, namespace).await,
+            None => Ok(()),
+        }
     }
 
-    pub(super) async fn leave_by(
+    async fn that_can_leave(
         &self,
-        api: Arc<dyn CoreApi>,
+        api: &Arc<dyn CoreApi>,
         host: &str,
         namespace: &str,
-    ) -> Result<()> {
+    ) -> Result<Option<ArrowDetail>> {
         let Some(detail) = still_there(api.as_ref(), namespace).await? else {
             self.queries.invalidate(&arrow_detail_prefix());
-            return Ok(());
+            return Ok(None);
         };
         check_it_can_leave(api.as_ref(), &self.host, &detail).await?;
         self.still_on(host)?;
+        Ok(Some(detail))
+    }
+
+    async fn take_out(
+        &self,
+        api: Arc<dyn CoreApi>,
+        namespace: &str,
+    ) -> Result<()> {
         Mutations::new(api, self.queries.clone())
             .remove_arrow(namespace)
             .await?;
         self.queries.invalidate(&arrow_detail_prefix());
         Ok(())
+    }
+
+    pub(super) async fn take_back(
+        &self,
+        api: Arc<dyn CoreApi>,
+        host: &str,
+        namespace: &str,
+    ) -> Result<()> {
+        let Some(added) = self.that_can_leave(&api, host, namespace).await? else {
+            return Ok(());
+        };
+        self.saved.keep_when_taken_back(host, &added.namespace);
+        let taken = self.take_out(api, namespace).await;
+        if taken.is_err() {
+            self.saved.was_not_taken_back(host, &added.namespace);
+        }
+        taken
     }
 
     pub async fn remove_from_library(

@@ -95,7 +95,8 @@ What the store keeps, and why:
 - Closing the stream is how a pass is cancelled. quiver.core has no request for it.
 - Neither lane names a platform. `SearchPage` leaves out what isn't made for the host in use (`library/listing.rs`), as
   Discover does, unless the setting lists it. Both get the platform from `AppModel::lists_only_for`. The local lane asks for
-  quiver.core's largest `limit`, 100, because sorting and narrowing work on the answer Desktop holds.
+  quiver.core's largest `limit`, 100, because sorting and narrowing work on the answer Desktop holds. Core counts those
+  100 before anything is left out, so with more matches than that an arrow that fits can be missing.
 - `SearchSession` keeps the host its search was asked on. On another host the same words are searched anew: what was
   found goes at once, and an answer of the host before is dropped (`Control`). Without words nothing is asked. A host
   that comes back is asked again only when the search on it had failed.
@@ -477,6 +478,10 @@ says what happened to an arrow that was in it and is missing now:
 A `removed` message deletes at once, but not while a job is switching the arrow: the library is read again when the job
 has ended, and that decides. Values of an arrow that was never in the library stay, because they can be filled
 in before it is added.
+
+So they stay as well when Quiver takes back an arrow that it had just added for a start that was refused.
+`Starts::take_back` names it to `SavedSettings` before it asks Core (`keep_when_taken_back`), and the next message or
+complete read without the arrow uses that up. When Core refuses, the name is taken off again. It is kept in memory only.
 
 Every sensitive value is written to a new account, with a name that is never used again, and the file says which account
 belongs to which arrow. So a switch or a removal only changes the file, at once, and never waits for the keychain:

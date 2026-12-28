@@ -375,3 +375,38 @@ fn a_missing_version_with_only_an_answer_is_not_held_and_its_answer_stays() {
     assert_eq!(rig.held_versions(), library(&[]));
     assert_eq!(rig.saved.allowed(HOST, GAME, "_execute"), port_permission());
 }
+
+#[test]
+fn an_arrow_that_is_taken_back_keeps_its_values_and_one_that_is_removed_does_not() {
+    type Leaves = fn(&Rig);
+    let leaves: [Leaves; 2] = [
+        |rig| rig.saved.forget(HOST, GAME).unwrap(),
+        |rig| rig.read(&[OTHER], &[]),
+    ];
+    for leave in leaves {
+        for (is_taken_back, wanted) in [(true, filled("one")), (false, values(&[]))] {
+            let rig = rig();
+            rig.fill(GAME, "one");
+            rig.read(&[GAME, OTHER], &[]);
+            if is_taken_back {
+                rig.saved.keep_when_taken_back(HOST, GAME);
+            }
+            leave(&rig);
+            assert_eq!(rig.held(GAME), wanted);
+            rig.read(&[GAME, OTHER], &[]);
+            leave(&rig);
+            assert_eq!(rig.held(GAME), values(&[]), "it left a second time");
+        }
+    }
+}
+
+#[test]
+fn an_arrow_that_could_not_be_taken_back_loses_its_values_when_it_is_removed() {
+    let rig = rig();
+    rig.fill(GAME, "one");
+    rig.saved.keep_when_taken_back(HOST, GAME);
+    rig.read(&[GAME], &[]);
+    rig.saved.was_not_taken_back(HOST, GAME);
+    rig.saved.forget(HOST, GAME).unwrap();
+    assert_eq!(rig.held(GAME), values(&[]));
+}
