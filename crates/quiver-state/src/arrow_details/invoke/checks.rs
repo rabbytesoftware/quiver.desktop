@@ -1,7 +1,7 @@
 use super::attempt::Attempt;
 use super::{PlatformCheck, StartAnswer};
 use crate::arrow_details::banner::Action;
-use crate::arrow_details::unfit::is_unfit_as_read;
+use crate::arrow_details::unfit::{has_no_target, is_unfit_as_read};
 use crate::consent::{asked_by, uncovered, ConsentArrow, ConsentQuestion};
 use crate::domain::{ArrowDetail, ConsentPermission};
 use crate::extensions::missing_parent;
@@ -59,7 +59,11 @@ impl Attempt<'_> {
             return None;
         }
         let platform = self.starts.host.platform_of(&self.request.host)?;
-        is_unfit_as_read(detail, &platform).then_some(StartAnswer::OtherPlatform(platform))
+        let is_unfit = match action.installs() {
+            true => is_unfit_as_read(detail, &platform),
+            false => has_no_target(detail, &platform),
+        };
+        is_unfit.then_some(StartAnswer::OtherPlatform(platform))
     }
 
     async fn named_in(

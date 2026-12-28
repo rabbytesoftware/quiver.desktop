@@ -21,6 +21,7 @@ impl TileInput {
             state: (!entry.awaits_state).then_some(entry.state),
             user_installed: true,
             can_start: entry.can_start(),
+            starts_on_the_host: entry.startable == Some(true),
             interface: Interface::from(entry),
             marks: Marks::from(entry),
             steps_done: steps_done(entry),

@@ -39,7 +39,7 @@ impl TileInput {
 
     pub(crate) fn is_unfit(&self) -> bool {
         let host = self.host_platform.as_deref();
-        is_unfit(&self.marks.compatible_os, host.unwrap_or(NO_PLATFORM))
+        !self.starts_on_the_host && is_unfit(&self.marks.compatible_os, host.unwrap_or(NO_PLATFORM))
     }
 
     fn known(&self) -> ArrowDetail {

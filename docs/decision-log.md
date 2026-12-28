@@ -1555,5 +1555,8 @@ press. `is_unfit` decides it from the platforms that are known, and without any,
 is offered.
 
 Two cases stay with Core. A row with a release ahead moves to that release before its target is looked for, and nobody
-here knows the targets of that release. Adding to the library doesn't look at the platform, so "Add to Library anyway"
+here knows the targets of that release. An extension moves to the newest release its app accepts. Adding to the library doesn't look at the platform, so "Add to Library anyway"
 is the one question that is left.
+
+The library's list has the platforms of an arrow's first version for all of its versions. `startable` is told for each,
+and only a version with a target for the host has it, so such a row is offered whatever the list says.

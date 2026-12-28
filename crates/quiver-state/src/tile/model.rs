@@ -95,7 +95,7 @@ fn publisher(input: &TileInput) -> Option<String> {
 mod tests {
     use super::*;
     use crate::arrow_details::banner::Action;
-    use crate::domain::{ArrowState, Extends};
+    use crate::domain::{ArrowEntry, ArrowState, Extends};
     use crate::tile::{BadgePolicy, Marks, TileBadgeKind};
 
     fn installed(state: ArrowState) -> TileInput {
@@ -249,6 +249,19 @@ mod tests {
                 ..TileInput::arrow("github.com/a/b", "B")
             });
             assert_eq!(tile.is_unfit, expected, "{made_for:?} {host:?} {action:?}");
+        }
+        for (startable, expected) in [(None, true), (Some(true), false)] {
+            let row = ArrowEntry {
+                compatible_os: vec!["linux/amd64".into()],
+                startable,
+                ..ArrowEntry::default()
+            };
+            let tile = build_tile(&TileInput {
+                host_platform: Some(MAC.into()),
+                offered: vec![Action::Install],
+                ..TileInput::from_arrow_entry(&row)
+            });
+            assert_eq!(tile.is_unfit, expected, "{startable:?}");
         }
     }
 }

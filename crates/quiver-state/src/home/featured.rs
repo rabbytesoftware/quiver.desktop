@@ -1,7 +1,7 @@
 use crate::arrow_details::banner::{action_row, Action, ProgressBlock};
 use crate::arrow_details::live::known_by_row;
 use crate::arrow_details::page::{not_made_for, PageNotice};
-use crate::arrow_details::unfit::is_unfit;
+use crate::arrow_details::unfit::{is_unfit, is_unfit_row};
 use crate::domain::ArrowDetail;
 use crate::downloads::HostDownloads;
 use crate::i18n::Translator;
@@ -27,15 +27,14 @@ impl Featured {
         platform: &str,
         translator: &Translator,
     ) -> Self {
-        let made_for = match &listed.row {
-            Some(row) => &row.compatible_os,
-            None => &listed.found.compatible_os,
+        let is_unfit = match &listed.row {
+            Some(row) => is_unfit_row(row, platform),
+            None => is_unfit(&listed.found.compatible_os, platform),
         };
         let known = Self::known(listed, downloads, name_of, translator);
         let would_install = known.main.as_ref().is_some_and(Action::installs);
-        let is_unfit = would_install && is_unfit(made_for, platform);
         Self {
-            notice: is_unfit.then(|| not_made_for(platform, translator)),
+            notice: (would_install && is_unfit).then(|| not_made_for(platform, translator)),
             ..known
         }
     }

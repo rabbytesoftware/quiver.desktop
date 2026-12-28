@@ -2,7 +2,7 @@ use crate::arrow_details::banner::Offer;
 use crate::arrow_details::live::{known_by_row, with_live};
 use crate::arrow_details::removal::{is_still_offered, removal_to_ask, Removal};
 use crate::arrow_details::settings_dialog::Management;
-use crate::arrow_details::unfit::{is_unfit, is_unfit_as_read};
+use crate::arrow_details::unfit::{is_unfit_as_read, is_unfit_row};
 use crate::domain::{ArrowDetail, ArrowEntry};
 use crate::downloads::HostDownloads;
 use crate::tile::Interface;
@@ -44,7 +44,7 @@ impl ArrowNow<'_> {
             return is_unfit_as_read(detail, self.platform);
         }
         let row = self.row;
-        row.is_some_and(|row| is_unfit(&row.compatible_os, self.platform))
+        row.is_some_and(|row| is_unfit_row(row, self.platform))
     }
 
     pub fn removal_to_ask(&self) -> Option<Removal> {

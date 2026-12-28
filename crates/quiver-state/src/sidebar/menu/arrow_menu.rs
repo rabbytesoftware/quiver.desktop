@@ -47,9 +47,9 @@ impl ArrowMenu {
         platforms: &[String],
         host: &str,
     ) -> Self {
-        let is_unread = self.arrow.targets.is_empty();
+        let is_found = !self.arrow.user_installed;
         Self {
-            is_unfit: self.is_unfit || (is_unread && is_unfit(platforms, host)),
+            is_unfit: self.is_unfit || (is_found && is_unfit(platforms, host)),
             ..self
         }
     }

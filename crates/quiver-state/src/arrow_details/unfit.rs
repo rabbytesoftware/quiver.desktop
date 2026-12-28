@@ -1,4 +1,4 @@
-use crate::domain::{is_platform_supported, ArrowDetail};
+use crate::domain::{is_platform_supported, ArrowDetail, ArrowEntry};
 
 pub fn is_unfit(
     made_for: &[String],
@@ -8,13 +8,26 @@ pub fn is_unfit(
     is_known && made_for.iter().all(|platform| platform != host)
 }
 
-pub fn is_unfit_as_read(
+pub fn is_unfit_row(
+    row: &ArrowEntry,
+    host: &str,
+) -> bool {
+    row.startable != Some(true) && is_unfit(&row.compatible_os, host)
+}
+
+pub fn has_no_target(
     detail: &ArrowDetail,
     host: &str,
 ) -> bool {
     let is_known = !detail.targets.is_empty() && !host.is_empty();
-    let is_newest = detail.available.is_none();
-    is_known && is_newest && !is_platform_supported(&detail.targets, host)
+    is_known && !is_platform_supported(&detail.targets, host)
+}
+
+pub fn is_unfit_as_read(
+    detail: &ArrowDetail,
+    host: &str,
+) -> bool {
+    detail.available.is_none() && has_no_target(detail, host)
 }
 
 #[cfg(test)]
@@ -44,6 +57,7 @@ mod tests {
             };
             let found = (is_unfit(&platforms, host), is_unfit_as_read(&detail, host));
             assert_eq!(found, (expected, expected), "{made_for:?} {host}");
+            assert_eq!(has_no_target(&detail, host), expected);
             let ahead = ArrowDetail {
                 available: Some(AvailableVersion {
                     reference: "v2".into(),
@@ -52,6 +66,18 @@ mod tests {
                 ..detail
             };
             assert!(!is_unfit_as_read(&ahead, host), "{made_for:?} {host}");
+        }
+    }
+
+    #[test]
+    fn a_row_that_starts_on_the_host_fits_whatever_the_list_of_its_arrow_says() {
+        for (startable, expected) in [(None, true), (Some(false), true), (Some(true), false)] {
+            let row = ArrowEntry {
+                compatible_os: vec![LINUX.into()],
+                startable,
+                ..ArrowEntry::default()
+            };
+            assert_eq!(is_unfit_row(&row, MAC), expected, "{startable:?}");
         }
     }
 }
