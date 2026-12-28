@@ -119,7 +119,6 @@ mod tests {
                     job(GAME, DownloadStage::Queued),
                 ],
                 paused,
-                ..DownloadQueue::default()
             },
             progress: Some(DownloadProgress {
                 job_id: THEME.into(),
