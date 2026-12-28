@@ -150,6 +150,7 @@ jobs:
   lint:
     name: Lint - fmt, deny, audit, machete, structure
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     needs: validate-branch
     steps:
     - uses: actions/checkout@v4
@@ -175,6 +176,7 @@ jobs:
   test:
     name: Test - clippy, test (ubuntu)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     needs: validate-branch
     env:
       ZED_ALLOW_EMULATED_GPU: '1'
@@ -197,6 +199,7 @@ jobs:
   build:
     name: Build - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     needs: validate-branch
     strategy:
       fail-fast: false
