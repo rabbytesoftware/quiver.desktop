@@ -1,3 +1,4 @@
+mod not_for_the_host;
 mod version_and_size;
 
 use std::collections::BTreeMap;
@@ -6,7 +7,6 @@ use super::*;
 use crate::arrow_details::banner::example_game::*;
 use crate::arrow_details::banner::Action;
 use crate::arrow_details::channel::{ChannelFacts, ChannelKind, ChannelSelection};
-use crate::arrow_details::page::NoticeAction;
 use crate::arrow_details::removal::Removal;
 use crate::arrow_details::tries::{Tried, Tries, TryEnd, TryFailure};
 use crate::arrow_details::version::SwitchAffordance;
@@ -262,33 +262,6 @@ fn an_extension_another_installed_arrow_needs_cannot_be_uninstalled() {
             used_by,
         };
         assert_eq!(read[0].uninstall, Some(expected));
-    }
-}
-
-#[test]
-fn an_extension_not_made_for_the_host_says_so_beside_an_install_that_is_off() {
-    let made_for = |platform: &str, state| ArrowEntry {
-        compatible_os: vec![platform.into()],
-        ..theme(state)
-    };
-    for (row, is_unfit, notice) in [
-        (
-            made_for("linux/amd64", S::Absent),
-            true,
-            Some("Not made for macOS · arm64"),
-        ),
-        (made_for(MAC, S::Absent), false, None),
-        (theme(S::Absent), false, None),
-        (made_for("linux/amd64", S::Outdated), false, None),
-    ] {
-        let read = lines(
-            row.clone(),
-            &HostDownloads::default(),
-            &Tries::default(),
-            &[],
-        );
-        let line = read[0].notice.as_ref().map(|notice| notice.line.as_str());
-        assert_eq!((read[0].is_unfit, line), (is_unfit, notice), "{row:?}");
     }
 }
 

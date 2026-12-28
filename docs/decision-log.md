@@ -1549,7 +1549,7 @@ classifier has it. A name with anything behind it, such as `stable-2026-10-13-59
 
 ## 2026-12-28 — What isn't made for the host can't be installed there
 
-quiver.core refuses every install, update and start of an arrow without a target for its own platform, and it looks the
+quiver.core refuses every install and start of an arrow without a target for its own platform, and it looks the
 platform up exactly. So Install is off from the start, with the reason beside it, instead of being refused after the
 press. `is_unfit` decides it from the platforms that are known, and without any, or without the host's own, the install
 is offered.
