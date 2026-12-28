@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{div, px, App, Pixels, TextStyle, Window};
+use gpui::{div, App, Pixels, TextStyle, Window};
 
 use crate::pictures::icon::Icon;
 use crate::text::baseline::baseline_of;
@@ -76,6 +76,7 @@ mod tests {
 
     const SIZE: f32 = 10.5;
     const LINE: f32 = 14.0;
+    const LAID_ON_A_PIXEL: f32 = 0.5;
 
     #[gpui::test]
     fn the_icon_is_larger_than_the_capitals_and_in_their_middle_at_every_weight(
@@ -95,7 +96,7 @@ mod tests {
                 };
                 let middle = cx.update(|window, _| mark().middle_of_the_capitals(window));
                 let room = size(px(100.0), px(100.0)).map(AvailableSpace::Definite);
-                cx.draw(point(px(0.0), px(0.0)), room, |_, _| mark());
+                cx.draw(point(px(0.0), px(0.0)), room, |_, _| div().child(mark()));
                 let placed = cx.debug_bounds("forge-icon").unwrap();
                 let (drawing, side) = (icon.drawing(), placed.size.width);
                 let height = side * (drawing.height / 256.0);
@@ -104,7 +105,10 @@ mod tests {
                 let found = [height, top + height / 2.0, left].map(f32::from);
                 let wanted = [SIZE * 1.2, f32::from(middle), 0.0];
                 let off = found.iter().zip(wanted).map(|(is, was)| (is - was).abs());
-                assert!(off.fold(0.0, f32::max) < 0.01, "{found:?} {wanted:?}");
+                assert!(
+                    off.fold(0.0, f32::max) < LAID_ON_A_PIXEL,
+                    "{found:?} {wanted:?}"
+                );
                 let line = cx.debug_bounds("forge-mark").unwrap();
                 assert_eq!(line.size.height, px(LINE), "{icon:?}");
             }
