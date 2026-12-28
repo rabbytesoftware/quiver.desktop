@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::checks::{adds_to_library, has_no_app, parent_to_open};
+use super::checks::{adds_to_library, has_no_app, not_accepted, parent_to_open};
 use super::run_values::RunValues;
 use super::{StartAnswer, StartRequest, Starts};
 use crate::arrow_details::banner::{variables_read, Action};
@@ -190,8 +190,10 @@ impl<'a> Attempt<'a> {
         if refusal.is_some_and(has_no_app) {
             self.starts.read_library_again();
         }
-        match refusal.and_then(|err| parent_to_open(err, &detail)) {
-            Some(parent) => Ok(parent),
+        let known = refusal
+            .and_then(|err| parent_to_open(err, &detail).or_else(|| not_accepted(err, &detail)));
+        match known {
+            Some(known) => Ok(known),
             None => answer,
         }
     }

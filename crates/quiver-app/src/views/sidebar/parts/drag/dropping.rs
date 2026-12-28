@@ -138,7 +138,8 @@ impl Sidebar {
         let on_added = move |cx: &mut App| {
             view.update(cx, |sidebar, cx| sidebar.card_added(&added, landing, cx));
         };
-        add_to_library(&self.app, &arrow.host, &arrow.namespace, on_added, cx);
+        let (host, namespace) = (&arrow.host, &arrow.namespace);
+        add_to_library(&self.app, host, namespace, &arrow.name, on_added, cx);
     }
 
     fn card_added(

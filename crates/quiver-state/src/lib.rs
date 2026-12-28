@@ -21,6 +21,7 @@ pub mod page_state;
 pub mod persistence;
 pub mod queries;
 pub mod recommended;
+pub mod refused;
 pub mod remote;
 pub mod saved_settings;
 pub mod search;

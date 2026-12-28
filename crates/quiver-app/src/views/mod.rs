@@ -23,6 +23,7 @@ pub mod menus;
 #[cfg(test)]
 pub mod open_app;
 pub mod recommended;
+pub mod refused;
 pub mod remote;
 pub mod removal;
 pub mod row_note;

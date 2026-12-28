@@ -25,7 +25,6 @@ use crate::arrow_details::invoke::PlatformCheck;
 use crate::arrow_details::release_variables::{
     release_variables, ReleaseFailure, ReleaseResolveErrorKind, QUIVER_DESKTOP_NAMESPACE,
 };
-use crate::arrow_details::tries::{FailedTry, Tried, TryFailure};
 use crate::arrow_details::variable_form::FieldError;
 use crate::consent::{ConsentGroup, ConsentPort, ConsentQuestion};
 use crate::core_api::{ApiError, ApiResult, FakeCoreApi, Method};
@@ -147,17 +146,4 @@ fn refuse(
 ) {
     rig.api
         .route_error(method, path, 422, "a service cannot start");
-}
-
-fn failed(tried: Tried) -> Option<FailedTry> {
-    Some(FailedTry {
-        shown_on: GAME.into(),
-        acts_on: GAME.into(),
-        tried,
-        failure: TryFailure::Refused("a service cannot start".into()),
-    })
-}
-
-fn shown(rig: &Rig) -> Option<FailedTry> {
-    rig.starts.tries().failed(LOCAL_CONNECTION_ID, GAME)
 }

@@ -67,6 +67,7 @@ fn tile(
         kept_end: None,
     };
     let request = finished.try_again(&model.services.host.id());
+    let request = request.map(|request| request.named(&finished.tile.name));
     let again = request.map(|request| {
         let id = format!("downloads.again.{}", job.id);
         let app = app.clone();

@@ -5,9 +5,13 @@ mod gtk_alert;
 #[cfg(target_os = "linux")]
 mod gtk_shield;
 #[cfg(any(windows, target_os = "macos", test))]
+mod notice;
+#[cfg(any(windows, target_os = "macos", test))]
 mod question;
 #[cfg(target_os = "macos")]
 mod sheet;
+#[cfg(target_os = "linux")]
+mod shown_words;
 #[cfg(windows)]
 mod task_dialog;
 
@@ -38,7 +42,7 @@ impl SystemAlert for NativeAlert {
         let answered = |answer: Option<AlertAnswer>, window: &mut Window, cx: &mut App| {
             let answer = answer.unwrap_or_else(|| {
                 log::warn!("the system alert could not be shown");
-                AlertAnswer::Cancel
+                AlertAnswer::NotShown
             });
             on_answer(answer, window, cx);
         };

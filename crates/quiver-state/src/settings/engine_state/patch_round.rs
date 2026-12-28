@@ -1,11 +1,10 @@
-use crate::settings::{ConfigView, PatchResult, Rejection};
+use crate::settings::{ConfigView, PatchResult, Patched, Rejection};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PatchRound {
     unanswered: usize,
     pub rejected: Vec<Rejection>,
     pub view: Option<ConfigView>,
-    pub error: Option<String>,
 }
 
 impl PatchRound {
@@ -19,15 +18,12 @@ impl PatchRound {
 
     pub fn answered(
         &mut self,
-        answer: Result<(PatchResult, ConfigView), String>,
+        answer: Patched,
     ) {
         self.unanswered = self.unanswered.saturating_sub(1);
-        match answer {
-            Ok((result, view)) => {
-                self.take_result(result);
-                self.view = Some(view);
-            }
-            Err(message) => self.error = Some(message),
+        if let Ok((result, view)) = answer {
+            self.take_result(result);
+            self.view = Some(view);
         }
     }
 

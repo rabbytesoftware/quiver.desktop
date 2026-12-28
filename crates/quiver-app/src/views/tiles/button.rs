@@ -1,4 +1,5 @@
 use gpui::{App, Entity};
+use quiver_state::arrow_details::invoke::StartRequest;
 use quiver_state::namespace::bare_namespace;
 use quiver_state::tile::{CardButton, TileInput, TileModel};
 use quiver_ui::{IconName, TileAction};
@@ -14,10 +15,14 @@ pub(super) fn button(
 ) -> Option<TileAction> {
     let button = model.button?;
     let label = app.read(cx).t(button.label());
-    let (acts_on, app) = (model.target.clone(), app.clone());
+    let (acts_on, name, app) = (model.target.clone(), card.name.clone(), app.clone());
     let id = format!("tile.{}.start", bare_namespace(&card.namespace));
     let action = TileAction::new(id, label, move |_, _, cx| match button.action() {
-        Some(action) => starting::act(&app, &acts_on, action, cx),
+        Some(action) => {
+            let host = app.read(cx).services.host.id();
+            let request = StartRequest::new(&host, &acts_on, action).named(&name);
+            starting::start(&app, request, cx);
+        }
         None => app.update(cx, |model, cx| model.open_own_window(&acts_on, cx)),
     });
     let action = action.disabled(model.is_unfit);

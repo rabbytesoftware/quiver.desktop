@@ -12,6 +12,7 @@ use super::{app_with, is_read, only_for_windows};
 use crate::model::{AppModel, Route};
 use crate::views::arrow_page::shown_arrow::ShownArrow;
 use crate::views::arrow_page::ArrowPageView;
+use crate::views::refused::tell_refusals_here;
 use crate::views::starting::testing::GAME;
 
 const WINDOW: f32 = 1440.0;
@@ -61,6 +62,7 @@ pub fn page_of<'a>(
     let (_, window) = cx.add_window_view(|window, cx| {
         let page = cx.new(|cx| ArrowPageView::new(shown.clone(), namespace, window, cx));
         kept = Some(page.clone());
+        tell_refusals_here(&shown, window, cx);
         let whole = cx.new(|_| PageAndModals { app: shown, page });
         Root::new(whole, window, cx)
     });

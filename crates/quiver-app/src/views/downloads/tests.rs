@@ -1,5 +1,6 @@
 mod failed_jobs;
 mod outside;
+mod refused_requests;
 mod waiting_jobs;
 
 use std::cell::Cell;
@@ -370,22 +371,6 @@ async fn a_card_over_the_large_one_would_be_downloaded_now_and_over_itself_stays
         assert_eq!(over, expected);
         window.simulate_mouse_up(itself, MouseButton::Left, Modifiers::none());
     }
-}
-
-#[gpui::test]
-async fn a_refused_request_is_told(cx: &mut TestAppContext) {
-    let (app, core) = with_downloads(cx).await;
-    core.route_fn(Method::Post, "/v0/download/caddy/pause", |_| async {
-        Err(ApiError::new("its steps have started", 422))
-    });
-    let shown = app.clone();
-    let (_, window) = open(cx, shown);
-    click(window, "downloads.pause");
-    wait_for(&app, window, |app| {
-        app.toast()
-            .is_some_and(|(_, said)| said.contains("its steps have started"))
-    })
-    .await;
 }
 
 #[gpui::test]

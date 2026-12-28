@@ -164,7 +164,7 @@ async fn a_refused_pairing_code_saves_nothing() {
         .await
         .unwrap_err();
 
-    assert!(matches!(err, Error::Pairing(_)), "got {err:?}");
+    assert!(matches!(err, Error::PairingRefused(_)), "got {err:?}");
     assert!(h.manager.remotes.all().is_empty());
     assert!(h.events.changes.lock().unwrap().is_empty());
 }

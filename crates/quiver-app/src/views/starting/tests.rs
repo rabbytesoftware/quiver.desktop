@@ -1,13 +1,13 @@
-use gpui::{Empty, TestAppContext, Window};
+use gpui::{TestAppContext, Window};
 use quiver_state::arrow_app::ArrowWindowsState;
 use quiver_state::arrow_details::removal::Removal;
 use quiver_state::core_api::Method;
 use quiver_state::domain::ConnectionStatus;
-use quiver_ui::ToastKind;
 
 use super::testing::{core_app, press, wait_for, ModalsOf, GAME, START_GAME, STOP_GAME};
 use super::*;
 use crate::views::consent::{CONFIRM, CONSENT_MODAL};
+use crate::views::refused::testing::Refusals;
 
 #[gpui::test]
 async fn a_start_that_needs_consent_asks_and_sends_nothing(cx: &mut TestAppContext) {
@@ -45,31 +45,38 @@ async fn a_stop_is_sent_and_is_no_start_of_a_window(cx: &mut TestAppContext) {
     core.wait_call(Method::Post, STOP_GAME).await;
 }
 
-async fn told_at_once_and_not_kept(
+async fn told_at_once(
+    title: &str,
     press: impl FnOnce(&Entity<AppModel>, &mut Window, &mut App),
     cx: &mut TestAppContext,
 ) {
-    let (app, _core) = core_app(cx).await;
-    let (_, window) = cx.add_window_view(|_, _| Empty);
-    let status = app.read_with(window, |model, _| model.services.status.clone());
+    let (app, core) = core_app(cx).await;
+    let mut refusals = Refusals::of(&app, cx);
+    let status = app.read_with(refusals.window, |model, _| model.services.status.clone());
     status.set_status(ConnectionStatus::Disconnected);
-    window.update(|window, cx| press(&app, window, cx));
-    app.read_with(window, |model, _| {
-        let told = (ToastKind::Error, "Can’t reach quiver.core".into());
-        assert_eq!(model.toast(), Some(told));
+    refusals.window.update(|window, cx| press(&app, window, cx));
+    refusals
+        .is_told_alone(title, "Can't reach quiver.core.")
+        .await;
+    app.read_with(refusals.window, |model, _| {
         assert_eq!(model.hosting, ArrowWindowsState::default());
         assert_eq!(model.modals.views().count(), 0);
     });
-    status.set_status(ConnectionStatus::Ready);
-    window.run_until_parked();
-    app.read_with(window, |model, _| {
-        assert_eq!(model.services.starts.tries().failed("local", GAME), None);
-    });
+    assert_eq!(core.calls(), []);
 }
 
 #[gpui::test]
-async fn a_start_while_core_is_away_is_told_and_not_kept(cx: &mut TestAppContext) {
-    told_at_once_and_not_kept(|app, _, cx| act(app, GAME, Action::Start, cx), cx).await;
+async fn a_start_while_core_is_away_is_told(cx: &mut TestAppContext) {
+    let start = |app: &_, _: &mut _, cx: &mut _| act(app, GAME, Action::Start, cx);
+    told_at_once("Couldn't start game", start, cx).await;
+}
+
+#[gpui::test]
+async fn an_add_while_core_is_away_is_told(cx: &mut TestAppContext) {
+    let add = |app: &_, _: &mut _, cx: &mut _| {
+        add_to_library(app, "local", GAME, "osu!", |_| {}, cx);
+    };
+    told_at_once("Couldn't add osu! to your library", add, cx).await;
 }
 
 fn leaves(removal: Removal) -> impl FnOnce(&Entity<AppModel>, &mut Window, &mut App) {
@@ -80,11 +87,12 @@ fn leaves(removal: Removal) -> impl FnOnce(&Entity<AppModel>, &mut Window, &mut 
 }
 
 #[gpui::test]
-async fn an_uninstall_while_core_is_away_is_told_and_not_kept(cx: &mut TestAppContext) {
-    told_at_once_and_not_kept(leaves(Removal::Uninstall), cx).await;
+async fn an_uninstall_while_core_is_away_is_told(cx: &mut TestAppContext) {
+    told_at_once("Couldn't uninstall game", leaves(Removal::Uninstall), cx).await;
 }
 
 #[gpui::test]
 async fn a_removal_while_core_is_away_is_told_and_asks_nothing(cx: &mut TestAppContext) {
-    told_at_once_and_not_kept(leaves(Removal::RemoveFromLibrary), cx).await;
+    let title = "Couldn't remove game from your library";
+    told_at_once(title, leaves(Removal::RemoveFromLibrary), cx).await;
 }

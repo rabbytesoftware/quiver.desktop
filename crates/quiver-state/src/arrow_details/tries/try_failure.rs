@@ -8,9 +8,11 @@ use crate::{Error, Result};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TryFailure {
+    Failed(Error),
     Refused(String),
     NotAccepted {
         refusal: Refusal,
+        parent: Option<String>,
         message: String,
     },
     ExtensionStays {
@@ -18,6 +20,7 @@ pub enum TryFailure {
         message: String,
     },
     OtherPlatform(String),
+    ParentMissing(String),
     FixValues(Vec<(String, FieldError)>),
     ReleaseFailed(ReleaseFailure),
 }
@@ -25,35 +28,47 @@ pub enum TryFailure {
 impl TryFailure {
     pub fn kind(&self) -> &'static str {
         match self {
-            Self::Refused(_) => "refused",
+            Self::Failed(_) | Self::Refused(_) => "refused",
             Self::NotAccepted { .. } => "an extension doesn't fit",
             Self::ExtensionStays { .. } => "an extension stays",
             Self::OtherPlatform(_) => "not for this platform",
+            Self::ParentMissing(_) => "its app isn't installed",
             Self::FixValues(_) => "values that don't fit",
             Self::ReleaseFailed(_) => "no release",
         }
     }
 
     fn refused_by_core(refused: &ApiError) -> Self {
-        let message = refused.message.clone();
-        let code = refused.code.as_deref().unwrap_or_default();
-        match Refusal::of(code, refused.detail.as_deref()) {
-            Some(refusal) => Self::NotAccepted { refusal, message },
-            None => Self::Refused(message),
+        match Refusal::in_answer(refused) {
+            Some(refusal) => Self::NotAccepted {
+                refusal,
+                parent: None,
+                message: refused.message.clone(),
+            },
+            None => Self::Failed(Error::Api(refused.clone())),
         }
     }
 
     fn of_error(err: &Error) -> Option<Self> {
         match err {
-            Error::HostChanged | Error::Replaced { .. } => None,
+            Error::Replaced { .. } => None,
             Error::Api(refused) => Some(Self::refused_by_core(refused)),
-            err => Some(Self::Refused(err.to_string())),
+            err => Some(Self::Failed(err.clone())),
         }
     }
 
     pub fn of_start(answer: &Result<StartAnswer>) -> Option<Self> {
         match answer {
             Err(err) => Self::of_error(err),
+            Ok(StartAnswer::NotAccepted {
+                refusal,
+                parent,
+                message,
+            }) => Some(Self::NotAccepted {
+                refusal: refusal.clone(),
+                parent: parent.clone(),
+                message: message.clone(),
+            }),
             Ok(StartAnswer::OtherPlatform(platform)) => Some(Self::OtherPlatform(platform.clone())),
             Ok(StartAnswer::FixValues(fields)) => Some(Self::FixValues(fields.clone())),
             Ok(StartAnswer::ReleaseFailed(failure)) => Some(Self::ReleaseFailed(failure.clone())),
@@ -104,8 +119,8 @@ mod tests {
         Error::Api(ApiError::new("a service cannot start", 422))
     }
 
-    fn said() -> Option<TryFailure> {
-        Some(TryFailure::Refused("a service cannot start".into()))
+    fn failed(error: Error) -> Option<TryFailure> {
+        Some(TryFailure::Failed(error))
     }
 
     fn offline() -> ReleaseFailure {
@@ -127,13 +142,10 @@ mod tests {
         let arrow = || "game@stable".to_string();
         let silent = Error::KeychainSilent { namespace: arrow() };
         for (answer, expected) in [
-            (Err(refused()), said()),
-            (Err(Error::HostChanged), None),
+            (Err(refused()), failed(refused())),
+            (Err(Error::HostChanged), failed(Error::HostChanged)),
             (Err(Error::Replaced { namespace: arrow() }), None),
-            (
-                Err(silent.clone()),
-                Some(TryFailure::Refused(silent.to_string())),
-            ),
+            (Err(silent.clone()), failed(silent)),
             (
                 Ok(StartAnswer::OtherPlatform("linux/arm64".into())),
                 Some(TryFailure::OtherPlatform("linux/arm64".into())),
@@ -167,12 +179,12 @@ mod tests {
             message: "a service cannot start".into(),
         });
         for (answer, expected) in [
-            (Err(refused()), said()),
-            (Err(Error::HostChanged), None),
+            (Err(refused()), failed(refused())),
+            (Err(Error::HostChanged), failed(Error::HostChanged)),
             (Ok(stays), named),
             (
                 Ok(RemovalAnswer::Refused("a service cannot start".into())),
-                said(),
+                Some(TryFailure::Refused("a service cannot start".into())),
             ),
             (Ok(RemovalAnswer::Started), None),
             (Ok(RemovalAnswer::UnderWay), None),
@@ -188,7 +200,9 @@ mod tests {
         const SECRET: &str = "hunter2";
         let said = || SECRET.to_string();
         let failures = [
+            TryFailure::Failed(Error::Backend(said())),
             TryFailure::Refused(said()),
+            TryFailure::ParentMissing(said()),
             TryFailure::ExtensionStays {
                 extensions: vec![said()],
                 message: said(),
@@ -202,6 +216,7 @@ mod tests {
                         text: Some(said()),
                     }],
                 },
+                parent: Some(said()),
                 message: said(),
             },
             TryFailure::OtherPlatform(said()),
@@ -214,6 +229,8 @@ mod tests {
         let kinds = failures.map(|failure| failure.kind());
         let expected = [
             "refused",
+            "refused",
+            "its app isn't installed",
             "an extension stays",
             "an extension doesn't fit",
             "not for this platform",
@@ -227,8 +244,8 @@ mod tests {
     fn leaving_the_library_fails_only_with_an_error() {
         for (answer, expected) in [
             (Ok(()), None),
-            (Err(refused()), said()),
-            (Err(Error::HostChanged), None),
+            (Err(refused()), failed(refused())),
+            (Err(Error::HostChanged), failed(Error::HostChanged)),
         ] {
             assert_eq!(TryFailure::of_leaving(&answer), expected, "{answer:?}");
         }

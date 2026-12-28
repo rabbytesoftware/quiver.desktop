@@ -1,3 +1,5 @@
+mod asked_by;
+
 use std::sync::Arc;
 
 use gpui::{Context, Entity};
@@ -11,6 +13,8 @@ use tokio::sync::oneshot;
 
 use super::AppModel;
 use crate::bridge::{follow_store, spawn_action};
+
+pub(super) use self::asked_by::AskedBy;
 
 pub(super) fn crossing_on(connections: &ConnectionState) -> HostCrossing {
     match connections.connections.is_empty() {
@@ -26,7 +30,7 @@ pub(super) fn follow_connections(
     model.update(cx, |model, cx| {
         let connections = model.services.connections.clone();
         follow_store(cx, connections.store(), AppModel::follow_active_host);
-        model.keep_to_the_host_in_use(cx);
+        model.keep_to_the_host_in_use(AskedBy::Quiver, cx);
     });
 }
 
@@ -36,13 +40,22 @@ impl AppModel {
         host: &str,
         cx: &mut Context<Self>,
     ) {
+        self.cross_to(host, AskedBy::Person, cx);
+    }
+
+    pub(super) fn cross_to(
+        &mut self,
+        host: &str,
+        by: AskedBy,
+        cx: &mut Context<Self>,
+    ) {
         let Some(name) = self.name_of_host(host) else {
             return log::debug!("{host} is no longer among the hosts");
         };
         let status = self.services.status.status();
         let asked = self.crossing.update(|hosts| hosts.chosen(host, status));
         if let Some(ask) = asked {
-            self.connect_to(ask, name, cx);
+            self.connect_to(ask, name, by, cx);
         }
     }
 
@@ -57,18 +70,23 @@ impl AppModel {
         self.go_to_host(&host, cx);
     }
 
-    pub fn report_connection(
+    pub(super) fn report_connection(
         &mut self,
         outcome: &ConnectionOutcome,
         name: &str,
+        by: AskedBy,
         cx: &mut Context<Self>,
     ) {
-        let kind = match outcome.has_failed() {
-            true => ToastKind::Error,
-            false => ToastKind::Success,
+        if let Some(done) = toast_for(&self.translator, outcome, name) {
+            return self.show_toast(ToastKind::Success, done, cx);
+        }
+        let problem = self.services.status.problem();
+        let Some(refusal) = outcome.refusal(name, problem.as_ref(), &self.translator) else {
+            return;
         };
-        if let Some(message) = toast_for(&self.translator, outcome, name) {
-            self.show_toast(kind, message, cx);
+        match by {
+            AskedBy::Person => self.refuse(refusal, cx),
+            AskedBy::Quiver => self.show_toast(ToastKind::Error, refusal.in_one_line(), cx),
         }
     }
 
@@ -87,6 +105,7 @@ impl AppModel {
         &mut self,
         ask: HostAsk,
         name: String,
+        by: AskedBy,
         cx: &mut Context<Self>,
     ) {
         let services = Arc::clone(&self.services);
@@ -109,7 +128,7 @@ impl AppModel {
         };
         let handle = self.handle().clone();
         spawn_action(cx, &handle, work, move |model: &mut Self, outcome, cx| {
-            model.connected(&ask, &name, &outcome, cx);
+            model.connected(&ask, &name, by, &outcome, cx);
         });
     }
 
@@ -117,12 +136,13 @@ impl AppModel {
         &mut self,
         ask: &HostAsk,
         name: &str,
+        by: AskedBy,
         outcome: &ConnectionOutcome,
         cx: &mut Context<Self>,
     ) {
         let answer = self.crossing.update(|hosts| hosts.answered(ask, outcome));
         if answer == SwitchAnswer::Awaited {
-            self.report_connection(outcome, name, cx);
+            self.report_connection(outcome, name, by, cx);
         }
         self.follow_active_host(cx);
     }
@@ -132,7 +152,7 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) {
         if self.moves_to_the_active_host() {
-            self.keep_to_the_host_in_use(cx);
+            self.keep_to_the_host_in_use(AskedBy::Quiver, cx);
         }
     }
 
@@ -156,7 +176,7 @@ impl AppModel {
 mod tests {
     use gpui::TestAppContext;
     use quiver_state::connection::FakeBackend;
-    use quiver_state::remote::AddressProblem;
+    use quiver_state::refused::RefusedPress;
     use quiver_state::sidebar::CrossingStage;
     use quiver_state::Error;
     use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
@@ -295,7 +315,7 @@ mod tests {
         });
         go(&app, LAB, cx);
         is_settled(&app, cx).await;
-        let said = Some("Couldn't reach Home Lab".to_owned());
+        let said = Some("Couldn't reach Home Lab. Can't reach quiver.core.".to_owned());
         assert_eq!(told(&app, cx), (LAB.into(), said));
     }
 
@@ -306,7 +326,7 @@ mod tests {
             (Error::HostRemoved, None),
             (
                 Error::Certificate { host: LAB.into() },
-                Some("The certificate of lab isn't valid".to_owned()),
+                Some("Couldn't switch to Home Lab. The certificate of lab isn't valid.".to_owned()),
             ),
         ] {
             let [_, lab, _] = answered_by_hand(&backend);
@@ -351,28 +371,37 @@ mod tests {
     }
 
     #[gpui::test]
-    async fn the_sign_of_a_toast_says_how_it_went(cx: &mut TestAppContext) {
-        use ConnectionOutcome as O;
+    async fn only_a_host_that_quiver_goes_to_by_itself_is_told_in_a_passing_toast(
+        cx: &mut TestAppContext
+    ) {
         let (app, _) = app_with_lab(cx).await;
-        let lost = O::Connected {
-            status: ConnectionStatus::Disconnected,
-        };
-        for (outcome, expected) in [
-            (lost, ToastKind::Error),
-            (O::ConnectFailed, ToastKind::Error),
-            (O::Refused(AddressProblem::Unreachable), ToastKind::Error),
-            (O::Added, ToastKind::Success),
-            (O::AddFailed, ToastKind::Error),
-            (O::Renamed, ToastKind::Success),
-            (O::RenameFailed, ToastKind::Error),
-            (O::Removed, ToastKind::Success),
-            (O::RemoveFailed, ToastKind::Error),
-        ] {
-            app.update(cx, |model, cx| {
-                model.report_connection(&outcome, "Home Lab", cx);
-                let message = toast_for(&model.translator, &outcome, "Home Lab").unwrap();
-                assert_eq!(model.toast(), Some((expected, message.into())));
-            });
-        }
+        let lost = ConnectionOutcome::ConnectFailed(Error::Unreachable("down".into()));
+        let (added, reason) = (ConnectionOutcome::Added, "Can't reach quiver.core.");
+        let title = "Couldn't switch to Home Lab";
+        let press = RefusedPress::saying(title.into(), reason.into());
+        app.update(cx, |model, cx| {
+            model.refusals_are_told_in_a_window();
+            for (outcome, by, toast, refusal) in [
+                (
+                    &added,
+                    AskedBy::Person,
+                    Some((ToastKind::Success, "Added Home Lab".to_owned())),
+                    None,
+                ),
+                (
+                    &lost,
+                    AskedBy::Quiver,
+                    Some((ToastKind::Error, format!("{title}. {reason}"))),
+                    None,
+                ),
+                (&lost, AskedBy::Person, None, Some(press)),
+            ] {
+                model.passing_toast = None;
+                model.report_connection(outcome, "Home Lab", by, cx);
+                let toast = toast.map(|(kind, line)| (kind, line.into()));
+                assert_eq!(model.toast(), toast, "{outcome:?} {by:?}");
+                assert_eq!(model.begin_the_next_refusal(), refusal);
+            }
+        });
     }
 }

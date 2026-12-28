@@ -6,7 +6,7 @@ use super::attempt::Attempt;
 use super::leaving::{check_it_can_leave, still_there};
 use super::{KeychainLimits, OwnRelease, StartAnswer, StartRequest};
 use crate::arrow_details::banner::UNINSTALL;
-use crate::arrow_details::tries::{Tried, Tries, TryEnd, Turn};
+use crate::arrow_details::tries::{Tried, Tries, Turn};
 use crate::core_api::CoreApi;
 use crate::domain::ArrowDetail;
 use crate::extensions::{removal_answer, RemovalAnswer};
@@ -114,12 +114,15 @@ impl Starts {
     ) -> Result<StartAnswer> {
         self.still_on(&request.host)?;
         let tried = Tried::Action(request.action.clone());
-        let Some(turn) = self.tries.begin(&request.host, &request.namespace, tried) else {
+        let Some(turn) = self.tries.begin(&request.host, &request.namespace, &tried) else {
             return Ok(StartAnswer::UnderWay);
         };
-        let turn = turn.shown_on(&request.shown_on);
         let answer = self.attempt(request, &turn).await;
-        turn.end(TryEnd::of_start(&answer));
+        if answer.is_err() && turn.later.is_replaced() {
+            return Err(Error::Replaced {
+                namespace: request.namespace.clone(),
+            });
+        }
         answer
     }
 
@@ -162,12 +165,10 @@ impl Starts {
         namespace: &str,
     ) -> Result<RemovalAnswer> {
         self.still_on(host)?;
-        let Some(turn) = self.tries.begin(host, namespace, Tried::Uninstall) else {
+        let Some(_turn) = self.tries.begin(host, namespace, &Tried::Uninstall) else {
             return Ok(RemovalAnswer::UnderWay);
         };
-        let answer = self.remove(host, namespace).await;
-        turn.end(TryEnd::of_removal(&answer));
-        answer
+        self.remove(host, namespace).await
     }
 
     async fn leave(
@@ -204,12 +205,10 @@ impl Starts {
         namespace: &str,
     ) -> Result<()> {
         self.still_on(host)?;
-        let Some(turn) = self.tries.begin(host, namespace, Tried::RemoveFromLibrary) else {
+        let Some(_turn) = self.tries.begin(host, namespace, &Tried::RemoveFromLibrary) else {
             return Ok(());
         };
-        let answer = self.leave(host, namespace).await;
-        turn.end(TryEnd::of_leaving(&answer));
-        answer
+        self.leave(host, namespace).await
     }
 }
 

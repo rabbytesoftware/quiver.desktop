@@ -77,6 +77,8 @@ fn follow_button(
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use gpui::{Entity, TestAppContext};
     use quiver_state::core_api::Method;
     use quiver_ui::ToastKind;
@@ -84,9 +86,11 @@ mod tests {
     use super::{FOLLOW, UNFOLLOW};
     use crate::views::collection::tests::GAMES;
     use crate::views::collection::CollectionView;
+    use crate::views::refused::testing::Refusals;
     use crate::views::showing::{click, show};
     use crate::views::starting::testing::{core_app, wait_for};
 
+    const TOAST_IS_GONE: Duration = Duration::from_secs(3);
     const FOLLOWING: &str = "/v0/collection/github.com%2Frabbyte%2Fgame-servers/follow";
 
     fn is_followed(
@@ -101,38 +105,26 @@ mod tests {
     #[gpui::test]
     async fn a_follow_that_fails_is_told(cx: &mut TestAppContext) {
         let (app, core) = core_app(cx).await;
+        let mut refusals = Refusals::of(&app, cx);
         let shown = app.clone();
         let (view, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
-        let refused = (
-            UNFOLLOW,
-            "Couldn't unfollow Game Servers",
-            ToastKind::Error,
-            true,
-        );
-        let left = (
-            UNFOLLOW,
-            "Unfollowed Game Servers",
-            ToastKind::Success,
-            false,
-        );
-        let lost = (
-            FOLLOW,
-            "Couldn't follow Game Servers",
-            ToastKind::Error,
-            false,
-        );
-        core.route_error(Method::Delete, FOLLOWING, 503, "no answer");
-        core.route_error(Method::Post, FOLLOWING, 503, "no answer");
-        for (button, line, kind, expected) in [refused, left, lost] {
-            if kind == ToastKind::Success {
-                core.route_status(Method::Delete, FOLLOWING, 204, None);
-            }
-            click(window, button);
-            let told = Some((kind, line.into()));
-            wait_for(&app, window, |app| app.toast() == told).await;
-            window.run_until_parked();
-            assert_eq!(is_followed(&view, window), Some(expected), "{line}");
+        for method in [Method::Delete, Method::Post] {
+            core.route_error(method, FOLLOWING, 503, "no answer");
         }
+        click(window, UNFOLLOW);
+        let title = "Couldn't unfollow Game Servers";
+        refusals.is_told_alone(title, "No answer.").await;
+        assert_eq!(is_followed(&view, window), Some(true));
+        core.route_status(Method::Delete, FOLLOWING, 204, None);
+        click(window, UNFOLLOW);
+        wait_for(&app, window, |app| app.toast().is_some()).await;
+        app.update(window, |app, cx| app.toast_is_shown(cx));
+        window.executor().advance_clock(TOAST_IS_GONE);
+        window.run_until_parked();
+        click(window, FOLLOW);
+        let title = "Couldn't follow Game Servers";
+        refusals.is_told_alone(title, "No answer.").await;
+        assert_eq!(is_followed(&view, window), Some(false));
     }
 
     #[gpui::test]

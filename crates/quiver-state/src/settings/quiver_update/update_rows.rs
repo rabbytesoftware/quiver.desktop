@@ -1,11 +1,10 @@
-use super::{AboutLine, AvailableVersion, UpdateStep};
+use super::{AboutLine, AvailableVersion};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct UpdateRows {
     pub installed: Option<String>,
     pub available: AvailableVersion,
     pub problem: Option<String>,
-    pub retry: Option<UpdateStep>,
     pub can_check: bool,
     pub can_update: bool,
 }
@@ -46,7 +45,6 @@ mod tests {
                 installed: Some("v1".into()),
                 available,
                 problem: problem.map(Into::into),
-                retry: None,
                 can_check: true,
                 can_update: true,
             };

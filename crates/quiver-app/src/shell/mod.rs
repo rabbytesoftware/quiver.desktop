@@ -35,6 +35,7 @@ use crate::model::{AppModel, Route};
 use crate::views::carried_arrow::CarriedArrow;
 use crate::views::console::ConsoleDock;
 use crate::views::grid_page::disconnected;
+use crate::views::refused::tell_refusals_here;
 use crate::views::sidebar::{HostsRail, Sidebar};
 use crate::window::buttons_of;
 
@@ -73,6 +74,7 @@ impl AppShell {
         let console = cx.new(|cx| ConsoleDock::new(app.clone(), window, cx));
         let sidebar_focus = cx.focus_handle();
         cx.observe(&app, |_, _, cx| cx.notify()).detach();
+        tell_refusals_here(&app, window, cx);
         observe_store(cx, app.read(cx).services.clone().status.store());
         cx.observe_global::<Scenario>(|_, cx| cx.notify()).detach();
         cx.observe_window_activation(window, |shell, window, cx| shell.time_toast(window, cx))

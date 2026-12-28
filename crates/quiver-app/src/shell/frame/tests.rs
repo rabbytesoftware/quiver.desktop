@@ -233,7 +233,8 @@ async fn the_sidebar_the_keyboard_brought_stays_while_its_window_has_an_alert(
     assert!(focused.is_some());
 
     let notice = AlertNotice {
-        line: "not saved a.txt".into(),
+        title: "not saved a.txt".into(),
+        message: None,
         agree: "OK".into(),
     };
     cx.update(|window, cx| tell_in_alert(notice, |_, _, _| {}, window, cx));

@@ -36,6 +36,8 @@ pub const CLEAR: Key = Key::new("arrowDialog.clear");
 pub const CANCEL: Key = Key::new("arrowDialog.cancel");
 pub const SAVE: Key = Key::new("arrowDialog.save");
 pub const NOT_SAVED: Key = Key::new("arrowDialog.notSaved");
+pub const NOT_IN_KEYCHAIN: Key = Key::new("arrowDialog.notInKeychain");
+pub const ALLOWED_STAYS: Key = Key::new("arrowDialog.allowedStays");
 pub const SWITCH: Key = Key::new("arrowDialog.switch");
 pub const SWITCH_NOTE: Key = Key::new("arrowDialog.switchNote");
 pub const ROLLING: Key = Key::new("arrowDialog.rolling");
@@ -96,6 +98,14 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (
         NOT_SAVED,
         Message::Text("Couldn't save {variables} for {name}"),
+    ),
+    (
+        NOT_IN_KEYCHAIN,
+        Message::Text("The keychain didn't take it"),
+    ),
+    (
+        ALLOWED_STAYS,
+        Message::Text("Couldn't save the settings of {name}"),
     ),
     (SWITCH, Message::Text("Switch")),
     (

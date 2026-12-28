@@ -6,6 +6,7 @@ use quiver_state::settings::{EngineState, PatchResult, QuiverPart, SettingsTab};
 use serde_json::json;
 
 use crate::demo::settings as demo;
+use crate::views::refused::testing::Refusals;
 use crate::views::settings::core::testing::{
     check_of, failure, stable, update_of, with_two_versions,
 };
@@ -141,6 +142,23 @@ async fn the_path_is_set_up_with_a_press(cx: &mut TestAppContext) {
     open.press("settings.engine.path.setup");
     let is_ready = |core: &CoreSettings| core.path.status.as_ref().is_some_and(|path| path.on_path);
     wait_for(&open.core, open.window, is_ready).await;
+}
+
+#[gpui::test]
+async fn a_path_that_could_not_be_set_up_is_told_and_can_be_pressed_again(cx: &mut TestAppContext) {
+    let (app, api) = with_two_versions(cx).await;
+    let mut refusals = Refusals::of(&app, cx);
+    let mut open = OpenSettings::of(app, api, SettingsTab::Engine, cx);
+    open.api
+        .route_error(Method::Post, PATH, 500, "the profile is read-only");
+    open.press("settings.engine.path.setup");
+    refusals
+        .is_told_alone("Couldn't set up PATH", "The profile is read-only.")
+        .await;
+    let is_setting_up = open
+        .core
+        .read_with(open.window, |core, _| core.path.setting_up);
+    assert!(!is_setting_up);
 }
 
 #[gpui::test]

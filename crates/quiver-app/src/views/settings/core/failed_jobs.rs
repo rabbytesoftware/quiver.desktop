@@ -229,15 +229,8 @@ mod tests {
         let settings = after_a_failed_job(&app, cx).await;
         update(&settings, cx);
         wait_for(&settings, cx, is_answered).await;
-        assert_eq!(
-            settings.read_with(cx, |it, _| problem(it)).unwrap(),
-            "no answer"
-        );
+        assert_eq!(settings.read_with(cx, |it, _| problem(it)).unwrap(), WRONG);
         assert!(!has_closed_the_failure(&app, cx));
-        settings.update(cx, |settings, _| {
-            settings.updates.begin_check(CORE);
-            assert_eq!(problem(settings).unwrap(), WRONG);
-        });
     }
 
     #[gpui::test]

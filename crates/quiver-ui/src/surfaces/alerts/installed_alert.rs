@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use gpui::{App, Global, Window};
+use gpui::{App, Global, Window, WindowId};
 
 use crate::surfaces::alerts::alert_answer::AlertAnswer;
 use crate::surfaces::alerts::alert_guard::keep_shortcuts_from_behind_alerts;
@@ -29,15 +29,27 @@ pub fn ask_first(
     window: &mut Window,
     cx: &mut App,
 ) -> Option<OpenQuestion> {
-    let Some(alert) = cx.try_global::<InstalledAlert>() else {
-        log::warn!("no system alert is installed, so nothing was done");
+    let on_answer = |answer, window: &mut Window, cx: &mut App| {
+        if answer == AlertAnswer::Go {
+            go(window, cx);
+        }
+    };
+    ask_in_alert(request, on_answer, window, cx)
+}
+
+pub fn ask_in_alert(
+    request: AlertRequest,
+    on_answer: impl FnOnce(AlertAnswer, &mut Window, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<OpenQuestion> {
+    let asked_in = window.window_handle().window_id();
+    let Some(alert) = free_alert(asked_in, cx) else {
+        window.defer(cx, |window, cx| {
+            on_answer(AlertAnswer::NotShown, window, cx)
+        });
         return None;
     };
-    let (alert, asked_in) = (alert.0.clone(), window.window_handle().window_id());
-    if has_an_alert(asked_in, cx) {
-        log::debug!("a window has one alert at a time");
-        return None;
-    }
     let about = Rc::new(());
     let open = OpenQuestion::of(asked_in, &about);
     let asked = open.clone();
@@ -46,9 +58,7 @@ pub fn ask_first(
             return;
         }
         end_alert(asked_in, cx);
-        if answer == AlertAnswer::Go {
-            go(window, cx);
-        }
+        on_answer(answer, window, cx);
     };
     let on_answer = |answer, window: &mut Window, cx: &mut App| {
         window.defer(cx, move |window, cx| end(answer, window, cx));
@@ -58,6 +68,21 @@ pub fn ask_first(
     Some(open)
 }
 
+fn free_alert(
+    window: WindowId,
+    cx: &App,
+) -> Option<Rc<dyn SystemAlert>> {
+    let Some(alert) = cx.try_global::<InstalledAlert>() else {
+        log::warn!("no system alert is installed, so none was shown");
+        return None;
+    };
+    if has_an_alert(window, cx) {
+        log::debug!("a window has one alert at a time");
+        return None;
+    }
+    Some(alert.0.clone())
+}
+
 pub fn tell_in_alert(
     notice: AlertNotice,
     on_sight: impl FnOnce(AlertSight, &mut Window, &mut App) + 'static,
@@ -65,9 +90,7 @@ pub fn tell_in_alert(
     cx: &mut App,
 ) {
     let told_in = window.window_handle().window_id();
-    let alert = cx.try_global::<InstalledAlert>();
-    let free = alert.filter(|_| !has_an_alert(told_in, cx));
-    let Some(alert) = free.map(|alert| alert.0.clone()) else {
+    let Some(alert) = free_alert(told_in, cx) else {
         return window.defer(cx, |window, cx| on_sight(AlertSight::NotShown, window, cx));
     };
     let end = move |sight, window: &mut Window, cx: &mut App| {

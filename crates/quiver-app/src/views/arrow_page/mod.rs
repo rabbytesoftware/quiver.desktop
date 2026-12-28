@@ -29,6 +29,7 @@ use self::hero::OpenPreview;
 pub(crate) use self::icon::icon_of;
 use self::overview::Readme;
 use self::settings_dialog::SettingsDialog;
+pub use self::settings_dialog::SETTINGS;
 use self::shown_arrow::ShownArrow;
 use crate::model::AppModel;
 use crate::views::grid_page::{back_link, content_width, failed_read, page};

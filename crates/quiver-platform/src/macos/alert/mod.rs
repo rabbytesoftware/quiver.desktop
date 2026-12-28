@@ -1,4 +1,3 @@
-mod notice;
 mod open_sheet;
 
 use std::cell::Cell;
@@ -12,9 +11,8 @@ use objc2_foundation::NSString;
 
 use super::tone::appearance_of;
 use super::HostView;
-use crate::{Question, Tone};
+use crate::{Notice, Question, Tone};
 
-pub use notice::Notice;
 pub use open_sheet::OpenSheet;
 
 const ESCAPE: &str = "\u{1b}";
@@ -93,7 +91,10 @@ fn alert_telling(
     main: MainThreadMarker,
 ) -> Retained<NSAlert> {
     let alert = NSAlert::new(main);
-    alert.setMessageText(&NSString::from_str(&notice.line));
+    alert.setMessageText(&NSString::from_str(&notice.title));
+    if let Some(message) = &notice.message {
+        alert.setInformativeText(&NSString::from_str(message));
+    }
     alert.setAlertStyle(NSAlertStyle::Warning);
     alert.addButtonWithTitle(&NSString::from_str(&notice.agree));
     alert

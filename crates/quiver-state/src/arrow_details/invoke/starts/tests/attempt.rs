@@ -1,6 +1,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
+use crate::arrow_details::not_accepted::Refusal;
 
 #[tokio::test]
 async fn an_arrow_from_outside_the_library_is_added_before_it_is_installed() {
@@ -28,7 +29,7 @@ async fn a_saved_value_the_new_version_refuses_is_shown_and_never_holds_a_stop()
 }
 
 #[tokio::test]
-async fn a_start_without_an_app_reads_the_library_again_and_is_kept() {
+async fn a_start_without_an_app_reads_the_library_again() {
     const MESSAGE: &str = "this arrow has no app to start";
     let request = StartRequest {
         allowed: internet(&["GAME_PORT"]),
@@ -53,13 +54,6 @@ async fn a_start_without_an_app_reads_the_library_again_and_is_kept() {
         );
         assert!(rig.starts.start(&request).await.is_err());
         assert_eq!(read.load(Ordering::SeqCst), reads, "{code}");
-        let expected = FailedTry {
-            shown_on: GAME.into(),
-            acts_on: GAME.into(),
-            tried: Tried::Action(Action::Start),
-            failure: TryFailure::Refused(MESSAGE.into()),
-        };
-        assert_eq!(shown(&rig), Some(expected), "{code}");
     }
 }
 
@@ -73,4 +67,32 @@ async fn what_core_already_runs_is_not_sent_again() {
     let removal = rig.starts.uninstall(LOCAL_CONNECTION_ID, GAME).await;
     assert_eq!(removal, Ok(RemovalAnswer::UnderWay));
     assert_eq!(rig.posts(), []);
+}
+
+#[tokio::test]
+async fn an_extension_its_app_does_not_accept_names_the_app_the_arrow_says() {
+    const PARENT: &str = "github.com/acme/parent";
+    let rig = rig();
+    rig.change_detail(|detail| {
+        detail["extends"] = json!(PARENT);
+        detail["extension_type"] = json!("themes");
+    });
+    let about = json!({"namespaces": [GAME], "problems": [{"rule": "ports_not_allowed"}]});
+    let answer = ApiError {
+        code: Some("extension_not_accepted".into()),
+        detail: Some(Box::new(about)),
+        ..ApiError::new("no", 422)
+    };
+    let refusal = Refusal::in_answer(&answer).unwrap();
+    rig.api
+        .route_fn(Method::Post, &format!("{RUN}/backup"), move |_| {
+            let answer = answer.clone();
+            async move { Err(answer) }
+        });
+    let wanted = StartAnswer::NotAccepted {
+        refusal,
+        parent: Some(PARENT.into()),
+        message: "no".into(),
+    };
+    assert_eq!(rig.starts.start(&backup()).await, Ok(wanted));
 }

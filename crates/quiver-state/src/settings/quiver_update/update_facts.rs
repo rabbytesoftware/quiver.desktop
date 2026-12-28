@@ -1,5 +1,4 @@
 use super::{NewestJob, Release, RowReads};
-use crate::arrow_details::invoke::ActionFailure;
 use crate::domain::{ArrowState, LastReturn};
 
 pub(super) struct UpdateFacts<'a> {
@@ -10,8 +9,7 @@ pub(super) struct UpdateFacts<'a> {
     pub is_checked: bool,
     pub is_update_sent: bool,
     pub is_check_sent: bool,
-    pub update_error: Option<&'a ActionFailure>,
-    pub check_error: Option<&'a ActionFailure>,
+    pub has_check_failed: bool,
     pub newest_job: &'a NewestJob,
     pub failed_run: Option<&'a LastReturn>,
 }

@@ -66,7 +66,6 @@ fn untouched_model() -> EngineModel {
         problem: None,
     };
     EngineModel {
-        patch_error: None,
         corrected: None,
         is_restart_required: false,
         ports: [

@@ -2,7 +2,8 @@ use gpui::{App, Context, Entity};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::{StartAnswer, StartRequest};
 
-use super::{answers, finish, Asked, AskedFrom};
+use super::refusing::{refuse_without_core, title_of};
+use super::{finish, Asked, AskedFrom};
 use crate::bridge::spawn_action;
 use crate::model::AppModel;
 
@@ -10,12 +11,13 @@ pub fn add_to_library(
     app: &Entity<AppModel>,
     host: &str,
     arrow: &str,
+    name: &str,
     on_added: impl FnOnce(&mut App) + 'static,
     cx: &mut App,
 ) {
-    let request = StartRequest::new(host, arrow, Action::AddToLibrary);
+    let request = StartRequest::new(host, arrow, Action::AddToLibrary).named(name);
     app.update(cx, |model, cx| {
-        if answers::tell_when_core_is_away(model, cx) {
+        if refuse_without_core(model, |model| title_of(&request, model), cx) {
             return;
         }
         model.landings.forget(host, arrow);

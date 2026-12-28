@@ -70,13 +70,16 @@ Async work runs on the tokio runtime, the result comes back on the UI thread, in
 
 ```rust
 spawn_action(cx, m.handle(), async move { mutations.stop(&ns, &vars).await },
-    |this: &mut MyView, result, cx| { this.error = result.err().map(|e| e.to_string()); cx.notify(); });
+    |this: &mut MyView, result, cx| { this.ended(result, cx); });
 spawn_detached(m.handle(), async move { ... });       // outcome reaches views through the stores
 ```
 
 Every start of a method goes through `starting::run(&app, namespace, kind, cx)`, with the namespace of the row and its
-version. It asks for consent, and opens the arrow's page when something is missing or failed, or says it in a toast when
-the person left the page they clicked on. Never call `Mutations` for that.
+version. It asks for consent and tells what is missing or was refused in the system's alert. Never call `Mutations` for
+that.
+
+What a press can't do is given to `AppModel::refuse`, as a `RefusedPress` of quiver-state. It is told in the main
+window, one at a time.
 
 Build other mutations with `Mutations::new(m.services.api.clone(), m.services.queries.clone())`. Navigate with
 `navigate(cx, Route::arrow(namespace))` or `app.update(cx, |m, cx| m.navigate(route, cx))`;

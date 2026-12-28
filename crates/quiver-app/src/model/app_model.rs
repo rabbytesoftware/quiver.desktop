@@ -10,6 +10,7 @@ use quiver_state::i18n::{Key, Locale, Translator};
 use quiver_state::library::placement::AwaitedLandings;
 use quiver_state::observable::Store;
 use quiver_state::queries::Query;
+use quiver_state::refused::WaitingRefusals;
 use quiver_state::settings::preferences::{load_remote_control, load_show_self_components};
 use quiver_state::settings::RemoteControl;
 use quiver_state::shell::{ShellSettings, WindowButtons, WindowTheme};
@@ -58,6 +59,8 @@ pub struct AppModel {
     pub(super) unsaved_files: VecDeque<SharedString>,
     pub(super) end_of_toast: Option<Task<()>>,
     pub(super) pinned_toasts: VecDeque<(ToastKind, SharedString)>,
+    pub(super) refusals: WaitingRefusals,
+    pub(super) has_a_window_for_refusals: bool,
     pub first_launch: FirstLaunch,
     pub card_pointer: CardPointer,
     pub(super) install_step: Option<Task<()>>,
@@ -117,6 +120,8 @@ impl AppModel {
             unsaved_files: VecDeque::new(),
             end_of_toast: None,
             pinned_toasts: VecDeque::new(),
+            refusals: WaitingRefusals::default(),
+            has_a_window_for_refusals: false,
             first_launch,
             card_pointer: CardPointer::Away,
             install_step: None,

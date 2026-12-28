@@ -19,6 +19,15 @@ impl JobButton {
             Self::Cancel => downloads::CANCEL,
         }
     }
+
+    pub fn failed(self) -> Key {
+        match self {
+            Self::Pause => downloads::NOT_PAUSED,
+            Self::Resume => downloads::NOT_RESUMED,
+            Self::DownloadNow => downloads::NOT_NOW,
+            Self::Cancel => downloads::NOT_CANCELLED,
+        }
+    }
 }
 
 pub fn job_buttons(

@@ -12,6 +12,7 @@ mod modals;
 mod named_art;
 mod own_window;
 mod preferences;
+mod refusals;
 mod route;
 mod shell_state;
 mod toasts;

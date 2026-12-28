@@ -8,7 +8,9 @@ use std::rc::Rc;
 use gpui::prelude::*;
 use gpui::{div, App, Context, Div, Entity, IntoElement, Render, Subscription, Window};
 use quiver_state::arrow_details::reading::{became, Stay};
-use quiver_state::arrow_details::variable_form::{form_fields, FormField, VariableDraft};
+use quiver_state::arrow_details::variable_form::{
+    form_fields, FieldError, FormField, VariableDraft,
+};
 use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
 use quiver_theme::FontFamily;
 use quiver_ui::{ActiveQuiver, Palette};
@@ -27,7 +29,6 @@ pub struct VariablesSection {
     fields: Rc<Vec<FormField>>,
     pub(super) texts: BTreeMap<String, TextField>,
     revealed: BTreeSet<String>,
-    pub(super) refused: BTreeMap<String, String>,
     pub(super) is_saving: bool,
     _following: Subscription,
 }
@@ -61,7 +62,6 @@ impl VariablesSection {
             fields: Rc::default(),
             texts: BTreeMap::new(),
             revealed: BTreeSet::new(),
-            refused: BTreeMap::new(),
             is_saving: false,
             _following: following,
         };
@@ -113,7 +113,6 @@ impl VariablesSection {
         let arrows = &arrow.app().read(cx).services.arrows;
         if !became(arrows, &self.version, &now) {
             self.draft.drop_edits();
-            self.refused.clear();
         }
         self.version = now;
     }
@@ -147,7 +146,6 @@ impl VariablesSection {
         cx: &mut Context<Self>,
     ) {
         self.draft.drop_edits();
-        self.refused.clear();
         self.changed(cx);
     }
 
@@ -158,7 +156,6 @@ impl VariablesSection {
         cx: &mut Context<Self>,
     ) {
         self.draft.set(name, value);
-        self.refused.remove(name);
         self.changed(cx);
     }
 
@@ -169,12 +166,7 @@ impl VariablesSection {
         cx: &mut Context<Self>,
     ) -> Div {
         let name = &field.variable.name;
-        let refused = self.refused.get(name).cloned();
-        let error = field
-            .error
-            .as_ref()
-            .map(|error| error.message())
-            .or(refused);
+        let error = field.error.as_ref().map(FieldError::message);
         let mut row = SettingRow::new(name.clone())
             .family(FontFamily::Mono)
             .description(field.variable.description.clone());

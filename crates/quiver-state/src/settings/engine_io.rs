@@ -2,36 +2,31 @@ use serde_json::Value;
 
 use super::engine::parse_patch_response;
 use super::path::PathStatus;
-use super::{ConfigView, PatchResult};
+use super::{ConfigView, PatchResult, Patched};
 use crate::arrow_details::invoke::ActionFailure;
-use crate::core_api::{CoreApi, CoreApiExt, Method};
+use crate::core_api::{ApiError, CoreApi, CoreApiExt, Method};
 use crate::dto::path::{to_path_status, PathStatusDto};
 use crate::transport::api::RawFetch;
+use crate::Error;
 
 const CONFIG_PATH: &str = "/v0/config";
 const PATH_PATH: &str = "/v0/system/path";
 
-pub async fn load_config(api: &dyn CoreApi) -> Result<ConfigView, String> {
-    let value = api.get_json(CONFIG_PATH).await.map_err(|e| e.to_string())?;
-    ConfigView::from_json(&value).ok_or_else(|| "the daemon sent an unreadable config".to_owned())
+pub async fn load_config(api: &dyn CoreApi) -> crate::Result<ConfigView> {
+    let value = api.get_json(CONFIG_PATH).await?;
+    let unreadable = || Error::Backend("the daemon sent an unreadable config".to_owned());
+    ConfigView::from_json(&value).ok_or_else(unreadable)
 }
 
-pub async fn patch_config(
+async fn patch_config(
     raw: &dyn RawFetch,
     patch: &Value,
-) -> Result<PatchResult, ActionFailure> {
+) -> Result<PatchResult, ApiError> {
     let response = raw
         .fetch(Method::Patch, CONFIG_PATH, Some(patch.to_string()))
-        .await
-        .map_err(|e| ActionFailure {
-            status: Some(e.status).filter(|s| *s != 0),
-            message: e.message,
-        })?;
+        .await?;
     if response.unanswered {
-        return Err(ActionFailure {
-            status: Some(response.status),
-            message: response.body,
-        });
+        return Err(ApiError::unanswered(response.body, response.status));
     }
     let body: Option<Value> = serde_json::from_str(&response.body).ok();
     parse_patch_response(response.status, &response.status_text, body.as_ref())
@@ -41,18 +36,15 @@ pub async fn patch_and_reload(
     raw: &dyn RawFetch,
     api: &dyn CoreApi,
     patch: &Value,
-) -> Result<(PatchResult, ConfigView), String> {
-    let result = patch_config(raw, patch).await.map_err(|f| f.message)?;
+) -> Patched {
+    let result = patch_config(raw, patch).await?;
     let view = load_config(api).await?;
     Ok((result, view))
 }
 
-fn path_status(value: Option<Value>) -> Result<PathStatus, ActionFailure> {
-    let dto: PathStatusDto =
-        serde_json::from_value(value.unwrap_or(Value::Null)).map_err(|e| ActionFailure {
-            status: None,
-            message: e.to_string(),
-        })?;
+fn path_status(value: Option<Value>) -> crate::Result<PathStatus> {
+    let dto: PathStatusDto = serde_json::from_value(value.unwrap_or(Value::Null))
+        .map_err(|err| Error::decode("the PATH", err))?;
     let status = to_path_status(dto);
     Ok(PathStatus {
         bin_dir: status.bin_dir,
@@ -62,27 +54,14 @@ fn path_status(value: Option<Value>) -> Result<PathStatus, ActionFailure> {
     })
 }
 
-fn failure(error: crate::core_api::ApiError) -> ActionFailure {
-    ActionFailure {
-        status: Some(error.status).filter(|s| *s != 0),
-        message: error.message,
-    }
-}
-
 pub async fn load_path(api: &dyn CoreApi) -> Result<PathStatus, ActionFailure> {
-    path_status(
-        api.send(Method::Get, PATH_PATH, None)
-            .await
-            .map_err(failure)?,
-    )
+    let read = api.send(Method::Get, PATH_PATH, None).await;
+    let read = read.map_err(Error::from).and_then(path_status);
+    read.map_err(|error| ActionFailure::from(&error))
 }
 
-pub async fn setup_path(api: &dyn CoreApi) -> Result<PathStatus, ActionFailure> {
-    path_status(
-        api.send(Method::Post, PATH_PATH, None)
-            .await
-            .map_err(failure)?,
-    )
+pub async fn setup_path(api: &dyn CoreApi) -> crate::Result<PathStatus> {
+    path_status(api.send(Method::Post, PATH_PATH, None).await?)
 }
 
 #[cfg(test)]
@@ -120,11 +99,7 @@ mod tests {
     #[tokio::test]
     async fn a_core_that_cannot_be_reached_is_told_in_the_words_of_the_transport() {
         let answer = patch_config(&Canned(LOST, "no answer in time"), &json!({})).await;
-        let failure = ActionFailure {
-            status: Some(LOST),
-            message: "no answer in time".into(),
-        };
-        assert_eq!(answer, Err(failure));
+        assert_eq!(answer, Err(ApiError::unanswered("no answer in time", LOST)));
     }
 
     #[tokio::test]
@@ -148,7 +123,7 @@ mod tests {
         let err = patch_config(&Canned(502, "<html>"), &json!({}))
             .await
             .unwrap_err();
-        assert_eq!(err.status, Some(502));
+        assert_eq!(err.status, 502);
     }
 
     #[tokio::test]

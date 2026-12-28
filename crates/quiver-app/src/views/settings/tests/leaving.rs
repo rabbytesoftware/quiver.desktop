@@ -60,7 +60,8 @@ async fn a_change_that_is_refused_after_the_page_was_left_is_told(cx: &mut TestA
     let taken = "the port is taken";
     open.core.route_error(Method::Patch, CONFIG, REFUSED, taken);
     open.go_to(Route::Library);
-    assert_eq!(open.until_a_toast_shows().await, taken);
+    open.is_told("Couldn't save the settings", "The port is taken.")
+        .await;
 }
 
 #[gpui::test]
@@ -71,5 +72,29 @@ async fn a_value_core_rejects_after_the_page_was_left_is_told(cx: &mut TestAppCo
     let answer = json!({"applied": [], "rejected": [rejected]});
     open.core.route(Method::Patch, CONFIG, answer);
     open.go_to(Route::Library);
-    assert_eq!(open.until_a_toast_shows().await, "out of range");
+    open.is_told("Couldn't save the settings", "Out of range.")
+        .await;
+}
+
+#[gpui::test]
+async fn a_change_that_is_refused_on_the_page_is_told_and_leaves_no_note(cx: &mut TestAppContext) {
+    let mut open = SettingsInTheShell::open(cx).await;
+    let taken = "the port is taken";
+    open.core.route_error(Method::Patch, CONFIG, REFUSED, taken);
+    open.type_into(END, "7200");
+    open.press("enter");
+    open.is_told("Couldn't save the settings", "The port is taken.")
+        .await;
+}
+
+#[gpui::test]
+async fn a_value_core_rejects_on_the_page_is_said_beside_its_field_alone(cx: &mut TestAppContext) {
+    let mut open = SettingsInTheShell::open(cx).await;
+    let rejected = json!({"key": "netbridge.ephemeral_port_end", "message": "out of range"});
+    let answer = json!({"applied": [], "rejected": [rejected]});
+    open.core.route(Method::Patch, CONFIG, answer);
+    open.type_into(END, "1");
+    open.press("enter");
+    open.is_answered().await;
+    open.is_told_nothing();
 }

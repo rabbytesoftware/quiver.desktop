@@ -4,11 +4,13 @@ use quiver_state::arrow_details::removal::Removal;
 use quiver_state::arrow_details::settings_dialog::Management;
 use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
 use quiver_state::i18n::{Params, Translator};
+use quiver_state::refused::RefusedPress;
 use quiver_ui::{IconName, Palette};
 
 use super::row_button::RowButton;
 use super::rows::{first_heading, mono_value, next_heading, SettingRow};
 use super::{SettingsDialog, SETTINGS};
+use crate::bridge::spawn_action;
 use crate::views::starting::{self, AskedFrom};
 
 fn named(
@@ -42,19 +44,26 @@ impl SettingsDialog {
 
     fn ask_again(
         &self,
-        cx: &App,
+        cx: &mut App,
     ) {
         let arrow = self.arrow.read(cx);
         let Some(detail) = arrow.detail() else {
             return;
         };
-        let model = arrow.app().read(cx);
-        let saved = model.services.saved.clone();
+        let app = arrow.app().clone();
+        let model = app.read(cx);
+        let (saved, handle) = (model.services.saved.clone(), model.handle().clone());
         let (host, namespace) = (self.host.clone(), detail.namespace.clone());
-        model.handle().spawn_blocking(move || {
-            if let Err(err) = saved.take_back(&host, &namespace) {
-                log::error!("{namespace}: {err}");
-            }
+        let named = Params::new().with("name", detail.name.as_str());
+        let title = model.translator.t_with(keys::ALLOWED_STAYS, &named);
+        let taking_back = handle.spawn_blocking(move || saved.take_back(&host, &namespace));
+        app.update(cx, |_, cx| {
+            spawn_action(cx, &handle, taking_back, |model, answer, cx| {
+                if let Ok(Err(error)) = answer {
+                    let press = RefusedPress::of(title, &error, &model.translator);
+                    model.refuse(press, cx);
+                }
+            });
         });
     }
 

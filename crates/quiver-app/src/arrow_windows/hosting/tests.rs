@@ -15,6 +15,8 @@ use tokio::runtime::{EnterGuard, Handle};
 
 use super::super::testing::{fake_windows, FakeLauncher};
 use super::super::OwnWindowsDeps;
+use quiver_ui::ToastKind;
+
 use super::*;
 use crate::menu::CloseWindow;
 use crate::model::Route;
@@ -264,7 +266,8 @@ async fn a_file_a_page_could_not_save_is_told_in_its_window(cx: &mut TestAppCont
     cx.run_until_parked();
     assert_eq!(cx.windows().len(), 1);
     let notice = AlertNotice {
-        line: "Couldn't save a.txt".into(),
+        title: "Couldn't save a.txt".into(),
+        message: None,
         agree: "OK".into(),
     };
     assert_eq!(alert.notice(), Some(notice));

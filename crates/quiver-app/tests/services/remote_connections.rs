@@ -5,6 +5,7 @@ use quiver_app::services::{AppServices, KeyringSecrets};
 use quiver_state::domain::ConnectionKind;
 use quiver_state::remote::flows::{add, connect};
 use quiver_state::remote::{AddSubmission, ConnectionOutcome};
+use quiver_state::Error;
 
 fn submission(url: &str) -> AddSubmission {
     AddSubmission {
@@ -92,7 +93,10 @@ async fn a_secret_store_that_refuses_the_token_fails_the_add_and_lists_nothing()
     let services = AppServices::build(config).await;
 
     let outcome = add(services.backend.as_ref(), &submission(&remote.uri())).await;
-    assert_eq!(outcome, ConnectionOutcome::AddFailed);
+    assert!(matches!(
+        outcome,
+        ConnectionOutcome::AddFailed(Error::Backend(_))
+    ));
     let listed = services.backend.get_connections().await.unwrap();
     assert!(listed.connections.iter().all(|c| c.name != "Lab"));
     services.shutdown_async().await;

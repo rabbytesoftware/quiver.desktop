@@ -8,6 +8,7 @@ use quiver_state::settings::preferences::save_remote_control;
 use quiver_state::settings::RemoteControl;
 use quiver_state::sidebar::OverviewEvent;
 
+use super::hosts::AskedBy;
 use super::AppModel;
 use crate::bridge::spawn_action;
 
@@ -21,19 +22,20 @@ impl AppModel {
         save_remote_control(self.services.key_value.as_ref(), remote_control);
         if !remote_control.is_on() {
             self.turn_overview(OverviewEvent::RemoteTurnedOff, cx);
-            self.keep_to_the_host_in_use(cx);
+            self.keep_to_the_host_in_use(AskedBy::Person, cx);
         }
         cx.notify();
     }
 
     pub(super) fn keep_to_the_host_in_use(
         &mut self,
+        by: AskedBy,
         cx: &mut Context<Self>,
     ) {
         let shown = self.crossing.read(|hosts| hosts.shown().to_owned());
         let wanted = self.remote_control.host_in_use(&shown);
         if wanted != shown {
-            self.go_to_host(wanted, cx);
+            self.cross_to(wanted, by, cx);
         }
     }
 
@@ -100,7 +102,7 @@ impl AppModel {
     ) {
         let handle = self.handle().clone();
         spawn_action(cx, &handle, work, move |model: &mut Self, outcome, cx| {
-            model.report_connection(&outcome, &name, cx);
+            model.report_connection(&outcome, &name, AskedBy::Person, cx);
             cx.defer(move |cx| on_end(&outcome, cx));
         });
     }
@@ -113,10 +115,10 @@ mod tests {
     use gpui::{Entity, TestAppContext};
     use quiver_state::settings::preferences::load_remote_control;
     use quiver_state::sidebar::{HostCrossing, Overview};
-    use quiver_ui::ToastKind;
     use tokio::sync::mpsc::unbounded_channel;
 
     use super::*;
+    use crate::views::refused::testing::Refusals;
     use crate::views::remote::testing::{app_with_lab, arrived, until, LAB, NAS};
     use crate::views::starting::testing::wait_for;
 
@@ -196,13 +198,26 @@ mod tests {
     }
 
     #[gpui::test]
-    async fn a_host_that_cannot_be_removed_is_told(cx: &mut TestAppContext) {
-        let (app, _) = app_with_lab(cx).await;
-        app.update(cx, |app, cx| {
-            app.remove_host(LOCAL_CONNECTION_ID.into(), cx)
+    async fn a_change_of_the_hosts_that_is_refused_is_told(cx: &mut TestAppContext) {
+        let (app, backend) = app_with_lab(cx).await;
+        let mut refusals = Refusals::of(&app, cx);
+        app.update(refusals.window, |app, cx| {
+            app.remove_host(LOCAL_CONNECTION_ID.into(), cx);
         });
-        wait_for(&app, cx, |app| app.toast().is_some()).await;
-        let kind = app.read_with(cx, |app, _| app.toast().map(|(kind, _)| kind));
-        assert_eq!(kind, Some(ToastKind::Error));
+        let title = "Couldn't remove Local";
+        refusals
+            .is_told_alone(title, "The local connection stays.")
+            .await;
+        backend.refuse_the_certificate_of("cellar");
+        let submission = AddSubmission {
+            name: "Cellar".into(),
+            url: "https://cellar".into(),
+            code: "123456".into(),
+        };
+        app.update(refusals.window, |app, cx| {
+            app.add_host(submission, |_, _| {}, cx);
+        });
+        let reason = "The certificate of cellar isn't valid.";
+        refusals.is_told_alone("Couldn't add Cellar", reason).await;
     }
 }

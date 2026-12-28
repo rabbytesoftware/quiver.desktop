@@ -131,10 +131,10 @@ fn running(
     featured: &Featured,
 ) -> impl Fn(&mut App) + 'static {
     let (app, action) = (view.app.clone(), action.clone());
-    let namespace = featured.namespace.clone();
+    let (namespace, name) = (featured.namespace.clone(), featured.name.clone());
     move |cx| {
         let host = app.read(cx).services.host.id();
-        let request = StartRequest::new(&host, &namespace, action.clone());
+        let request = StartRequest::new(&host, &namespace, action.clone()).named(&name);
         starting::start(&app, request, cx);
     }
 }

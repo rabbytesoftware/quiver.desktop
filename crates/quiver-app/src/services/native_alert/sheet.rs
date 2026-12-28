@@ -2,13 +2,14 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
 use gpui::{App, AsyncWindowContext, Window};
-use quiver_platform::macos::{ask_over, tell_over, HostView, Notice, OpenSheet};
+use quiver_platform::macos::{ask_over, tell_over, HostView, OpenSheet};
 use quiver_platform::Tone;
 use quiver_ui::{
     ActiveQuiver as _, AlertAnswer, AlertNotice, AlertRequest, AlertSight, OpenAlert, SightFn,
 };
 use tokio::sync::oneshot;
 
+use super::notice::notice_of;
 use super::question::question_of;
 use crate::services::tone_of;
 
@@ -93,12 +94,5 @@ fn sight_of(goes: Option<bool>) -> AlertSight {
     match goes {
         Some(_) => AlertSight::Seen,
         None => AlertSight::NotShown,
-    }
-}
-
-fn notice_of(notice: &AlertNotice) -> Notice {
-    Notice {
-        line: notice.line.to_string(),
-        agree: notice.agree.to_string(),
     }
 }

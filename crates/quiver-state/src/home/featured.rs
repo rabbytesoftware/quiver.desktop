@@ -13,6 +13,7 @@ const NO_PLATFORM: &str = "";
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Featured {
     pub namespace: String,
+    pub name: String,
     pub main: Option<Action>,
     pub beside: Option<Action>,
     pub block: Option<ProgressBlock>,
@@ -33,7 +34,9 @@ impl Featured {
         };
         let known = Self::known(listed, downloads, name_of, translator);
         let would_install = known.main.as_ref().is_some_and(Action::installs);
+        let found = &listed.found.name;
         Self {
+            name: listed.row.as_ref().map_or(found, |row| &row.name).clone(),
             notice: (would_install && is_unfit).then(|| not_made_for(platform, translator)),
             ..known
         }
@@ -75,6 +78,7 @@ impl Featured {
         let row = action_row(detail, downloads, NO_PLATFORM, name_of, translator);
         Self {
             namespace: detail.namespace.clone(),
+            name: detail.name.clone(),
             main: row.main,
             beside: row.icons.into_iter().chain(row.menu).next(),
             block: row.block,

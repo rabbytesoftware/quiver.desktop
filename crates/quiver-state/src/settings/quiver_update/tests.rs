@@ -16,8 +16,7 @@ fn facts<'a>(
         is_checked: false,
         is_update_sent: false,
         is_check_sent: false,
-        update_error: None,
-        check_error: None,
+        has_check_failed: false,
         reads,
         newest_job: &NewestJob::NoneOfTheRow,
         failed_run: None,
@@ -43,29 +42,8 @@ fn unchecked() -> UpdateRows {
         installed: Some("stable-26.5".into()),
         available: AvailableVersion::Unknown,
         problem: None,
-        retry: None,
         can_check: true,
         can_update: true,
-    }
-}
-
-fn failure(status: Option<u16>) -> ActionFailure {
-    ActionFailure {
-        status,
-        message: "nope".into(),
-    }
-}
-
-#[test]
-fn only_a_failure_that_may_pass_is_worth_another_try() {
-    for (status, wanted) in [
-        (None, true),
-        (Some(429), true),
-        (Some(503), true),
-        (Some(422), false),
-        (Some(404), false),
-    ] {
-        assert_eq!(is_retryable(&failure(status)), wanted, "{status:?}");
     }
 }
 
@@ -130,30 +108,6 @@ fn a_check_locks_only_the_check() {
 }
 
 #[test]
-fn retry_repeats_what_failed() {
-    let (busy, refused) = (failure(Some(500)), failure(Some(422)));
-    for (update_error, check_error, retry) in [
-        (Some(&busy), None, Some(UpdateStep::Update)),
-        (None, Some(&busy), Some(UpdateStep::Check)),
-        (Some(&busy), Some(&busy), Some(UpdateStep::Update)),
-        (Some(&refused), None, None),
-        (None, Some(&refused), None),
-    ] {
-        let rows = update_rows(&UpdateFacts {
-            update_error,
-            check_error,
-            ..facts(&installed(), &RowReads::default())
-        });
-        let wanted = UpdateRows {
-            problem: Some("nope".into()),
-            retry,
-            ..unchecked()
-        };
-        assert_eq!(rows, wanted);
-    }
-}
-
-#[test]
 fn a_run_that_failed_is_told_once_nothing_else_goes_on() {
     let mut steps = example_steps(&[StepStatus::Failed]);
     steps[0].error = Some("exit 1".into());
@@ -177,16 +131,15 @@ fn a_run_that_failed_is_told_once_nothing_else_goes_on() {
 
 #[test]
 fn what_is_available_is_unknown_until_the_last_check_succeeded() {
-    let refused = failure(None);
-    for (is_checked, check_error, wanted) in [
-        (false, None, AvailableVersion::Unknown),
-        (false, Some(&refused), AvailableVersion::Unknown),
-        (true, Some(&refused), AvailableVersion::Unknown),
-        (true, None, AvailableVersion::UpToDate),
+    for (is_checked, has_check_failed, wanted) in [
+        (false, false, AvailableVersion::Unknown),
+        (false, true, AvailableVersion::Unknown),
+        (true, true, AvailableVersion::Unknown),
+        (true, false, AvailableVersion::UpToDate),
     ] {
         let rows = update_rows(&UpdateFacts {
             is_checked,
-            check_error,
+            has_check_failed,
             ..facts(&installed(), &RowReads::default())
         });
         assert_eq!(rows.available, wanted);
@@ -194,7 +147,7 @@ fn what_is_available_is_unknown_until_the_last_check_succeeded() {
 }
 
 #[test]
-fn the_answer_comes_before_the_job_and_the_job_before_the_last_run() {
+fn the_job_comes_before_the_last_run() {
     let mut steps = example_steps(&[StepStatus::Failed]);
     steps[0].error = Some("exit 1".into());
     let run = LastReturn {
@@ -202,18 +155,15 @@ fn the_answer_comes_before_the_job_and_the_job_before_the_last_run() {
         steps,
         ..LastReturn::default()
     };
-    let answer = failure(None);
     let job = || NewestJob::UpdateFailed(failed_update());
     let reads = read(ReadRow::default());
-    for (update_error, newest_job, is_update_sent, wanted) in [
-        (Some(&answer), job(), false, Some("nope")),
-        (None, job(), false, Some("wrong checksum")),
-        (None, job(), true, None),
-        (None, NewestJob::NothingToTell, false, None),
-        (None, NewestJob::NoneOfTheRow, false, Some("exit 1")),
+    for (newest_job, is_update_sent, wanted) in [
+        (job(), false, Some("wrong checksum")),
+        (job(), true, None),
+        (NewestJob::NothingToTell, false, None),
+        (NewestJob::NoneOfTheRow, false, Some("exit 1")),
     ] {
         let rows = update_rows(&UpdateFacts {
-            update_error,
             newest_job: &newest_job,
             is_update_sent,
             failed_run: Some(&run),

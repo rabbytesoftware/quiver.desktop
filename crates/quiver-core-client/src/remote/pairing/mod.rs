@@ -50,10 +50,7 @@ pub async fn redeem_pairing_code(
     };
 
     if !resp.status().is_success() {
-        return Err(Error::Pairing(format!(
-            "pairing failed: status {}",
-            resp.status()
-        )));
+        return Err(Error::PairingRefused(resp.status().as_u16()));
     }
 
     let envelope: RedeemEnvelope = serde_json::from_slice(resp.body())

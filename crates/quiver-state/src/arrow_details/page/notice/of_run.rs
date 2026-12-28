@@ -1,10 +1,11 @@
 use std::collections::BTreeSet;
 
+use super::failed_work::FailedWork;
 use super::said::Said;
 use super::{NoticeSource, PageNotice};
-use crate::arrow_details::banner::{Action, EXECUTE, INSTALL, STOP, UNINSTALL, UPDATE};
+use crate::arrow_details::banner::{EXECUTE, INSTALL, STOP, UNINSTALL, UPDATE};
 use crate::arrow_details::run_failure::reason_of;
-use crate::arrow_details::tries::{ClosedRun, Tried};
+use crate::arrow_details::tries::ClosedRun;
 use crate::domain::{ArrowDetail, ArrowState, LastReturn, Outcome};
 use crate::i18n::Translator;
 
@@ -13,17 +14,15 @@ fn said(
     name: &str,
     tr: &Translator,
 ) -> Said {
-    let tried = match last.method_name() {
-        EXECUTE => {
-            return Said::of_the_run(name, tr);
-        }
-        INSTALL => Tried::Action(Action::Install),
-        UPDATE => Tried::Action(Action::Update),
-        STOP => Tried::Action(Action::Stop),
-        UNINSTALL => Tried::Uninstall,
-        custom => Tried::Action(Action::Run(custom.into())),
+    let failed = match last.method_name() {
+        EXECUTE => FailedWork::LastRun,
+        INSTALL => FailedWork::Install,
+        UPDATE => FailedWork::Update,
+        STOP => FailedWork::Stop,
+        UNINSTALL => FailedWork::Uninstall,
+        custom => FailedWork::Run(custom),
     };
-    Said::of_a_try(&tried, name, tr)
+    Said::of(failed, name, tr)
 }
 
 fn is_about_now(
@@ -47,7 +46,6 @@ fn failure_of(
         line: said.line,
         short: said.short,
         source: NoticeSource::Run(ClosedRun::of(last)),
-        action: None,
     }
 }
 

@@ -91,7 +91,6 @@ fn told(cx: &App) -> BannerNotice {
         size,
         LargeCard::ink(&postgres(), None, cx),
     )
-    .action("Configure", |_, _, _| {})
     .on_close("Close", |_, _, _| {})
 }
 

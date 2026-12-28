@@ -49,7 +49,7 @@ pub async fn rename(
 ) -> ConnectionOutcome {
     match backend.rename_connection(id, name).await {
         Ok(()) => ConnectionOutcome::Renamed,
-        Err(_) => ConnectionOutcome::RenameFailed,
+        Err(err) => ConnectionOutcome::RenameFailed(err),
     }
 }
 
@@ -79,11 +79,11 @@ pub async fn remove(
 ) -> ConnectionOutcome {
     if let Err(err) = saved.begin_removal(id) {
         log::error!("remote: {id} stays, its removal could not be noted: {err}");
-        return ConnectionOutcome::RemoveFailed;
+        return ConnectionOutcome::RemoveFailed(err);
     }
-    if backend.remove_connection(id).await.is_err() {
+    if let Err(err) = backend.remove_connection(id).await {
         keep_saved(saved, id);
-        return ConnectionOutcome::RemoveFailed;
+        return ConnectionOutcome::RemoveFailed(err);
     }
     forget_saved(saved, id);
     ConnectionOutcome::Removed
@@ -155,7 +155,7 @@ mod tests {
         }
         let before = saved.of(LOCAL_CONNECTION_ID, "game@1");
         let refused = remove(&backend, &saved, LOCAL_CONNECTION_ID).await;
-        assert_eq!(refused, ConnectionOutcome::RemoveFailed);
+        assert!(matches!(refused, ConnectionOutcome::RemoveFailed(_)));
         let removed = remove(&backend, &saved, "a").await;
         assert_eq!(removed, ConnectionOutcome::Removed);
         assert_eq!(saved.of(LOCAL_CONNECTION_ID, "game@1"), before);
@@ -169,7 +169,7 @@ mod tests {
         let saved = SavedSettings::new(Arc::new(file.clone()), Arc::new(MemorySecrets::default()));
         file.lock().insert("a".into(), "broken".into());
         let answer = remove(&backend, &saved, "a").await;
-        assert_eq!(answer, ConnectionOutcome::RemoveFailed);
+        assert!(matches!(answer, ConnectionOutcome::RemoveFailed(_)));
         assert_eq!(backend.calls(), Vec::<String>::new());
     }
 
@@ -183,12 +183,15 @@ mod tests {
             code: "123456".into(),
         };
         let problem = AddressProblem::Certificate { host: "h".into() };
-        let refused = ConnectionOutcome::Refused(problem.clone());
+        let refused = || Error::Certificate { host: "h".into() };
         assert_eq!(check_address(&backend, "https://h").await, Err(problem));
-        assert_eq!(add(&backend, &sub).await, refused);
+        assert_eq!(
+            add(&backend, &sub).await,
+            ConnectionOutcome::AddFailed(refused())
+        );
         let store = ConnectionStore::default();
         let switched = connect(&backend, &store, "r1", || ConnectionStatus::Ready).await;
-        assert_eq!(switched, refused);
+        assert_eq!(switched, ConnectionOutcome::ConnectFailed(refused()));
         assert_eq!(store.snapshot().active_id, "local");
     }
 

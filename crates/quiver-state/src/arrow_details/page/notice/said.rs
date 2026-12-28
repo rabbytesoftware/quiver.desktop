@@ -1,6 +1,5 @@
 use super::because::because;
-use crate::arrow_details::tries::Tried;
-use crate::i18n::en::arrow_page::page;
+use super::failed_work::FailedWork;
 use crate::i18n::{Params, Translator};
 
 pub(super) struct Said {
@@ -9,24 +8,18 @@ pub(super) struct Said {
 }
 
 impl Said {
-    pub fn of_a_try(
-        tried: &Tried,
+    pub fn of(
+        failed: FailedWork<'_>,
         name: &str,
         tr: &Translator,
     ) -> Self {
+        let (line, short) = failed.lines();
+        let named = Params::new()
+            .with("method", failed.method())
+            .with("name", name);
         Self {
-            line: tried.failed_line(name, tr),
-            short: tried.short_line(tr),
-        }
-    }
-
-    pub fn of_the_run(
-        name: &str,
-        tr: &Translator,
-    ) -> Self {
-        Self {
-            line: tr.t_with(page::RUN_FAILED, &Params::new().with("name", name)),
-            short: tr.t(page::RUN_FAILED_SHORT),
+            line: tr.t_with(line, &named),
+            short: tr.t_with(short, &named),
         }
     }
 

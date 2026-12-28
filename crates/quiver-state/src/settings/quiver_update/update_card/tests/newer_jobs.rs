@@ -21,27 +21,26 @@ fn an_older_job_that_surfaces_is_no_newer_one() {
         assert_eq!(problem(&card), None);
         card.answered(&Err(Error::HostChanged));
         card.hears(vec![first()]);
-        assert_eq!(problem(&card), Some(Error::HostChanged.to_string()));
+        assert_eq!(problem(&card), None);
         card.hears(vec![first(), at(3, "2026-12-24T10:00:01Z")]);
         assert_eq!(problem(&card), Some("wrong checksum".into()));
     }
 }
 
 #[test]
-fn a_refusal_stays_when_a_job_is_there_and_a_lost_answer_does_not() {
+fn a_job_that_is_there_overtakes_a_lost_answer_and_no_refusal() {
     let api = |status| Error::Api(ApiError::new("no answer", status));
     for (error, is_kept) in [(api(0), false), (api(422), true), (api(502), true)] {
         let mut card = shown_card();
         card.hears(vec![]);
         card.begin_update();
         card.hears(vec![job(1, ROW)]);
-        card.answered(&Err(error));
-        assert_eq!(has_errors(&card), is_kept);
+        assert_eq!(card.is_overtaken(&Err(error)), !is_kept);
     }
 }
 
 #[test]
-fn the_errors_go_with_a_newer_job_of_the_row_and_of_no_other() {
+fn a_failed_check_is_over_with_a_newer_job_of_the_row_and_of_no_other() {
     for (jobs, is_kept) in [
         (vec![job(1, ROW)], true),
         (vec![job(1, ROW), job(2, "github.com/acme/other@v1")], true),
@@ -50,18 +49,17 @@ fn the_errors_go_with_a_newer_job_of_the_row_and_of_no_other() {
     ] {
         let mut card = shown_card();
         card.hears(vec![job(1, ROW)]);
-        card.update_error = Some(failure());
+        card.check_failed();
         card.hears(jobs.clone());
-        assert_eq!(has_errors(&card), is_kept, "{jobs:?}");
+        assert_eq!(card.has_check_failed, is_kept, "{jobs:?}");
     }
 }
 
 #[test]
 fn an_answer_that_was_lost_says_nothing_once_the_job_is_there() {
-    let changed = || Error::HostChanged.to_string();
-    let checksum = || "wrong checksum".to_owned();
+    let checksum = || Some("wrong checksum".to_owned());
     for (before, after, wanted) in [
-        (vec![], vec![], changed()),
+        (vec![], vec![], None),
         (vec![job(1, ROW)], vec![failed_job(1)], checksum()),
         (vec![failed_job(1)], vec![failed_job(1)], checksum()),
         (vec![], vec![failed_job(1)], checksum()),
@@ -73,17 +71,8 @@ fn an_answer_that_was_lost_says_nothing_once_the_job_is_there() {
         card.hears(before.clone());
         card.answered(&Err(Error::HostChanged));
         card.hears(after.clone());
-        assert_eq!(problem(&card), Some(wanted), "{before:?} {after:?}");
+        assert_eq!(problem(&card), wanted, "{before:?} {after:?}");
     }
-}
-
-#[test]
-fn a_queue_that_is_read_late_ends_no_answer() {
-    let mut card = shown_card();
-    card.update_error = Some(failure());
-    card.hear(None, &BTreeSet::new(), |_| None, &Translator::default());
-    card.hears(vec![failed_job(1)]);
-    assert_eq!(problem(&card), Some("nope".into()));
 }
 
 #[test]
@@ -91,7 +80,7 @@ fn a_job_is_newer_though_the_clock_of_core_went_back() {
     let mut card = shown_card();
     card.read_anew(detail("a1", None));
     card.hears(vec![failed_job(2)]);
-    card.update_error = Some(failure());
+    card.check_failed();
     card.hears(vec![failed_job(2), job(1, ROW)]);
     assert_eq!(problem(&card), None);
     card.hears(vec![failed_job(2), failed_job(1)]);

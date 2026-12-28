@@ -9,7 +9,6 @@ pub struct PathStore {
     pub setting_up: bool,
     pub unavailable: bool,
     pub error: Option<String>,
-    pub setup_error: Option<String>,
 }
 
 impl Default for PathStore {
@@ -20,7 +19,6 @@ impl Default for PathStore {
             setting_up: false,
             unavailable: false,
             error: None,
-            setup_error: None,
         }
     }
 }
@@ -29,7 +27,6 @@ impl PathStore {
     pub fn begin_load(&mut self) {
         self.loading = true;
         self.error = None;
-        self.setup_error = None;
         self.unavailable = false;
     }
 
@@ -47,17 +44,15 @@ impl PathStore {
 
     pub fn begin_setup(&mut self) {
         self.setting_up = true;
-        self.setup_error = None;
     }
 
-    pub fn setup_done(
+    pub fn setup_ended(
         &mut self,
-        result: Result<PathStatus, ActionFailure>,
+        status: Option<PathStatus>,
     ) {
         self.setting_up = false;
-        match result {
-            Ok(status) => self.status = Some(status),
-            Err(failure) => self.setup_error = Some(failure.message),
+        if status.is_some() {
+            self.status = status;
         }
     }
 }

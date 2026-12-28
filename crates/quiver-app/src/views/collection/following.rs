@@ -90,13 +90,13 @@ mod tests {
 
     use gpui::{Empty, Entity, TestAppContext, VisualTestContext};
     use quiver_state::core_api::{ApiError, FakeCoreApi, Method};
-    use quiver_ui::ToastKind;
     use tokio::sync::Notify;
 
     use super::*;
     use crate::views::collection::tests::GAMES;
+    use crate::views::refused::testing::Refusals;
     use crate::views::showing::{click, show};
-    use crate::views::starting::testing::{core_app, wait_for};
+    use crate::views::starting::testing::core_app;
 
     const FOLLOW: &str = "/v0/collection/github.com%2Frabbyte%2Fgame-servers/follow";
     const REFUSED: &str = "Couldn't unfollow Game Servers";
@@ -114,15 +114,6 @@ mod tests {
         answers
     }
 
-    async fn until_refused(
-        app: &Entity<AppModel>,
-        window: &mut VisualTestContext,
-    ) {
-        let told = Some((ToastKind::Error, REFUSED.into()));
-        wait_for(app, window, |app| app.toast() == told).await;
-        window.run_until_parked();
-    }
-
     fn drawn(
         view: &Entity<CollectionView>,
         window: &VisualTestContext,
@@ -138,13 +129,14 @@ mod tests {
     async fn the_demo_flips_at_once_and_back_when_it_is_refused(cx: &mut TestAppContext) {
         let (app, core) = core_app(cx).await;
         let answers = refuses_when_told(&core);
+        let mut refusals = Refusals::of(&app, cx);
         let shown = app.clone();
         let (view, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
         assert_eq!(drawn(&view, window), (Some(true), false));
         click(window, "collection.unfollow");
         assert_eq!(drawn(&view, window), (Some(false), true));
         answers.notify_one();
-        until_refused(&app, window).await;
+        refusals.is_told_alone(REFUSED, "No answer.").await;
         assert_eq!(drawn(&view, window), (Some(true), false));
     }
 
@@ -152,6 +144,7 @@ mod tests {
     async fn a_refusal_is_told_after_the_page_was_left(cx: &mut TestAppContext) {
         let (app, core) = core_app(cx).await;
         let answers = refuses_when_told(&core);
+        let mut refusals = Refusals::of(&app, cx);
         let shown = app.clone();
         let (view, window) = show(cx, |cx| CollectionView::new(shown, GAMES.into(), cx));
         click(window, "collection.unfollow");
@@ -162,6 +155,6 @@ mod tests {
         window.run_until_parked();
         assert!(page.upgrade().is_none());
         answers.notify_one();
-        until_refused(&app, window).await;
+        refusals.is_told_alone(REFUSED, "No answer.").await;
     }
 }

@@ -8,8 +8,8 @@ use quiver_state::domain::{ArrowState, ConsentPermission, RuntimeUpdate};
 use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
 use quiver_state::listeners::Listeners;
 use quiver_state::saved_settings::{MemorySecrets, MemorySettingsFile, SavedArrow, SavedSettings};
-use quiver_ui::{install_menu, AlertAnswer};
-use serde_json::{json, Value};
+use quiver_ui::{install_menu, AlertAnswer, AlertRequest, AlertRole};
+use serde_json::json;
 
 use super::testing::{
     becomes, dialog_of, is_changed, is_open, save, turn_to, type_in, ALONE, APPLY, CANCEL, HOST,
@@ -20,12 +20,12 @@ use crate::views::alert_in_hand::AlertInHand;
 use crate::views::arrow_page::testing::{
     declare, follow, path_of, serve, shown, shown_saving, Rig,
 };
+use crate::views::refused::testing::{is_asked_or_told, is_told_alone};
 use crate::views::removal::{CONFIRM, REMOVAL_MODAL};
 use crate::views::starting::testing::{
     press, press_key, wait_for, PicksTheLast, GAME, UNINSTALL_GAME,
 };
 
-const CONFIGURE: &str = "arrow.settings.configure.github.com/acme/maps@stable";
 const LIBRARY: &str = "/v0/arrow?user_installed=true";
 const ACCEPTED: u16 = 202;
 const MAPS: &str = "github.com/acme/maps@stable";
@@ -280,14 +280,9 @@ async fn an_arrow_installed_behind_the_open_dialog_is_not_removed(cx: &mut TestA
     let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
     press(rig.window, REMOVE);
     alert.answer(AlertAnswer::Go, rig.window);
-    let tries = rig
-        .app
-        .read_with(rig.window, |model, _| model.services.starts.tries().clone());
-    wait_for(&rig.arrow, rig.window, |arrow| {
-        arrow.page().is_some_and(|page| page.notice.is_some())
-    })
-    .await;
-    assert!(tries.failed(HOST, GAME).is_some());
+    let title = "Couldn't remove game from your library";
+    let reason = "It is installed or being installed.";
+    is_told_alone(&rig.app, &alert, title, reason, rig.window).await;
     assert_eq!(rig.core.calls_to(Method::Delete, &path_of(GAME)), 0);
 }
 
@@ -389,7 +384,7 @@ async fn the_cross_on_the_art_closes_it(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-async fn a_refusal_is_said_in_the_row_and_the_page_stays(cx: &mut TestAppContext) {
+async fn a_refusal_is_told_over_the_dialog_which_stays_open(cx: &mut TestAppContext) {
     let mut rig = shown(&WITH_MAPS, json!({}), cx).await;
     serve(&rig.core, MAPS, json!({}));
     rig.core
@@ -398,19 +393,17 @@ async fn a_refusal_is_said_in_the_row_and_the_page_stays(cx: &mut TestAppContext
     let before = rig
         .app
         .read_with(rig.window, |model, _| model.route().clone());
+    let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
     press(rig.window, ROW_OF_MAPS);
-    let dialog = dialog_of(&rig);
-    wait_for(&dialog, rig.window, |dialog| {
-        dialog.model.extensions[0].notice.is_some()
-    })
-    .await;
-    rig.window.run_until_parked();
-    let refused = "arrow.settings.refused.github.com/acme/maps@stable";
-    assert!(rig.window.debug_bounds(refused).is_some());
+    let (title, reason) = ("Couldn't uninstall maps", "Another arrow needs it.");
+    is_told_alone(&rig.app, &alert, title, reason, rig.window).await;
     assert!(is_open(&rig));
-    rig.app.read_with(rig.window, |model, _| {
-        assert_eq!((model.route(), model.toast()), (&before, None));
-    });
+    let read = dialog_of(&rig).read_with(rig.window, |dialog, _| dialog.model.clone());
+    assert_eq!(read.extensions[0].notice, None);
+    let now = rig
+        .app
+        .read_with(rig.window, |model, _| model.route().clone());
+    assert_eq!(now, before);
 }
 
 #[gpui::test]
@@ -429,23 +422,20 @@ async fn an_extension_another_arrow_needs_is_not_uninstalled_from_its_row(cx: &m
     })
     .await;
     rig.window.run_until_parked();
-    let tries = rig
-        .app
-        .read_with(rig.window, |model, _| model.services.starts.tries().clone());
+    let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
     press(rig.window, ROW_OF_MAPS);
     rig.window.run_until_parked();
     assert_eq!(rig.core.calls_to(Method::Post, UNINSTALL_MAPS), 0);
-    assert_eq!(tries.failed(HOST, MAPS), None);
+    assert_eq!(alert.notice(), None);
 }
 
-const INSTALL_MAPS: &str = "/v0/runtime/github.com%2Facme%2Fmaps%40stable/install";
-
-async fn refused_in_its_row<'a>(
-    next: &'static str,
-    manifest: Value,
-    cx: &'a mut TestAppContext,
-) -> Rig<'a> {
+#[gpui::test]
+async fn an_extension_with_a_wrong_value_leads_to_its_variables(cx: &mut TestAppContext) {
+    let slots = json!({
+        "name": "SLOTS", "description": "", "type": "number", "max": 10, "default": "80"
+    });
     let mut rig = shown(&WITH_MAPS, json!({}), cx).await;
+    let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
     rig.app.read_with(rig.window, |model, _| {
         let update = RuntimeUpdate {
             namespace: MAPS.into(),
@@ -456,31 +446,23 @@ async fn refused_in_its_row<'a>(
     });
     let absent = json!({"state": "absent", "user_installed": false});
     serve(&rig.core, MAPS, absent);
-    declare(&rig.core, MAPS, manifest);
-    rig.core
-        .route_status(Method::Post, &path_of(MAPS), 201, None);
-    rig.core
-        .route_status(Method::Post, INSTALL_MAPS, ACCEPTED, None);
+    declare(&rig.core, MAPS, json!({"variables": [slots]}));
     turn_to(&mut rig, SettingsSection::Extensions).await;
     press(
         rig.window,
         "arrow.settings.install.github.com/acme/maps@stable",
     );
-    wait_for(&dialog_of(&rig), rig.window, |dialog| {
-        dialog.model.extensions[0].notice.is_some()
-    })
-    .await;
-    rig.window.run_until_parked();
-    press(rig.window, next);
-    rig
-}
-
-#[gpui::test]
-async fn an_extension_with_a_wrong_value_leads_to_its_variables(cx: &mut TestAppContext) {
-    let slots = json!({
-        "name": "SLOTS", "description": "", "type": "number", "max": 10, "default": "80"
-    });
-    let rig = refused_in_its_row(CONFIGURE, json!({"variables": [slots]}), cx).await;
+    is_asked_or_told(&rig.app, &alert, rig.window).await;
+    let asked = AlertRequest {
+        title: "Couldn't install maps".into(),
+        message: "SLOTS: At most 10.".into(),
+        cancel: "Cancel".into(),
+        go: "Configure".into(),
+        role: AlertRole::Accept,
+    };
+    assert_eq!(alert.question(), Some(asked));
+    assert!(is_open(&rig));
+    alert.answer(AlertAnswer::Go, rig.window);
     assert!(!is_open(&rig));
     rig.app.update(rig.window, |model, _| {
         assert_eq!(model.route(), &Route::arrow(MAPS));

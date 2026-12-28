@@ -159,7 +159,7 @@ impl QuiverUpdates {
         let card = self.card(part);
         let rows = card.rows();
         let is_known = rows.is_some_and(|rows| rows.available == AvailableVersion::UpToDate);
-        is_known && card.check_error.is_none()
+        is_known && !card.has_check_failed
     }
 }
 
@@ -167,7 +167,6 @@ impl QuiverUpdates {
 mod tests {
     use super::super::{ReadRow, Release};
     use super::*;
-    use crate::arrow_details::invoke::ActionFailure;
     use crate::domain::ArrowState;
     use crate::library::fixtures::plain;
     use QuiverPart::{Core, Desktop};
@@ -189,36 +188,37 @@ mod tests {
         }
     }
 
-    fn after(
-        answers: Vec<(QuiverPart, Result<Option<Release>, ActionFailure>)>
-    ) -> Option<NothingNew> {
+    fn after(answers: Vec<(QuiverPart, Option<Option<Release>>)>) -> Option<NothingNew> {
         let mut updates = both();
         for (part, _) in &answers {
             updates.begin_check(*part);
         }
         for (part, found) in answers {
             assert_eq!(updates.nothing_new(), None, "{part:?} is still asked");
-            updates.card_mut(part).checked(found);
+            let card = updates.card_mut(part);
+            match found {
+                Some(found) => card.checked(found),
+                None => card.check_failed(),
+            }
         }
         updates.nothing_new()
     }
 
     #[test]
     fn it_names_quiver_only_when_both_parts_were_checked_and_have_nothing_new() {
-        let failure = ActionFailure {
-            status: None,
-            message: "nope".into(),
-        };
-        let ahead = || Ok(Some(Release::named("v2")));
+        let ahead = || Some(Some(Release::named("v2")));
         for (answers, wanted) in [
             (
-                vec![(Desktop, Ok(None)), (Core, Ok(None))],
+                vec![(Desktop, Some(None)), (Core, Some(None))],
                 Some(NothingNew::InQuiver),
             ),
-            (vec![(Core, Ok(None))], Some(NothingNew::InPart(Core))),
-            (vec![(Desktop, Ok(None))], Some(NothingNew::InPart(Desktop))),
-            (vec![(Desktop, ahead()), (Core, Ok(None))], None),
-            (vec![(Desktop, Err(failure)), (Core, Ok(None))], None),
+            (vec![(Core, Some(None))], Some(NothingNew::InPart(Core))),
+            (
+                vec![(Desktop, Some(None))],
+                Some(NothingNew::InPart(Desktop)),
+            ),
+            (vec![(Desktop, ahead()), (Core, Some(None))], None),
+            (vec![(Desktop, None), (Core, Some(None))], None),
             (vec![(Core, ahead())], None),
             (vec![], None),
         ] {
@@ -243,7 +243,7 @@ mod tests {
             };
             card.reads.answered(Some(row), None);
             updates.begin_check(Core);
-            updates.card_mut(Core).checked(Ok(found.clone()));
+            updates.card_mut(Core).checked(found.clone());
             assert_eq!(updates.nothing_new(), wanted, "{found:?}");
         }
     }
@@ -255,10 +255,10 @@ mod tests {
             updates.begin_check(part);
         }
         for part in QuiverPart::ALL {
-            updates.card_mut(part).checked(Ok(None));
+            updates.card_mut(part).checked(None);
         }
         updates.begin_check(Core);
-        updates.card_mut(Core).checked(Ok(None));
+        updates.card_mut(Core).checked(None);
         assert_eq!(updates.nothing_new(), Some(NothingNew::InPart(Core)));
     }
 

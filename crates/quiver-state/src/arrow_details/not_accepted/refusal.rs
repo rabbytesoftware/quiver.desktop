@@ -2,6 +2,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::{Problem, Reason};
+use crate::core_api::ApiError;
 use crate::namespace::{is_row_of, name_in};
 
 const CODE: &str = "extension_not_accepted";
@@ -38,6 +39,11 @@ impl Refusal {
             extensions: listed_in(detail, NAMESPACES),
             problems: listed_in(detail, PROBLEMS),
         })
+    }
+
+    pub fn in_answer(answer: &ApiError) -> Option<Self> {
+        let code = answer.code.as_deref()?;
+        Self::of(code, answer.detail.as_deref())
     }
 
     pub fn reason(

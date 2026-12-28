@@ -33,7 +33,6 @@ fn unfit() -> PageNotice {
         short: line.clone(),
         line,
         source: NoticeSource::Unfit,
-        action: None,
     }
 }
 

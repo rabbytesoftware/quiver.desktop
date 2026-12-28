@@ -34,6 +34,12 @@ pub const CLEAR: Key = Key::new("downloads.clear");
 pub const NOTHING: Key = Key::new("downloads.nothing");
 pub const CANCEL_DOWNLOAD: Key = Key::new("downloads.cancelDownload");
 pub const REMOVE_FROM_QUEUE: Key = Key::new("downloads.removeFromQueue");
+pub const NOT_PAUSED: Key = Key::new("downloads.notPaused");
+pub const NOT_RESUMED: Key = Key::new("downloads.notResumed");
+pub const NOT_NOW: Key = Key::new("downloads.notNow");
+pub const NOT_CANCELLED: Key = Key::new("downloads.notCancelled");
+pub const NOT_MOVED: Key = Key::new("downloads.notMoved");
+pub const NOT_CLEARED: Key = Key::new("downloads.notCleared");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (VERB_INSTALL, Message::Text("Install")),
@@ -70,4 +76,13 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (NOTHING, Message::Text("No downloads")),
     (CANCEL_DOWNLOAD, Message::Text("Cancel download")),
     (REMOVE_FROM_QUEUE, Message::Text("Remove from queue")),
+    (NOT_PAUSED, Message::Text("Couldn't pause {name}")),
+    (NOT_RESUMED, Message::Text("Couldn't resume {name}")),
+    (NOT_NOW, Message::Text("Couldn't download {name} now")),
+    (NOT_CANCELLED, Message::Text("Couldn't cancel {name}")),
+    (NOT_MOVED, Message::Text("Couldn't move {name}")),
+    (
+        NOT_CLEARED,
+        Message::Text("Couldn't clear the finished downloads"),
+    ),
 ];

@@ -74,8 +74,7 @@ impl ExtensionLine {
         input: &SettingsInput<'_>,
         tr: &Translator,
     ) -> Self {
-        let failed = input.tries.failed(input.host, &entry.namespace);
-        let notice = notice_of_a_row(&entry, failed.as_ref(), input.downloads, input.entries, tr);
+        let notice = notice_of_a_row(&entry, input.downloads, input.entries, tr);
         let name_of = named_among(input.entries);
         if let Some(job) = input.downloads.card_job(&entry.namespace, name_of) {
             return Self {

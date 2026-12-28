@@ -3,15 +3,13 @@ use std::future::Future;
 use gpui::{App, Context, Entity, Task, Window};
 use quiver_state::arrow_details::invoke::Starts;
 use quiver_state::arrow_details::removal::{can_still_go, is_still_offered, Removal as Kind};
-use quiver_state::arrow_details::tries::{FailedTry, Tried, TryEnd};
+use quiver_state::arrow_details::tries::{Tried, TryEnd, TryFailure};
 use quiver_state::domain::{ArrowDetail, ArrowEntry};
 use quiver_state::extensions::removal_question;
-use quiver_state::i18n::en::arrow_page::failed_tries::ANOTHER_HOST;
-use quiver_state::i18n::Params;
 use quiver_state::store::ArrowStore;
-use quiver_ui::ToastKind;
+use quiver_state::Error;
 
-use super::answers::{show_failure, tell_when_core_is_away};
+use super::refusing::{refuse_removal, refuse_without_core};
 use super::{AskedFrom, RemovalAsked};
 use crate::bridge::spawn_action;
 use crate::model::AppModel;
@@ -78,8 +76,12 @@ impl Removal {
     fn asking(
         self,
         app: Entity<AppModel>,
-        cx: &App,
+        cx: &mut App,
     ) -> Option<Asking> {
+        if app.read(cx).services.host.id() != self.host {
+            app.update(cx, |model, cx| self.refuse_on_another_host(model, cx));
+            return None;
+        }
         let model = app.read(cx);
         if !self.can_still_be_asked(model) {
             log::info!("{} can no longer be removed", self.arrow);
@@ -121,9 +123,9 @@ impl Removal {
     ) {
         if model.services.host.id() != self.host {
             log::warn!("{} is on {}, which is not in use", self.arrow, self.host);
-            return self.tell_another_host(model, cx);
+            return self.refuse_on_another_host(model, cx);
         }
-        if tell_when_core_is_away(model, cx) {
+        if refuse_without_core(model, |model| self.title(model), cx) {
             return;
         }
         let begun = model.services.arrows.begin_removal(&self.arrow, self.kind);
@@ -162,22 +164,29 @@ impl Removal {
         self.go(model, cx);
     }
 
-    fn tried(&self) -> Tried {
-        match self.kind {
-            Kind::Uninstall => Tried::Uninstall,
-            Kind::RemoveFromLibrary => Tried::RemoveFromLibrary,
-        }
+    fn title(
+        &self,
+        model: &AppModel,
+    ) -> String {
+        tried(self.kind).failed_line(&self.name, &model.translator)
     }
 
-    fn tell_another_host(
+    fn refuse(
+        &self,
+        failure: &TryFailure,
+        model: &mut AppModel,
+        cx: &mut Context<AppModel>,
+    ) {
+        let arrow = (self.arrow.as_str(), self.name.as_str());
+        refuse_removal(model, &tried(self.kind), arrow, failure, cx);
+    }
+
+    fn refuse_on_another_host(
         &self,
         model: &mut AppModel,
         cx: &mut Context<AppModel>,
     ) {
-        let line = self.tried().failed_line(&self.name, &model.translator);
-        let told = Params::new().with("line", line);
-        let told = model.translator.t_with(ANOTHER_HOST, &told);
-        model.show_toast(ToastKind::Error, told, cx);
+        self.refuse(&TryFailure::Failed(Error::HostChanged), model, cx);
     }
 
     fn accepted(
@@ -206,15 +215,14 @@ impl Removal {
             TryEnd::Failed(failure) => failure,
         };
         arrows.removal_refused(number);
-        let failed = FailedTry {
-            tried: self.tried(),
-            shown_on: self.arrow.clone(),
-            acts_on: self.arrow,
-            failure,
-        };
-        if model.services.host.id() == self.host {
-            show_failure(model, &self.from, &failed, cx);
-        }
+        self.refuse(&failure, model, cx);
+    }
+}
+
+fn tried(kind: Kind) -> Tried {
+    match kind {
+        Kind::Uninstall => Tried::Uninstall,
+        Kind::RemoveFromLibrary => Tried::RemoveFromLibrary,
     }
 }
 
@@ -226,11 +234,12 @@ pub fn remove_from(
     window: &mut Window,
     cx: &mut App,
 ) -> Option<AskedRemoval> {
-    if app.update(cx, tell_when_core_is_away) {
+    let removal = Removal::new(app.read(cx), namespace, kind, from);
+    let title = |model: &AppModel| removal.title(model);
+    if app.update(cx, |model, cx| refuse_without_core(model, title, cx)) {
         return None;
     }
     let model = app.read(cx);
-    let removal = Removal::new(model, namespace, kind, from);
     let question = removal_question(&model.services.arrows.entries(), &removal.arrow, kind);
     if !question.is_needed() {
         app.update(cx, |model, cx| removal.go(model, cx));
@@ -244,7 +253,7 @@ pub fn remove_from(
 
 pub fn ask_and_remove(
     app: &Entity<AppModel>,
-    at_its_turn: impl FnOnce(&App) -> Option<RemovalAsked> + 'static,
+    at_its_turn: impl FnOnce(&mut App) -> Option<RemovalAsked> + 'static,
     window: &mut Window,
     cx: &mut App,
 ) -> Task<()> {
@@ -258,7 +267,9 @@ fn asking_about(
     asked: RemovalAsked,
     cx: &mut App,
 ) -> Option<Asking> {
-    if app.update(cx, tell_when_core_is_away) {
+    let title =
+        |model: &AppModel| tried(asked.kind).failed_line(&asked.detail.name, &model.translator);
+    if app.update(cx, |model, cx| refuse_without_core(model, title, cx)) {
         return None;
     }
     let model = app.read(cx);

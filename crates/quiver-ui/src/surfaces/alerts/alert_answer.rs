@@ -2,4 +2,5 @@
 pub enum AlertAnswer {
     Go,
     Cancel,
+    NotShown,
 }

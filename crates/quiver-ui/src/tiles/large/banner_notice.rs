@@ -28,7 +28,6 @@ pub struct BannerNotice {
     whole: SharedString,
     size: f32,
     ink: Hsla,
-    action: Option<(SharedString, ClickFn)>,
     close: Option<(SharedString, ClickFn)>,
 }
 
@@ -46,7 +45,6 @@ impl BannerNotice {
             line,
             size,
             ink,
-            action: None,
             close: None,
         }
     }
@@ -56,15 +54,6 @@ impl BannerNotice {
         line: impl Into<SharedString>,
     ) -> Self {
         self.whole = line.into();
-        self
-    }
-
-    pub fn action(
-        mut self,
-        label: impl Into<SharedString>,
-        act: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-    ) -> Self {
-        self.action = Some((label.into(), Rc::new(act)));
         self
     }
 
@@ -128,14 +117,6 @@ impl RenderOnce for BannerNotice {
                 "",
             ))
             .tip(tooltip(self.whole.clone()));
-        let action = self.action.take().map(|(label, act)| {
-            self.pressed("action", label.clone(), act, window, cx)
-                .text_size(px(size))
-                .text_color(ink)
-                .font_weight(FontWeight::SEMIBOLD)
-                .underline()
-                .child(label)
-        });
         let close = self.close.take().map(|(label, act)| {
             self.pressed("close", label.clone(), act, window, cx)
                 .child(Icon::new(IconName::X).size(ICON).color(ink))
@@ -146,14 +127,13 @@ impl RenderOnce for BannerNotice {
             .items_start()
             .gap(px(GAP))
             .child(line)
-            .children(action)
             .children(close)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
+    use std::cell::Cell;
 
     use gpui::{white, Context, Modifiers, Pixels, TestAppContext, VisualTestContext};
     use quiver_theme::gradient::Backing;
@@ -177,7 +157,7 @@ mod tests {
 
     struct Shown {
         line: &'static str,
-        pressed: Rc<RefCell<Vec<&'static str>>>,
+        closed: Rc<Cell<usize>>,
     }
 
     impl Render for Shown {
@@ -186,54 +166,46 @@ mod tests {
             _: &mut Window,
             _: &mut Context<Self>,
         ) -> impl IntoElement {
-            let (acted, closed) = (self.pressed.clone(), self.pressed.clone());
+            let closed = self.closed.clone();
             let notice = BannerNotice::new("notice", self.line, SIZE, white())
-                .action("Install anyway", move |_, _, _| {
-                    acted.borrow_mut().push("action")
-                })
-                .on_close("Close", move |_, _, _| closed.borrow_mut().push("close"));
+                .on_close("Close", move |_, _, _| closed.set(closed.get() + 1));
             div().w(px(NARROW)).child(notice)
         }
     }
 
     fn shown<'a>(
         line: &'static str,
-        pressed: &Rc<RefCell<Vec<&'static str>>>,
+        closed: &Rc<Cell<usize>>,
         cx: &'a mut TestAppContext,
     ) -> &'a mut VisualTestContext {
         let (mode, backing) = (Mode::Light, Backing::Opaque);
         cx.update(|cx| crate::install(cx, mode, backing, &Tokens::neutral(mode, backing)));
-        let pressed = pressed.clone();
-        let (_, window) = cx.add_window_view(move |_, _| Shown { line, pressed });
+        let closed = closed.clone();
+        let (_, window) = cx.add_window_view(move |_, _| Shown { line, closed });
         window
     }
 
     #[gpui::test]
-    fn a_long_line_wraps_into_the_room_of_a_description_beside_its_buttons(
-        cx: &mut TestAppContext
-    ) {
-        let pressed = Rc::default();
+    fn a_long_line_wraps_into_the_room_of_a_description_beside_its_cross(cx: &mut TestAppContext) {
+        let closed = Rc::default();
         let mut sizes = |line| {
-            let window = shown(line, &pressed, cx);
+            let window = shown(line, &closed, cx);
             let mut size = |part| window.debug_bounds(part).unwrap().size;
-            let buttons = ["notice.action", "notice.close"].map(&mut size);
-            (size("notice.line").height, buttons)
+            (size("notice.line").height, size("notice.close"))
         };
-        let (row, buttons) = sizes("It failed");
+        let (row, cross) = sizes("It failed");
         assert_eq!(row, high(1));
         for line in [LONG, LONGER] {
-            assert_eq!(sizes(line), (high(DESCRIPTION_LINES), buttons), "{line}");
+            assert_eq!(sizes(line), (high(DESCRIPTION_LINES), cross), "{line}");
         }
     }
 
     #[gpui::test]
-    fn its_action_and_its_cross_can_be_pressed(cx: &mut TestAppContext) {
-        let pressed = Rc::default();
-        let window = shown("It failed", &pressed, cx);
-        for button in ["notice.action", "notice.close"] {
-            let bounds = window.debug_bounds(button).unwrap();
-            window.simulate_click(bounds.center(), Modifiers::none());
-        }
-        assert_eq!(*pressed.borrow(), ["action", "close"]);
+    fn its_cross_can_be_pressed(cx: &mut TestAppContext) {
+        let closed = Rc::default();
+        let window = shown("It failed", &closed, cx);
+        let bounds = window.debug_bounds("notice.close").unwrap();
+        window.simulate_click(bounds.center(), Modifiers::none());
+        assert_eq!(closed.get(), 1);
     }
 }

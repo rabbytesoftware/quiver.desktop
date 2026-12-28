@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use gpui::{Empty, TestAppContext, VisualTestContext};
-use quiver_state::arrow_details::tries::TryFailure;
 use quiver_state::core_api::{ApiResult, Method};
 use quiver_state::domain::{ArrowState, ConnectionStatus, RuntimeUpdate, LOCAL_CONNECTION_ID};
 use quiver_state::library::placement::{AwaitedLanding, Landing};
@@ -12,8 +11,9 @@ use tokio::sync::{mpsc, Notify};
 use super::*;
 use crate::model::Route;
 use crate::views::alert_in_hand::AlertInHand;
+use crate::views::refused::testing::Refusals;
 use crate::views::starting::testing::{
-    core_app, is_not_installed, keep, wait_for, GAME, GAME_PATH, UNINSTALL_GAME,
+    core_app, is_not_installed, keep, GAME, GAME_PATH, UNINSTALL_GAME,
 };
 
 #[gpui::test]
@@ -28,62 +28,72 @@ async fn uninstalling_is_sent_for_an_arrow_without_extensions(cx: &mut TestAppCo
 }
 
 #[gpui::test]
-async fn a_removal_core_refuses_opens_the_page_of_the_arrow(cx: &mut TestAppContext) {
+async fn a_removal_core_refuses_is_told_and_the_page_stays(cx: &mut TestAppContext) {
     let (app, core) = core_app(cx).await;
     is_not_installed(&core);
-    let page = Route::arrow(GAME);
-    let refusal = TryFailure::Refused("another arrow needs it".into());
-    for (kind, method, path) in [
-        (Kind::Uninstall, Method::Post, UNINSTALL_GAME),
-        (Kind::RemoveFromLibrary, Method::Delete, GAME_PATH),
+    let mut refusals = Refusals::of(&app, cx);
+    let reason = "Another arrow needs it.";
+    for (kind, method, path, title) in [
+        (
+            Kind::Uninstall,
+            Method::Post,
+            UNINSTALL_GAME,
+            "Couldn't uninstall game",
+        ),
+        (
+            Kind::RemoveFromLibrary,
+            Method::Delete,
+            GAME_PATH,
+            "Couldn't remove game from your library",
+        ),
     ] {
         core.route_error(method, path, 422, "another arrow needs it");
-        app.update(cx, |model, cx| model.navigate(Route::Home, cx));
-        app.update(cx, |model, cx| {
+        app.update(refusals.window, |model, cx| {
             Removal::new(model, GAME, kind, AskedFrom::page_of(model)).go(model, cx);
         });
-        wait_for(&app, cx, |model| model.route() == &page).await;
-        app.read_with(cx, |model, _| {
-            let failed = model.services.starts.tries().failed("local", GAME);
-            let failure = failed.map(|failed| failed.failure);
-            assert_eq!(failure.as_ref(), Some(&refusal), "{path}");
+        refusals.is_told_alone(title, reason).await;
+        app.read_with(refusals.window, |model, _| {
+            assert_eq!(model.route(), &Route::Home);
         });
+    }
+}
+
+fn on_another_host(model: &AppModel) -> Removal {
+    Removal {
+        host: "another".into(),
+        ..Removal::new(model, GAME, Kind::Uninstall, AskedFrom::page_of(model))
     }
 }
 
 #[gpui::test]
 async fn another_host_is_named_as_the_reason_before_a_core_that_is_away(cx: &mut TestAppContext) {
     let (app, core) = core_app(cx).await;
-    app.update(cx, |model, cx| {
-        model
-            .services
-            .status
-            .set_status(ConnectionStatus::Disconnected);
-        let removal = Removal {
-            host: "another".into(),
-            ..Removal::new(model, GAME, Kind::Uninstall, AskedFrom::page_of(model))
-        };
-        let line = Tried::Uninstall.failed_line(&removal.name, &model.translator);
-        let told = Params::new().with("line", line);
-        let told = model.translator.t_with(ANOTHER_HOST, &told);
-        removal.go(model, cx);
-        assert_eq!(model.toast(), Some((ToastKind::Error, told.into())));
+    let mut refusals = Refusals::of(&app, cx);
+    app.update(refusals.window, |model, cx| {
+        let status = &model.services.status;
+        status.set_status(ConnectionStatus::Disconnected);
+        on_another_host(model).go(model, cx);
     });
+    let reason = "Another host is in use.";
+    refusals
+        .is_told_alone("Couldn't uninstall game", reason)
+        .await;
     assert_eq!(core.calls_to(Method::Post, UNINSTALL_GAME), 0);
 }
 
 #[gpui::test]
-async fn what_a_host_refused_opens_nothing_once_another_is_shown(cx: &mut TestAppContext) {
+async fn what_a_host_refused_is_told_once_another_is_shown(cx: &mut TestAppContext) {
     let (app, _core) = core_app(cx).await;
-    app.update(cx, |model, cx| {
-        let refused = TryEnd::Failed(TryFailure::Refused("no".into()));
-        let removal = Removal {
-            host: "another".into(),
-            ..Removal::new(model, GAME, Kind::Uninstall, AskedFrom::page_of(model))
-        };
-        removal.ended(1, model, refused, cx);
+    let mut refusals = Refusals::of(&app, cx);
+    app.update(refusals.window, |model, cx| {
+        let refused = TryEnd::Failed(TryFailure::Refused("another arrow needs it".into()));
+        on_another_host(model).ended(1, model, refused, cx);
         assert_eq!(model.route(), &Route::Home);
     });
+    let reason = "Another arrow needs it.";
+    refusals
+        .is_told_alone("Couldn't uninstall game", reason)
+        .await;
 }
 
 fn rows_after_landing(model: &mut AppModel) -> Vec<TreeNode> {

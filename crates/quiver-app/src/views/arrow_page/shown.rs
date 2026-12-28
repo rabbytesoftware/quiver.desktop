@@ -4,7 +4,7 @@ use quiver_platform::platform_key;
 use quiver_state::arrow_details::live::with_live;
 use quiver_state::arrow_details::page::{ArrowPage, PageInput};
 use quiver_state::arrow_details::reading::{ReadArrow, ReadFailure};
-use quiver_state::domain::{ArrowDetail, ConnectionKind};
+use quiver_state::domain::ArrowDetail;
 
 use crate::model::AppModel;
 
@@ -13,12 +13,6 @@ pub(super) struct Shown {
     pub(super) detail: Option<Rc<ArrowDetail>>,
     pub(super) page: Option<Rc<ArrowPage>>,
     pub(super) failure: Option<ReadFailure>,
-}
-
-fn other_host(model: &AppModel) -> Option<String> {
-    let connections = model.services.connections.snapshot();
-    let active = connections.active()?;
-    (active.kind == ConnectionKind::Remote).then(|| active.name.clone())
 }
 
 fn page_of(
@@ -35,8 +29,6 @@ fn page_of(
             entries: &services.arrows.entries(),
             downloads: &services.downloads.of(&host),
             platform,
-            other_host: other_host(model).as_deref(),
-            failed_try: tries.failed(&host, &detail.namespace).as_ref(),
             closed_runs: &tries.closed_runs_of(&host, &detail.namespace),
         },
         &model.translator,

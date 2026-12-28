@@ -8,19 +8,13 @@ use crate::domain::{
 };
 use crate::library::fixtures::plain;
 use crate::settings::AvailableVersion as Said;
+use crate::Error;
 
 mod card_with_queue;
 mod newer_jobs;
 mod older_runs;
 
 use self::card_with_queue::CardWithQueue;
-
-fn failure() -> ActionFailure {
-    ActionFailure {
-        status: None,
-        message: "nope".into(),
-    }
-}
 
 fn entry(
     state: ArrowState,
@@ -103,18 +97,6 @@ fn failed_job(number: usize) -> DownloadJob {
     }
 }
 
-fn card_with_errors() -> UpdateCard {
-    UpdateCard {
-        update_error: Some(failure()),
-        check_error: Some(failure()),
-        ..UpdateCard::default()
-    }
-}
-
-fn has_errors(card: &UpdateCard) -> bool {
-    card.update_error.is_some()
-}
-
 #[test]
 fn the_last_run_is_read_again_only_when_the_version_or_its_state_changes() {
     let mut card = UpdateCard::default();
@@ -157,66 +139,26 @@ fn an_update_that_failed_is_told_unless_core_lost_the_arrow() {
 }
 
 #[test]
-fn a_check_forgets_what_failed_and_an_update_hides_it() {
-    let failed = UpdateCard {
-        update_error: Some(failure()),
-        check_error: Some(failure()),
-        ..UpdateCard::default()
-    };
-    let (mut updating, mut checking) = (failed.clone(), failed.clone());
-    updating.begin_update();
-    checking.begin_check();
-    let sent = UpdateCard {
-        is_update_sent: true,
-        ..failed
-    };
-    assert_eq!(updating, sent);
-    let sent = UpdateCard {
-        is_check_sent: true,
-        ..UpdateCard::default()
-    };
-    assert_eq!(checking, sent);
-}
-
-#[test]
-fn an_older_failure_is_over_only_when_an_update_has_begun_or_told_something_else() {
+fn a_check_that_failed_is_forgotten_once_core_has_another_answer() {
     let question = || ConsentQuestion {
         arrow: "Quiver Core".into(),
         action: Action::Update,
         groups: Vec::new(),
         permissions: Vec::new(),
     };
-    for (answer, update_error, check_error) in [
-        (Ok(StartAnswer::Sent), None, None),
-        (Ok(StartAnswer::UnderWay), None, None),
-        (Ok(StartAnswer::UpToDate), None, None),
-        (
-            Ok(StartAnswer::AskConsent(question())),
-            Some(failure()),
-            Some(failure()),
-        ),
-        (
-            Err(Error::Replaced {
-                namespace: "github.com/acme/app@v1".into(),
-            }),
-            Some(failure()),
-            Some(failure()),
-        ),
-        (
-            Err(Error::HostChanged),
-            Some(ActionFailure::from(&Error::HostChanged)),
-            None,
-        ),
+    for (answer, is_kept) in [
+        (Ok(StartAnswer::Sent), false),
+        (Ok(StartAnswer::UnderWay), false),
+        (Ok(StartAnswer::UpToDate), false),
+        (Ok(StartAnswer::AskConsent(question())), true),
+        (Err(Error::HostChanged), true),
     ] {
-        let mut card = UpdateCard {
-            update_error: Some(failure()),
-            check_error: Some(failure()),
-            is_update_sent: true,
-            ..UpdateCard::default()
-        };
+        let mut card = UpdateCard::default();
+        card.check_failed();
         card.answered(&answer);
-        let errors = (card.update_error, card.check_error);
-        assert_eq!(errors, (update_error, check_error), "{answer:?}");
+        assert_eq!(card.has_check_failed, is_kept, "{answer:?}");
+        card.begin_check();
+        assert!(!card.has_check_failed);
     }
 }
 
@@ -243,14 +185,15 @@ fn only_the_newest_read_counts() {
 }
 
 #[test]
-fn a_row_that_moved_takes_the_errors_and_the_older_offer_along() {
+fn a_row_that_moved_takes_the_failed_check_and_the_older_offer_along() {
     for (commit, is_kept) in [("a1", true), ("b2", false)] {
-        let mut card = card_with_errors();
+        let mut card = UpdateCard::default();
+        card.check_failed();
         card.read_anew(detail("a1", None));
         card.available = Some(Release::at("nightly-latest", "x9"));
         card.read_anew(detail(commit, None));
         assert_eq!(card.available.is_some(), is_kept, "{commit}");
-        assert_eq!(has_errors(&card), is_kept, "{commit}");
+        assert_eq!(card.has_check_failed, is_kept, "{commit}");
     }
 }
 
@@ -268,7 +211,7 @@ fn what_a_check_found_goes_with_another_version_though_one_commit_made_both() {
         let mut card = UpdateCard::default();
         card.show(entry(ArrowState::Ready, "v2"));
         card.read_anew(detail("a1", None));
-        card.checked(Ok(Some(Release::at("v3", "a1"))));
+        card.checked(Some(Release::at("v3", "a1")));
         card.show(entry(ArrowState::Ready, version));
         let number = card.reads.begin();
         card.read(number, None);
@@ -282,7 +225,7 @@ fn what_a_check_found_goes_with_another_version_though_one_commit_made_both() {
 }
 
 #[test]
-fn the_errors_go_when_the_row_updates_or_has_another_version() {
+fn a_failed_check_is_over_when_the_row_updates_or_has_another_version() {
     for (state, version, is_kept) in [
         (ArrowState::Ready, "v1", true),
         (ArrowState::Outdated, "v1", true),
@@ -290,9 +233,9 @@ fn the_errors_go_when_the_row_updates_or_has_another_version() {
         (ArrowState::Ready, "v2", false),
     ] {
         let mut card = shown_card();
-        card.update_error = Some(failure());
+        card.check_failed();
         card.show(entry(state, version));
-        assert_eq!(has_errors(&card), is_kept, "{state:?} {version}");
+        assert_eq!(card.has_check_failed, is_kept, "{state:?} {version}");
     }
 }
 
@@ -327,13 +270,13 @@ fn a_failure_that_was_closed_stays_closed_when_its_job_has_left_the_queue() {
 #[test]
 fn a_check_that_failed_keeps_what_was_found_before() {
     let mut card = UpdateCard::default();
-    card.checked(Ok(Some(Release::named("v2"))));
+    card.checked(Some(Release::named("v2")));
     card.begin_check();
-    card.checked(Err(failure()));
+    card.check_failed();
     let wanted = UpdateCard {
         available: Some(Release::named("v2")),
         is_checked: true,
-        check_error: Some(failure()),
+        has_check_failed: true,
         ..UpdateCard::default()
     };
     assert_eq!(card, wanted);
@@ -350,14 +293,10 @@ fn after(answer: &Result<StartAnswer>) -> UpdateCard {
 }
 
 #[test]
-fn the_card_tells_what_came_of_an_update_and_leaves_the_rest_to_others() {
+fn the_card_keeps_only_what_an_update_changed() {
     let ahead = || UpdateCard {
         available: Some(Release::named("v2")),
         ..UpdateCard::default()
-    };
-    let failed = |update_error: ActionFailure| UpdateCard {
-        update_error: Some(update_error),
-        ..ahead()
     };
     let current = UpdateCard {
         is_checked: true,
@@ -374,23 +313,21 @@ fn the_card_tells_what_came_of_an_update_and_leaves_the_rest_to_others() {
         permissions: Vec::new(),
     });
     let namespace = "github.com/acme/app@v1".to_owned();
-    let changed = ActionFailure::from(&Error::HostChanged);
-    for (answer, card, is_all_told) in [
-        (Ok(StartAnswer::Sent), ahead(), false),
-        (Ok(StartAnswer::UnderWay), ahead(), false),
-        (Ok(question), ahead(), false),
-        (Ok(StartAnswer::UpToDate), current, true),
-        (Ok(no_asset), failed(failure()), true),
-        (Err(Error::Replaced { namespace }), ahead(), true),
-        (Err(Error::HostChanged), failed(changed), true),
+    for (answer, card) in [
+        (Ok(StartAnswer::Sent), ahead()),
+        (Ok(StartAnswer::UnderWay), ahead()),
+        (Ok(question), ahead()),
+        (Ok(StartAnswer::UpToDate), current),
+        (Ok(no_asset), ahead()),
+        (Err(Error::Replaced { namespace }), ahead()),
+        (Err(Error::HostChanged), ahead()),
     ] {
-        let told = (after(&answer), UpdateCard::is_all_told(&answer));
-        assert_eq!(told, (card, is_all_told), "{answer:?}");
+        assert_eq!(after(&answer), card, "{answer:?}");
     }
 }
 
 #[test]
-fn another_version_ends_the_errors_whatever_came_between() {
+fn another_version_ends_a_failed_check_whatever_came_between() {
     let lost: fn(&mut UpdateCard) = |card| {
         card.show(None);
     };
@@ -401,10 +338,10 @@ fn another_version_ends_the_errors_whatever_came_between() {
     for (what, between) in [("the list was emptied", lost), ("a read failed", unread)] {
         for (version, is_kept) in [("v1", true), ("v2", false)] {
             let mut card = shown_card();
-            card.update_error = Some(failure());
+            card.check_failed();
             between(&mut card);
             card.show(entry(ArrowState::Ready, version));
-            assert_eq!(has_errors(&card), is_kept, "{what} {version}");
+            assert_eq!(card.has_check_failed, is_kept, "{what} {version}");
         }
     }
 }
@@ -427,9 +364,9 @@ fn what_the_row_knows_of_a_newer_release_is_said_before_any_check() {
     card.show(entry(ArrowState::Outdated, "v1"));
     card.read_anew(row(Some("v2")));
     assert_eq!(said(&card), Said::Ahead("v2".into()), "the row knows it");
-    card.checked(Ok(None));
+    card.checked(None);
     assert_eq!(said(&card), Said::UpToDate, "a check is newer");
-    card.checked(Ok(Some(Release::named("v2"))));
+    card.checked(Some(Release::named("v2")));
     card.show(entry(ArrowState::Ready, "v1"));
     card.read_anew(row(None));
     assert_eq!(said(&card), Said::UpToDate, "it was withdrawn");

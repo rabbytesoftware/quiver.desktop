@@ -12,6 +12,8 @@ pub enum Error {
     Health(String),
     #[error("{0}")]
     Pairing(String),
+    #[error("pairing failed: status {0}")]
+    PairingRefused(u16),
     #[error("connect failed: {reason}")]
     Tls {
         host: String,

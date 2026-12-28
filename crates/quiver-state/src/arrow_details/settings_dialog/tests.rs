@@ -8,7 +8,6 @@ use crate::arrow_details::banner::example_game::*;
 use crate::arrow_details::banner::Action;
 use crate::arrow_details::channel::{ChannelFacts, ChannelKind, ChannelSelection};
 use crate::arrow_details::removal::Removal;
-use crate::arrow_details::tries::{Tried, Tries, TryEnd, TryFailure};
 use crate::arrow_details::version::SwitchAffordance;
 use crate::domain::{
     AcceptedType, ArrowDependency, ArrowDetail, ArrowEntry, ArrowState, DependencyType,
@@ -19,7 +18,6 @@ use crate::i18n::en::arrow_page::{arrow, arrow_settings as keys, downloads};
 use crate::i18n::Translator;
 use ArrowState as S;
 
-const HOST: &str = "local";
 const MAC: &str = "darwin/arm64";
 const DOCKER: &str = "github.com/acme/docker@stable";
 
@@ -188,7 +186,6 @@ fn an_arrow_another_installed_one_needs_cannot_be_uninstalled() {
 fn lines(
     row: ArrowEntry,
     downloads: &HostDownloads,
-    tries: &Tries,
     dependents: &[&str],
 ) -> Vec<ExtensionLine> {
     let dependents = dependents.iter().map(|&needs_it| needs_it.into());
@@ -196,13 +193,11 @@ fn lines(
     let (detail, entries) = (game(S::Ready), [entry(GAME, "Game", S::Ready), row]);
     let input = SettingsInput {
         offset_ms: |_| 0,
-        host: HOST,
         platform: MAC,
         detail: &detail,
         fresh_usage: None,
         entries: &entries,
         downloads,
-        tries,
         dependents: &dependents,
         has_allowed: false,
         is_leaving: false,
@@ -247,7 +242,7 @@ fn an_extension_offers_what_its_state_allows() {
             state: state.map(|state| Translator::default().t(state)),
             notice: None,
         };
-        let read = lines(row, &HostDownloads::default(), &Tries::default(), &[]);
+        let read = lines(row, &HostDownloads::default(), &[]);
         assert_eq!(read, [expected]);
     }
 }
@@ -255,8 +250,8 @@ fn an_extension_offers_what_its_state_allows() {
 #[test]
 fn an_extension_another_installed_arrow_needs_cannot_be_uninstalled() {
     for (dependents, used_by) in [(&[GAME][..], 1), (&["github.com/acme/other@stable"], 0)] {
-        let (downloads, tries) = (HostDownloads::default(), Tries::default());
-        let read = lines(theme(S::Ready), &downloads, &tries, dependents);
+        let downloads = HostDownloads::default();
+        let read = lines(theme(S::Ready), &downloads, dependents);
         let expected = Management {
             removal: Removal::Uninstall,
             used_by,
@@ -281,7 +276,7 @@ fn an_extension_with_a_job_says_where_it_is_and_offers_nothing() {
             state: Some(Translator::default().t(state)),
             notice: None,
         };
-        let read = lines(theme(S::Outdated), &queue, &Tries::default(), &[]);
+        let read = lines(theme(S::Outdated), &queue, &[]);
         assert_eq!(read, [expected], "{stage:?}");
     }
 }
@@ -290,7 +285,7 @@ fn an_extension_with_a_job_says_where_it_is_and_offers_nothing() {
 fn an_extension_whose_job_waits_for_its_app_says_so() {
     let mut queue = with_job(theme(S::Outdated), DownloadStage::Installing);
     queue.queue.jobs[0].waiting_for = Some(theme(S::Outdated).namespace);
-    let read = lines(theme(S::Outdated), &queue, &Tries::default(), &[]);
+    let read = lines(theme(S::Outdated), &queue, &[]);
     let name = theme(S::Outdated).name;
     assert_eq!(read[0].state, Some(format!("Waiting for {name} to close")));
 }
@@ -316,28 +311,13 @@ fn with_job(
 }
 
 #[test]
-fn an_extension_says_in_its_row_what_core_refused() {
+fn an_extension_says_in_its_row_that_its_job_failed() {
     let row = theme(S::Outdated);
-    let tries = Tries::default();
-    let turn = tries.begin(HOST, &row.namespace, Tried::Uninstall).unwrap();
-    turn.end(TryEnd::Failed(TryFailure::Refused(
-        "another arrow needs it".into(),
-    )));
-    let nothing = HostDownloads::default();
     let failed = with_job(row.clone(), DownloadStage::Failed);
-    for (downloads, tries, refusal) in [
-        (
-            &nothing,
-            &tries,
-            "Couldn't uninstall Dusk: another arrow needs it",
-        ),
-        (&failed, &Tries::default(), "Couldn't update Dusk"),
-    ] {
-        let read = lines(row.clone(), downloads, tries, &[]);
-        let line = read[0].notice.as_ref().map(|notice| notice.line.as_str());
-        assert_eq!(line, Some(refusal));
-        assert_eq!(read[0].button, Some(Action::Update));
-    }
+    let read = lines(row, &failed, &[]);
+    let line = read[0].notice.as_ref().map(|notice| notice.line.as_str());
+    assert_eq!(line, Some("Couldn't update Dusk"));
+    assert_eq!(read[0].button, Some(Action::Update));
 }
 
 #[test]
@@ -354,13 +334,11 @@ fn the_stored_size_shows_until_the_fresh_one_is_read() {
     for (read, bytes) in [(None, 1_000), (Some(&fresh), 2_000)] {
         let input = SettingsInput {
             offset_ms: |_| 0,
-            host: HOST,
             platform: "",
             detail: &detail,
             fresh_usage: read,
             entries: &[],
             downloads: &HostDownloads::default(),
-            tries: &Tries::default(),
             dependents: &BTreeMap::new(),
             has_allowed: false,
             is_leaving: false,
@@ -453,13 +431,11 @@ fn nothing_that_is_being_removed_offers_its_removal() {
     ] {
         let input = SettingsInput {
             offset_ms: |_| 0,
-            host: HOST,
             platform: "",
             detail: &detail,
             fresh_usage: None,
             entries: &entries,
             downloads: &HostDownloads::default(),
-            tries: &Tries::default(),
             dependents: &BTreeMap::new(),
             has_allowed: false,
             is_leaving: true,

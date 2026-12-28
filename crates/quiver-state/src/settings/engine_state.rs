@@ -1,7 +1,7 @@
 mod patch_round;
 
 use self::patch_round::PatchRound;
-use super::{ConfigView, PatchResult, Rejection};
+use super::{ConfigView, Patched, Rejection};
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct EngineState {
@@ -9,7 +9,6 @@ pub struct EngineState {
     pub rejected: Vec<Rejection>,
     pub loading: bool,
     pub error: Option<String>,
-    pub patch_error: Option<String>,
     pub(super) round: PatchRound,
 }
 
@@ -20,7 +19,6 @@ impl Default for EngineState {
             rejected: Vec::new(),
             loading: true,
             error: None,
-            patch_error: None,
             round: PatchRound::default(),
         }
     }
@@ -31,7 +29,6 @@ impl EngineState {
         self.loading = true;
         self.error = None;
         self.rejected.clear();
-        self.patch_error = None;
     }
 
     pub fn loaded(
@@ -47,22 +44,20 @@ impl EngineState {
 
     pub fn begin_patch(&mut self) {
         self.loading = true;
-        self.patch_error = None;
         self.round.begin();
     }
 
     pub fn patched(
         &mut self,
-        result: Result<(PatchResult, ConfigView), String>,
+        answer: Patched,
     ) {
-        self.round.answered(result);
+        self.round.answered(answer);
         if self.round.is_open() {
             return;
         }
         let round = std::mem::take(&mut self.round);
         self.loading = false;
         self.rejected = round.rejected;
-        self.patch_error = round.error;
         self.view = round.view.or(self.view.take());
     }
 
@@ -80,6 +75,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::settings::PatchResult;
+    use crate::Error;
 
     const FIRST: &str = "netbridge.ephemeral_port_start";
     const SECOND: &str = "netbridge.ephemeral_port_end";
@@ -122,7 +119,11 @@ mod tests {
         state
     }
 
-    fn after(answers: Vec<Result<(PatchResult, ConfigView), String>>) -> EngineState {
+    fn no() -> Patched {
+        Err(Error::OldCore)
+    }
+
+    fn after(answers: Vec<Patched>) -> EngineState {
         let mut state = shown(7000);
         answers.iter().for_each(|_| state.begin_patch());
         for answer in answers {
@@ -132,12 +133,8 @@ mod tests {
     }
 
     #[test]
-    fn a_load_that_failed_and_a_patch_that_failed_are_told_apart() {
-        let wanted = EngineState {
-            patch_error: Some("nope".into()),
-            ..shown(7000)
-        };
-        assert_eq!(after(vec![Err("nope".into())]), wanted);
+    fn a_load_that_failed_is_kept_and_a_patch_that_failed_changes_nothing() {
+        assert_eq!(after(vec![no()]), shown(7000));
         let mut unread = EngineState::default();
         unread.begin_load();
         unread.loaded(Err("boom".into()));
@@ -179,13 +176,9 @@ mod tests {
     }
 
     #[test]
-    fn a_failure_among_the_patches_is_told_at_their_end() {
-        let state = after(vec![Err("nope".into()), Ok((applied(FIRST), view(7100)))]);
-        let wanted = EngineState {
-            patch_error: Some("nope".into()),
-            ..shown(7100)
-        };
-        assert_eq!(state, wanted);
+    fn a_failure_among_the_patches_leaves_what_the_others_changed() {
+        let state = after(vec![no(), Ok((applied(FIRST), view(7100)))]);
+        assert_eq!(state, shown(7100));
     }
 
     #[test]

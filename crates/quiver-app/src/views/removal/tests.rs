@@ -123,7 +123,7 @@ async fn a_yes_after_the_host_changed_removes_nothing_and_says_so(cx: &mut TestA
     asked.alert.answer(AlertAnswer::Go, asked.window);
     asked.window.run_until_parked();
     assert_eq!(asked.core.calls(), []);
-    let line = "Couldn't remove game from your library: another host is in use";
+    let line = "Couldn't remove game from your library. Another host is in use.";
     asked.app.read_with(asked.window, |model, _| {
         assert_eq!(model.toast(), Some((ToastKind::Error, line.into())));
     });

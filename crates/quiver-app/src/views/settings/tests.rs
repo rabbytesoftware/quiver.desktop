@@ -64,20 +64,6 @@ async fn a_newer_version_is_installed_from_the_row_of_its_part(cx: &mut TestAppC
 }
 
 #[gpui::test]
-async fn a_check_that_failed_is_made_again(cx: &mut TestAppContext) {
-    let (app, api) = with_two_versions(cx).await;
-    let mut open = OpenSettings::of(app, api, SettingsTab::General, cx);
-    for (part, button) in [
-        (QuiverPart::Core, "settings.about.core.retry"),
-        (QuiverPart::Desktop, "settings.about.desktop.retry"),
-    ] {
-        open.fail_the_check(part);
-        open.press(button);
-        open.api.wait_call(Method::Patch, &check_of(part)).await;
-    }
-}
-
-#[gpui::test]
 async fn the_editor_shows_in_manual_and_what_it_makes_is_kept(cx: &mut TestAppContext) {
     let mut open = OpenSettings::on(SettingsTab::Appearance, cx).await;
     assert!(open.window.debug_bounds("theme-field").is_none(), "in Auto");

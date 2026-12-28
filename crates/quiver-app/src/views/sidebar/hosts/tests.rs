@@ -331,7 +331,10 @@ async fn a_switch_that_fails_comes_back_and_says_so(cx: &mut TestAppContext) {
     press(opened.cx, "hosts.tab.lab");
     wait_for(&opened.app, opened.cx, |app| app.toast().is_some()).await;
     let toast = opened.app.read_with(opened.cx, |app, _| app.toast());
-    assert_eq!(toast.unwrap().1, "The certificate of nas isn't valid");
+    assert_eq!(
+        toast.unwrap().1,
+        "Couldn't switch to Home Lab. The certificate of nas isn't valid."
+    );
     assert_eq!(opened.shown_host(), HERE);
     opened.after(SLIDE);
     opened.after(SLIDE);

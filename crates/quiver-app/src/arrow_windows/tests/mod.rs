@@ -11,7 +11,8 @@ use setup::Setup;
 
 fn notice(name: &str) -> AlertNotice {
     AlertNotice {
-        line: format!("not saved {name}").into(),
+        title: format!("not saved {name}").into(),
+        message: None,
         agree: "OK".into(),
     }
 }

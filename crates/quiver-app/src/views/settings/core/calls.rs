@@ -1,10 +1,12 @@
 use gpui::{App, Context, Entity, WeakEntity};
 use quiver_state::arrow_details::invoke::ActionFailure;
 use quiver_state::domain::QUIVER_CORE_NAMESPACE;
+use quiver_state::i18n::en::settings as keys;
 use quiver_state::queries::arrow::fetch_channels;
+use quiver_state::refused::RefusedPress;
 use quiver_state::settings::engine_io::{load_path, setup_path};
 use quiver_state::settings::{answer_of, refusal_in, Patched};
-use quiver_ui::ToastKind;
+use quiver_state::Error;
 use serde_json::Value;
 
 use super::CoreSettings;
@@ -52,7 +54,9 @@ impl CoreSettings {
         self.ask(
             answer_of(asked),
             |settings, config, cx| {
-                settings.engine.loaded(config);
+                settings
+                    .engine
+                    .loaded(config.map_err(|error| error.to_string()));
                 settings.engine_changed(cx);
             },
             cx,
@@ -71,7 +75,9 @@ impl CoreSettings {
         let asked = model.services.core_config.patch(&host, patch);
         let answer = model.handle().spawn(answer_of(asked));
         cx.spawn(async move |_, cx| {
-            let answer = answer.await.unwrap_or_else(|error| Err(error.to_string()));
+            let answer = answer
+                .await
+                .unwrap_or_else(|error| Err(Error::Backend(error.to_string())));
             cx.update(|cx| tell(&app, &settings, &host, answer, cx))
                 .ok();
         })
@@ -123,9 +129,10 @@ impl CoreSettings {
     ) {
         self.path.begin_setup();
         let api = self.app.read(cx).services.api.clone();
-        self.ask(
+        self.press(
+            keys::ENGINE_PATH_NOT_SET_UP,
             async move { setup_path(api.as_ref()).await },
-            |settings, status, _| settings.path.setup_done(status),
+            |settings, status, _| settings.path.setup_ended(status),
             cx,
         );
         cx.notify();
@@ -139,14 +146,23 @@ fn tell(
     answer: Patched,
     cx: &mut App,
 ) {
-    if app.read(cx).services.host.id() != host {
-        let is_refused = refusal_in(answer).is_some();
-        return log::info!("settings: {host} is left, it refused the change: {is_refused}");
+    let is_here = app.read(cx).services.host.id() == host;
+    let settings = settings.upgrade().filter(|_| is_here);
+    if settings.is_none() || answer.is_err() {
+        app.update(cx, |app, cx| refuse_patch(app, &answer, cx));
     }
-    if let Some(settings) = settings.upgrade() {
-        return settings.update(cx, |settings, cx| settings.patch_answered(answer, cx));
+    if let Some(settings) = settings {
+        settings.update(cx, |settings, cx| settings.patch_answered(answer, cx));
     }
-    if let Some(message) = refusal_in(answer) {
-        app.update(cx, |app, cx| app.show_toast(ToastKind::Error, message, cx));
+}
+
+fn refuse_patch(
+    app: &mut AppModel,
+    answer: &Patched,
+    cx: &mut Context<AppModel>,
+) {
+    if let Some(reason) = refusal_in(answer, &app.translator) {
+        let press = RefusedPress::saying(app.t(keys::NOT_CHANGED), reason);
+        app.refuse(press, cx);
     }
 }

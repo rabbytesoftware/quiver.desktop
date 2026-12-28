@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use quiver_core_client::{Announcing, ConnectionManager};
+use quiver_core_client::{Announcing, ConnectionManager, Error as CoreError};
 use quiver_state::connection::{Backend, ConnectionsSnapshot};
 use quiver_state::domain::{ConnectionConfig, ConnectionStatus};
 use quiver_state::remote::AddressProblem;
@@ -30,13 +30,19 @@ impl NativeBackend {
     }
 }
 
-fn backend_error(err: quiver_core_client::Error) -> Error {
+fn backend_error(err: CoreError) -> Error {
     match err {
-        quiver_core_client::Error::Certificate { host } => Error::Certificate { host },
-        quiver_core_client::Error::OnlyOverHttps { host, .. } => Error::OnlyOverHttps { host },
-        quiver_core_client::Error::Superseded => Error::Superseded,
-        quiver_core_client::Error::ConnectionNotFound(_) => Error::HostRemoved,
-        _ => Error::Backend(err.to_string()),
+        CoreError::Certificate { host } => Error::Certificate { host },
+        CoreError::OnlyOverHttps { host, .. } => Error::OnlyOverHttps { host },
+        CoreError::Superseded => Error::Superseded,
+        CoreError::ConnectionNotFound(_) => Error::HostRemoved,
+        CoreError::PairingRefused(_) => Error::PairingRefused,
+        CoreError::CannotRemoveLocal
+        | CoreError::CannotRenameLocal
+        | CoreError::Settings(_)
+        | CoreError::Secret(_)
+        | CoreError::Daemon(_) => Error::Backend(err.to_string()),
+        _ => Error::Unreachable(err.to_string()),
     }
 }
 
@@ -140,8 +146,6 @@ impl Backend for NativeBackend {
 
 #[cfg(test)]
 mod tests {
-    use quiver_core_client::Error as CoreError;
-
     use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
 
     use super::*;
@@ -193,7 +197,11 @@ mod tests {
         let wanted = Error::OnlyOverHttps { host: "h".into() };
         assert_eq!(backend_error(nobody), wanted);
         let down = CoreError::Connect("refused".into());
-        let wanted = Error::Backend("connect failed: refused".into());
+        let wanted = Error::Unreachable("connect failed: refused".into());
         assert_eq!(backend_error(down), wanted);
+        let refused = backend_error(CoreError::PairingRefused(401));
+        assert_eq!(refused, Error::PairingRefused);
+        let full = CoreError::Settings("no room left".into());
+        assert_eq!(backend_error(full), Error::Backend("no room left".into()));
     }
 }

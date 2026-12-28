@@ -293,7 +293,7 @@ mod tests {
             .await
             .is_err());
         let removed = flows::remove(&FakeBackend::new(), &saved, HOST).await;
-        assert_eq!(removed, ConnectionOutcome::RemoveFailed);
+        assert!(matches!(removed, ConnectionOutcome::RemoveFailed(_)));
         assert_eq!(rig.read(ARROW_SETTINGS_FILE), damaged.as_bytes());
     }
 

@@ -13,6 +13,7 @@ use self::config_ask::ConfigAsk;
 use self::config_queue::ConfigQueue;
 use super::ConfigView;
 use crate::core_api::CoreApi;
+use crate::Error;
 
 pub use self::patched::{refusal_in, Patched};
 
@@ -37,7 +38,7 @@ impl ConfigQueues {
     pub fn read(
         &self,
         host: &str,
-    ) -> oneshot::Receiver<Result<ConfigView, String>> {
+    ) -> oneshot::Receiver<crate::Result<ConfigView>> {
         let (answer, asked) = oneshot::channel();
         self.queue(host, ConfigAsk::Read(answer));
         asked
@@ -81,8 +82,10 @@ impl ConfigQueues {
     }
 }
 
-pub async fn answer_of<T>(asked: oneshot::Receiver<Result<T, String>>) -> Result<T, String> {
-    asked.await.unwrap_or_else(|error| Err(error.to_string()))
+pub async fn answer_of<T>(asked: oneshot::Receiver<crate::Result<T>>) -> crate::Result<T> {
+    asked
+        .await
+        .unwrap_or_else(|error| Err(Error::Backend(error.to_string())))
 }
 
 #[cfg(test)]

@@ -13,6 +13,7 @@ use crate::model::{AppModel, ArrowDialog, Route};
 use crate::shell::testing::tap;
 use crate::views::arrow_page::testing::serve;
 use crate::views::menus::testing::{right_click, MenuInHand};
+use crate::views::refused::testing::Refusals;
 use crate::views::sidebar::testing::{
     folder_names, open, open_with_core, tree_of, APP, FOLDER, OLD_FOLDER, OTHER,
 };
@@ -194,8 +195,13 @@ async fn a_menu_of_one_host_changes_nothing_on_another(cx: &mut TestAppContext) 
     let (app, _, cx) = open(cx).await;
     right_click("sidebar.folder.folder-1", cx);
     go_to_another_host(&app, cx);
+    let mut refusals = Refusals::of(&app, cx);
     menu.pick("New folder", cx);
     assert_eq!(folder_names(&app, cx), Vec::<String>::new());
+    let reason = "Another host is in use.";
+    refusals
+        .is_told_alone("Library couldn't be saved", reason)
+        .await;
 }
 
 #[gpui::test]

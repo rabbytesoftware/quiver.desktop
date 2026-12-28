@@ -28,7 +28,6 @@ const USUAL_LEVEL: &str = "info";
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct EngineModel {
-    pub patch_error: Option<String>,
     pub corrected: Option<String>,
     pub is_restart_required: bool,
     pub ports: [PortRow; 2],
@@ -41,7 +40,6 @@ pub fn build_engine_model(state: &EngineState) -> Option<EngineModel> {
     let configs = Configs::of(state)?;
     let view = configs.view();
     Some(EngineModel {
-        patch_error: state.patch_error.clone(),
         corrected: corrected_list(&view.corrected),
         is_restart_required: !view.restart_required.is_empty(),
         ports: PortField::ALL.map(|field| port_row(field, &configs)),

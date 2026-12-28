@@ -1,5 +1,4 @@
 mod lost_process;
-mod no_file_for_the_host;
 mod not_accepted;
 mod not_for_the_host;
 
@@ -10,8 +9,7 @@ use serde_json::json;
 use super::*;
 use crate::arrow_details::banner::example_game::*;
 use crate::arrow_details::banner::Action;
-use crate::arrow_details::tries::{ClosedRun, FailedTry, Tried, TryFailure};
-use crate::arrow_details::variable_form::FieldError;
+use crate::arrow_details::tries::ClosedRun;
 use crate::domain::{
     example_step, AcceptedType, ArrowDetail, ArrowEntry, ArrowOrigin, ArrowRequirement, ArrowState,
     DownloadStage, DownloadVerb, Extends, LastReturn, Outcome, StepStatus,
@@ -48,8 +46,6 @@ fn input<'a>(
         entries: &[],
         downloads,
         platform: PLATFORM,
-        other_host: None,
-        failed_try: None,
         closed_runs: &NONE_CLOSED,
     }
 }
@@ -136,7 +132,6 @@ fn a_stop_that_failed_keeps_stop_as_the_main_button() {
             line: "Couldn't stop Game: it did not end".into(),
             short: "Couldn't stop: it did not end".into(),
             source: NoticeSource::Run(run),
-            action: None,
         })
     );
 }
@@ -164,75 +159,6 @@ fn a_closed_run_stays_closed_and_the_next_one_shows() {
 }
 
 #[test]
-fn a_try_that_failed_says_why_and_what_can_be_done() {
-    let detail = game(S::Ready);
-    let downloads = HostDownloads::default();
-    let start = || Tried::Action(Action::Start);
-    let install = || Tried::Action(Action::Install);
-    let anyway = || NoticeAction::Anyway {
-        action: Action::AddToLibrary,
-        arrow: GAME.into(),
-    };
-    for (tried, failure, line, action) in [
-        (
-            start(),
-            TryFailure::Refused("a service cannot start".into()),
-            "Couldn't start Game: a service cannot start",
-            None,
-        ),
-        (
-            install(),
-            TryFailure::OtherPlatform(PLATFORM.into()),
-            "Couldn't install Game: not made for Linux · x86_64",
-            None,
-        ),
-        (
-            Tried::Action(Action::AddToLibrary),
-            TryFailure::OtherPlatform(PLATFORM.into()),
-            "Couldn't add Game to your library: not made for Linux · x86_64",
-            Some(anyway()),
-        ),
-        (
-            Tried::Uninstall,
-            TryFailure::ExtensionStays {
-                extensions: vec!["Linear".into(), "Jira".into()],
-                message: "exit status 1".into(),
-            },
-            "Couldn't uninstall Game: Linear, Jira couldn't be removed: exit status 1",
-            None,
-        ),
-        (
-            start(),
-            TryFailure::FixValues(vec![("GAME_PORT".into(), FieldError::BelowMin(1.0))]),
-            "Couldn't start Game: GAME_PORT: At least 1",
-            Some(NoticeAction::Configure),
-        ),
-    ] {
-        let failed = FailedTry {
-            shown_on: GAME.into(),
-            acts_on: GAME.into(),
-            tried,
-            failure,
-        };
-        let page = page_of(&PageInput {
-            failed_try: Some(&failed),
-            ..input(&detail, &downloads)
-        });
-        assert_eq!(
-            page.notice,
-            Some(PageNotice {
-                line: line.into(),
-                short: line.replacen(" Game", "", 1),
-                source: NoticeSource::Try,
-                action,
-            })
-        );
-    }
-    let label = anyway().label(&Translator::default());
-    assert_eq!(label, "Add to Library anyway");
-}
-
-#[test]
 fn a_failed_job_says_what_core_says_and_the_step_that_broke_it() {
     let detail = ArrowDetail {
         last_return: Some(failed("_update", Some("of an older run"))),
@@ -256,7 +182,6 @@ fn a_failed_job_says_what_core_says_and_the_step_that_broke_it() {
                 id: "j".into(),
                 run,
             },
-            action: None,
         })
     );
     let failure = downloads.queue.jobs[0].failure.as_mut().unwrap();
@@ -271,7 +196,6 @@ fn a_failed_job_says_what_core_says_and_the_step_that_broke_it() {
                 id: "j".into(),
                 run: None,
             },
-            action: None,
         })
     );
 }

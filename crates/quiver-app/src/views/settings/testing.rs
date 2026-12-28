@@ -1,10 +1,8 @@
 use gpui::{px, size, Entity, TestAppContext, VisualTestContext};
-use quiver_state::arrow_details::invoke::ActionFailure;
 use quiver_state::core_api::{FakeCoreApi, Method};
 use quiver_state::settings::{ConfigView, QuiverPart, Release, SettingsTab};
 use serde_json::{json, Value};
 
-use super::core::testing::failure;
 use super::core::CoreSettings;
 use super::SettingsView;
 use crate::demo::settings as demo;
@@ -106,24 +104,9 @@ impl<'a> OpenSettings<'a> {
         &mut self,
         part: QuiverPart,
     ) {
-        self.end_a_check(part, Ok(Some(Release::named("v99"))));
-    }
-
-    pub fn fail_the_check(
-        &mut self,
-        part: QuiverPart,
-    ) {
-        self.end_a_check(part, Err(failure("no answer")));
-    }
-
-    fn end_a_check(
-        &mut self,
-        part: QuiverPart,
-        found: Result<Option<Release>, ActionFailure>,
-    ) {
         self.core.update(self.window, |core, cx| {
             core.updates.begin_check(part);
-            core.checked(part, found, cx);
+            core.checked(part, Some(Release::named("v99")), cx);
         });
         self.window.run_until_parked();
     }

@@ -1,7 +1,9 @@
 use gpui::{App, AsyncWindowContext, PromptButton, PromptLevel, Window};
 use quiver_platform::windows::{ask_over, QuestionEnd};
+use quiver_platform::Notice;
 use quiver_ui::{AlertAnswer, AlertNotice, AlertRequest, AlertSight, OpenAlert, SightFn};
 
+use super::notice::notice_of;
 use super::question::question_of;
 use crate::window::Win32Windows;
 
@@ -50,7 +52,7 @@ pub(super) fn tell(
     cx: &mut App,
 ) -> OpenAlert {
     let telling = window.spawn(cx, async move |cx| {
-        let sight = sight_of(&notice, cx).await;
+        let sight = sight_of(&notice_of(&notice), cx).await;
         cx.update(|window, cx| on_sight(sight, window, cx)).ok();
     });
     telling.detach();
@@ -58,12 +60,14 @@ pub(super) fn tell(
 }
 
 async fn sight_of(
-    notice: &AlertNotice,
+    notice: &Notice,
     cx: &mut AsyncWindowContext,
 ) -> AlertSight {
+    let message = notice.message.as_deref();
     let agree = [PromptButton::cancel(notice.agree.clone())];
-    let shown =
-        cx.update(|window, cx| window.prompt(PromptLevel::Warning, &notice.line, None, &agree, cx));
+    let shown = cx.update(|window, cx| {
+        window.prompt(PromptLevel::Warning, &notice.title, message, &agree, cx)
+    });
     let Ok(seen) = shown else {
         return AlertSight::NotShown;
     };

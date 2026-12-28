@@ -6,7 +6,7 @@ use crate::arrow_details::tries::ClosedRun;
 use crate::domain::{ArrowDetail, ArrowEntry, ArrowState, LastReturn, Outcome};
 use crate::downloads::HostDownloads;
 use crate::i18n::Translator;
-use crate::{Error, Result};
+use crate::Result;
 
 const UPDATE_RUN: &str = "_update";
 
@@ -17,8 +17,7 @@ pub struct UpdateCard {
     pub is_checked: bool,
     pub is_update_sent: bool,
     pub is_check_sent: bool,
-    pub update_error: Option<ActionFailure>,
-    pub check_error: Option<ActionFailure>,
+    pub has_check_failed: bool,
     pub newest_job: NewestJob,
     pub reads: RowReads,
     shown: Option<String>,
@@ -97,7 +96,7 @@ impl UpdateCard {
         }
         self.is_offer_older = true;
         if is_updating || has_another_version {
-            self.forget_errors();
+            self.has_check_failed = false;
         }
     }
 
@@ -134,7 +133,7 @@ impl UpdateCard {
         });
         if has_newer_job {
             self.has_job_since_click = true;
-            self.forget_errors();
+            self.has_check_failed = false;
         }
         self.was_queue_read = read.is_some();
     }
@@ -164,7 +163,7 @@ impl UpdateCard {
             .as_ref()
             .is_some_and(|row| before.is_some_and(|commit| row.has_moved_from(&commit)));
         if has_moved {
-            self.forget_errors();
+            self.has_check_failed = false;
         }
         if let Some(row) = row.as_ref().filter(|_| has_moved || self.is_offer_older) {
             self.available = row.available.clone();
@@ -187,7 +186,7 @@ impl UpdateCard {
     pub fn begin_check(&mut self) {
         self.is_check_sent = true;
         self.has_found_nothing = false;
-        self.forget_errors();
+        self.has_check_failed = false;
     }
 
     pub fn found_nothing(&mut self) {
@@ -200,18 +199,28 @@ impl UpdateCard {
 
     pub fn checked(
         &mut self,
-        found: std::result::Result<Option<Release>, ActionFailure>,
+        available: Option<Release>,
     ) {
         self.is_check_sent = false;
         self.has_found_nothing = false;
-        match found {
-            Ok(available) => {
-                self.available = available;
-                self.is_offer_older = false;
-                self.is_checked = true;
-            }
-            Err(failure) => self.check_error = Some(failure),
-        }
+        self.available = available;
+        self.is_offer_older = false;
+        self.is_checked = true;
+    }
+
+    pub fn check_failed(&mut self) {
+        self.is_check_sent = false;
+        self.has_check_failed = true;
+    }
+
+    pub fn is_overtaken(
+        &self,
+        answer: &Result<StartAnswer>,
+    ) -> bool {
+        let Err(error) = answer else {
+            return false;
+        };
+        self.has_job_since_click && ActionFailure::from(error).status.is_none()
     }
 
     pub fn answered(
@@ -219,47 +228,23 @@ impl UpdateCard {
         answer: &Result<StartAnswer>,
     ) {
         self.is_update_sent = false;
-        let is_replaced = matches!(answer, Err(Error::Replaced { .. }));
-        let is_told_here = Self::is_all_told(answer) && !is_replaced;
-        if Self::has_begun(answer) || is_told_here {
-            self.forget_errors();
-        }
         let known = self.run_at_click.take();
-        if let Some(known) = known.filter(|_| Self::has_begun(answer)) {
-            self.reads.end(&known);
-        }
-        let error = Self::error_of(answer);
-        let has_no_status = error.as_ref().is_some_and(|error| error.status.is_none());
-        let is_lost = answer.is_err() && has_no_status;
-        if let Some(error) = error.filter(|_| !(is_lost && self.has_job_since_click)) {
-            self.update_error = Some(error);
-        }
         if matches!(answer, Ok(StartAnswer::UpToDate)) {
             self.available = None;
             self.is_checked = true;
+            self.has_check_failed = false;
         }
-    }
-
-    fn error_of(answer: &Result<StartAnswer>) -> Option<ActionFailure> {
-        match answer {
-            Ok(StartAnswer::ReleaseFailed(failure)) => Some(ActionFailure {
-                status: None,
-                message: failure.detail.clone(),
-            }),
-            Ok(_) | Err(Error::Replaced { .. }) => None,
-            Err(error) => Some(error.into()),
+        if !Self::has_begun(answer) {
+            return;
+        }
+        self.has_check_failed = false;
+        if let Some(known) = known {
+            self.reads.end(&known);
         }
     }
 
     pub fn has_begun(answer: &Result<StartAnswer>) -> bool {
         matches!(answer, Ok(StartAnswer::Sent | StartAnswer::UnderWay))
-    }
-
-    pub fn is_all_told(answer: &Result<StartAnswer>) -> bool {
-        matches!(
-            answer,
-            Err(_) | Ok(StartAnswer::UpToDate | StartAnswer::ReleaseFailed(_))
-        )
     }
 
     pub fn rows(&self) -> Option<UpdateRows> {
@@ -275,8 +260,7 @@ impl UpdateCard {
             is_checked: self.is_checked || row.is_some(),
             is_update_sent: self.is_update_sent,
             is_check_sent: self.is_check_sent,
-            update_error: self.update_error.as_ref(),
-            check_error: self.check_error.as_ref(),
+            has_check_failed: self.has_check_failed,
             newest_job: &self.newest_job,
             failed_run: self.failed_run(),
         }))
@@ -288,11 +272,6 @@ impl UpdateCard {
         let is_over = self.is_run_closed || self.reads.is_over(last);
         let has_failed = last.outcome == Outcome::Failed && last.method == UPDATE_RUN;
         (has_failed && !is_over && !is_detached).then_some(last)
-    }
-
-    fn forget_errors(&mut self) {
-        self.update_error = None;
-        self.check_error = None;
     }
 }
 

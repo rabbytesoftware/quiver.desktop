@@ -14,6 +14,7 @@ use serde_json::{json, Value};
 use crate::model::AppModel;
 use crate::views::arrow_page::settings_dialog::SettingsDialog;
 use crate::views::arrow_page::shown_arrow::ShownArrow;
+use crate::views::refused::tell_refusals_here;
 use crate::views::starting::testing::{core_app_saving, keep, wait_for, ModalsOf, GAME};
 
 pub use followed::follow;
@@ -227,6 +228,7 @@ async fn rig_of<'a>(
     is_read(&arrow, cx).await;
     let modals = app.clone();
     let (_, window) = cx.add_window_view(move |window, cx| {
+        tell_refusals_here(&modals, window, cx);
         let shown = cx.new(|_| ModalsOf(modals));
         Root::new(shown, window, cx)
     });

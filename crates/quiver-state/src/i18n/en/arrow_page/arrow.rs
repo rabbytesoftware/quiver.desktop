@@ -21,7 +21,6 @@ pub const ACTION_UPDATING: Key = Key::new("arrow.action.updating");
 pub const ACTION_STOP: Key = Key::new("arrow.action.stop");
 pub const ACTION_RESTART: Key = Key::new("arrow.action.restart");
 pub const ACTION_REINSTALL: Key = Key::new("arrow.action.reinstall");
-pub const UPDATE_RETRY: Key = Key::new("arrow.update.retry");
 pub const RELEASE_OFFLINE: Key = Key::new("arrow.release.offline");
 pub const RELEASE_RATE_LIMITED: Key = Key::new("arrow.release.rateLimited");
 pub const RELEASE_NO_RELEASE: Key = Key::new("arrow.release.noRelease");
@@ -62,7 +61,6 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (ACTION_STOP, Message::Text("Stop")),
     (ACTION_RESTART, Message::Text("Restart")),
     (ACTION_REINSTALL, Message::Text("Reinstall")),
-    (UPDATE_RETRY, Message::Text("Try again")),
     (RELEASE_OFFLINE, Message::Text("Quiver couldn't reach GitHub to find the download. Check your connection and try again.")),
     (RELEASE_RATE_LIMITED, Message::Text("GitHub is temporarily refusing requests from this network. Try again in an hour.")),
     (RELEASE_NO_RELEASE, Message::Text("There is no published Quiver release to download yet.")),

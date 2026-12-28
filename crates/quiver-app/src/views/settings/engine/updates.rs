@@ -7,7 +7,7 @@ use quiver_ui::inspect::Kind;
 use quiver_ui::{IconName, Select, SelectOption};
 use serde_json::{json, Value};
 
-use crate::views::settings::part_updates::{PartUpdates, UpdateIds};
+use crate::views::settings::part_updates::PartUpdates;
 use crate::views::settings::rows::{
     action_button, reported, value_text, SettingRow, SettingSection,
 };
@@ -17,10 +17,7 @@ const CHANNEL: &str = "settings.engine.channel";
 const CHANNEL_SELECT: &str = "settings.engine.channel-select";
 const CHANNEL_RETRY: &str = "settings.engine.channel.retry";
 const CHECK: &str = "settings.core.check";
-const UPDATE_IDS: UpdateIds = UpdateIds {
-    retry: "settings.core.retry",
-    update: "settings.core.update",
-};
+const UPDATE: &str = "settings.core.update";
 const ACTIONS: &str = "settings.core.actions";
 
 fn tracking(channel: Value) -> Value {
@@ -117,14 +114,13 @@ fn core_rows(
         SettingRow::new(format!("settings.core.{name}"), app.t(label)).child(value)
     };
     let updates = PartUpdates {
-        ids: UPDATE_IDS,
+        update_id: UPDATE,
         part: QuiverPart::Core,
         rows,
         core: &view.core,
         translator: app.translator,
     };
     let actions = SettingRow::new(ACTIONS, app.t(screens::SETTINGS_ABOUT_CORE))
-        .children(updates.retry_button())
         .child(updates.check_button(CHECK))
         .children(updates.update_button());
     let installed = rows.installed.clone().unwrap_or_else(unknown);

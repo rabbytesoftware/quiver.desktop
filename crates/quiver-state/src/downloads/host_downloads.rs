@@ -1,9 +1,12 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use super::tile::{entry_of, tile_of};
 use super::{HeardJobs, OutsideArrows, PendingMove};
 use crate::arrow_details::release_variables::is_self_arrow;
 use crate::console::frames::parse_rfc3339_ms;
-use crate::domain::{DownloadJob, DownloadProgress, DownloadQueue, DownloadStage, LastReturn};
+use crate::domain::{
+    ArrowEntry, DownloadJob, DownloadProgress, DownloadQueue, DownloadStage, LastReturn,
+};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HostDownloads {
@@ -23,6 +26,16 @@ fn moment(at: Option<&str>) -> Option<i64> {
 }
 
 impl HostDownloads {
+    pub fn name_of_job(
+        &self,
+        id: &str,
+        row: impl Fn(&str) -> Option<ArrowEntry>,
+    ) -> Option<String> {
+        let job = self.queue.jobs.iter().find(|job| job.id == id)?;
+        let entry = entry_of(job, &row);
+        Some(tile_of(job, entry.as_ref(), &self.outside, row).name)
+    }
+
     pub fn active_job(
         &self,
         namespace: &str,

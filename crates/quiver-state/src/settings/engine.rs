@@ -1,12 +1,12 @@
 use super::{PatchResult, Rejection};
-use crate::arrow_details::invoke::ActionFailure;
+use crate::core_api::ApiError;
 use serde_json::Value;
 
 pub fn parse_patch_response(
     status: u16,
     status_text: &str,
     body: Option<&Value>,
-) -> Result<PatchResult, ActionFailure> {
+) -> Result<PatchResult, ApiError> {
     if let Some(data) = body.and_then(|b| b.get("data")) {
         if let (Some(applied), Some(_)) = (
             data.get("applied").and_then(Value::as_array),
@@ -25,10 +25,7 @@ pub fn parse_patch_response(
         .and_then(|b| b.get("error"))
         .and_then(Value::as_str)
         .map_or_else(|| format!("{status} {status_text}"), str::to_owned);
-    Err(ActionFailure {
-        status: Some(status),
-        message,
-    })
+    Err(ApiError::new(message, status))
 }
 
 pub fn parse_port_entry(raw: &str) -> Option<i64> {
@@ -69,10 +66,7 @@ mod tests {
     {
         let body = json!({"success": false, "error": "daemon exploded"});
         let err = parse_patch_response(500, "Server Error", Some(&body)).unwrap_err();
-        assert_eq!(
-            (err.status, err.message.as_str()),
-            (Some(500), "daemon exploded")
-        );
+        assert_eq!((err.status, err.message.as_str()), (500, "daemon exploded"));
         let err = parse_patch_response(502, "Bad Gateway", None).unwrap_err();
         assert_eq!(err.message, "502 Bad Gateway");
         let half = json!({"data": {"applied": []}});

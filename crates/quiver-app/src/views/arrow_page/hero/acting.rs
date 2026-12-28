@@ -6,7 +6,7 @@ use quiver_state::first_launch::InstallFrom;
 
 use crate::model::AppModel;
 use crate::views::arrow_page::ArrowPageView;
-use crate::views::starting::{self, AskedFrom};
+use crate::views::starting;
 
 impl ArrowPageView {
     pub(super) fn act(
@@ -25,37 +25,10 @@ impl ArrowPageView {
             return;
         };
         let acts_on = arrow_to_start(detail, arrow.picked(), &action);
-        let request = StartRequest::new(&self.host(cx), &acts_on, action);
-        self.send(request, cx);
-    }
-
-    pub(super) fn act_anyway(
-        &self,
-        action: Action,
-        acts_on: &str,
-        cx: &mut App,
-    ) {
-        let request = StartRequest::new(&self.host(cx), acts_on, action);
-        self.send(request.on_any_platform(), cx);
-    }
-
-    fn host(
-        &self,
-        cx: &App,
-    ) -> String {
-        self.app.read(cx).services.host.id()
-    }
-
-    fn send(
-        &self,
-        request: StartRequest,
-        cx: &mut App,
-    ) {
-        let Some(detail) = self.arrow.read(cx).detail() else {
-            return;
-        };
-        let request = request.shown_on(&detail.namespace);
-        let from = AskedFrom::page_of_the_arrow(self.app.read(cx));
-        starting::start_from(&self.app, request, from, cx);
+        let model = self.app.read(cx);
+        let request = StartRequest::new(&model.services.host.id(), &acts_on, action)
+            .shown_on(&detail.namespace)
+            .named(&detail.name);
+        starting::start(&self.app, request, cx);
     }
 }

@@ -21,7 +21,7 @@ impl ConfigQueue {
             let pinned = self.api.pin().await;
             let is_heard = match pinned.host == self.host {
                 true => put_to(&pinned, ask).await,
-                false => ask.turn_down(&Error::HostChanged),
+                false => ask.turn_down(Error::HostChanged),
             };
             if !is_heard {
                 log::debug!(

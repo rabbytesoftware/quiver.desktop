@@ -294,7 +294,7 @@ async fn a_yes_on_another_host_removes_nothing_there(cx: &mut TestAppContext) {
     rig.app
         .read_with(rig.cx, |app, _| app.services.host.enter(ANOTHER_HOST));
     alert.answer(AlertAnswer::Go, rig.cx);
-    let line = "Couldn't remove Game from your library: another host is in use";
+    let line = "Couldn't remove Game from your library. Another host is in use.";
     let told = rig.app.read_with(rig.cx, |app, _| app.toast());
     assert_eq!(told, Some((ToastKind::Error, line.into())));
     assert_eq!(rig.core.calls_to(Method::Delete, GAME_PATH), 0);

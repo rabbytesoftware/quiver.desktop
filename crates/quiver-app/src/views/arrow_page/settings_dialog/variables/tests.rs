@@ -7,18 +7,21 @@ use quiver_state::saved_settings::{
     MemorySecrets, MemorySettingsFile, SavedSettings, SettingsFile,
 };
 use quiver_state::store::ArrowStore;
-use quiver_ui::{install_menu, ToastKind};
+use quiver_ui::install_menu;
 use serde_json::{json, Value};
 
+use crate::views::alert_in_hand::AlertInHand;
 use crate::views::arrow_page::settings_dialog::testing::{
     dialog_of, is_changed, is_open, save, saved, token, turn_to, type_in, ALONE, APPLY, CANCEL,
     HOST,
 };
 use crate::views::arrow_page::settings_dialog::{close, SettingsSection, CLOSE};
 use crate::views::arrow_page::testing::{declare, shown, shown_by_name, shown_saving, Rig};
+use crate::views::refused::testing::is_told_alone;
 use crate::views::starting::testing::{keep, press, wait_for, PicksTheLast, GAME};
 
 const NIGHTLY: &str = "github.com/acme/game@nightly";
+const LEFT: &str = "The arrow was removed or switched to another version.";
 
 #[gpui::test]
 async fn what_is_typed_is_saved_with_save_only(cx: &mut TestAppContext) {
@@ -208,12 +211,12 @@ async fn what_is_left_of_a_save_is_refused_once_the_arrow_was_switched(cx: &mut 
     type_in(&mut rig, "arrow.settings.value.token", "hunter2");
     type_in(&mut rig, "arrow.settings.value.name", "Arena");
     secrets.before_next_use(move || settings.move_to(HOST, GAME, NIGHTLY).unwrap());
+    let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
     press(rig.window, APPLY);
     let variables = dialog_of(&rig).read_with(rig.window, |dialog, _| dialog.variables.clone());
     wait_for(&variables, rig.window, |variables| !variables.is_saving).await;
-    let refused = variables.read_with(rig.window, |variables, _| variables.refused.clone());
-    let reason = quiver_state::Error::ArrowGone.to_string();
-    assert_eq!(refused, [("NAME".to_string(), reason)].into());
+    let title = "Couldn't save NAME for game";
+    is_told_alone(&rig.app, &alert, title, LEFT, rig.window).await;
     assert_eq!(saved(&rig, "NAME"), None);
 }
 
@@ -248,11 +251,10 @@ async fn a_refusal_whose_row_went_with_the_old_version_is_told(cx: &mut TestAppC
     })
     .await;
     rig.window.run_until_parked();
+    let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
     go.send(()).unwrap();
-    wait_for(&rig.app, rig.window, |model| model.toast().is_some()).await;
-    let told = rig.app.read_with(rig.window, |model, _| model.toast());
-    let line = "Couldn't save NAME for game";
-    assert_eq!(told, Some((ToastKind::Error, line.into())));
+    let title = "Couldn't save NAME for game";
+    is_told_alone(&rig.app, &alert, title, LEFT, rig.window).await;
 }
 
 #[derive(Default)]
@@ -318,12 +320,12 @@ async fn a_save_that_fails_once_the_dialog_is_closed_is_told(cx: &mut TestAppCon
     turn_to(&mut rig, SettingsSection::Variables).await;
     type_in(&mut rig, "arrow.settings.value.name", "Arena");
     let variables = dialog_of(&rig).read_with(rig.window, |dialog, _| dialog.variables.clone());
+    let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
     rig.window.update(|_, cx| {
         variables.update(cx, |variables, cx| variables.save(cx));
         close(&rig.app, cx);
     });
-    wait_for(&rig.app, rig.window, |model| model.toast().is_some()).await;
-    let told = rig.app.read_with(rig.window, |model, _| model.toast());
-    let line = "Couldn't save NAME for game";
-    assert_eq!(told, Some((ToastKind::Error, line.into())));
+    let title = "Couldn't save NAME for game";
+    let reason = "The disk is full.";
+    is_told_alone(&rig.app, &alert, title, reason, rig.window).await;
 }

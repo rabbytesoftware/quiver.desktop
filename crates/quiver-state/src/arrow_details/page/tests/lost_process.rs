@@ -35,7 +35,6 @@ fn a_stop_core_could_not_carry_out_is_told_until_it_is_closed() {
                 line: format!("Couldn't stop Game: {NOT_SURE}"),
                 short: format!("Couldn't stop: {NOT_SURE}"),
                 source: NoticeSource::Run(run.clone()),
-                action: None,
             }),
             "{state:?}"
         );

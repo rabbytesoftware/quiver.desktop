@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use gpui::Entity;
 use quiver_state::arrow_details::variable_form::SecretState;
 use quiver_state::domain::{ArrowState, RuntimeUpdate};
@@ -93,7 +91,6 @@ pub async fn save(rig: &mut Rig<'_>) {
     let variables = dialog_of(rig).read_with(rig.window, |dialog, _| dialog.variables.clone());
     wait_for(&variables, rig.window, |variables| !variables.is_saving).await;
     variables.read_with(rig.window, |variables, _| {
-        assert_eq!(variables.refused, BTreeMap::new());
         assert!(!variables.is_changed());
     });
     rig.window.run_until_parked();

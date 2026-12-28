@@ -180,6 +180,7 @@ impl HostCrossing {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Error;
 
     const HERE: &str = "local";
     const LAB: &str = "lab";
@@ -272,7 +273,7 @@ mod tests {
         for late in [
             ConnectionOutcome::Superseded,
             ConnectionOutcome::HostRemoved,
-            ConnectionOutcome::ConnectFailed,
+            ConnectionOutcome::ConnectFailed(Error::OldCore),
         ] {
             for hosts in [[LAB, HERE, LAB], [LAB, NAS, LAB]] {
                 let mut crossing = HostCrossing::on(HERE);
@@ -303,7 +304,7 @@ mod tests {
     fn a_refused_switch_slides_back_to_where_quiver_is() {
         let going = || slide(HERE, LAB, CrossingStage::Going);
         for refusal in [
-            ConnectionOutcome::ConnectFailed,
+            ConnectionOutcome::ConnectFailed(Error::OldCore),
             ConnectionOutcome::HostRemoved,
         ] {
             for (under_way, expected) in [
@@ -324,7 +325,7 @@ mod tests {
         let [lab, nas] = [LAB, NAS].map(|host| pressed(&mut crossing, host));
         crossing.slid();
         assert_eq!(crossing.answered(&lab, &arrived()), SwitchAnswer::Overtaken);
-        let refusal = ConnectionOutcome::ConnectFailed;
+        let refusal = ConnectionOutcome::ConnectFailed(Error::OldCore);
         assert_eq!(crossing.answered(&nas, &refusal), SwitchAnswer::Awaited);
         let back = slide(NAS, LAB, CrossingStage::Going);
         assert_eq!((crossing.shown(), crossing.slide()), (LAB, Some(&back)));
@@ -390,7 +391,10 @@ mod tests {
         assert_eq!(retry, Some(ask(LAB, 1)));
         assert_eq!(crossing.slide(), None);
         assert_eq!(crossing.chosen(LAB, ConnectionStatus::Disconnected), None);
-        let answer = crossing.answered(&ask(LAB, 1), &ConnectionOutcome::ConnectFailed);
+        let answer = crossing.answered(
+            &ask(LAB, 1),
+            &ConnectionOutcome::ConnectFailed(Error::OldCore),
+        );
         assert_eq!(answer, SwitchAnswer::Awaited);
         assert_eq!(crossing, state(LAB, None, None));
     }

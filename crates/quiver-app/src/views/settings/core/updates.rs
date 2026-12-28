@@ -1,11 +1,10 @@
 use gpui::Context;
-use quiver_state::arrow_details::invoke::ActionFailure;
 use quiver_state::domain::{ArrowDetail, ArrowEntry, ConnectionStatus};
 use quiver_state::extensions::version_shown;
 use quiver_state::i18n::en::{screens, settings as keys};
 use quiver_state::i18n::{Params, Translator};
 use quiver_state::queries::arrow::fetch_arrow_detail;
-use quiver_state::queries::mutations::Mutations;
+use quiver_state::queries::mutations::{Mutations, RecheckResult};
 use quiver_state::settings::{NothingNew, QuiverPart, Release, UpdateStep};
 use quiver_state::Result;
 use quiver_ui::ToastKind;
@@ -66,7 +65,7 @@ impl CoreSettings {
         if let Some(detail) = self.of_the_demo(&entry, cx) {
             let ahead = detail.available.clone().map(Release::from);
             self.row_answered(part, number, Ok(detail), cx);
-            return self.updates.card_mut(part).checked(Ok(ahead));
+            return self.updates.card_mut(part).checked(ahead);
         }
         let api = self.app.read(cx).services.api.clone();
         self.ask(
@@ -112,7 +111,7 @@ impl CoreSettings {
         cx: &mut Context<Self>,
     ) {
         if self.updates.card(part).has_found_nothing() {
-            self.checked(part, Ok(None), cx);
+            self.checked(part, None, cx);
         }
     }
 
@@ -136,29 +135,37 @@ impl CoreSettings {
         self.updates.begin_check(part);
         let services = &self.app.read(cx).services;
         let mutations = Mutations::new(services.api.clone(), services.queries.clone());
-        self.ask(
+        self.press(
+            keys::ENGINE_SELF_UPDATE_NOT_CHECKED,
             async move { mutations.recheck_arrow(part.namespace()).await },
-            move |settings, found, cx| {
-                let found = found.map(|found| {
-                    let ahead = found.available.map(Release::from);
-                    ahead.filter(|release| !release.name.is_empty())
-                });
-                let found = found.map_err(|error| ActionFailure::from(&error));
-                if found != Ok(None) {
-                    return settings.checked(part, found, cx);
-                }
-                settings.updates.card_mut(part).found_nothing();
-                settings.read_detail(part, cx);
-            },
+            move |settings, found, cx| settings.check_answered(part, found, cx),
             cx,
         );
         cx.notify();
     }
 
+    fn check_answered(
+        &mut self,
+        part: QuiverPart,
+        found: Option<RecheckResult>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(found) = found else {
+            return self.updates.card_mut(part).check_failed();
+        };
+        let ahead = found.available.map(Release::from);
+        let ahead = ahead.filter(|release| !release.name.is_empty());
+        if ahead.is_some() {
+            return self.checked(part, ahead, cx);
+        }
+        self.updates.card_mut(part).found_nothing();
+        self.read_detail(part, cx);
+    }
+
     pub fn checked(
         &mut self,
         part: QuiverPart,
-        found: std::result::Result<Option<Release>, ActionFailure>,
+        found: Option<Release>,
         cx: &mut Context<Self>,
     ) {
         self.updates.card_mut(part).checked(found);
@@ -194,8 +201,9 @@ mod tests {
 
     use super::*;
     use crate::demo::settings::config;
+    use crate::views::refused::testing::Refusals;
     use crate::views::settings::core::testing::{
-        check_of, core_settings, failure, know, nightly, stable, with_two_versions,
+        check_of, core_settings, know, nightly, stable, with_two_versions,
     };
     use crate::views::settings::testing::envelope;
     use crate::views::starting::testing::wait_for;
@@ -246,14 +254,9 @@ mod tests {
         let (app, _core) = with_two_versions(cx).await;
         let settings = core_settings(app.clone(), cx);
         for (parts, found, told) in [
-            (vec![CORE], Ok(Some(Release::named("v99"))), None),
-            (vec![CORE], Err(failure("no answer")), None),
-            (vec![CORE], Ok(None), Some("Quiver Core is up to date")),
-            (
-                QuiverPart::ALL.to_vec(),
-                Ok(None),
-                Some("Quiver is up to date"),
-            ),
+            (vec![CORE], Some(Release::named("v99")), None),
+            (vec![CORE], None, Some("Quiver Core is up to date")),
+            (QuiverPart::ALL.to_vec(), None, Some("Quiver is up to date")),
         ] {
             settings.update(cx, |settings, cx| {
                 for part in &parts {
@@ -266,5 +269,32 @@ mod tests {
             let toast = told.map(|words| (ToastKind::Success, words.into()));
             assert_eq!(app.read_with(cx, |model, _| model.toast()), toast);
         }
+    }
+
+    #[gpui::test]
+    async fn a_check_that_is_refused_is_told_once_for_both_parts(cx: &mut TestAppContext) {
+        let (app, core) = with_two_versions(cx).await;
+        for part in QuiverPart::ALL {
+            core.route_error(Method::Patch, &check_of(part), 422, "too many requests");
+        }
+        let settings = core_settings(app.clone(), cx);
+        let mut refusals = Refusals::of(&app, cx);
+        settings.update(refusals.window, |settings, cx| {
+            for part in QuiverPart::ALL {
+                settings.take(UpdateStep::Check, part, cx);
+            }
+        });
+        let has_ended = |settings: &CoreSettings| {
+            let is_over = |part| settings.updates.card(part).has_check_failed;
+            QuiverPart::ALL.into_iter().all(is_over)
+        };
+        wait_for(&settings, refusals.window, has_ended).await;
+        refusals
+            .is_told_alone("Couldn't check for updates", "Too many requests.")
+            .await;
+        let rows = settings.read_with(refusals.window, |settings, _| {
+            settings.updates.card(CORE).rows().unwrap()
+        });
+        assert_eq!((rows.problem, rows.can_check), (None, true));
     }
 }

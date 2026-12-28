@@ -43,11 +43,7 @@ fn path_row(
     let app = view.app.read(cx);
     let path = &view.core.read(cx).path;
     let state = path_state(status);
-    let words = [
-        Some(told(app, state, status)),
-        files(app, status),
-        path.setup_error.clone(),
-    ];
+    let words = [Some(told(app, state, status)), files(app, status)];
     let words = words.into_iter().flatten().collect::<Vec<_>>();
     let row = blank.described(words.join(" "));
     let label = match state {

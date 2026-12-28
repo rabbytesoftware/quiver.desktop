@@ -7,6 +7,7 @@ pub struct StartRequest {
     pub host: String,
     pub namespace: String,
     pub shown_on: String,
+    pub name: Option<String>,
     pub action: Action,
     pub allowed: Vec<ConsentPermission>,
     pub platform_check: PlatformCheck,
@@ -22,6 +23,7 @@ impl StartRequest {
             host: host.into(),
             namespace: namespace.into(),
             shown_on: namespace.into(),
+            name: None,
             action,
             allowed: Vec::new(),
             platform_check: PlatformCheck::Ask,
@@ -34,6 +36,16 @@ impl StartRequest {
     ) -> Self {
         Self {
             shown_on: arrow.into(),
+            ..self
+        }
+    }
+
+    pub fn named(
+        self,
+        name: &str,
+    ) -> Self {
+        Self {
+            name: Some(name.to_owned()).filter(|name| !name.is_empty()),
             ..self
         }
     }

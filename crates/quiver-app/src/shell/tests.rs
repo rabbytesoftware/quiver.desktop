@@ -9,8 +9,10 @@ use quiver_state::settings::SettingsTab;
 use quiver_ui::{tell_in_alert, AlertNotice, AlertSight, Dialog, ToastKind};
 
 use super::testing::{open, place_around_the_window, press, tap};
-use crate::model::{AppModel, Route};
+use crate::model::{AppModel, ArrowDialog, Route};
 use crate::views::alert_in_hand::AlertInHand;
+use crate::views::arrow_page::SETTINGS;
+use crate::views::refused::testing::{notice, press as press_of};
 
 #[gpui::test]
 async fn each_button_of_the_header_and_the_footer_does_its_work(cx: &mut TestAppContext) {
@@ -154,7 +156,7 @@ async fn the_keyboard_goes_back_to_where_it_was_once_no_toast_is_left_to_close(
         cx.run_until_parked();
         reach_the_x(cx);
         tap("enter", cx);
-        assert_eq!(told(&app, cx), Some("second".into()));
+        assert_eq!(told_in_a_toast(&app, cx), Some("second".into()));
         let still = cx.update(|window, cx| window.focused(cx));
         assert_ne!(still, before, "there is another one to close");
         app.update(cx, leave);
@@ -201,7 +203,7 @@ async fn a_dialog_in_between_does_not_change_where_the_keyboard_goes_back_to(
     cx.run_until_parked();
     reach_the_x(cx);
     tap("enter", cx);
-    assert_eq!(told(&app, cx), None);
+    assert_eq!(told_in_a_toast(&app, cx), None);
     assert_eq!(cx.update(|window, cx| window.focused(cx)), before);
 }
 
@@ -222,7 +224,7 @@ async fn a_dialog_that_is_not_drawn_yet_does_not_keep_the_keyboard_from_going_ba
     assert!(before.is_some());
     reach_the_x(cx);
     tap("enter", cx);
-    assert_eq!(told(&app, cx), None);
+    assert_eq!(told_in_a_toast(&app, cx), None);
     assert_eq!(cx.update(|window, cx| window.focused(cx)), before);
 }
 
@@ -253,11 +255,40 @@ async fn tab_from_the_place_around_the_window_begins_at_its_first_control(cx: &m
     }
 }
 
-fn told(
+fn told_in_a_toast(
     app: &Entity<AppModel>,
     cx: &VisualTestContext,
 ) -> Option<SharedString> {
     app.read_with(cx, |app, _| app.toast().map(|(_, message)| message))
+}
+
+#[gpui::test]
+async fn a_refusal_lies_over_an_open_dialog_which_stays_and_gets_the_focus_back(
+    cx: &mut TestAppContext
+) {
+    let (app, cx) = open(cx).await;
+    let alert = cx.update(|window, cx| {
+        window.activate_window();
+        AlertInHand::install(cx)
+    });
+    let dialog = ArrowDialog::Settings;
+    app.update(cx, |model, cx| {
+        model.open_arrow("github.com/rabbyte/grafana", Some(dialog), cx);
+    });
+    cx.run_until_parked();
+    let focused = |cx: &mut VisualTestContext| cx.update(|window, cx| window.focused(cx));
+    let before = focused(cx);
+    assert!(before.is_some());
+    let refused = press_of("Couldn't stop Grafana");
+    app.update(cx, |model, cx| model.refuse(refused, cx));
+    cx.run_until_parked();
+    let told = notice("Couldn't stop Grafana", "No room left.");
+    assert_eq!((alert.notice(), focused(cx)), (Some(told), None));
+    let is_open = |app: &AppModel, _: &gpui::App| app.modals.is_open(SETTINGS);
+    assert!(app.read_with(cx, is_open));
+    alert.sight(AlertSight::Seen, cx);
+    assert!(app.read_with(cx, is_open));
+    assert_eq!((focused(cx), told_in_a_toast(&app, cx)), (before, None));
 }
 
 fn reach_the_x(cx: &mut VisualTestContext) {
@@ -270,7 +301,8 @@ fn reach_the_x(cx: &mut VisualTestContext) {
 
 fn tell(cx: &mut VisualTestContext) {
     let notice = AlertNotice {
-        line: "not saved a.txt".into(),
+        title: "not saved a.txt".into(),
+        message: None,
         agree: "OK".into(),
     };
     cx.update(|window, cx| tell_in_alert(notice, |_, _, _| {}, window, cx));
@@ -305,7 +337,7 @@ async fn the_x_of_a_toast_that_had_the_keyboard_gives_it_back_after_an_alert_too
             assert_eq!(focused(cx), the_x);
             tap("enter", cx);
         }
-        assert_eq!(told(&app, cx), None);
+        assert_eq!(told_in_a_toast(&app, cx), None);
         assert!(before.is_some());
         assert_eq!(focused(cx), before, "{goes_during_the_alert}");
     }

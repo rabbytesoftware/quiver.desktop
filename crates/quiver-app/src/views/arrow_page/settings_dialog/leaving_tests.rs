@@ -11,6 +11,7 @@ use super::testing::{
 use super::*;
 use crate::views::alert_in_hand::AlertInHand;
 use crate::views::arrow_page::testing::{declare, follow, path_of, serve, shown, Rig};
+use crate::views::refused::testing::is_told_alone;
 use crate::views::removal::REMOVAL_MODAL;
 use crate::views::starting::testing::{keep, press, wait_for, GAME};
 
@@ -114,6 +115,7 @@ async fn nothing_is_saved_for_an_arrow_that_left(cx: &mut TestAppContext) {
     let mut rig = shown(&ALONE, json!({}), cx).await;
     turn_to(&mut rig, SettingsSection::Variables).await;
     type_in(&mut rig, "arrow.settings.value.name", "Arena");
+    let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
     let preview = json!({"state": "absent", "installed_at": null, "user_installed": false});
     serve(&rig.core, GAME, preview);
     let variables = dialog_of(&rig).read_with(rig.window, |dialog, _| dialog.variables.clone());
@@ -123,9 +125,9 @@ async fn nothing_is_saved_for_an_arrow_that_left(cx: &mut TestAppContext) {
         variables.save(cx);
     });
     wait_for(&variables, rig.window, |variables| !variables.is_saving).await;
-    let refused = variables.read_with(rig.window, |variables, _| variables.refused.clone());
-    let why = quiver_state::Error::ArrowGone.to_string();
-    assert_eq!(refused, [("NAME".to_string(), why)].into());
+    let reason = "The arrow was removed or switched to another version.";
+    let title = "Couldn't save NAME for game";
+    is_told_alone(&rig.app, &alert, title, reason, rig.window).await;
     assert_eq!(saved(&rig, "NAME"), None);
 }
 

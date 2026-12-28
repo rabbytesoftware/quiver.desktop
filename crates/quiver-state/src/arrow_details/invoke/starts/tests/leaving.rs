@@ -42,7 +42,6 @@ async fn an_arrow_that_has_left_already_is_no_failure_of_its_removal() {
     assert_eq!(rig.starts.has_left(host, GAME).await, Ok(true));
     let uninstalled = rig.starts.uninstall(host, GAME).await;
     assert_eq!(uninstalled, Ok(RemovalAnswer::Gone));
-    assert_eq!(rig.starts.tries().failed(host, GAME), None);
     assert_eq!(
         (rig.posts(), rig.api.calls_to(Method::Delete, PATH)),
         (vec![], 0)

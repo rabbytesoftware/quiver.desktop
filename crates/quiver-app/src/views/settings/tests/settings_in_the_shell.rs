@@ -9,6 +9,8 @@ use tokio::sync::Semaphore;
 use crate::demo::settings as demo;
 use crate::model::{AppModel, Route};
 use crate::shell::AppShell;
+use crate::views::alert_in_hand::AlertInHand;
+use crate::views::refused::testing::is_told_alone;
 use crate::views::settings::core::CoreSettings;
 use crate::views::settings::testing::{envelope, CONFIG, HEIGHT, WIDTH};
 use crate::views::settings::SettingsView;
@@ -23,6 +25,7 @@ pub struct SettingsInTheShell<'a> {
     pub app: Entity<AppModel>,
     pub core: FakeCoreApi,
     pub answers: Arc<Semaphore>,
+    alert: AlertInHand,
     shell: Entity<AppShell>,
     window: &'a mut VisualTestContext,
 }
@@ -54,6 +57,7 @@ fn keep_what_is_changed(
 
 impl<'a> SettingsInTheShell<'a> {
     pub async fn open(cx: &'a mut TestAppContext) -> Self {
+        let alert = cx.update(AlertInHand::install);
         let (app, core) = core_app(cx).await;
         app.update(cx, |app, _| app.demo = false);
         let answers = Arc::new(Semaphore::new(0));
@@ -65,6 +69,7 @@ impl<'a> SettingsInTheShell<'a> {
             app,
             core,
             answers,
+            alert,
             shell,
             window,
         };
@@ -135,10 +140,18 @@ impl<'a> SettingsInTheShell<'a> {
         self.core.bodies(Method::Patch, CONFIG)
     }
 
-    pub async fn until_a_toast_shows(&mut self) -> String {
-        let app = self.app.clone();
-        wait_for(&app, self.window, |app| app.toast().is_some()).await;
-        let toast = app.read_with(self.window, |app, _| app.toast());
-        toast.unwrap().1.to_string()
+    pub async fn is_told(
+        &mut self,
+        title: &str,
+        reason: &str,
+    ) {
+        is_told_alone(&self.app, &self.alert, title, reason, self.window).await;
+    }
+
+    pub fn is_told_nothing(&mut self) {
+        self.window.run_until_parked();
+        assert_eq!(self.alert.notice(), None);
+        let toast = self.app.read_with(self.window, |app, _| app.toast());
+        assert_eq!(toast, None);
     }
 }

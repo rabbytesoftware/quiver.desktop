@@ -128,9 +128,9 @@ impl VersionSection {
             return;
         };
         let app = arrow.app().clone();
-        let request = StartRequest::new(&self.host, &detail.namespace, action);
+        let request = StartRequest::new(&self.host, &detail.namespace, action).named(&detail.name);
         close(&app, cx);
-        let from = AskedFrom::page_of_the_arrow(app.read(cx));
+        let from = AskedFrom::page_of(app.read(cx));
         starting::start_from(&app, request, from, cx);
     }
 
@@ -238,10 +238,12 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::views::alert_in_hand::AlertInHand;
     use crate::views::arrow_page::settings_dialog::testing::{dialog_of, turn_to, ALONE, APPLY};
     use crate::views::arrow_page::settings_dialog::SettingsSection;
     use crate::views::arrow_page::testing::{shown, shown_pinned, Rig};
-    use crate::views::starting::testing::{press, wait_for, PicksTheLast};
+    use crate::views::refused::testing::is_told_alone;
+    use crate::views::starting::testing::{press, PicksTheLast};
 
     const SWITCH_GAME: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable/switch";
 
@@ -291,18 +293,13 @@ mod tests {
         turn_to(&mut rig, SettingsSection::Version).await;
         assert!(panel_of(&rig).can_pick);
         press(rig.window, "arrow.settings.version.channel");
+        let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
         press(rig.window, APPLY);
-        wait_for(&rig.arrow, rig.window, |arrow| {
-            arrow.page().is_some_and(|page| page.notice.is_some())
-        })
-        .await;
-        let notice = rig.arrow.read_with(rig.window, |arrow, _| {
-            arrow.page().and_then(|page| page.notice.clone()).unwrap()
-        });
-        assert_eq!(
-            notice.line,
-            "Couldn't switch game: Quiver Core on this host is too old"
+        let (title, reason) = (
+            "Couldn't switch game",
+            "Quiver Core on this host is too old.",
         );
+        is_told_alone(&rig.app, &alert, title, reason, rig.window).await;
         turn_to(&mut rig, SettingsSection::Version).await;
         let only_told = VersionPanel {
             following: "v2 · stable".into(),
@@ -359,15 +356,9 @@ mod tests {
         rig.window.update(|_, cx| install_menu(cx, PicksTheLast));
         turn_to(&mut rig, SettingsSection::Version).await;
         press(rig.window, "arrow.settings.version.channel");
+        let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
         press(rig.window, APPLY);
-        wait_for(&rig.arrow, rig.window, |arrow| {
-            arrow.page().is_some_and(|page| page.notice.is_some())
-        })
-        .await;
-        let line = rig.arrow.read_with(rig.window, |arrow, _| {
-            let notice = arrow.page().and_then(|page| page.notice.clone());
-            notice.unwrap().line
-        });
-        assert_eq!(line, format!("Couldn't switch quiver.core: {words}"));
+        let (title, reason) = ("Couldn't switch quiver.core", format!("{words}."));
+        is_told_alone(&rig.app, &alert, title, &reason, rig.window).await;
     }
 }

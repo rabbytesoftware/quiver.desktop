@@ -9,7 +9,7 @@ pub enum AddressProblem {
 }
 
 impl AddressProblem {
-    pub(super) fn key(&self) -> Key {
+    fn key(&self) -> Key {
         match self {
             Self::Unreachable => remote::ADD_HEALTH_ERROR,
             Self::Certificate { .. } => remote::CERTIFICATE_INVALID,

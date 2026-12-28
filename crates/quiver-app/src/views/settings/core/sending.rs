@@ -22,7 +22,7 @@ impl CoreSettings {
             return;
         };
         let host = self.app.read(cx).services.host.id();
-        let request = StartRequest::new(&host, &entry.namespace, Action::Update);
+        let request = StartRequest::new(&host, &entry.namespace, Action::Update).named(&entry.name);
         self.send_update(part, request, cx);
     }
 
@@ -80,13 +80,14 @@ impl CoreSettings {
         answer: Result<StartAnswer>,
         cx: &mut Context<Self>,
     ) {
-        self.updates.card_mut(part).answered(&answer);
+        let card = self.updates.card_mut(part);
+        let is_overtaken = card.is_overtaken(&answer);
+        card.answered(&answer);
         self.read_jobs(cx);
         cx.notify();
-        if UpdateCard::is_all_told(&answer) {
-            return;
+        if !is_overtaken {
+            self.hand_over(part, asked, answer, cx);
         }
-        self.hand_over(part, asked, answer, cx);
     }
 
     fn hand_over(
@@ -146,7 +147,7 @@ fn tell(
     let (host, row) = (&asked.request.host, &asked.request.namespace);
     settings.update(cx, |settings, _| settings.updates.answer_came(host, row));
     if !settings.read(cx).updates.is_showing(part, host, row) {
-        let from = AskedFrom::Nowhere;
+        let from = AskedFrom::Elsewhere;
         return finish(Asked { from, ..asked }, answer, cx);
     }
     settings.update(cx, |settings, cx| {
@@ -158,8 +159,7 @@ fn tell(
 mod tests {
     use std::future::pending;
 
-    use gpui::TestAppContext;
-    use quiver_state::arrow_details::invoke::ActionFailure;
+    use gpui::{AppContext as _, Empty, TestAppContext};
     use quiver_state::consent::ConsentQuestion;
     use quiver_state::core_api::{ApiError, FakeCoreApi, Method};
     use quiver_state::domain::ArrowEntry;
@@ -168,13 +168,17 @@ mod tests {
 
     use super::*;
     use crate::model::Route;
+    use crate::views::alert_in_hand::AlertInHand;
     use crate::views::consent::{CONFIRM, CONSENT_MODAL};
+    use crate::views::refused::testing::{is_told_alone, Refusals};
     use crate::views::settings::core::testing::{
         core_settings, know, nightly, stable, update_of, with_two_versions,
     };
-    use crate::views::starting::testing::{core_app, press, wait_for, ModalsOf};
+    use crate::views::starting::testing::{core_app, press, wait_for, ModalsOf, PageAndModals};
 
     const CORE: QuiverPart = QuiverPart::Core;
+    const TITLE: &str = "Couldn't update quiver.core";
+    const ANOTHER_HOST: &str = "Another host is in use.";
 
     fn asked() -> Asked {
         Asked {
@@ -217,19 +221,23 @@ mod tests {
     }
 
     #[gpui::test]
-    async fn an_answer_the_card_tells_opens_nothing_else(cx: &mut TestAppContext) {
+    async fn a_refusal_is_told_in_an_alert_and_leaves_the_card_and_the_page_alone(
+        cx: &mut TestAppContext
+    ) {
         let (app, _core) = core_app(cx).await;
         app.update(cx, |model, cx| model.navigate(engine_page(), cx));
         let settings = core_settings(app.clone(), cx);
-        settings.update(cx, |settings, cx| {
+        let mut refusals = Refusals::of(&app, cx);
+        settings.update(refusals.window, |settings, cx| {
             *settings.updates.card_mut(CORE) = sent_card();
             settings.update_answered(CORE, asked(), Err(Error::HostChanged), cx);
             let mut wanted = sent_card();
             wanted.answered(&Err(Error::HostChanged));
             assert_eq!(settings.updates.card(CORE), &wanted);
         });
-        app.read_with(cx, |model, _| {
-            assert_eq!((model.route(), model.toast()), (&engine_page(), None));
+        refusals.is_told_alone(TITLE, ANOTHER_HOST).await;
+        app.read_with(refusals.window, |model, _| {
+            assert_eq!(model.route(), &engine_page());
         });
     }
 
@@ -281,18 +289,21 @@ mod tests {
             settings.update_answered(CORE, asked(), Ok(question()), cx);
         });
         assert!(app.read_with(cx, |model, _| model.modals.is_open(CONSENT_MODAL)));
-        let before = settings.read_with(cx, |settings, _| settings.updates.clone());
         let asked = Asked {
             request: StartRequest::new("local", &nightly(), Action::Update),
             from: AskedFrom::Page(engine_page()),
         };
         let shown = settings.downgrade();
         let refused = Error::Api(ApiError::new("no room left", 422));
-        cx.update(|cx| tell(&app, &shown, CORE, asked, Err(refused), cx));
-        settings.read_with(cx, |settings, _| assert_eq!(settings.updates, before));
-        app.read_with(cx, |model, _| {
+        let mut refusals = Refusals::of(&app, cx);
+        refusals.window.update(|_, cx| {
+            let before = settings.read(cx).updates.clone();
+            tell(&app, &shown, CORE, asked, Err(refused), cx);
+            assert_eq!(settings.read(cx).updates, before);
+        });
+        refusals.is_told_alone(TITLE, "No room left.").await;
+        app.read_with(refusals.window, |model, _| {
             assert_eq!(model.route(), &engine_page());
-            assert!(model.toast().is_some());
         });
     }
 
@@ -346,9 +357,7 @@ mod tests {
     }
 
     #[gpui::test]
-    async fn a_failure_after_a_yes_shows_on_the_card_and_leaves_the_page_open(
-        cx: &mut TestAppContext
-    ) {
+    async fn a_failure_after_a_yes_is_told_and_leaves_the_page_open(cx: &mut TestAppContext) {
         let (app, core) = with_two_versions(cx).await;
         core.route_error(Method::Post, &update_of(&stable()), 422, "no room left");
         app.update(cx, |model, cx| model.navigate(engine_page(), cx));
@@ -356,21 +365,11 @@ mod tests {
         settings.update(cx, |settings, cx| {
             settings.update_answered(CORE, asked(), Ok(question()), cx);
         });
+        let alert = cx.update(AlertInHand::install);
         let shown = app.clone();
-        let (_, window) = cx.add_window_view(move |_, _| ModalsOf(shown));
-        window.run_until_parked();
+        let window = PageAndModals::in_a_window(cx.new(|_| Empty), shown, cx);
         press(window, CONFIRM);
-        wait_for(&settings, window, |settings| {
-            settings.updates.card(CORE).update_error.is_some()
-        })
-        .await;
-        settings.read_with(window, |settings, _| {
-            let refused = ActionFailure {
-                status: Some(422),
-                message: "no room left".into(),
-            };
-            assert_eq!(settings.updates.card(CORE).update_error, Some(refused));
-        });
+        is_told_alone(&app, &alert, TITLE, "No room left.", window).await;
         app.read_with(window, |model, _| {
             assert_eq!(model.route(), &engine_page());
             assert!(!model.modals.is_open(CONSENT_MODAL));
@@ -388,8 +387,11 @@ mod tests {
         });
         drop(settings);
         app.update(cx, |model, cx| model.navigate(Route::Library, cx));
-        wait_for(&app, cx, |model| model.toast().is_some()).await;
-        app.read_with(cx, |model, _| assert_eq!(model.route(), &Route::Library));
+        let mut refusals = Refusals::of(&app, cx);
+        refusals.is_told_alone(TITLE, "No room left.").await;
+        app.read_with(refusals.window, |model, _| {
+            assert_eq!(model.route(), &Route::Library);
+        });
     }
 
     #[gpui::test]

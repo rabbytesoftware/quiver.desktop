@@ -69,18 +69,16 @@ mod tests {
     }
 
     #[test]
-    fn setup_failure_is_inline_and_keeps_the_status() {
+    fn a_setup_that_failed_keeps_the_status() {
         let mut store = PathStore::default();
         store.loaded(Ok(status(false, false)));
         store.begin_setup();
         assert!(store.setting_up);
-        store.setup_done(Err(fail(None)));
+        store.setup_ended(None);
         assert!(!store.setting_up);
-        assert_eq!(store.setup_error.as_deref(), Some("boom"));
         assert!(store.status.is_some());
         store.begin_setup();
-        assert!(store.setup_error.is_none());
-        store.setup_done(Ok(status(false, true)));
+        store.setup_ended(Some(status(false, true)));
         assert_eq!(
             path_state(store.status.as_ref().unwrap()),
             PathState::Restart

@@ -1,10 +1,12 @@
 use std::future::Future;
 
 use gpui::Context;
-use quiver_state::downloads::{DownloadActions, DropTarget, JobButton};
+use quiver_state::downloads::{DownloadActions, DropTarget, HostDownloads, JobButton};
+use quiver_state::i18n::en::arrow_page::downloads;
+use quiver_state::i18n::{Key, Params};
 use quiver_state::queries::DownloadMutations;
-use quiver_state::{Error, Result};
-use quiver_ui::ToastKind;
+use quiver_state::refused::RefusedPress;
+use quiver_state::Result;
 
 use super::DownloadsView;
 use crate::bridge::spawn_action;
@@ -27,8 +29,11 @@ impl DownloadsView {
         target: DropTarget,
         cx: &mut Context<Self>,
     ) {
-        self.ask(cx, |queue| async move {
-            queue.drop_card(&job_id, &target).await
+        self.app.update(cx, |app, cx| {
+            let title = title_of_job(app, &job_id, downloads::NOT_MOVED);
+            let request =
+                |queue: DownloadActions| async move { queue.drop_card(&job_id, &target).await };
+            ask(app, title, request, cx);
         });
     }
 
@@ -36,18 +41,25 @@ impl DownloadsView {
         &self,
         cx: &mut Context<Self>,
     ) {
-        self.ask(cx, |queue| async move { queue.clear_finished().await });
+        self.app.update(cx, |app, cx| {
+            let title = app.t(downloads::NOT_CLEARED);
+            let request = |queue: DownloadActions| async move { queue.clear_finished().await };
+            ask(app, title, request, cx);
+        });
     }
+}
 
-    fn ask<F>(
-        &self,
-        cx: &mut Context<Self>,
-        request: impl FnOnce(DownloadActions) -> F,
-    ) where
-        F: Future<Output = Result<()>> + Send + 'static,
-    {
-        self.app.update(cx, |app, cx| ask(app, request, cx));
-    }
+fn title_of_job(
+    app: &AppModel,
+    job_id: &str,
+    failed: Key,
+) -> String {
+    let services = &app.services;
+    let of_the_job =
+        |all: &HostDownloads| all.name_of_job(job_id, |row| services.arrows.entry(row));
+    let name = services.downloads.read(&services.host.id(), of_the_job);
+    let named = Params::new().with("name", name.unwrap_or_default());
+    app.translator.t_with(failed, &named)
 }
 
 fn queue_of(app: &AppModel) -> DownloadActions {
@@ -58,13 +70,19 @@ fn queue_of(app: &AppModel) -> DownloadActions {
 
 fn ask<F>(
     app: &AppModel,
+    title: String,
     request: impl FnOnce(DownloadActions) -> F,
     cx: &mut Context<AppModel>,
 ) where
     F: Future<Output = Result<()>> + Send + 'static,
 {
     let (request, handle) = (request(queue_of(app)), app.handle().clone());
-    spawn_action(cx, &handle, request, tell_refusal);
+    spawn_action(cx, &handle, request, |model, answer, cx| {
+        if let Err(error) = answer {
+            let press = RefusedPress::of(title, &error, &model.translator);
+            model.refuse(press, cx);
+        }
+    });
 }
 
 pub fn press_job(
@@ -73,11 +91,9 @@ pub fn press_job(
     button: JobButton,
     cx: &mut Context<AppModel>,
 ) {
-    ask(
-        app,
-        |queue| async move { queue.press(&job_id, button).await },
-        cx,
-    );
+    let title = title_of_job(app, &job_id, button.failed());
+    let request = |queue: DownloadActions| async move { queue.press(&job_id, button).await };
+    ask(app, title, request, cx);
 }
 
 pub fn close_failed_job(
@@ -85,15 +101,4 @@ pub fn close_failed_job(
     job_id: &str,
 ) {
     queue_of(app).close_failure(job_id);
-}
-
-fn tell_refusal(
-    app: &mut AppModel,
-    answer: Result<()>,
-    cx: &mut Context<AppModel>,
-) {
-    match answer {
-        Ok(()) | Err(Error::HostChanged) => {}
-        Err(refused) => app.show_toast(ToastKind::Error, refused.to_string(), cx),
-    }
 }

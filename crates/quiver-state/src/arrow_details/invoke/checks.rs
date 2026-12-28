@@ -1,10 +1,11 @@
 use super::attempt::Attempt;
 use super::{PlatformCheck, StartAnswer};
 use crate::arrow_details::banner::Action;
+use crate::arrow_details::not_accepted::Refusal;
 use crate::arrow_details::unfit::{has_no_target, is_unfit_as_read};
 use crate::consent::{asked_by, uncovered, ConsentArrow, ConsentQuestion};
 use crate::domain::{ArrowDetail, ConsentPermission};
-use crate::extensions::missing_parent;
+use crate::extensions::{missing_parent, parent_of};
 use crate::queries::arrow::fetch_arrow_detail;
 use crate::Error;
 
@@ -35,6 +36,21 @@ pub(super) fn parent_to_open(
 ) -> Option<StartAnswer> {
     let extends = detail.extends.as_ref()?;
     is_refused_with(err, PARENT_MISSING).then(|| StartAnswer::OpenParent(extends.namespace.clone()))
+}
+
+pub(super) fn not_accepted(
+    err: &Error,
+    detail: &ArrowDetail,
+) -> Option<StartAnswer> {
+    let Error::Api(answer) = err else {
+        return None;
+    };
+    let parent = parent_of(detail.parent.as_deref(), detail.extends.as_ref());
+    Some(StartAnswer::NotAccepted {
+        refusal: Refusal::in_answer(answer)?,
+        parent: parent.map(Into::into),
+        message: answer.message.clone(),
+    })
 }
 
 impl Attempt<'_> {

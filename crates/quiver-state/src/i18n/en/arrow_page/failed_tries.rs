@@ -12,21 +12,20 @@ pub const RUN: Key = Key::new("tries.failed.run");
 pub const UNINSTALL: Key = Key::new("tries.failed.uninstall");
 pub const REMOVE: Key = Key::new("tries.failed.remove");
 pub const INSTALL_SHORT: Key = Key::new("tries.failed.short.install");
-pub const REINSTALL_SHORT: Key = Key::new("tries.failed.short.reinstall");
 pub const UPDATE_SHORT: Key = Key::new("tries.failed.short.update");
 pub const SWITCH_SHORT: Key = Key::new("tries.failed.short.switch");
-pub const START_SHORT: Key = Key::new("tries.failed.short.start");
 pub const STOP_SHORT: Key = Key::new("tries.failed.short.stop");
-pub const RESTART_SHORT: Key = Key::new("tries.failed.short.restart");
-pub const ADD_SHORT: Key = Key::new("tries.failed.short.add");
 pub const RUN_SHORT: Key = Key::new("tries.failed.short.run");
 pub const UNINSTALL_SHORT: Key = Key::new("tries.failed.short.uninstall");
-pub const REMOVE_SHORT: Key = Key::new("tries.failed.short.remove");
 pub const EXTENSION_STAYS: Key = Key::new("tries.failed.extensionStays");
 pub const DEPENDENCY: Key = Key::new("tries.failed.dependency");
 pub const NO_LONGER_FITS: Key = Key::new("tries.failed.noLongerFits");
 pub const NOT_ACCEPTED: Key = Key::new("tries.failed.notAccepted");
 pub const ANOTHER_HOST: Key = Key::new("tries.failed.anotherHost");
+pub const PARENT_MISSING: Key = Key::new("tries.failed.parentMissing");
+pub const DID_NOT_STOP: Key = Key::new("tries.failed.didNotStop");
+pub const KEYCHAIN_SILENT: Key = Key::new("tries.failed.keychainSilent");
+pub const PAIRING_REFUSED: Key = Key::new("tries.failed.pairingRefused");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (INSTALL, Message::Text("Couldn't install {name}")),
@@ -44,19 +43,11 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
         Message::Text("Couldn't remove {name} from your library"),
     ),
     (INSTALL_SHORT, Message::Text("Couldn't install")),
-    (REINSTALL_SHORT, Message::Text("Couldn't reinstall")),
     (UPDATE_SHORT, Message::Text("Couldn't update")),
     (SWITCH_SHORT, Message::Text("Couldn't switch")),
-    (START_SHORT, Message::Text("Couldn't start")),
     (STOP_SHORT, Message::Text("Couldn't stop")),
-    (RESTART_SHORT, Message::Text("Couldn't restart")),
-    (ADD_SHORT, Message::Text("Couldn't add to your library")),
     (RUN_SHORT, Message::Text("Couldn't run {method}")),
     (UNINSTALL_SHORT, Message::Text("Couldn't uninstall")),
-    (
-        REMOVE_SHORT,
-        Message::Text("Couldn't remove from your library"),
-    ),
     (
         EXTENSION_STAYS,
         Message::Text("{extensions} couldn't be removed"),
@@ -67,8 +58,12 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
         Message::Text("{extensions} would no longer fit"),
     ),
     (NOT_ACCEPTED, Message::Text("{parent} doesn't accept it")),
+    (ANOTHER_HOST, Message::Text("Another host is in use")),
+    (PARENT_MISSING, Message::Text("{parent} isn't installed")),
+    (DID_NOT_STOP, Message::Text("It didn't stop")),
+    (KEYCHAIN_SILENT, Message::Text("The keychain didn't answer")),
     (
-        ANOTHER_HOST,
-        Message::Text("{line}: another host is in use"),
+        PAIRING_REFUSED,
+        Message::Text("The pairing code wasn't accepted"),
     ),
 ];

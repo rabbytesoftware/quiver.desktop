@@ -67,7 +67,6 @@ impl ShownArrow {
         follow_store(cx, services.downloads.store(), Self::look_again);
         follow_store(cx, services.host.store(), Self::look_again);
         follow_store(cx, services.status.store(), Self::look_again);
-        follow_store(cx, services.starts.tries().store(), Self::look_again);
         follow_store(cx, services.starts.tries().closed_runs(), Self::look_again);
         let is_first_launch = !app.read(cx).first_launch.is_over();
         if is_first_launch {

@@ -112,6 +112,9 @@ pub const ENGINE_PATH_DESCRIPTION_SETUP: Key = Key::new("settings.engine.path.de
 pub const ENGINE_PATH_DESCRIPTION_RESTART: Key =
     Key::new("settings.engine.path.description.restart");
 pub const ENGINE_PATH_DESCRIPTION_READY: Key = Key::new("settings.engine.path.description.ready");
+pub const NOT_CHANGED: Key = Key::new("settings.notChanged");
+pub const ENGINE_PATH_NOT_SET_UP: Key = Key::new("settings.engine.path.notSetUp");
+pub const ENGINE_SELF_UPDATE_NOT_CHECKED: Key = Key::new("settings.engine.selfUpdate.notChecked");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (TITLE, Message::Text("Settings")),
@@ -358,4 +361,13 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
         Message::Text("On your PATH in new terminals"),
     ),
     (ENGINE_PATH_DESCRIPTION_READY, Message::Text("On your PATH")),
+    (NOT_CHANGED, Message::Text("Couldn't save the settings")),
+    (
+        ENGINE_PATH_NOT_SET_UP,
+        Message::Text("Couldn't set up PATH"),
+    ),
+    (
+        ENGINE_SELF_UPDATE_NOT_CHECKED,
+        Message::Text("Couldn't check for updates"),
+    ),
 ];

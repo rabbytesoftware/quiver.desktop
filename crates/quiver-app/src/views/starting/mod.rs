@@ -2,6 +2,8 @@ mod adding;
 mod answers;
 mod asked;
 mod asked_from;
+mod going_on;
+mod refusing;
 mod removal_asked;
 mod removing;
 #[cfg(test)]
@@ -13,6 +15,7 @@ use gpui::{App, Context, Entity};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::{StartAnswer, StartRequest};
 
+use self::refusing::{refuse_without_core, title_of, with_its_name};
 use crate::bridge::spawn_action;
 use crate::model::AppModel;
 
@@ -20,6 +23,7 @@ pub use adding::add_to_library;
 pub use answers::answered;
 pub use asked::Asked;
 pub use asked_from::AskedFrom;
+pub use going_on::go_on;
 pub use removal_asked::RemovalAsked;
 pub use removing::{ask_and_remove, remove_from};
 
@@ -49,7 +53,8 @@ pub fn start_from(
     cx: &mut App,
 ) {
     app.update(cx, |model, cx| {
-        if answers::tell_when_core_is_away(model, cx) {
+        let request = with_its_name(request, model);
+        if refuse_without_core(model, |model| title_of(&request, model), cx) {
             return;
         }
         model.landings.forget(&request.host, &request.namespace);

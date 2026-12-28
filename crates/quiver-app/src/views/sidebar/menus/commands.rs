@@ -1,5 +1,7 @@
 use gpui::{Context, Window};
+use quiver_state::i18n::en::library;
 use quiver_state::library::placement::{Dragged, Landing};
+use quiver_state::refused::RefusedPress;
 use quiver_state::settings::SettingsTab;
 use quiver_state::sidebar::MenuCommand;
 
@@ -28,7 +30,12 @@ impl Sidebar {
             command if self.library.host() == host => {
                 self.carry_out_in_library(subject, command, window, cx);
             }
-            _ => log::warn!("the menu belongs to {host}, which is no longer shown"),
+            _ => self.app.update(cx, |app, cx| {
+                log::warn!("the menu belongs to {host}, which is no longer shown");
+                let title = app.t(library::NOT_SAVED);
+                let press = RefusedPress::on_another_host(title, &app.translator);
+                app.refuse(press, cx);
+            }),
         }
     }
 

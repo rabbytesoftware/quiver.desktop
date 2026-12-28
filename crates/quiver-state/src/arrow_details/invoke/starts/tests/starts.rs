@@ -64,56 +64,6 @@ async fn an_answer_for_one_host_is_never_used_or_saved_for_another() {
     }
 }
 
-#[tokio::test]
-async fn a_start_core_refused_is_kept_until_the_next_one_is_accepted() {
-    let rig = rig();
-    let path = format!("{RUN}/backup");
-    refuse(&rig, Method::Post, &path);
-    assert!(rig.starts.start(&backup()).await.is_err());
-    let tried = Tried::Action(Action::Run("backup".into()));
-    assert_eq!(shown(&rig), failed(tried));
-    rig.api.route_status(Method::Post, &path, 202, None);
-    let again = rig.starts.start(&backup()).await;
-    assert_eq!(again, Ok(StartAnswer::Sent));
-    assert_eq!(shown(&rig), None);
-}
-
-#[tokio::test]
-async fn an_earlier_failure_stays_when_the_next_start_asks_or_is_not_sent() {
-    let rig = rig();
-    refuse(&rig, Method::Post, &format!("{RUN}/backup"));
-    assert!(rig.starts.start(&backup()).await.is_err());
-    let kept = failed(Tried::Action(Action::Run("backup".into())));
-    let asked = rig.ask(Action::Start).await;
-    assert!(matches!(asked, StartAnswer::AskConsent(_)));
-    assert_eq!(shown(&rig), kept);
-    let host = rig.host.clone();
-    let answer = while_reading(&rig, move || host.enter("another")).await;
-    assert_eq!(answer, Err(Error::HostChanged));
-    assert_eq!(shown(&rig), kept);
-}
-
-#[tokio::test]
-async fn a_start_that_cannot_reach_core_is_told_instead_of_the_earlier_failure() {
-    let rig = rig();
-    refuse(&rig, Method::Post, &format!("{RUN}/backup"));
-    assert!(rig.starts.start(&backup()).await.is_err());
-    let away = ApiError::new("no route to host", 0);
-    let (seen, error) = (rig.starts.tries().clone(), away.clone());
-    rig.api.route_fn(Method::Get, PATH, move |_| {
-        assert!(seen.failed(LOCAL_CONNECTION_ID, GAME).is_some());
-        let error = error.clone();
-        async move { Err(error) }
-    });
-    let answer = rig.starts.start(&request(Action::Start)).await;
-    assert_eq!(answer, Err(away.clone().into()));
-    let told = FailedTry {
-        failure: TryFailure::Refused(Error::from(away).to_string()),
-        ..failed(Tried::Action(Action::Start)).unwrap()
-    };
-    assert_eq!(shown(&rig), Some(told));
-}
-
 async fn a_lost_answer_reads_the_library_once(
     action: Action,
     path: &str,
@@ -144,19 +94,6 @@ async fn a_change_whose_answer_was_lost_reads_the_library_and_is_not_sent_again(
     let to = "beta".to_owned();
     a_lost_answer_reads_the_library_once(Action::Switch { to }, &format!("{PATH}/switch")).await;
     a_lost_answer_reads_the_library_once(Action::AddToLibrary, PATH).await;
-}
-
-#[tokio::test]
-async fn an_uninstall_and_a_removal_core_refused_are_kept() {
-    let rig = rig();
-    refuse(&rig, Method::Post, &format!("{RUN}/uninstall"));
-    refuse(&rig, Method::Delete, PATH);
-    let (host, starts) = (LOCAL_CONNECTION_ID, &rig.starts);
-    assert!(starts.uninstall(host, GAME).await.is_ok());
-    assert_eq!(shown(&rig), failed(Tried::Uninstall));
-    rig.is_not_installed();
-    assert!(starts.remove_from_library(host, GAME).await.is_err());
-    assert_eq!(shown(&rig), failed(Tried::RemoveFromLibrary));
 }
 
 #[tokio::test]
@@ -198,4 +135,37 @@ async fn an_uninstall_is_sent_once_and_says_how_it_went() {
         rig.posts(),
         [(format!("{RUN}/uninstall"), values(json!({})))]
     );
+}
+
+#[tokio::test]
+async fn a_start_that_another_one_replaced_is_no_refusal() {
+    let rig = rig();
+    let path = format!("{RUN}/execute");
+    let (refuse, refused) = oneshot::channel::<()>();
+    let waiting = Mutex::new(Some(refused));
+    rig.api.route_fn(Method::Post, &path, move |_| {
+        let refused = waiting.lock().unwrap().take();
+        async move {
+            let Some(refused) = refused else {
+                return Ok(ApiResult {
+                    status: 202,
+                    data: None,
+                });
+            };
+            refused.await.unwrap();
+            Err(ApiError::new("a service cannot start", 422))
+        }
+    });
+    let starts = rig.starts.clone();
+    let first = tokio::spawn(async move { starts.start(&request(Action::Start)).await });
+    rig.api.wait_call(Method::Post, &path).await;
+    for action in [Action::Stop, Action::Start] {
+        let later = rig.starts.start(&request(action)).await;
+        assert_eq!(later, Ok(StartAnswer::Sent));
+    }
+    refuse.send(()).unwrap();
+    let replaced = Error::Replaced {
+        namespace: GAME.into(),
+    };
+    assert_eq!(first.await.unwrap(), Err(replaced));
 }

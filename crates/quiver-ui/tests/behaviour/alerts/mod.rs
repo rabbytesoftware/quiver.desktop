@@ -99,7 +99,8 @@ fn without_an_alert_nothing_goes_ahead(cx: &mut TestAppContext) {
 
 fn notice() -> AlertNotice {
     AlertNotice {
-        line: "Couldn't save a.txt".into(),
+        title: "Couldn't save a.txt".into(),
+        message: None,
         agree: "OK".into(),
     }
 }

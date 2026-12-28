@@ -1,3 +1,4 @@
+use crate::arrow_details::not_accepted::Refusal;
 use crate::arrow_details::release_variables::ReleaseFailure;
 use crate::arrow_details::variable_form::FieldError;
 use crate::consent::ConsentQuestion;
@@ -8,6 +9,11 @@ pub enum StartAnswer {
     UnderWay,
     UpToDate,
     AskConsent(ConsentQuestion),
+    NotAccepted {
+        refusal: Refusal,
+        parent: Option<String>,
+        message: String,
+    },
     OtherPlatform(String),
     OpenParent(String),
     FixValues(Vec<(String, FieldError)>),

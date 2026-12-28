@@ -1,13 +1,19 @@
 use std::collections::BTreeMap;
 
 use crate::domain::ArrowVariable;
+use crate::i18n::en::arrow_page::arrow_settings as keys;
+use crate::i18n::{Params, Translator};
+use crate::refused::{reason_of, sentence, RefusedPress};
 use crate::saved_settings::{SaveOutcome, Saving};
 use crate::Error;
 
-#[derive(Clone, Default, PartialEq, Eq)]
+const NAMES: &str = ", ";
+const BETWEEN_SENTENCES: &str = " ";
+
+#[derive(Clone, Default, PartialEq)]
 pub struct SavedChanges {
     pub done: Vec<(String, String)>,
-    pub failed: BTreeMap<String, String>,
+    pub failed: BTreeMap<String, Error>,
     pub only_for_now: Vec<String>,
 }
 
@@ -19,7 +25,7 @@ impl SavedChanges {
         let failed = changes.into_iter();
         Self {
             failed: failed
-                .map(|(variable, _)| (variable.name, why.without_what_core_said()))
+                .map(|(variable, _)| (variable.name, why.clone()))
                 .collect(),
             ..Self::default()
         }
@@ -39,11 +45,46 @@ impl SavedChanges {
                     written.done.push((variable.name, value));
                 }
                 Err(err) => {
-                    written.failed.insert(variable.name, err.to_string());
+                    written.failed.insert(variable.name, err);
                 }
             }
         }
         written
+    }
+
+    pub fn refusal(
+        &self,
+        name: &str,
+        tr: &Translator,
+    ) -> Option<RefusedPress> {
+        let not_saved = self.not_saved();
+        if not_saved.is_empty() {
+            return None;
+        }
+        let named = Params::new()
+            .with("variables", not_saved.join(NAMES))
+            .with("name", name);
+        let title = tr.t_with(keys::NOT_SAVED, &named);
+        Some(RefusedPress::saying(title, self.reason(tr)))
+    }
+
+    fn reason(
+        &self,
+        tr: &Translator,
+    ) -> String {
+        let kept = (!self.only_for_now.is_empty()).then(|| sentence(&tr.t(keys::NOT_IN_KEYCHAIN)));
+        let mut reasons: Vec<String> = Vec::new();
+        for reason in self
+            .failed
+            .values()
+            .map(|why| reason_of(why, tr))
+            .chain(kept)
+        {
+            if !reasons.contains(&reason) {
+                reasons.push(reason);
+            }
+        }
+        reasons.join(BETWEEN_SENTENCES)
     }
 
     pub fn not_saved(&self) -> Vec<&str> {
@@ -136,5 +177,30 @@ mod tests {
             SavedChanges::write(&settings.start_saving("local", "game@stable"), changes).await;
         assert_eq!(written.not_saved(), ["TOKEN"]);
         assert_eq!(written.failed, BTreeMap::new());
+    }
+
+    #[test]
+    fn what_was_not_saved_is_one_refusal_with_each_reason_once() {
+        let gone = || Error::ArrowGone;
+        let both = "The arrow was removed or switched to another version. \
+                    The keychain didn't take it.";
+        for (failed, only_for_now, refusal) in [
+            (vec![], vec![], None),
+            (
+                vec![("A", gone()), ("B", gone())],
+                vec!["TOKEN"],
+                Some(("Couldn't save A, B, TOKEN for Game", both)),
+            ),
+        ] {
+            let failed = failed.into_iter().map(|(name, why)| (name.to_owned(), why));
+            let written = SavedChanges {
+                failed: failed.collect(),
+                only_for_now: only_for_now.into_iter().map(Into::into).collect(),
+                ..SavedChanges::default()
+            };
+            let wanted = refusal
+                .map(|(title, reason)| RefusedPress::saying(title.to_owned(), reason.to_owned()));
+            assert_eq!(written.refusal("Game", &Translator::default()), wanted);
+        }
     }
 }

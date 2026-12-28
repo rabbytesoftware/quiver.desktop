@@ -9,7 +9,7 @@ use quiver_state::settings::{AboutLine, QuiverPart, UpdateRows, UpdateStep};
 use quiver_ui::inspect::Kind;
 use quiver_ui::{Button, IconName, Select, SelectOption};
 
-use super::part_updates::{PartUpdates, UpdateIds};
+use super::part_updates::PartUpdates;
 use super::rows::{action_button, reported, value_text, SettingRow, SettingSection};
 use super::SettingsView;
 use crate::model::{desktop_build, AppModel};
@@ -75,16 +75,10 @@ fn face_of(part: QuiverPart) -> (&'static str, Key) {
     }
 }
 
-fn update_ids_of(part: QuiverPart) -> UpdateIds {
+fn update_id_of(part: QuiverPart) -> &'static str {
     match part {
-        QuiverPart::Desktop => UpdateIds {
-            retry: "settings.about.desktop.retry",
-            update: "settings.about.desktop.update",
-        },
-        QuiverPart::Core => UpdateIds {
-            retry: "settings.about.core.retry",
-            update: "settings.about.core.update",
-        },
+        QuiverPart::Desktop => "settings.about.desktop.update",
+        QuiverPart::Core => "settings.about.core.update",
     }
 }
 
@@ -115,15 +109,13 @@ fn part_row(
         return row;
     };
     let updates = PartUpdates {
-        ids: update_ids_of(part),
+        update_id: update_id_of(part),
         part,
         rows: &rows,
         core: &view.core,
         translator: app.translator,
     };
-    let row = row
-        .children(updates.retry_button())
-        .children(updates.update_button());
+    let row = row.children(updates.update_button());
     match line_of(&rows, app) {
         Some(line) => row.described(line),
         None => row,

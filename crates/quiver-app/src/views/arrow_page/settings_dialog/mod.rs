@@ -99,7 +99,6 @@ impl SettingsDialog {
         let services = arrow.read(cx).app().read(cx).services.clone();
         follow_store(cx, services.arrows.store(), Self::read_again);
         follow_store(cx, services.downloads.store(), Self::read_again);
-        follow_store(cx, services.starts.tries().store(), Self::read_again);
         follow_store(cx, services.saved.store(), Self::read_again);
         let variables = cx.new(|cx| VariablesSection::new(arrow.clone(), host.clone(), cx));
         let version = cx.new(|cx| VersionSection::new(arrow.clone(), host.clone(), cx));
@@ -157,13 +156,11 @@ impl SettingsDialog {
         let listed = row.as_ref().map_or(&detail.namespace, |row| &row.namespace);
         let removals = services.arrows.removals_under_way();
         let input = SettingsInput {
-            host: &self.host,
             platform: &services.host.platform_of(&self.host).unwrap_or_default(),
             detail,
             fresh_usage: self.usage.as_ref(),
             entries: &services.arrows.entries(),
             downloads: &services.downloads.of(&self.host),
-            tries: services.starts.tries(),
             dependents: self.dependents.read(),
             is_leaving: removals.contains_key(listed),
             removals: &removals,

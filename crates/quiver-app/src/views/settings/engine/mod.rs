@@ -68,9 +68,7 @@ fn news(
         let words = app.translator.t_with(keys::ENGINE_CORRECTED, &named);
         Note::new(words, NoteTone::Plain)
     });
-    let failed = model.patch_error.clone();
-    let failed = failed.map(|error| Note::new(error, NoteTone::Failure));
-    [restart, corrected, failed].into_iter().flatten()
+    [restart, corrected].into_iter().flatten()
 }
 
 pub(super) fn waiting(

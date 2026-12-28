@@ -4,7 +4,8 @@ use quiver_state::arrow_details::banner::Action;
 use quiver_state::i18n::en::arrowapp;
 use quiver_state::i18n::Params;
 use quiver_state::observable::Store;
-use quiver_ui::{AlertNotice, ToastKind};
+use quiver_state::refused::RefusedPress;
+use quiver_ui::AlertNotice;
 
 use super::window_header::WindowHeader;
 use super::OwnWindows;
@@ -96,7 +97,7 @@ fn window_failed(
         let name = model.services.arrows.name_of(arrow);
         let words = Params::new().with("name", name);
         let line = model.translator.t_with(arrowapp::WINDOW_FAILED, &words);
-        model.show_toast(ToastKind::Error, line, cx);
+        model.refuse(RefusedPress::saying(line, String::new()), cx);
     });
 }
 
@@ -115,7 +116,8 @@ pub(super) fn not_saved_notice(
 ) -> AlertNotice {
     let agree = app.read(cx).translator.t(arrowapp::DIALOG_AGREE);
     AlertNotice {
-        line: line.to_owned().into(),
+        title: line.to_owned().into(),
+        message: None,
         agree: agree.into(),
     }
 }

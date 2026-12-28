@@ -1,8 +1,9 @@
 use gpui::TestAppContext;
-use quiver_state::settings::{PathStatus, QuiverPart, Release, SettingsTab};
+use quiver_state::settings::{
+    FailedUpdate, NewestJob, PathStatus, QuiverPart, Release, SettingsTab,
+};
 
 use super::walk::Walk;
-use crate::views::settings::core::testing::failure;
 
 const WIDTHS: [f32; 4] = [1440.0, 1200.0, 1000.0, 800.0];
 const LINE: f32 = 17.4;
@@ -55,23 +56,25 @@ async fn the_reason_of_a_failed_update_ends_before_the_buttons(cx: &mut TestAppC
         (
             SettingsTab::Engine,
             "settings.core.actions.description",
-            &[
-                "settings.core.retry",
-                "settings.core.check",
-                "settings.core.update",
-            ][..],
+            &["settings.core.check", "settings.core.update"][..],
         ),
         (
             SettingsTab::General,
             "settings.about.core.description",
-            &["settings.about.core.retry", "settings.about.core.update"],
+            &["settings.about.core.update"],
         ),
     ] {
         let mut walk = Walk::on(tab, cx).await;
         walk.with_core(|core, cx| {
             let card = core.updates.card_mut(QuiverPart::Core);
             card.available = Some(Release::named("v99"));
-            card.update_error = Some(failure(PROBLEM));
+            card.newest_job = NewestJob::UpdateFailed(FailedUpdate {
+                job: "1".into(),
+                finished_at: None,
+                reason: PROBLEM.into(),
+            });
+            let number = card.reads.begin();
+            card.read(number, None);
             cx.notify();
         });
         words_end_before(&mut walk, words, buttons);

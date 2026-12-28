@@ -9,6 +9,10 @@ pub enum Error {
     Decode { what: &'static str, message: String },
     #[error("backend: {0}")]
     Backend(String),
+    #[error("{0}")]
+    Unreachable(String),
+    #[error("the pairing code was not accepted")]
+    PairingRefused,
     #[error("the certificate isn't valid")]
     Certificate { host: String },
     #[error("the Core redirects to https, where none answers")]
