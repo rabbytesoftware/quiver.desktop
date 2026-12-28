@@ -4,6 +4,7 @@ mod folder_row;
 mod host_lists;
 mod list_input;
 mod marking;
+mod row_job;
 mod sidebar_list;
 mod sidebar_row;
 
@@ -19,6 +20,7 @@ pub use drop_mark::DropMark;
 pub use folder_row::FolderRow;
 pub use host_lists::HostLists;
 use list_input::ListInput;
+pub use row_job::RowJob;
 pub use sidebar_list::SidebarList;
 pub use sidebar_row::SidebarRow;
 
@@ -76,6 +78,7 @@ fn arrow_row(
         extensions: Vec::new(),
         is_folded: false,
         has_state: has_state(input, arrow),
+        job: None,
     };
     let extensions: Vec<ArrowRow> = extensions_of(input.arrows, namespace)
         .into_iter()
@@ -121,6 +124,7 @@ fn extension_row(
         extensions: Vec::new(),
         is_folded: false,
         has_state: has_state(input, &extension),
+        job: None,
         entry: extension,
     }
 }
@@ -174,6 +178,7 @@ mod tests {
             extensions: Vec::new(),
             is_folded: false,
             has_state: true,
+            job: None,
         }
     }
 

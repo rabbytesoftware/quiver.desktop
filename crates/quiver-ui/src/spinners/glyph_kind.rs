@@ -4,4 +4,6 @@ pub enum GlyphKind {
     NeedsAttention,
     UpdateAvailable,
     Busy,
+    Downloading,
+    DownloadAtRest,
 }

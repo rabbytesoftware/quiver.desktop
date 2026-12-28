@@ -64,7 +64,7 @@ impl Sidebar {
         let core_versions = app.read(cx).core_versions.clone();
         observe_store(cx, &core_versions);
         follow_store(cx, services.status.store(), Self::read_library);
-        observe_store(cx, services.downloads.store());
+        follow_store(cx, services.downloads.store(), Self::follow_jobs);
         observe_store(cx, services.host.store());
         observe_store(cx, services.connections.store());
         let crossing = app.read(cx).crossing.clone();

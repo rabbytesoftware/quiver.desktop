@@ -8,11 +8,13 @@ const ICONS_IN_A_ROW: usize = 20;
 const ICON_SIZES: [f32; 2] = [14.0, 24.0];
 const ARROW_ICON_SIZES: [f32; 6] = [12.0, 14.0, 16.0, 18.0, 20.0, 44.0];
 
-const GLYPHS: [GlyphKind; 4] = [
+const GLYPHS: [GlyphKind; 6] = [
     GlyphKind::Running,
     GlyphKind::NeedsAttention,
     GlyphKind::UpdateAvailable,
     GlyphKind::Busy,
+    GlyphKind::Downloading,
+    GlyphKind::DownloadAtRest,
 ];
 
 pub fn page(cx: &App) -> Vec<AnyElement> {

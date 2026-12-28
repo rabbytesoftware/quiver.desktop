@@ -27,10 +27,12 @@ impl HostDownloads {
         &self,
         namespace: &str,
     ) -> Option<&DownloadJob> {
-        self.queue
-            .jobs
-            .iter()
-            .find(|job| job.stage.is_active() && job.concerns(namespace))
+        self.active_jobs().find(|job| job.concerns(namespace))
+    }
+
+    pub fn active_jobs(&self) -> impl Iterator<Item = &DownloadJob> {
+        let jobs = self.queue.jobs.iter();
+        jobs.filter(|job| job.stage.is_active())
     }
 
     pub fn latest_job(

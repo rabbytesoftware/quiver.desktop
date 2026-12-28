@@ -1,11 +1,12 @@
 pub(crate) mod dot_grid;
 pub(crate) mod dot_mask;
+mod downloading_dots;
 pub(crate) mod flicker_spinner;
 pub(crate) mod glyph_dots;
 pub(crate) mod glyph_kind;
 mod markup;
+mod moving_dots;
 mod playback;
-mod run_dots;
 pub(crate) mod spinner_clock;
 mod sprite;
 mod sprites;

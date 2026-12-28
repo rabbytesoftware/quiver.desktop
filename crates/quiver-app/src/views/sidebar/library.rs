@@ -53,7 +53,19 @@ impl Library {
         self.shows_own_arrows = app.show_self_components;
         self.is_still = !services.library.is_of(&self.host);
         self.list = lists.list_of(&self.host);
+        self.follow_jobs(app);
         self.follow_page(app);
+    }
+
+    fn follow_jobs(
+        &mut self,
+        app: &AppModel,
+    ) {
+        if self.is_still {
+            return;
+        }
+        let (downloads, list) = (&app.services.downloads, &mut self.list);
+        downloads.read(&self.host, |downloads| list.follow_jobs(downloads));
     }
 
     pub(super) fn follow_page(
@@ -82,6 +94,14 @@ impl super::Sidebar {
         self.land_what_came(cx);
         self.library.read(self.app.read(cx));
         self.follow_new_rows(cx);
+        cx.notify();
+    }
+
+    pub(super) fn follow_jobs(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        self.library.follow_jobs(self.app.read(cx));
         cx.notify();
     }
 }

@@ -9,6 +9,8 @@ use quiver_ui::{ActiveQuiver, GlyphKind, StatusGlyph};
 fn drawn(state: State) -> Option<(GlyphKind, &'static str)> {
     match state {
         State::Busy => Some((GlyphKind::Busy, "busy")),
+        State::Downloading => Some((GlyphKind::Downloading, "downloading")),
+        State::DownloadAtRest => Some((GlyphKind::DownloadAtRest, "download-at-rest")),
         State::Running => Some((GlyphKind::Running, "running")),
         State::NeedsAttention => Some((GlyphKind::NeedsAttention, "needs-attention")),
         State::UpdateAvailable => Some((GlyphKind::UpdateAvailable, "update-available")),
@@ -26,7 +28,11 @@ pub(super) fn glyph(
     let drawn = StatusGlyph::new(SharedString::from(format!("glyph.{namespace}")), kind);
     let drawn = match kind {
         GlyphKind::NeedsAttention => drawn.color(cx.quiver().palette.dot_attention),
-        GlyphKind::Busy | GlyphKind::Running | GlyphKind::UpdateAvailable => drawn,
+        GlyphKind::Busy
+        | GlyphKind::Downloading
+        | GlyphKind::DownloadAtRest
+        | GlyphKind::Running
+        | GlyphKind::UpdateAvailable => drawn,
     };
     let glyph =
         div()

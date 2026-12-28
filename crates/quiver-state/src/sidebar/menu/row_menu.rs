@@ -53,6 +53,7 @@ mod tests {
             extensions: Vec::new(),
             is_folded: false,
             has_state,
+            job: None,
             entry,
         };
         let now = ArrowNow {

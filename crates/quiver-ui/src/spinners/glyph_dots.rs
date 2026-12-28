@@ -4,6 +4,7 @@ use crate::spinners::dot_grid::{Dots, DIM};
 
 pub(crate) const BANG: [u8; 5] = [0b00100, 0b00100, 0b00100, 0b00000, 0b00100];
 pub(crate) const ARROW_UP: [u8; 5] = [0b00100, 0b01110, 0b10101, 0b00100, 0b00100];
+pub(crate) const ARROW_DOWN: [u8; 5] = [0b00100, 0b00100, 0b10101, 0b01110, 0b00100];
 const RUN_PERIOD: Duration = Duration::from_millis(1400);
 const FIRST_DELAY: f32 = 0.30;
 const DELAY_STEP: f32 = 0.15;
@@ -106,5 +107,8 @@ mod tests {
         assert_eq!(bang[4][2], 1.0);
         let arrow = dots_from_bits(&ARROW_UP);
         assert_eq!((arrow[2][0], arrow[2][4], arrow[1][1]), (1.0, 1.0, 1.0));
+        let mut mirrored = ARROW_UP;
+        mirrored.reverse();
+        assert_eq!(ARROW_DOWN, mirrored);
     }
 }

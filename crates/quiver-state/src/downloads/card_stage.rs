@@ -1,3 +1,4 @@
+use crate::arrow_details::StatusGlyph;
 use crate::domain::{DownloadJob, DownloadStage, DownloadVerb};
 use crate::i18n::en::arrow_page::downloads;
 use crate::i18n::Key;
@@ -25,6 +26,14 @@ impl CardStage {
 
     pub fn has_started(self) -> bool {
         self == Self::Installing
+    }
+
+    pub fn glyph(self) -> StatusGlyph {
+        match self {
+            Self::Downloading => StatusGlyph::Downloading,
+            Self::Waiting | Self::Paused => StatusGlyph::DownloadAtRest,
+            Self::Installing => StatusGlyph::Busy,
+        }
     }
 
     pub fn label(

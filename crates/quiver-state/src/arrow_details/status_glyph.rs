@@ -3,6 +3,8 @@ use crate::domain::ArrowState;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum StatusGlyph {
     Busy,
+    Downloading,
+    DownloadAtRest,
     Running,
     NeedsAttention,
     UpdateAvailable,

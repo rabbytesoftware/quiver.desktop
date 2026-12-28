@@ -122,6 +122,7 @@ mod tests {
             extensions: extensions.iter().map(|name| arrow(name, &[])).collect(),
             is_folded: false,
             has_state: true,
+            job: None,
         }
     }
 

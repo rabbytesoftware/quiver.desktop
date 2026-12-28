@@ -1,3 +1,4 @@
+use super::RowJob;
 use crate::arrow_details::StatusGlyph;
 use crate::domain::ArrowEntry;
 use crate::library::placement::DropTarget;
@@ -17,6 +18,7 @@ pub struct ArrowRow {
     pub extensions: Vec<ArrowRow>,
     pub is_folded: bool,
     pub has_state: bool,
+    pub job: Option<RowJob>,
 }
 
 impl ArrowRow {
@@ -33,10 +35,13 @@ impl ArrowRow {
 
     pub fn is_dim(&self) -> bool {
         let state = self.entry.state;
-        self.has_state && !state.is_installed() && !state.is_busy()
+        self.job.is_none() && self.has_state && !state.is_installed() && !state.is_busy()
     }
 
     pub fn glyph(&self) -> StatusGlyph {
+        if let Some(job) = &self.job {
+            return job.glyph();
+        }
         match runs_a_method_at_rest(&self.entry) {
             true => StatusGlyph::Busy,
             false => StatusGlyph::of(self.entry.state),
@@ -75,7 +80,8 @@ impl ArrowRow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{ActiveRun, ArrowState};
+    use crate::domain::{ActiveRun, ArrowState, DownloadVerb};
+    use crate::downloads::{CardJob, CardStage, DownloadFacts};
     use crate::library::fixtures::entry;
 
     fn row(namespace: &str) -> ArrowRow {
@@ -87,6 +93,7 @@ mod tests {
             extensions: Vec::new(),
             is_folded: false,
             has_state: true,
+            job: None,
         }
     }
 
@@ -154,6 +161,34 @@ mod tests {
             let mut row = row("a");
             (row.entry.state, row.entry.active_run) = (state, active_run);
             assert_eq!(row.glyph(), expected, "{state:?}");
+        }
+    }
+
+    fn job(stage: CardStage) -> Option<RowJob> {
+        Some(RowJob {
+            card: CardJob {
+                stage,
+                verb: DownloadVerb::Update,
+                waits_for: None,
+            },
+            facts: DownloadFacts::default(),
+        })
+    }
+
+    #[test]
+    fn a_job_goes_before_the_state_and_is_never_dim() {
+        for (stage, expected) in [
+            (CardStage::Downloading, StatusGlyph::Downloading),
+            (CardStage::Paused, StatusGlyph::DownloadAtRest),
+            (CardStage::Waiting, StatusGlyph::DownloadAtRest),
+            (CardStage::Installing, StatusGlyph::Busy),
+        ] {
+            for state in [ArrowState::Absent, ArrowState::Outdated] {
+                let mut row = row("a");
+                (row.entry.state, row.job) = (state, job(stage));
+                let told = (row.glyph(), row.is_dim());
+                assert_eq!(told, (expected, false), "{stage:?} {state:?}");
+            }
         }
     }
 

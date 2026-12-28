@@ -1,11 +1,13 @@
 use gpui::prelude::*;
 use gpui::{div, px, App, Div, ElementId, Hsla, Window};
 
+use crate::motion::repeated::Repeated;
 use crate::spinners::dot_grid::{dot_grid, dots_from_bits, Dots};
+use crate::spinners::downloading_dots::downloading_dots;
 use crate::spinners::flicker_spinner::FlickerSpinner;
-use crate::spinners::glyph_dots::{ARROW_UP, BANG};
+use crate::spinners::glyph_dots::{running_dots, ARROW_DOWN, ARROW_UP, BANG};
 use crate::spinners::glyph_kind::GlyphKind;
-use crate::spinners::run_dots::run_dots;
+use crate::spinners::moving_dots::moving_dots;
 
 const SIZE: f32 = 16.0;
 
@@ -66,7 +68,16 @@ impl RenderOnce for StatusGlyph {
                 still(dots_from_bits(&ARROW_UP), size, color).into_any_element()
             }
             GlyphKind::Running => {
-                still(run_dots(self.id, window, cx), size, color).into_any_element()
+                let dots = moving_dots(Repeated::RunningDots, running_dots, self.id, window, cx);
+                still(dots, size, color).into_any_element()
+            }
+            GlyphKind::Downloading => {
+                let what = Repeated::DownloadingDots;
+                let dots = moving_dots(what, downloading_dots, self.id, window, cx);
+                still(dots, size, color).into_any_element()
+            }
+            GlyphKind::DownloadAtRest => {
+                still(dots_from_bits(&ARROW_DOWN), size, color).into_any_element()
             }
         }
     }
@@ -133,8 +144,14 @@ mod tests {
     fn marks_and_spinners_are_drawn_together_once_a_step_and_not_in_between(
         cx: &mut TestAppContext
     ) {
-        use GlyphKind::{Busy, Running};
-        for marks in [&[Running][..], &[Running; 3], &[Running, Busy, Running]] {
+        use GlyphKind::{Busy, Downloading, Running};
+        let marks: [&[GlyphKind]; 4] = [
+            &[Running],
+            &[Running; 3],
+            &[Running, Busy, Running],
+            &[Downloading, Running, Busy, Downloading],
+        ];
+        for marks in marks {
             let (draws, _, cx) = draws_of(marks, cx);
             cx.executor().advance_clock(STEP - JUST_BEFORE);
             assert_eq!(draws.get(), 0, "{marks:?}");
@@ -170,5 +187,12 @@ mod tests {
             assert_eq!(draws.get(), expected, "{wanted:?}");
             cx.update(|window, _| window.remove_window());
         }
+    }
+
+    #[gpui::test]
+    fn a_download_that_stands_still_is_never_drawn_again(cx: &mut TestAppContext) {
+        let (draws, _, cx) = draws_of(&[GlyphKind::DownloadAtRest; 2], cx);
+        cx.executor().advance_clock(TEN_SECONDS);
+        assert_eq!(draws.get(), 0);
     }
 }

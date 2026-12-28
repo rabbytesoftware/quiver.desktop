@@ -7,6 +7,7 @@ pub(crate) enum Repeated {
     Spinner,
     UnknownProgress,
     RunningDots,
+    DownloadingDots,
     Sheen,
 }
 
@@ -14,7 +15,7 @@ impl Repeated {
     fn is_essential(self) -> bool {
         match self {
             Self::Spinner | Self::UnknownProgress => true,
-            Self::RunningDots | Self::Sheen => false,
+            Self::RunningDots | Self::DownloadingDots | Self::Sheen => false,
         }
     }
 
@@ -40,11 +41,12 @@ mod tests {
             Repeated::Spinner,
             Repeated::UnknownProgress,
             Repeated::RunningDots,
+            Repeated::DownloadingDots,
             Repeated::Sheen,
         ];
         for (wanted, expected) in [
-            (WantedMotion::Full, [true, true, true, true]),
-            (WantedMotion::Reduced, [true, true, false, false]),
+            (WantedMotion::Full, [true, true, true, true, true]),
+            (WantedMotion::Reduced, [true, true, false, false, false]),
         ] {
             cx.update(|cx| wanted.install(cx));
             let go_on = cx.read(|cx| every.map(|repeated| repeated.goes_on(cx)));
