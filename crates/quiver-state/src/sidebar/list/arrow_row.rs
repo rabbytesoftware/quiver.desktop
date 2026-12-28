@@ -96,6 +96,7 @@ mod tests {
     use crate::domain::{example_step, ActiveRun, ArrowState, DownloadVerb, StepStatus};
     use crate::downloads::{CardJob, CardStage, DownloadFacts};
     use crate::library::fixtures::entry;
+    use crate::tile::{build_tile, TileBadge, TileBadgeKind, TileInput};
 
     fn row(namespace: &str) -> ArrowRow {
         ArrowRow {
@@ -183,6 +184,49 @@ mod tests {
                 let told = (row.glyph(), row.is_dim());
                 assert_eq!(told, (expected, false), "{stage:?} {state:?}");
             }
+        }
+    }
+
+    #[test]
+    fn a_job_that_waits_for_another_arrow_stands_still_in_the_row_and_on_the_card() {
+        for (waits_for, words, glyph) in [
+            (
+                Some("Java"),
+                TileBadge {
+                    kind: TileBadgeKind::Job(waiting_card(Some("Java"))),
+                    glyph: None,
+                },
+                StatusGlyph::DownloadAtRest,
+            ),
+            (
+                None,
+                TileBadge {
+                    kind: TileBadgeKind::Updating,
+                    glyph: Some(StatusGlyph::Busy),
+                },
+                StatusGlyph::Busy,
+            ),
+        ] {
+            let card = waiting_card(waits_for);
+            let mut row = working(CardStage::Installing, DownloadFacts::default());
+            if let Some(job) = &mut row.job {
+                job.card = card.clone();
+            }
+            let tile = TileInput {
+                state: Some(ArrowState::Outdated),
+                user_installed: true,
+                job: Some(card),
+                ..TileInput::arrow("github.com/a/b@stable", "B")
+            };
+            assert_eq!((row.glyph(), build_tile(&tile).badge), (glyph, Some(words)));
+        }
+    }
+
+    fn waiting_card(waits_for: Option<&str>) -> CardJob {
+        CardJob {
+            stage: CardStage::Installing,
+            verb: DownloadVerb::Update,
+            waits_for: waits_for.map(Into::into),
         }
     }
 

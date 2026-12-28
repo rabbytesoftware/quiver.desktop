@@ -23,7 +23,7 @@ impl RowJob {
     }
 
     pub(super) fn glyph(&self) -> StatusGlyph {
-        self.card.stage.glyph()
+        self.card.glyph()
     }
 
     pub(super) fn line(

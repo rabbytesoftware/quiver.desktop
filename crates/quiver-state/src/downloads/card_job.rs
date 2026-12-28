@@ -1,4 +1,5 @@
 use super::{CardStage, HostDownloads};
+use crate::arrow_details::StatusGlyph;
 use crate::domain::{DownloadJob, DownloadVerb};
 use crate::i18n::en::arrow_page::downloads;
 use crate::i18n::{Params, Translator};
@@ -41,11 +42,18 @@ impl CardJob {
         &self,
         tr: &Translator,
     ) -> String {
-        let stage = match self.waits_for {
+        tr.t(self.stage_now().label(self.verb))
+    }
+
+    pub fn glyph(&self) -> StatusGlyph {
+        self.stage_now().glyph()
+    }
+
+    fn stage_now(&self) -> CardStage {
+        match self.waits_for {
             Some(_) => CardStage::Waiting,
             None => self.stage,
-        };
-        tr.t(stage.label(self.verb))
+        }
     }
 
     pub fn kept_end(
