@@ -93,8 +93,9 @@ What the store keeps, and why:
 - New words cancel both lanes. Enter cancels only the network pass, so the local answer that is on its way still counts.
   That is why `Control` has two generation counters.
 - Closing the stream is how a pass is cancelled. quiver.core has no request for it.
-- Both lanes ask with the platform of the host in use (`HostPlatform`), and with none when it says none. The
-  local lane asks for quiver.core's largest `limit`, 100, because sorting and narrowing work on the answer Desktop holds.
+- Neither lane names a platform. `SearchPage` leaves out what isn't made for the host in use (`library/listing.rs`), as
+  Discover does, unless the setting lists it. Both get the platform from `AppModel::lists_only_for`. The local lane asks for
+  quiver.core's largest `limit`, 100, because sorting and narrowing work on the answer Desktop holds.
 - `SearchSession` keeps the host its search was asked on. On another host the same words are searched anew: what was
   found goes at once, and an answer of the host before is dropped (`Control`). Without words nothing is asked. A host
   that comes back is asked again only when the search on it had failed.

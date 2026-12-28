@@ -179,7 +179,7 @@ A row that shows a value has it as the label of `<row>.value`.
 | Tab | Ids |
 | --- | --- |
 | All of them | `screen.settings`, `settings.tab.{general,appearance,remote,engine,developer}`, `settings.search`, `settings.search.clear` |
-| General | `settings.language`, `settings.about.{desktop,core}` (`.update`), `settings.about.updates`, `settings.about.check` |
+| General | `settings.language`, `settings.unfit-arrows` (state `checked`), `settings.about.{desktop,core}` (`.update`), `settings.about.updates`, `settings.about.check` |
 | Appearance | `settings.theme.{auto,manual}`, `theme-*` (the editor), `settings.side.{left,right}` |
 | Remote control | `remote.control` (state `checked`), `remote.row.<host>` (`.switch`, `.remove`), `remote.add`, `remote.add.{name,url,code,continue,back,cancel,submit}`, `remote.rename.{name,save,cancel}` |
 | Engine | `settings.engine.{port-start,port-end}`, `settings.engine.{logs-disk,logs-level}`, `settings.engine.channel-select`, `settings.engine.channel.retry`, `settings.engine.path.setup`, `settings.engine.retry`, `settings.core.{installed,available,actions}`, `settings.core.{check,update}` |

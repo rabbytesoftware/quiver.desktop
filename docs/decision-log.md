@@ -1486,12 +1486,6 @@ keeping the newest one does.
 A check and the row both know it. A check wins until the row changes and is read again. Without a check
 the row speaks, and only when that wasn't read either the version is unknown.
 
-## 2026-12-27 — What fits is asked of the host
-
-The search filters by the platform of the host in use, as the release file of Quiver is chosen by it: the one the host
-said when it was connected, or else one more question. A host that gives no answer gets no filter, because one that is
-wrong hides arrows that fit, and one without a filter only shows some that don't.
-
 ## 2026-12-27 — An arrow on Downloads that isn't in the library
 
 Its card needs a name and pictures that only quiver.core has. They are read once for each arrow and host and kept beside
@@ -1583,3 +1577,28 @@ whole reason, and nothing of it stays behind on a page. The banner is for what c
   another one needs meanwhile stays, and the log says so.
 - On Linux the dialog itself tells the bridge its words once it is shown, read from its labels. The box has no
   accessibility bus, and a question asked of the request would only prove what was wanted.
+
+## 2026-12-28 — What isn't made for the host isn't listed
+
+Search and Discover leave out an arrow that is known not to be made for the host in use. One setting lists it after all
+(`AppModel::lists_only_for`), and the rule is the one that switches Install off (`is_unfit`). What nobody knows the
+platforms of is listed, and everything is while the platform of the host is unknown: a wrong filter hides arrows that
+fit, and none only shows some that don't.
+
+- Quiver leaves them out itself (`library/listing.rs`). Core's `os=` would leave out an arrow of the library as well,
+  and one whose platforms are unknown. So the same request serves both, and the switch works on what is held already.
+  Core sends at most 100 results, counted before anything is left out.
+- An arrow of the library is always listed, and so is one whose whole address is typed.
+- The app of an extension that fits isn't offered as an app to search in when the app itself is left out.
+
+## 2026-12-28 — The way back has the icon that was seen
+
+A page keeps the icon that was known of its arrow in the history (`Visit`): the one of the card it was opened from, then
+the one of the page itself. An arrow outside the library, or one that left it, is in no list that the way back could
+ask, and asking Core again for a picture of 14 px isn't worth a request.
+
+## 2026-12-28 — The icon of GitHub and GitLab is filled
+
+An outline as high as a capital can't be told apart at 8 px. The filled drawing is 1.2 times as high as the text, for
+every weight, and stands in the middle of the capitals. The two drawings leave different room on their grid, so each has
+its own measures (`ForgeIcon::drawing`). It is laid over the line, which keeps its height.
