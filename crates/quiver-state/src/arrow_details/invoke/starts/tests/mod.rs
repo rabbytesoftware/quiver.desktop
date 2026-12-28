@@ -1,3 +1,4 @@
+mod added_by_a_press;
 mod attempt;
 mod checks;
 mod fake_release;

@@ -176,6 +176,15 @@ impl Starts {
         namespace: &str,
     ) -> Result<()> {
         let api = self.pinned_to(host).await?;
+        self.leave_by(api, host, namespace).await
+    }
+
+    pub(super) async fn leave_by(
+        &self,
+        api: Arc<dyn CoreApi>,
+        host: &str,
+        namespace: &str,
+    ) -> Result<()> {
         let Some(detail) = still_there(api.as_ref(), namespace).await? else {
             self.queries.invalidate(&arrow_detail_prefix());
             return Ok(());

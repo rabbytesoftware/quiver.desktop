@@ -47,14 +47,20 @@ impl<'a> Attempt<'a> {
         }
     }
 
-    async fn register(
+    fn is_new_to_the_library(
         &self,
         detail: &ArrowDetail,
-    ) -> Result<()> {
-        if detail.user_installed || !adds_to_library(&self.request.action) {
-            return Ok(());
+    ) -> bool {
+        !detail.user_installed && adds_to_library(&self.request.action)
+    }
+
+    async fn take_out_again(&self) {
+        let (host, namespace) = (&self.request.host, &self.request.namespace);
+        let api = Arc::clone(&self.api);
+        if let Err(err) = self.starts.leave_by(api, host, namespace).await {
+            let reason = err.without_what_core_said();
+            log::warn!("{namespace} stays in the library though its start was refused: {reason}");
         }
-        self.mutations.register_arrow(&self.request.namespace).await
     }
 
     async fn update(
@@ -123,8 +129,17 @@ impl<'a> Attempt<'a> {
         detail: &ArrowDetail,
         values: &mut RunValues,
     ) -> Result<StartAnswer> {
-        self.register(detail).await?;
-        self.send(detail, values).await
+        if !self.is_new_to_the_library(detail) {
+            return self.send(detail, values).await;
+        }
+        self.mutations
+            .register_arrow(&self.request.namespace)
+            .await?;
+        let answer = self.send(detail, values).await;
+        if answer.is_err() && !self.turn.later.is_replaced() {
+            self.take_out_again().await;
+        }
+        answer
     }
 
     async fn deliver(
