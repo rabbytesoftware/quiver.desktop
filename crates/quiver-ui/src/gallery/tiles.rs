@@ -4,8 +4,8 @@ use gpui::{div, px, AnyElement, App, Div};
 use super::layout::{gid, row, section};
 use crate::{
     ArrowIcon, ArtHeader, Badge, BadgeTone, BannerNotice, BannerRole, Button, ButtonSize,
-    ButtonTone, GlyphKind, IconName, LargeCard, LargeCardFit, Level, LevelMeter, ParentBadge,
-    RoundButton, System, Tile, TileAction, TileArt, TileStrip,
+    ButtonTone, ForgeIcon, GlyphKind, HostedText, IconName, LargeCard, LargeCardFit, Level,
+    LevelMeter, ParentBadge, RoundButton, System, Tile, TileAction, TileArt, TileStrip,
 };
 
 const WIDTH: f32 = 288.0;
@@ -97,7 +97,10 @@ fn told(cx: &App) -> BannerNotice {
 
 fn art_header() -> AnyElement {
     let header = ArtHeader::new(HEADER_ART, postgres(), None)
-        .source("github.com/rabbytesoftware/postgres@17.2.0")
+        .source(HostedText::on(
+            ForgeIcon::GitHub,
+            "rabbytesoftware/postgres@17.2.0",
+        ))
         .on_close("g-header-close", "Close", |_, _, _| {});
     div().w(px(HEADER_WIDTH)).child(header).into_any_element()
 }
@@ -121,7 +124,10 @@ fn large_card(
         .size(ButtonSize::Large)
         .label("Install");
     let card = LargeCard::new(id, fit, postgres(), None)
-        .source("github.com/rabbytesoftware/postgres@17.2.0")
+        .source(HostedText::on(
+            ForgeIcon::GitHub,
+            "rabbytesoftware/postgres@17.2.0",
+        ))
         .description("PostgreSQL 17 with the timescale extension preinstalled.")
         .notice(notice)
         .child(install)

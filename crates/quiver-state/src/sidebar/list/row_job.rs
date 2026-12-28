@@ -45,9 +45,13 @@ impl RowJob {
         tr: &Translator,
     ) -> RowLine {
         let amounts = amounts(&self.facts, tr);
-        match amounts.share.zip(amounts.percent) {
-            Some((fraction, percent)) => RowLine::Share { fraction, percent },
-            None => RowLine::Words(amounts.received),
+        let text = amounts.short_text();
+        match amounts.share {
+            Some(fraction) => RowLine::Share {
+                fraction,
+                percent: text,
+            },
+            None => RowLine::Words(text),
         }
     }
 }

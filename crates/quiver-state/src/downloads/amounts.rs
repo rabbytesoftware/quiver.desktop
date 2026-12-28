@@ -21,6 +21,13 @@ pub struct Amounts {
     pub time_left: Option<String>,
 }
 
+impl Amounts {
+    pub fn short_text(&self) -> String {
+        let percent = self.percent.as_ref();
+        percent.unwrap_or(&self.received).clone()
+    }
+}
+
 pub fn size_text(bytes: u64) -> String {
     let mut amount = bytes as f64;
     let mut unit = 0;

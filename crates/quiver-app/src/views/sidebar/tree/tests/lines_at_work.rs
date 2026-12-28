@@ -1,9 +1,11 @@
-use gpui::{Bounds, Pixels, TestAppContext, VisualTestContext};
+use gpui::{px, Bounds, Pixels, TestAppContext, VisualTestContext};
 use quiver_state::domain::{DownloadJob, DownloadQueue, DownloadStage, LOCAL_CONNECTION_ID};
 
 use super::super::super::testing::{open, OTHER};
 
 const TOTAL: u64 = 100;
+const NAME: f32 = 16.0;
+const LINE: f32 = 13.0;
 const PARTS: [&str; 3] = [
     "sidebar.row.github.com/acme/other",
     "sidebar.row.github.com/acme/other.picture",
@@ -37,7 +39,8 @@ fn places(cx: &mut VisualTestContext) -> [Bounds<Pixels>; 3] {
 async fn nothing_moves_while_the_line_of_a_job_goes_on(cx: &mut TestAppContext) {
     use DownloadStage::{Downloading, Installing, Queued};
     let (app, _, cx) = open(cx).await;
-    let [row, picture] = [PARTS[0], PARTS[1]].map(|part| cx.debug_bounds(part).expect(part));
+    let [row, picture, name] = places(cx);
+    assert_eq!(name.size.height, px(NAME));
     let mut at_work = None;
     for now in [
         queue(Queued, 0, false),
@@ -53,6 +56,7 @@ async fn nothing_moves_while_the_line_of_a_job_goes_on(cx: &mut TestAppContext) 
         cx.run_until_parked();
         let places = places(cx);
         assert_eq!([places[0], places[1]], [row, picture], "{told}");
+        assert_eq!(places[2].size.height, px(NAME + LINE), "{told}");
         assert_eq!(*at_work.get_or_insert(places), places, "{told}");
     }
 }

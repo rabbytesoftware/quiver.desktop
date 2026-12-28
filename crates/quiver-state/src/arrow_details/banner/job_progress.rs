@@ -21,11 +21,6 @@ fn amounts_line(amounts: &Amounts) -> String {
         .join(SEPARATOR)
 }
 
-fn short_line(amounts: &Amounts) -> String {
-    let percent = amounts.percent.as_ref();
-    percent.unwrap_or(&amounts.received).clone()
-}
-
 fn step_line(
     run: Option<&ActiveRun>,
     tr: &Translator,
@@ -59,7 +54,7 @@ pub fn job_block(
     let line = match stage {
         CardStage::Installing => step_line(run, tr),
         CardStage::Waiting => amounts.total.clone().unwrap_or_default(),
-        CardStage::Downloading | CardStage::Paused => short_line(&amounts),
+        CardStage::Downloading | CardStage::Paused => amounts.short_text(),
     };
     let (details, share) = match stage {
         CardStage::Installing => (line.clone(), run.and_then(share_done)),

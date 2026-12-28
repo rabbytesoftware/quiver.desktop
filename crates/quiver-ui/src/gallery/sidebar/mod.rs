@@ -7,9 +7,10 @@ use quiver_theme::gradient::SidebarSide;
 use super::layout::{gid, row, section};
 use super::state::Gallery;
 use crate::{
-    ActiveQuiver, AppFrame, ArrowIcon, BuildReadout, DropLine, Icon, IconName, ModeBar, ModeTab,
-    NoticeRow, RowButton, RowField, RowFold, RowLook, RowTree, SidebarGrip, SidebarMeasure,
-    SidebarPlace, SmallButton, SmallButtonLook, TreeRow,
+    ActiveQuiver, AppFrame, ArrowIcon, BuildReadout, DropLine, ForgeIcon, GlyphKind, HostedText,
+    Icon, IconName, ModeBar, ModeTab, NoticeRow, RowButton, RowField, RowFold, RowLook, RowNote,
+    RowTree, SidebarGrip, SidebarMeasure, SidebarPlace, SmallButton, SmallButtonLook, StatusGlyph,
+    TreeRow,
 };
 
 const WIDTHS: [f32; 3] = [244.0, 294.0, 430.0];
@@ -27,6 +28,7 @@ const FRAMES: [(&str, SidebarSide, SidebarPlace); 4] = [
     ("Hidden", SidebarSide::Left, SidebarPlace::Hidden),
     ("Peeking", SidebarSide::Left, SidebarPlace::Peeking),
 ];
+const SHARES: [(f32, &str); 2] = [(0.05, "5%"), (1.0, "100%")];
 const LOOKS: [(&str, RowLook); 8] = [
     ("Plain", RowLook::Plain),
     ("Open", RowLook::Open),
@@ -171,10 +173,27 @@ fn looks(cx: &Context<Gallery>) -> AnyElement {
                 .dimmed(true)
                 .note(Some("Not installed".into())),
         )
+        .children(at_work())
         .child(TreeRow::new("g-row-dragged", arrow_icon(), "Dragged").dragged(true))
         .child(TreeRow::new("g-row-marked", arrow_icon(), "Marked above").marked_above(true))
         .child(TreeRow::new("g-row-marked-below", arrow_icon(), "Marked below").marked_below(true))
         .into_any_element()
+}
+
+fn at_work() -> Vec<TreeRow> {
+    let shares = SHARES.map(|(fraction, percent)| {
+        let percent = percent.into();
+        let mark = StatusGlyph::new(gid(format!("g-glyph-{percent}")), GlyphKind::Downloading);
+        TreeRow::new(gid(format!("g-row-{percent}")), arrow_icon(), "Downloading")
+            .note(Some(RowNote::Share { fraction, percent }))
+            .mark(Some(mark))
+    });
+    let addresses = [ForgeIcon::GitHub, ForgeIcon::GitLab].map(|forge| {
+        let address = HostedText::on(forge, "acme/game@stable");
+        TreeRow::new(gid(format!("g-row-{forge:?}")), arrow_icon(), "Game")
+            .note(Some(address.into()))
+    });
+    shares.into_iter().chain(addresses).collect()
 }
 
 fn tree(

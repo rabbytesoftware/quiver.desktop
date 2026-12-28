@@ -81,10 +81,11 @@ impl ArrowRow {
         &self,
         tr: &Translator,
     ) -> Option<RowLine> {
-        if self.glyph() != StatusGlyph::Busy {
-            return None;
-        }
-        let step = JobStep::of(self.entry.active_run.as_ref()?)?;
+        let run = match self.glyph() {
+            StatusGlyph::Busy => &self.entry.active_run,
+            _ => &self.entry.side_run,
+        };
+        let step = JobStep::of(run.as_ref()?)?;
         Some(RowLine::Words(step.title.read(tr)))
     }
 }
@@ -231,6 +232,11 @@ mod tests {
         row
     }
 
+    fn beside(mut row: ArrowRow) -> ArrowRow {
+        row.entry.side_run = row.entry.active_run.take();
+        row
+    }
+
     #[test]
     fn a_job_says_how_far_it_is_or_what_it_waits_for() {
         let share = |fraction, percent: &str| {
@@ -290,6 +296,10 @@ mod tests {
             (at(ArrowState::Uninstalling, &[]), None),
             (at(ArrowState::Ready, &["Back up"]), words("Back up")),
             (at(ArrowState::Running, &["Listen"]), None),
+            (
+                beside(at(ArrowState::Running, &["Back up"])),
+                words("Back up"),
+            ),
         ] {
             let found = row.line_at_work(&Translator::default());
             assert_eq!(found, expected, "{:?}", row.entry.state);

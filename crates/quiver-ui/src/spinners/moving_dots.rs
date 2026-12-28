@@ -83,8 +83,9 @@ mod tests {
         for (what, after) in MARKS {
             let steps = (1..=STEPS).chain([STEPS]);
             let expected: Vec<Dots> = steps.map(|step| after(STEP * step)).collect();
-            let drawn = drawn_until(STEP * STEPS, (what, after), cx);
+            let drawn = drawn_until(STEP * STEPS + STEP / 2, (what, after), cx);
             assert_eq!(drawn, expected, "{what:?}");
+            cx.executor().advance_clock(STEP / 2);
         }
     }
 
