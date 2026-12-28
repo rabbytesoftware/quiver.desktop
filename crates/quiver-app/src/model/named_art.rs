@@ -11,6 +11,7 @@ impl AppModel {
         art: NamedArt,
         cx: &mut Context<Self>,
     ) {
+        self.keep_icon_of(&page, &art);
         let named = Some((page, art));
         if self.page_art == named {
             return;
@@ -18,6 +19,19 @@ impl AppModel {
         self.page_art = named;
         let app = cx.entity_id();
         cx.defer(move |cx| cx.notify(app));
+    }
+
+    fn keep_icon_of(
+        &mut self,
+        page: &Route,
+        art: &NamedArt,
+    ) {
+        let (NamedArt::Opened(art) | NamedArt::Shown(art)) = art else {
+            return;
+        };
+        if let Some(icon) = art.icon.as_deref().filter(|_| page == self.route()) {
+            self.history.keep_icon(icon);
+        }
     }
 
     pub fn named_art(&self) -> Option<NamedArt> {

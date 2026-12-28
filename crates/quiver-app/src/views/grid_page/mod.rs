@@ -10,6 +10,7 @@ mod reading;
 mod reported_button;
 mod states;
 mod tag_chips;
+mod way_back;
 
 use gpui::prelude::*;
 use gpui::{div, px, App, Div, Entity};

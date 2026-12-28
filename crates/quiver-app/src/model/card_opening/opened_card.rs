@@ -15,6 +15,7 @@ pub struct OpenedCard {
     pub address: String,
     pub description: String,
     pub banner: Option<String>,
+    pub icon: Option<String>,
 }
 
 impl OpenedCard {
@@ -38,6 +39,7 @@ impl OpenedCard {
             address: opens.into(),
             description: String::new(),
             banner: None,
+            icon: None,
         }
     }
 }

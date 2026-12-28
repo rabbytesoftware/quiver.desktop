@@ -78,6 +78,7 @@ pub fn opened(
         address: card.namespace.clone(),
         description: card.description.clone(),
         banner: card.banner.clone(),
+        icon: card.icon.clone(),
     }
 }
 

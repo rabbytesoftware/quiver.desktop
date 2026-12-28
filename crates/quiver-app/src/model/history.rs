@@ -37,12 +37,24 @@ impl History {
             .map(|index| &self.entries[index].route)
     }
 
+    pub fn icon_of_the_previous(&self) -> Option<&str> {
+        let previous = self.index.checked_sub(1)?;
+        self.entries[previous].icon.as_deref()
+    }
+
     pub fn can_go_back(&self) -> bool {
         self.index > 0
     }
 
     pub fn can_go_forward(&self) -> bool {
         self.index + 1 < self.entries.len()
+    }
+
+    pub(super) fn keep_icon(
+        &mut self,
+        icon: &str,
+    ) {
+        self.entries[self.index].icon = Some(icon.to_owned());
     }
 
     pub(super) fn push(
@@ -129,6 +141,24 @@ mod tests {
         assert_eq!(history.opened_card(), None);
         history.forward();
         assert_eq!(history.opened_card(), Some(&card));
+    }
+
+    #[test]
+    fn a_page_keeps_the_icon_that_was_known_of_it() {
+        let card = OpenedCard {
+            icon: Some("card.png".into()),
+            ..OpenedCard::example("github.com/a/b", "library.tile.github.com/a/b")
+        };
+        let mut history = History::default();
+        history.push(card);
+        history.push(Route::Library);
+        assert_eq!(history.icon_of_the_previous(), Some("card.png"));
+        history.back();
+        history.keep_icon("page.png");
+        history.forward();
+        assert_eq!(history.icon_of_the_previous(), Some("page.png"));
+        history.push(Route::Downloads);
+        assert_eq!(history.icon_of_the_previous(), None);
     }
 
     #[test]
