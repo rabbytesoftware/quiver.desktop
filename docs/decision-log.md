@@ -1610,9 +1610,7 @@ button, so the release fell beside it, nothing was asked of Core, and `wait_call
 `views/showing.rs` therefore looks for the button again before it lets go, and fails with its name when it lies outside
 the window. It can't tell that something else lies over a button: GPUI keeps what is hit to itself.
 
-## 2026-12-28 — What comes by itself moves nothing that can be pressed
+## 2026-12-28 — "Update" stands left of "Check"
 
-A press on a button that moves while it is held is lost. So what an answer brings stands on the side where nothing has
-to give way: "Update" left of "Check" in a row that ends on the right, Start as an icon behind the menu in the banner,
-which begins on the left, and the details of an arrow with its size below Uninstall. No room is kept for a button that
-isn't there.
+The row of Quiver Core ends on the right, so "Check" keeps its place when an update is found, and a press on it isn't
+lost. The banner of an arrow and an arrow's Settings keep the designed order, though an answer can move a button there.
