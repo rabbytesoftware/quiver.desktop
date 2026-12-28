@@ -24,6 +24,13 @@ pub fn observe_alerts<Observer: 'static>(
     cx.observe_global_in::<OpenAlerts>(window, changed)
 }
 
+pub(super) fn on_changed_alerts(
+    cx: &mut App,
+    changed: impl FnMut(&mut App) + 'static,
+) -> Subscription {
+    cx.observe_global::<OpenAlerts>(changed)
+}
+
 pub(crate) fn keep_alert(
     window: WindowId,
     alert: OpenAlert,

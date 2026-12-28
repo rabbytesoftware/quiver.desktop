@@ -13,8 +13,8 @@ use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
 use quiver_state::i18n::Params;
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    ask_first, ActiveQuiver, Button, ButtonTone, Dialog, DialogFooter, DialogHeader, DialogPanel,
-    DialogTitle,
+    after_alerts, ask_first, has_an_alert, ActiveQuiver, Button, ButtonTone, Dialog, DialogFooter,
+    DialogHeader, DialogPanel, DialogTitle,
 };
 use tokio::sync::OwnedSemaphorePermit;
 
@@ -47,20 +47,39 @@ pub fn ask(
     cx: &mut App,
 ) -> Task<()> {
     let turns = app.read(cx).removal_turns.clone();
+    let app = app.clone();
+    let show = move |turn, window: &mut Window, cx: &mut App| {
+        show_once_free(app, asked, at_its_turn, turn, window, cx);
+    };
     if let Ok(turn) = turns.clone().try_acquire_owned() {
-        show(app, &asked, at_its_turn, turn, window, cx);
+        show(turn, window, cx);
         return Task::ready(());
     }
-    let app = app.clone();
     window.spawn(cx, async move |cx| {
         let Ok(turn) = turns.acquire_owned().await else {
             return;
         };
-        let shown = cx.update(|window, cx| show(&app, &asked, at_its_turn, turn, window, cx));
+        let shown = cx.update(|window, cx| show(turn, window, cx));
         if shown.is_err() {
             log::debug!("the window closed before the turn of a removal question");
         }
     })
+}
+
+fn show_once_free(
+    app: Entity<AppModel>,
+    asked: AskedRemoval,
+    at_its_turn: impl FnOnce(&mut App) -> Option<Asking> + 'static,
+    turn: OwnedSemaphorePermit,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if !has_an_alert(window.window_handle().window_id(), cx) {
+        return show(&app, &asked, at_its_turn, turn, window, cx);
+    }
+    after_alerts(window, cx, move |window, cx| {
+        show(&app, &asked, at_its_turn, turn, window, cx);
+    });
 }
 
 fn show(

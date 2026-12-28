@@ -1,7 +1,9 @@
 use gpui::{Empty, TestAppContext, VisualTestContext};
 use quiver_state::arrow_details::removal::Removal;
 use quiver_state::core_api::{FakeCoreApi, Method};
-use quiver_ui::{AlertAnswer, AlertRequest, AlertRole, ToastKind};
+use quiver_ui::{
+    tell_in_alert, AlertAnswer, AlertNotice, AlertRequest, AlertRole, AlertSight, ToastKind,
+};
 use serde_json::json;
 
 use super::*;
@@ -243,4 +245,28 @@ async fn a_withdrawn_question_is_left_out_and_the_next_one_comes(cx: &mut TestAp
     })
     .await;
     assert_eq!(waiting.map(|asked| asked.is_open()), [false, true]);
+}
+
+#[gpui::test]
+async fn a_question_waits_for_the_alert_that_is_open(cx: &mut TestAppContext) {
+    let (app, _core) = core_app(cx).await;
+    let alert = cx.update(AlertInHand::install);
+    app.update(cx, |model, _| keep(model, ALONE));
+    let (_, window) = cx.add_window_view(|_, _| Empty);
+    let refused = AlertNotice {
+        title: "Couldn't start Atlas".into(),
+        message: None,
+        agree: "OK".into(),
+    };
+    let asked = window.update(|window, cx| {
+        tell_in_alert(refused.clone(), |_, _, _| {}, window, cx);
+        let from = AskedFrom::page_of(app.read(cx));
+        remove_from(&app, GAME, Removal::RemoveFromLibrary, from, window, cx)
+    });
+    window.run_until_parked();
+    assert_eq!((alert.notice(), alert.question()), (Some(refused), None));
+    assert!(asked.is_some_and(|asked| asked.is_open()));
+    alert.sight(AlertSight::Seen, window);
+    let title = alert.question().map(|question| question.title);
+    assert_eq!(title, Some("Remove game?".into()));
 }

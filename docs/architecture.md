@@ -359,6 +359,7 @@ Its title says what failed, its text is the whole reason.
   opens the arrow's Settings at Variables. Everything else has OK alone.
 - `model/refusals.rs` takes it (`refuse`) and `WaitingRefusals` keeps the order: one is told at a time, the next when
   that alert has ended, and none while another alert or question is open. The same one isn't told twice in a row.
+  A question about a removal waits for an open alert as well (`after_alerts`).
 - `views/refused` shows it over the main window. Where no alert can be shown, a pinned toast says it, with the reason.
 - The banner has only what comes later without a press: a job or a run that failed, an arrow that Quiver lost track of
   and one that isn't made for the host.
