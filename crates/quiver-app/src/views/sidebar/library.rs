@@ -109,11 +109,14 @@ impl super::Sidebar {
 #[cfg(test)]
 mod tests {
     use gpui::{Entity, TestAppContext, VisualTestContext};
-    use quiver_state::domain::LOCAL_CONNECTION_ID;
+    use quiver_state::domain::{DownloadJob, DownloadQueue, DownloadStage, LOCAL_CONNECTION_ID};
+    use quiver_state::downloads::CardStage;
     use quiver_state::library::merging::{CatalogUpdate, LibraryRead, ReplacedRow};
     use quiver_state::library::placement::{Dragged, Landing};
+    use quiver_state::sidebar::SidebarRow;
 
     use super::super::testing::{open, record, tree_of, FOLDER};
+    use super::super::Sidebar;
     use super::*;
     use crate::model::Route;
 
@@ -184,5 +187,55 @@ mod tests {
         assert_eq!(marked(cx).as_deref(), Some(NIGHTLY));
         assert_eq!(in_the_folder(&app, cx), [FIRST, NIGHTLY, LAST]);
         assert!(app.read_with(cx, |app, _| app.console_open));
+    }
+
+    fn stage(row: &SidebarRow) -> Option<CardStage> {
+        match row {
+            SidebarRow::Arrow(arrow) => arrow.job.as_ref().map(|job| job.card.stage),
+            SidebarRow::Folder(_) => None,
+        }
+    }
+
+    fn stages(
+        sidebar: &Entity<Sidebar>,
+        cx: &VisualTestContext,
+    ) -> Vec<Option<CardStage>> {
+        sidebar.read_with(cx, |sidebar, _| {
+            sidebar.library.list.rows.iter().map(stage).collect()
+        })
+    }
+
+    #[gpui::test]
+    async fn a_row_follows_its_job_through_a_new_list_until_it_ends(cx: &mut TestAppContext) {
+        let (app, sidebar, cx) = open(cx).await;
+        app.read_with(cx, |app, _| {
+            app.services.library.edit(|tree| tree.nodes.clear());
+            hold(app, [FIRST, STABLE, LAST], &[]);
+        });
+        let hear = |jobs: Vec<DownloadJob>, cx: &mut VisualTestContext| {
+            app.read_with(cx, |app, _| {
+                let queue = DownloadQueue {
+                    jobs,
+                    paused: false,
+                };
+                app.services.downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+            });
+            cx.run_until_parked();
+        };
+        let job = DownloadJob {
+            id: "job".into(),
+            namespace: STABLE.into(),
+            stage: DownloadStage::Downloading,
+            ..DownloadJob::default()
+        };
+        hear(vec![job], cx);
+        let mut loading = stages(&sidebar, cx);
+        app.read_with(cx, |app, _| hold(app, [FIRST, STABLE, LAST], &[]));
+        cx.run_until_parked();
+        assert_eq!(stages(&sidebar, cx), loading);
+        loading.retain(Option::is_some);
+        assert_eq!(loading, [Some(CardStage::Downloading)]);
+        hear(Vec::new(), cx);
+        assert_eq!(stages(&sidebar, cx), [None, None, None]);
     }
 }
