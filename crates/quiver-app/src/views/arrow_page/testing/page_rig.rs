@@ -8,7 +8,7 @@ use quiver_state::shell::{SidebarPresence, SIDEBAR_DEFAULT};
 use serde_json::Value;
 
 use super::page_and_modals::PageAndModals;
-use super::{app_with, is_read};
+use super::{app_with, is_read, only_for_windows};
 use crate::model::{AppModel, Route};
 use crate::views::arrow_page::shown_arrow::ShownArrow;
 use crate::views::arrow_page::ArrowPageView;
@@ -71,6 +71,19 @@ pub fn page_of<'a>(
         window,
     };
     rig.in_a_window_of(WINDOW);
+    rig
+}
+
+pub async fn page_for_windows<'a>(
+    rows: &[(&str, Option<&str>)],
+    extra: Value,
+    cx: &'a mut TestAppContext,
+) -> PageRig<'a> {
+    let (app, core) = app_with(in_memory_settings(), rows, extra, cx).await;
+    only_for_windows(&core, GAME);
+    let rig = page_of(app, core, GAME, cx);
+    is_read(&rig.arrow(), rig.window).await;
+    rig.window.run_until_parked();
     rig
 }
 

@@ -1,9 +1,10 @@
 use super::{Management, SettingsInput};
 use crate::arrow_details::banner::{Action, Offer};
 use crate::arrow_details::live::{known_by_row, with_live};
-use crate::arrow_details::page::{notice_of_a_row, PageNotice};
+use crate::arrow_details::page::{not_made_for, notice_of_a_row, PageNotice};
 use crate::arrow_details::removal::Removal;
 use crate::arrow_details::state_label;
+use crate::arrow_details::unfit::is_unfit;
 use crate::domain::{ArrowDetail, ArrowEntry, ArrowState};
 use crate::downloads::named_among;
 use crate::extensions::extensions_of;
@@ -18,6 +19,7 @@ pub struct ExtensionLine {
     pub uninstall: Option<Management>,
     pub state: Option<String>,
     pub notice: Option<PageNotice>,
+    pub is_unfit: bool,
 }
 
 fn state_of(
@@ -82,15 +84,21 @@ impl ExtensionLine {
                 uninstall: None,
                 state: Some(job.text(tr)),
                 notice,
+                is_unfit: false,
             };
         }
         let offer = Offer::of(&known_by_row(&entry), input.downloads, NO_PLATFORM);
+        let button = offer.main.and_then(Action::of_a_version);
+        let would_install = button.as_ref().is_some_and(Action::installs);
+        let is_unfit = would_install && is_unfit(&entry.compatible_os, input.platform);
+        let reason = is_unfit.then(|| not_made_for(input.platform, tr));
         Self {
-            button: offer.main.and_then(Action::of_a_version),
+            button,
             uninstall: uninstall_of(&entry, input),
             state: state_of(&entry, tr),
             entry,
-            notice,
+            notice: notice.or(reason),
+            is_unfit,
         }
     }
 

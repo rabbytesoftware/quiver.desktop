@@ -2,6 +2,7 @@ use crate::arrow_details::banner::Offer;
 use crate::arrow_details::live::{known_by_row, with_live};
 use crate::arrow_details::removal::{is_still_offered, removal_to_ask, Removal};
 use crate::arrow_details::settings_dialog::Management;
+use crate::arrow_details::unfit::{is_unfit, is_unfit_as_read};
 use crate::domain::{ArrowDetail, ArrowEntry};
 use crate::downloads::HostDownloads;
 use crate::tile::Interface;
@@ -33,6 +34,17 @@ impl ArrowNow<'_> {
         detail: &ArrowDetail,
     ) -> Offer {
         Offer::of(detail, self.downloads, self.platform)
+    }
+
+    pub fn is_unfit(
+        &self,
+        detail: &ArrowDetail,
+    ) -> bool {
+        if !detail.targets.is_empty() {
+            return is_unfit_as_read(detail, self.platform);
+        }
+        let row = self.row;
+        row.is_some_and(|row| is_unfit(&row.compatible_os, self.platform))
     }
 
     pub fn removal_to_ask(&self) -> Option<Removal> {

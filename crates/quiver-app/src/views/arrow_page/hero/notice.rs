@@ -70,7 +70,7 @@ impl ArrowPageView {
                     tries.close_run(&host, &detail.namespace, run);
                 }
             }
-            NoticeSource::LostTrack => {}
+            NoticeSource::LostTrack | NoticeSource::Unfit => {}
         }
     }
 }

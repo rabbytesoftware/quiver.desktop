@@ -158,6 +158,7 @@ impl SettingsDialog {
         let removals = services.arrows.removals_under_way();
         let input = SettingsInput {
             host: &self.host,
+            platform: &services.host.platform_of(&self.host).unwrap_or_default(),
             detail,
             fresh_usage: self.usage.as_ref(),
             entries: &services.arrows.entries(),

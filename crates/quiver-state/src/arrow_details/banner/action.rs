@@ -32,6 +32,10 @@ impl Action {
         }
     }
 
+    pub fn installs(&self) -> bool {
+        matches!(self, Self::Install | Self::Reinstall)
+    }
+
     pub fn of_a_version(self) -> Option<Self> {
         match self {
             Self::Install | Self::Reinstall => Some(Self::Install),

@@ -1546,3 +1546,14 @@ classifier has it. A name with anything behind it, such as `stable-2026-10-13-59
 `xtask` keeps its own reading in `core_version.rs`, because it ranks releases and must build without the network crates of
 `quiver-release`. The workflows ask `cargo xtask release-tag` for the next tag: in shell, the patch after
 `stable-2026-10-13` came out as `stable-2026-10-13.2004`.
+
+## 2026-12-28 — What isn't made for the host can't be installed there
+
+quiver.core refuses every install, update and start of an arrow without a target for its own platform, and it looks the
+platform up exactly. So Install is off from the start, with the reason beside it, instead of being refused after the
+press. `is_unfit` decides it from the platforms that are known, and without any, or without the host's own, the install
+is offered.
+
+Two cases stay with Core. A row with a release ahead moves to that release before its target is looked for, and nobody
+here knows the targets of that release. Adding to the library doesn't look at the platform, so "Add to Library anyway"
+is the one question that is left.

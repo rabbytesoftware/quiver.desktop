@@ -8,8 +8,8 @@ use quiver_state::library::ListedArrow;
 use quiver_state::tile::{build_tile, TileInput};
 use quiver_ui::inspect::{probe, Kind};
 use quiver_ui::{
-    tooltip, ArtLook, BannerRole, Button, IconButton, IconName, LargeCard, LargeCardFit,
-    ProgressBlock, RoundButton,
+    tooltip, ArtLook, BannerNotice, BannerRole, Button, IconButton, IconName, LargeCard,
+    LargeCardFit, ProgressBlock, RoundButton,
 };
 
 use crate::model::OpenedCard;
@@ -21,6 +21,7 @@ use crate::views::{starting, tiles};
 
 const ID: &str = "home.featured";
 const PROGRESS: &str = "home.featured.progress";
+const NOTICE: &str = "home.featured.notice";
 
 pub(super) fn card(
     view: &HomeView,
@@ -31,7 +32,8 @@ pub(super) fn card(
     let app = view.app.read(cx);
     let downloads = app.services.downloads.of(&app.services.host.id());
     let name_of = |namespace: &str| app.services.arrows.name_of(namespace);
-    let featured = Featured::of(listed, &downloads, name_of, &app.translator);
+    let platform = app.services.host.platform().unwrap_or_default();
+    let featured = Featured::of(listed, &downloads, name_of, &platform, &app.translator);
     let fit = LargeCardFit::page(content_width(app, window));
     let surface = view.banner.read(cx).surface();
     let input = TileInput::from_listed(listed);
@@ -39,6 +41,9 @@ pub(super) fn card(
     let controls = BannerControls {
         ink: LargeCard::ink(&art, surface, cx),
     };
+    let (size, ink) = (fit.description, controls.ink);
+    let notice = featured.notice.as_ref();
+    let notice = notice.map(|notice| BannerNotice::new(NOTICE, notice.line.clone(), size, ink));
     let (main, block) = (featured.main.as_ref(), featured.block.as_ref());
     let at_first = main.filter(|_| block.is_none());
     let icons = main.filter(|_| block.is_some());
@@ -50,6 +55,7 @@ pub(super) fn card(
         .perch(app.perch_of(&opened))
         .source(hosted(&featured.namespace))
         .description(input.description)
+        .notice(notice)
         .children(block.map(|block| progress(block, controls)))
         .children(at_first.map(|action| main_button(view, action, &featured, controls, cx)))
         .children(icons.filter_map(|action| icon_button(view, action, &featured, controls, cx)))
@@ -84,6 +90,7 @@ fn main_button(
     let run = running(view, action, featured);
     controls
         .labelled(id_of(action), role, action_icon(action), label)
+        .disabled(featured.is_off(action))
         .on_click(move |_, _, cx| run(cx))
 }
 
@@ -98,6 +105,7 @@ fn icon_button(
     let run = running(view, action, featured);
     let button = controls
         .icon_only(id_of(action), action_icon(action)?, label)
+        .disabled(featured.is_off(action))
         .on_click(move |_, _, cx| run(cx));
     Some(button)
 }

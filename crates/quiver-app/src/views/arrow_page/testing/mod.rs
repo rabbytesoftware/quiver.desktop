@@ -17,7 +17,7 @@ use crate::views::arrow_page::shown_arrow::ShownArrow;
 use crate::views::starting::testing::{core_app_saving, keep, wait_for, ModalsOf, GAME};
 
 pub use followed::follow;
-pub use page_rig::{page_of, page_shown, PageRig};
+pub use page_rig::{page_for_windows, page_of, page_shown, PageRig};
 
 const PLATFORM_PATH: &str = "/v0/system/platform";
 const PLATFORM: &str = "linux/amd64";

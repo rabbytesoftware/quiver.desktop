@@ -32,6 +32,7 @@ impl SettingsDialog {
         let id = format!("{SETTINGS}.{}.{namespace}", action.id());
         RowButton::OfAnArrow
             .drawn(id, action.label(tr), None)
+            .disabled(line.is_unfit)
             .on_click(cx.listener(move |dialog, _, _, cx| {
                 let app = dialog.arrow.read(cx).app().clone();
                 let request = StartRequest::new(&dialog.host, &namespace, action.clone());

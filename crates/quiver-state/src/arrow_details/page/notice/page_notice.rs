@@ -12,7 +12,7 @@ impl PageNotice {
     pub fn can_be_closed(&self) -> bool {
         match self.source {
             NoticeSource::Try | NoticeSource::Job { .. } | NoticeSource::Run(_) => true,
-            NoticeSource::LostTrack => false,
+            NoticeSource::LostTrack | NoticeSource::Unfit => false,
         }
     }
 }

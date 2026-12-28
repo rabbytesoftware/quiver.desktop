@@ -1,8 +1,6 @@
 use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context, Div, SharedString};
-use quiver_state::arrow_details::banner::{
-    Action, ActionRow, ProgressBlock as Progress, StepPreview,
-};
+use quiver_state::arrow_details::banner::{Action, ActionRow, ProgressBlock as Progress};
 use quiver_state::arrow_details::page::ArrowPage;
 use quiver_state::first_launch::CardPointer;
 use quiver_state::i18n::en::arrow_page::page as text;
@@ -32,6 +30,7 @@ fn role_of(action: &Action) -> BannerRole {
 
 fn main_button(
     view: &ArrowPageView,
+    row: &ActionRow,
     action: &Action,
     controls: BannerControls,
     cx: &mut Context<ArrowPageView>,
@@ -40,6 +39,7 @@ fn main_button(
     let act = action.clone();
     controls
         .labelled(id_of(action), role_of(action), action_icon(action), label)
+        .disabled(row.is_off(action))
         .on_click(cx.listener(move |view, _, _, cx| view.act(act.clone(), cx)))
 }
 
@@ -60,21 +60,22 @@ fn info_button(
 
 fn main(
     view: &ArrowPageView,
+    row: &ActionRow,
     action: &Action,
-    info: Option<&StepPreview>,
     controls: BannerControls,
     cx: &mut Context<ArrowPageView>,
 ) -> Div {
-    let button = main_button(view, action, controls, cx);
-    let row = div().relative().flex().min_w_0();
-    let Some(info) = info else {
-        return row.child(button);
+    let button = main_button(view, row, action, controls, cx);
+    let shown = div().relative().flex().min_w_0();
+    let Some(info) = &row.info else {
+        return shown.child(button);
     };
     let popover = view
         .preview
         .is_open()
         .then(|| preview(view, action, info, cx));
-    row.child(button.joined())
+    shown
+        .child(button.joined())
         .child(
             div()
                 .flex_none()
@@ -87,6 +88,7 @@ fn main(
 
 fn icon(
     view: &ArrowPageView,
+    row: &ActionRow,
     action: &Action,
     controls: BannerControls,
     cx: &mut Context<ArrowPageView>,
@@ -95,6 +97,7 @@ fn icon(
     let act = action.clone();
     let button = controls
         .icon_only(id_of(action), action_icon(action)?, label)
+        .disabled(row.is_off(action))
         .on_click(cx.listener(move |view, _, _, cx| view.act(act.clone(), cx)));
     Some(button)
 }
@@ -135,7 +138,7 @@ fn first(
     if let Some(block) = &row.block {
         return Some(progress(block, controls).into_any_element());
     }
-    let main = main(view, row.main.as_ref()?, row.info.as_ref(), controls, cx);
+    let main = main(view, row, row.main.as_ref()?, controls, cx);
     Some(match view.app.read(cx).first_launch.is_over() {
         true => main.into_any_element(),
         false => lighting_the_slot(main, view).into_any_element(),
@@ -152,7 +155,7 @@ pub(super) fn actions(
     let beside_the_block = row.main.iter().filter(|_| row.block.is_some());
     let mut shown = Vec::from_iter(first(view, row, controls, cx));
     for action in beside_the_block.chain(&row.icons) {
-        let button = icon(view, action, controls, cx);
+        let button = icon(view, row, action, controls, cx);
         shown.extend(button.map(IntoElement::into_any_element));
     }
     if !row.menu.is_empty() {

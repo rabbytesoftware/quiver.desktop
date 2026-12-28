@@ -20,6 +20,7 @@ use crate::i18n::Translator;
 use ArrowState as S;
 
 const HOST: &str = "local";
+const MAC: &str = "darwin/arm64";
 const DOCKER: &str = "github.com/acme/docker@stable";
 
 fn entry(
@@ -196,6 +197,7 @@ fn lines(
     let input = SettingsInput {
         offset_ms: |_| 0,
         host: HOST,
+        platform: MAC,
         detail: &detail,
         fresh_usage: None,
         entries: &entries,
@@ -238,6 +240,7 @@ fn an_extension_offers_what_its_state_allows() {
         (theme(S::Running), None, None, Some(arrow::STATE_RUNNING)),
     ] {
         let expected = ExtensionLine {
+            is_unfit: false,
             entry: row.clone(),
             button,
             uninstall,
@@ -263,24 +266,30 @@ fn an_extension_another_installed_arrow_needs_cannot_be_uninstalled() {
 }
 
 #[test]
-fn a_refused_extension_offers_the_next_step_of_the_banner() {
-    let row = theme(S::Absent);
-    let tries = Tries::default();
-    let install = Tried::Action(Action::Install);
-    let turn = tries.begin(HOST, &row.namespace, install).unwrap();
-    turn.end(TryEnd::Failed(TryFailure::OtherPlatform(
-        "linux/amd64".into(),
-    )));
-    let read = lines(row.clone(), &HostDownloads::default(), &tries, &[]);
-    let next = read[0]
-        .notice
-        .as_ref()
-        .and_then(|notice| notice.action.clone());
-    let anyway = NoticeAction::Anyway {
-        action: Action::Install,
-        arrow: row.namespace,
+fn an_extension_not_made_for_the_host_says_so_beside_an_install_that_is_off() {
+    let made_for = |platform: &str, state| ArrowEntry {
+        compatible_os: vec![platform.into()],
+        ..theme(state)
     };
-    assert_eq!(next, Some(anyway));
+    for (row, is_unfit, notice) in [
+        (
+            made_for("linux/amd64", S::Absent),
+            true,
+            Some("Not made for macOS · arm64"),
+        ),
+        (made_for(MAC, S::Absent), false, None),
+        (theme(S::Absent), false, None),
+        (made_for("linux/amd64", S::Outdated), false, None),
+    ] {
+        let read = lines(
+            row.clone(),
+            &HostDownloads::default(),
+            &Tries::default(),
+            &[],
+        );
+        let line = read[0].notice.as_ref().map(|notice| notice.line.as_str());
+        assert_eq!((read[0].is_unfit, line), (is_unfit, notice), "{row:?}");
+    }
 }
 
 #[test]
@@ -292,6 +301,7 @@ fn an_extension_with_a_job_says_where_it_is_and_offers_nothing() {
     ] {
         let queue = with_job(theme(S::Outdated), stage);
         let expected = ExtensionLine {
+            is_unfit: false,
             entry: theme(S::Outdated),
             button: None,
             uninstall: None,
@@ -372,6 +382,7 @@ fn the_stored_size_shows_until_the_fresh_one_is_read() {
         let input = SettingsInput {
             offset_ms: |_| 0,
             host: HOST,
+            platform: "",
             detail: &detail,
             fresh_usage: read,
             entries: &[],
@@ -470,6 +481,7 @@ fn nothing_that_is_being_removed_offers_its_removal() {
         let input = SettingsInput {
             offset_ms: |_| 0,
             host: HOST,
+            platform: "",
             detail: &detail,
             fresh_usage: None,
             entries: &entries,

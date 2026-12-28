@@ -7,6 +7,7 @@ use crate::downloads::HostDownloads;
 
 pub struct SettingsInput<'a> {
     pub host: &'a str,
+    pub platform: &'a str,
     pub detail: &'a ArrowDetail,
     pub fresh_usage: Option<&'a Usage>,
     pub entries: &'a [ArrowEntry],

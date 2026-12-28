@@ -8,7 +8,9 @@ impl TileInput {
         now: &ArrowNow<'_>,
     ) -> Vec<MenuLine> {
         match self.detail(now) {
-            Some(detail) => ArrowMenu::of(detail, now).of_card(),
+            Some(detail) => ArrowMenu::of(detail, now)
+                .listed_for(&self.marks.compatible_os, now.platform)
+                .of_card(),
             None => ArrowMenu::only_open(),
         }
     }
@@ -40,6 +42,7 @@ mod tests {
     use crate::downloads::HostDownloads;
     use crate::library::fixtures::plain;
     use crate::sidebar::MenuCommand;
+    use crate::sidebar::MenuLabel;
 
     fn card(
         namespace: &str,
@@ -155,5 +158,22 @@ mod tests {
             };
             assert_eq!(offered(&card(GAME, true), &now), expected);
         }
+    }
+
+    #[test]
+    fn the_menu_of_a_card_switches_off_what_the_host_cannot_install() {
+        let now = ArrowNow {
+            read: None,
+            row: None,
+            entries: &[],
+            is_leaving: false,
+            downloads: &HostDownloads::default(),
+            platform: "darwin/arm64",
+        };
+        let mut card = card(GAME, false);
+        card.marks.compatible_os = vec!["linux/amd64".into()];
+        let install = MenuLine::Off(MenuLabel::Of(Action::Install));
+        assert!(card.menu(&now).contains(&install));
+        assert_eq!(offered(&card, &now), [Action::AddToLibrary]);
     }
 }

@@ -6,5 +6,5 @@ pub mod release_variables;
 pub mod switch;
 mod switch_affordance;
 
-pub use arrow_to_start::arrow_to_start;
+pub use arrow_to_start::{arrow_to_start, picks_another_version};
 pub use switch_affordance::SwitchAffordance;

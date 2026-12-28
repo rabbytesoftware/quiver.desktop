@@ -18,11 +18,12 @@ use self::of_run::{of_main_run, of_run};
 use self::of_try::of_try;
 use super::PageInput;
 use crate::arrow_details::banner::EXECUTE;
+use crate::arrow_details::platform::platform_name;
 use crate::arrow_details::tries::FailedTry;
 use crate::domain::{ActiveRun, ArrowDetail, ArrowEntry, ArrowState, DownloadJob};
 use crate::downloads::HostDownloads;
 use crate::i18n::en::arrow_page::page;
-use crate::i18n::{Key, Translator};
+use crate::i18n::{Params, Translator};
 
 fn is_the_run(run: &ActiveRun) -> bool {
     run.method_name() == EXECUTE
@@ -32,12 +33,18 @@ fn has_lost_track(detail: &ArrowDetail) -> bool {
     detail.state == ArrowState::Detached && detail.active_run.as_ref().is_none_or(is_the_run)
 }
 
-fn standing(
-    line: Key,
-    source: NoticeSource,
+pub(crate) fn not_made_for(
+    platform: &str,
     tr: &Translator,
 ) -> PageNotice {
-    let line = tr.t(line);
+    let named = Params::new().with("platform", platform_name(platform));
+    standing(tr.t_with(page::UNFIT, &named), NoticeSource::Unfit)
+}
+
+fn standing(
+    line: String,
+    source: NoticeSource,
+) -> PageNotice {
     PageNotice {
         short: line.clone(),
         line,
@@ -81,7 +88,7 @@ pub(super) fn notice(
         return Some(of_job(job, &about, downloads, tr));
     }
     if has_lost_track(detail) {
-        let lost = || standing(page::LOST_TRACK, NoticeSource::LostTrack, tr);
+        let lost = || standing(tr.t(page::LOST_TRACK), NoticeSource::LostTrack);
         return of_main_run(detail, input.closed_runs, tr).or_else(|| Some(lost()));
     }
     if downloads.active_job(&detail.namespace).is_some() {

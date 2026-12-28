@@ -1,6 +1,7 @@
 mod lost_process;
 mod no_file_for_the_host;
 mod not_accepted;
+mod not_for_the_host;
 
 use std::collections::BTreeSet;
 
@@ -169,7 +170,7 @@ fn a_try_that_failed_says_why_and_what_can_be_done() {
     let start = || Tried::Action(Action::Start);
     let install = || Tried::Action(Action::Install);
     let anyway = || NoticeAction::Anyway {
-        action: Action::Install,
+        action: Action::AddToLibrary,
         arrow: GAME.into(),
     };
     for (tried, failure, line, action) in [
@@ -183,6 +184,12 @@ fn a_try_that_failed_says_why_and_what_can_be_done() {
             install(),
             TryFailure::OtherPlatform(PLATFORM.into()),
             "Couldn't install Game: not made for Linux · x86_64",
+            None,
+        ),
+        (
+            Tried::Action(Action::AddToLibrary),
+            TryFailure::OtherPlatform(PLATFORM.into()),
+            "Couldn't add Game to your library: not made for Linux · x86_64",
             Some(anyway()),
         ),
         (
@@ -222,7 +229,7 @@ fn a_try_that_failed_says_why_and_what_can_be_done() {
         );
     }
     let label = anyway().label(&Translator::default());
-    assert_eq!(label, "Install anyway");
+    assert_eq!(label, "Add to Library anyway");
 }
 
 #[test]

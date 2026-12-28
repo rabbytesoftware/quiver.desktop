@@ -17,6 +17,7 @@ mod state_label;
 mod status_glyph;
 pub mod steps;
 pub mod tries;
+pub mod unfit;
 pub mod usage;
 pub mod variable_form;
 pub mod version;

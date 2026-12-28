@@ -19,7 +19,9 @@ use quiver_state::queries::keys::arrow_detail_key;
 use quiver_ui::{install_menu, MenuPlace};
 use serde_json::json;
 
-use super::testing::{only_for_windows, page_of, page_shown, path_of, serve, PageRig};
+use super::testing::{
+    only_for_windows, page_for_windows, page_of, page_shown, path_of, serve, PageRig,
+};
 use crate::model::{AppModel, ArrowDialog, Route};
 use crate::views::arrow_page::inspect_dialog::INSPECT;
 use crate::views::arrow_page::settings_dialog::SETTINGS;
@@ -247,14 +249,14 @@ async fn each_press_closes_the_failure_it_stands_beside(cx: &mut TestAppContext)
     assert_eq!(source(&rig), None);
 }
 
-fn install_anyway(arrow: &str) -> NoticeAction {
+fn add_anyway(arrow: &str) -> NoticeAction {
     NoticeAction::Anyway {
-        action: Action::Install,
+        action: Action::AddToLibrary,
         arrow: arrow.into(),
     }
 }
 
-async fn refused_then_installed_anyway(
+async fn refused_and_never_sent(
     said_by_core: &str,
     picked: &str,
     cx: &mut TestAppContext,
@@ -278,17 +280,16 @@ async fn refused_then_installed_anyway(
     })
     .await;
     rig.window.run_until_parked();
-    let action = rig.shown().notice.and_then(|notice| notice.action);
-    assert_eq!(action, Some(install_anyway(picked)));
-    assert_eq!(route(&rig), before);
-    press(rig.window, "arrow.notice.action");
-    rig.core.wait_call(Method::Post, &install).await;
+    let notice = rig.shown().notice.unwrap();
+    assert_eq!((notice.source, notice.action), (NoticeSource::Try, None));
+    assert_eq!(rig.core.calls_to(Method::Post, &install), 0);
+    assert_eq!(rig.core.calls_to(Method::Post, &path_of(picked)), 0);
     assert_eq!(route(&rig), before);
 }
 
 #[gpui::test]
-async fn a_picked_version_is_refused_on_the_page_and_installed_anyway(cx: &mut TestAppContext) {
-    refused_then_installed_anyway(GAME, "github.com/acme/game@nightly", cx).await;
+async fn a_picked_version_not_made_for_the_host_is_refused_on_the_page(cx: &mut TestAppContext) {
+    refused_and_never_sent(GAME, "github.com/acme/game@nightly", cx).await;
 }
 
 #[gpui::test]
@@ -296,29 +297,54 @@ async fn a_picked_version_core_spells_in_its_own_way_stays_on_the_page_too(
     cx: &mut TestAppContext
 ) {
     const STABLE: &str = "github.com/Acme/Game@stable";
-    refused_then_installed_anyway(STABLE, "github.com/Acme/Game@nightly", cx).await;
+    refused_and_never_sent(STABLE, "github.com/Acme/Game@nightly", cx).await;
 }
 
 #[gpui::test]
-async fn install_anyway_installs_what_is_not_made_for_the_host(cx: &mut TestAppContext) {
+async fn an_arrow_not_made_for_the_host_can_only_be_added_to_the_library(cx: &mut TestAppContext) {
     const INSTALL_GAME: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/install";
     let extra = json!({"state": "absent", "user_installed": false});
-    let rig = page_shown(&NOT_KEPT, extra, cx).await;
-    only_for_windows(&rig.core, GAME);
+    let rig = page_for_windows(&NOT_KEPT, extra, cx).await;
     rig.core
         .route_status(Method::Post, &path_of(GAME), 201, None);
     rig.core.route_status(Method::Post, INSTALL_GAME, 202, None);
+    let source = |rig: &PageRig<'_>| rig.shown().notice.map(|notice| notice.source);
+    assert_eq!(source(&rig), Some(NoticeSource::Unfit));
     press(rig.window, "arrow.action.install");
+    rig.window.run_until_parked();
+    assert_eq!(source(&rig), Some(NoticeSource::Unfit));
+    press(rig.window, "arrow.action.add-to-library");
     wait_for(&rig.arrow(), rig.window, |arrow| {
-        arrow.page().is_some_and(|page| page.notice.is_some())
+        let notice = arrow.page().and_then(|page| page.notice.as_ref());
+        notice.is_some_and(|notice| notice.action.is_some())
     })
     .await;
     rig.window.run_until_parked();
     let action = rig.shown().notice.and_then(|notice| notice.action);
-    assert_eq!(action, Some(install_anyway(GAME)));
-    assert_eq!(rig.core.calls_to(Method::Post, INSTALL_GAME), 0);
+    assert_eq!(action, Some(add_anyway(GAME)));
     press(rig.window, "arrow.notice.action");
-    rig.core.wait_call(Method::Post, INSTALL_GAME).await;
+    rig.core.wait_call(Method::Post, &path_of(GAME)).await;
+    assert_eq!(rig.core.calls_to(Method::Post, INSTALL_GAME), 0);
+}
+
+#[gpui::test]
+async fn another_version_of_an_arrow_not_made_for_the_host_can_be_picked_and_installed(
+    cx: &mut TestAppContext
+) {
+    const NIGHTLY: &str = "github.com/acme/game@nightly";
+    let absent =
+        |named: &str| json!({"state": "absent", "user_installed": false, "namespace": named});
+    let rig = page_for_windows(&NOT_KEPT, absent(GAME), cx).await;
+    serve(&rig.core, NIGHTLY, absent(NIGHTLY));
+    let install = format!("/v0/runtime/{}/install", namespace_segment(NIGHTLY));
+    rig.core
+        .route_status(Method::Post, &path_of(NIGHTLY), 201, None);
+    rig.core.route_status(Method::Post, &install, 202, None);
+    rig.arrow().update(rig.window, |arrow, cx| {
+        arrow.pick(|picked| picked.select_channel("nightly"), cx);
+    });
+    press(rig.window, "arrow.action.install");
+    rig.core.wait_call(Method::Post, &install).await;
 }
 
 fn set_status(

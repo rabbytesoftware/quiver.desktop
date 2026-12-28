@@ -12,7 +12,7 @@ use crate::style::active_quiver::ActiveQuiver;
 use crate::style::elevation;
 use crate::style::focus::focus_of_meaning;
 use crate::style::focus_ring::FocusRing;
-use crate::style::pressable::{ClickFn, Pressable};
+use crate::style::pressable::{ClickFn, Pressable, DISABLED_OPACITY};
 use crate::surfaces::tooltips::tip::tooltip;
 
 const HEIGHT: f32 = 24.0;
@@ -24,6 +24,7 @@ pub struct TileAction {
     id: SharedString,
     label: SharedString,
     icon: Option<IconName>,
+    is_disabled: bool,
     on_click: ClickFn,
 }
 
@@ -37,6 +38,7 @@ impl TileAction {
             id: id.into(),
             label: label.into(),
             icon: None,
+            is_disabled: false,
             on_click: Rc::new(on_click),
         }
     }
@@ -46,6 +48,16 @@ impl TileAction {
         icon: IconName,
     ) -> Self {
         self.icon = Some(icon);
+        self
+    }
+}
+
+impl TileAction {
+    pub fn disabled(
+        mut self,
+        is_disabled: bool,
+    ) -> Self {
+        self.is_disabled = is_disabled;
         self
     }
 }
@@ -60,9 +72,10 @@ impl RenderOnce for TileAction {
             id,
             label,
             icon,
+            is_disabled,
             on_click,
         } = self;
-        let reported = probe(id.clone(), Kind::Button, label.clone(), true, "");
+        let reported = probe(id.clone(), Kind::Button, label.clone(), !is_disabled, "");
         let act = move |event: &ClickEvent, window: &mut Window, cx: &mut App| {
             cx.stop_propagation();
             on_click(event, window, cx);
@@ -73,31 +86,32 @@ impl RenderOnce for TileAction {
                 .look(IconButtonLook::Corner)
                 .tooltip(tooltip(label))
                 .focus_through(&focus)
+                .disabled(is_disabled)
                 .on_click(act)
                 .child(reported)
                 .into_any_element();
         }
-        words(id, label, &focus, Rc::new(act), window, cx)
+        let pressable = Pressable {
+            id: id.into(),
+            enabled: !is_disabled,
+            ring: FocusRing::around(cx.quiver().palette.tint, Radius::BADGE, 0.0),
+            on_click: Some(Rc::new(act)),
+        };
+        words(label, pressable, &focus, window, cx)
+            .when(is_disabled, |action| action.opacity(DISABLED_OPACITY))
             .child(reported)
             .into_any_element()
     }
 }
 
 fn words(
-    id: SharedString,
     label: SharedString,
+    pressable: Pressable,
     focus: &FocusHandle,
-    on_click: ClickFn,
     window: &mut Window,
     cx: &mut App,
 ) -> Stateful<Div> {
     let palette = cx.quiver().palette;
-    let pressable = Pressable {
-        id: id.into(),
-        enabled: true,
-        ring: FocusRing::around(palette.tint, Radius::BADGE, 0.0),
-        on_click: Some(on_click),
-    };
     let (element, ring) = pressable.apart_through(focus, window, cx);
     element
         .children(ring)

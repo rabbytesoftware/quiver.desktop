@@ -56,6 +56,7 @@ fn an_arrow_that_is_not_installed_has_no_size() {
     let input = SettingsInput {
         offset_ms: |_| 0,
         host: HOST,
+        platform: "",
         detail: &detail,
         fresh_usage: detail.usage.as_ref(),
         entries: &[],

@@ -6,4 +6,5 @@ pub enum NoticeSource {
     Job { id: String, run: Option<ClosedRun> },
     Run(ClosedRun),
     LostTrack,
+    Unfit,
 }

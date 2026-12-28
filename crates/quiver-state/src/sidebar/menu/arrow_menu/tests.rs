@@ -377,3 +377,31 @@ fn the_first_launch_card_can_be_opened_and_installed() {
         MenuLine::separated([ArrowMenu::only_open(), acting(&[Action::Install])])
     );
 }
+
+#[test]
+fn a_row_not_made_for_the_host_has_its_install_switched_off() {
+    let library = tree(vec![TreeNode::arrow(GAME)]);
+    let row = ArrowEntry {
+        compatible_os: vec!["linux/amd64".into()],
+        ..row_of(&game(ArrowState::Absent))
+    };
+    for (platform, install) in [
+        (
+            "darwin/arm64",
+            MenuLine::Off(MenuLabel::Of(Action::Install)),
+        ),
+        ("linux/amd64", MenuLine::acting(Action::Install)),
+        ("", MenuLine::acting(Action::Install)),
+    ] {
+        let now = ArrowNow {
+            read: None,
+            row: Some(&row),
+            entries: &[],
+            is_leaving: false,
+            downloads: &HostDownloads::default(),
+            platform,
+        };
+        let menu = ArrowMenu::of(now.detail().unwrap(), &now).of_row(&library);
+        assert_eq!(menu.first(), Some(&install), "{platform}");
+    }
+}

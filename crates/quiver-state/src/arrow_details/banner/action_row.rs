@@ -1,4 +1,5 @@
 use super::{job_block, run_block, Action, Offer, ProgressBlock, Situation, StepPreview};
+use crate::arrow_details::unfit::is_unfit_as_read;
 use crate::domain::ArrowDetail;
 use crate::downloads::HostDownloads;
 use crate::i18n::Translator;
@@ -10,6 +11,7 @@ pub struct ActionRow {
     pub icons: Vec<Action>,
     pub menu: Vec<Action>,
     pub block: Option<ProgressBlock>,
+    pub is_unfit: bool,
 }
 
 fn shown_block(
@@ -28,6 +30,15 @@ fn shown_block(
     }
 }
 
+impl ActionRow {
+    pub fn is_off(
+        &self,
+        action: &Action,
+    ) -> bool {
+        self.is_unfit && action.installs()
+    }
+}
+
 pub fn action_row(
     detail: &ArrowDetail,
     downloads: &HostDownloads,
@@ -36,7 +47,9 @@ pub fn action_row(
     tr: &Translator,
 ) -> ActionRow {
     let Offer { main, icons, menu } = Offer::of(detail, downloads, platform);
+    let would_install = main.as_ref().is_some_and(Action::installs);
     ActionRow {
+        is_unfit: would_install && is_unfit_as_read(detail, platform),
         info: main
             .as_ref()
             .and_then(|action| StepPreview::of(detail, platform, action, tr)),

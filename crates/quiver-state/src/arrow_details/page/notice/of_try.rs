@@ -2,6 +2,7 @@ use super::about::About;
 use super::because::because;
 use super::said::Said;
 use super::{NoticeAction, NoticeSource, PageNotice};
+use crate::arrow_details::banner::Action;
 use crate::arrow_details::platform::platform_name;
 use crate::arrow_details::release_variables::release_error_text;
 use crate::arrow_details::tries::{FailedTry, Tried, TryFailure};
@@ -58,10 +59,12 @@ fn reason(
 
 fn action(failed: &FailedTry) -> Option<NoticeAction> {
     match (&failed.failure, &failed.tried) {
-        (TryFailure::OtherPlatform(_), Tried::Action(action)) => Some(NoticeAction::Anyway {
-            action: action.clone(),
-            arrow: failed.acts_on.clone(),
-        }),
+        (TryFailure::OtherPlatform(_), Tried::Action(action @ Action::AddToLibrary)) => {
+            Some(NoticeAction::Anyway {
+                action: action.clone(),
+                arrow: failed.acts_on.clone(),
+            })
+        }
         (TryFailure::FixValues(_), _) => Some(NoticeAction::Configure),
         _ => None,
     }

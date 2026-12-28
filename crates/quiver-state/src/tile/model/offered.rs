@@ -1,5 +1,6 @@
 use super::{TileInput, TileKind};
 use crate::arrow_details::banner::{Action, Offer};
+use crate::arrow_details::unfit::is_unfit;
 use crate::domain::{ActiveRun, ArrowDetail};
 use crate::downloads::HostDownloads;
 
@@ -34,6 +35,11 @@ impl TileInput {
             .chain(icons)
             .filter(|action| !is_switch(action))
             .collect()
+    }
+
+    pub(crate) fn is_unfit(&self) -> bool {
+        let host = self.host_platform.as_deref();
+        is_unfit(&self.marks.compatible_os, host.unwrap_or(NO_PLATFORM))
     }
 
     fn known(&self) -> ArrowDetail {

@@ -60,17 +60,63 @@ async fn a_method_without_consent_and_an_older_host_ask_nothing() {
     assert_eq!(rig.ask(Action::Start).await, StartAnswer::Sent);
 }
 
+fn made_for_windows(rig: &Rig) {
+    let mut manifest = manifest();
+    manifest["targets"] = json!({"windows/amd64": {
+        "requirements": {"cpu_cores": 1, "memory_gb": 1, "disk_gb": 1},
+        "lifecycle": {"install": [], "update": [], "execute": [], "stop": [], "uninstall": []},
+        "methods": {}
+    }});
+    rig.api
+        .route(Method::Get, &format!("{PATH}/manifest"), manifest);
+}
+
 #[tokio::test]
-async fn an_arrow_without_a_build_for_the_host_asks_before_it_is_added() {
+async fn an_arrow_without_a_build_for_the_host_is_never_installed() {
+    for user_installed in [false, true] {
+        let rig = rig();
+        made_for_windows(&rig);
+        rig.change_detail(|detail| {
+            detail["user_installed"] = json!(user_installed);
+            detail["available"] = Value::Null;
+        });
+        rig.host
+            .read_platform(&local_connection(), "plan9/mips")
+            .await;
+        let refused = StartAnswer::OtherPlatform(rig.host.platform().unwrap());
+        assert_eq!(rig.ask(Action::Install).await, refused);
+        assert_eq!(rig.ask(Action::Reinstall).await, refused);
+        assert_eq!(rig.posts(), []);
+    }
+}
+
+#[tokio::test]
+async fn an_arrow_with_a_release_ahead_is_left_to_core() {
     let rig = rig();
-    rig.change_detail(|detail| detail["user_installed"] = json!(false));
+    made_for_windows(&rig);
+    rig.change_detail(|detail| {
+        detail["available"] = json!({"ref": "v3", "commit": "c0ffee"});
+    });
     rig.host
         .read_platform(&local_connection(), "plan9/mips")
         .await;
-    let platform = rig.host.platform().unwrap();
+    assert_eq!(rig.ask(Action::Install).await, StartAnswer::Sent);
+}
+
+#[tokio::test]
+async fn an_arrow_for_another_platform_asks_before_it_is_added() {
+    let rig = rig();
+    made_for_windows(&rig);
+    rig.change_detail(|detail| {
+        detail["user_installed"] = json!(false);
+        detail["available"] = Value::Null;
+    });
+    rig.host
+        .read_platform(&local_connection(), "plan9/mips")
+        .await;
     assert_eq!(
         rig.ask(Action::AddToLibrary).await,
-        StartAnswer::OtherPlatform(platform)
+        StartAnswer::OtherPlatform(rig.host.platform().unwrap())
     );
     let anyway = StartRequest {
         platform_check: PlatformCheck::Accepted,

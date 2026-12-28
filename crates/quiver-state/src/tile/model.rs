@@ -26,6 +26,7 @@ pub struct TileModel {
     pub caption: String,
     pub version: String,
     pub button: Option<CardButton>,
+    pub is_unfit: bool,
     pub corner: TileCorner,
     pub stars: Option<u64>,
     pub auto_made: Option<AutoMade>,
@@ -46,6 +47,7 @@ pub fn hue_for(namespace: &str) -> u16 {
 }
 
 pub fn build_tile(input: &TileInput) -> TileModel {
+    let button = CardButton::of(input);
     TileModel {
         namespace: input.namespace.clone(),
         target: input.target(),
@@ -54,7 +56,8 @@ pub fn build_tile(input: &TileInput) -> TileModel {
         badge: badge_of(input),
         caption: input.description.clone(),
         version: input.version.clone(),
-        button: CardButton::of(input),
+        is_unfit: button.is_some_and(CardButton::installs) && input.is_unfit(),
+        button,
         corner: input
             .marks
             .corner(input.page_of.as_deref(), input.host_platform.as_deref()),
@@ -91,6 +94,7 @@ fn publisher(input: &TileInput) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arrow_details::banner::Action;
     use crate::domain::{ArrowState, Extends};
     use crate::tile::{BadgePolicy, Marks, TileBadgeKind};
 
@@ -222,6 +226,29 @@ mod tests {
                 (tile.corner, tile.stars, tile.auto_made),
                 (corner, Some(57), Some(AutoMade::default()))
             );
+        }
+    }
+
+    #[test]
+    fn only_an_install_is_off_on_a_card_that_is_not_made_for_the_host() {
+        const MAC: &str = "darwin/arm64";
+        for (made_for, host, action, expected) in [
+            (&["linux/amd64"][..], Some(MAC), Action::Install, true),
+            (&["linux/amd64", MAC], Some(MAC), Action::Install, false),
+            (&[], Some(MAC), Action::Install, false),
+            (&["linux/amd64"], None, Action::Install, false),
+            (&["linux/amd64"], Some(MAC), Action::Start, false),
+        ] {
+            let tile = build_tile(&TileInput {
+                marks: Marks {
+                    compatible_os: made_for.iter().map(|name| (*name).into()).collect(),
+                    ..Marks::default()
+                },
+                host_platform: host.map(Into::into),
+                offered: vec![action.clone()],
+                ..TileInput::arrow("github.com/a/b", "B")
+            });
+            assert_eq!(tile.is_unfit, expected, "{made_for:?} {host:?} {action:?}");
         }
     }
 }

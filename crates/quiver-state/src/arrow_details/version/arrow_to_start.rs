@@ -14,6 +14,14 @@ fn follows_the_pick(
     adds && !detail.user_installed
 }
 
+pub fn picks_another_version(
+    detail: &ArrowDetail,
+    picked: &ChannelSelection,
+) -> bool {
+    let shown = ChannelSelection::of(detail).selector();
+    follows_the_pick(&Action::Install, detail) && picked.selector() != shown
+}
+
 pub fn arrow_to_start(
     detail: &ArrowDetail,
     picked: &ChannelSelection,

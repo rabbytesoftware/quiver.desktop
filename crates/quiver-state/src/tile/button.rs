@@ -38,6 +38,10 @@ impl CardButton {
         }
     }
 
+    pub(super) fn installs(self) -> bool {
+        self.action().is_some_and(|action| action.installs())
+    }
+
     pub(super) fn of(input: &TileInput) -> Option<Self> {
         input
             .offered

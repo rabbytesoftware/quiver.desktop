@@ -5,6 +5,7 @@ use gpui::{Context, Entity};
 use quiver_state::arrow_details::channel::ChannelSelection;
 use quiver_state::arrow_details::page::ArrowPage;
 use quiver_state::arrow_details::reading::{identity_of, ArrowReader, ReadArrow, ReadFailure};
+use quiver_state::arrow_details::version::picks_another_version;
 use quiver_state::domain::{ArrowDetail, DownloadJob};
 use quiver_state::observable::Store;
 use quiver_state::queries::keys::{arrow_detail_key, QueryKey};
@@ -116,7 +117,12 @@ impl ShownArrow {
     }
 
     pub fn whole(&self) -> Option<(Rc<ArrowDetail>, Rc<ArrowPage>)> {
-        self.shown.detail.clone().zip(self.shown.page.clone())
+        let (detail, page) = self.shown.detail.clone().zip(self.shown.page.clone())?;
+        let is_not_read = page.row.is_unfit && picks_another_version(&detail, &self.picked);
+        match is_not_read {
+            true => Some((detail, Rc::new(page.for_a_version_not_read()))),
+            false => Some((detail, page)),
+        }
     }
 
     pub fn failure(&self) -> Option<ReadFailure> {

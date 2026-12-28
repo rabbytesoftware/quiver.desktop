@@ -25,7 +25,6 @@ use crate::views::starting::testing::{
     press, press_key, wait_for, PicksTheLast, GAME, UNINSTALL_GAME,
 };
 
-const INSTALL_ANYWAY: &str = "arrow.settings.install-anyway.github.com/acme/maps@stable";
 const CONFIGURE: &str = "arrow.settings.configure.github.com/acme/maps@stable";
 const LIBRARY: &str = "/v0/arrow?user_installed=true";
 const ACCEPTED: u16 = 202;
@@ -474,13 +473,6 @@ async fn refused_in_its_row<'a>(
     rig.window.run_until_parked();
     press(rig.window, next);
     rig
-}
-
-#[gpui::test]
-async fn an_extension_not_made_for_the_host_is_installed_anyway(cx: &mut TestAppContext) {
-    let rig = refused_in_its_row(INSTALL_ANYWAY, json!({"targets": {}}), cx).await;
-    rig.core.wait_call(Method::Post, INSTALL_MAPS).await;
-    assert!(is_open(&rig));
 }
 
 #[gpui::test]

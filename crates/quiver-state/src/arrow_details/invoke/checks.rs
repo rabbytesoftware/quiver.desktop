@@ -1,8 +1,9 @@
 use super::attempt::Attempt;
 use super::{PlatformCheck, StartAnswer};
 use crate::arrow_details::banner::Action;
+use crate::arrow_details::unfit::is_unfit_as_read;
 use crate::consent::{asked_by, uncovered, ConsentArrow, ConsentQuestion};
-use crate::domain::{is_platform_supported, ArrowDetail, ConsentPermission};
+use crate::domain::{ArrowDetail, ConsentPermission};
 use crate::extensions::missing_parent;
 use crate::queries::arrow::fetch_arrow_detail;
 use crate::Error;
@@ -15,10 +16,6 @@ pub(super) fn adds_to_library(action: &Action) -> bool {
         action,
         Action::Install | Action::Reinstall | Action::Start | Action::AddToLibrary
     )
-}
-
-fn installs(action: &Action) -> bool {
-    matches!(action, Action::Install | Action::Reinstall)
 }
 
 fn is_refused_with(
@@ -45,7 +42,7 @@ impl Attempt<'_> {
         &self,
         detail: &ArrowDetail,
     ) -> Option<StartAnswer> {
-        if !installs(&self.request.action) {
+        if !self.request.action.installs() {
             return None;
         }
         missing_parent(&self.starts.arrows.entries(), detail).map(StartAnswer::OpenParent)
@@ -55,13 +52,14 @@ impl Attempt<'_> {
         &self,
         detail: &ArrowDetail,
     ) -> Option<StartAnswer> {
-        let is_new = adds_to_library(&self.request.action) && !detail.user_installed;
-        if !is_new || self.request.platform_check == PlatformCheck::Accepted {
+        let action = &self.request.action;
+        let is_new = adds_to_library(action) && !detail.user_installed;
+        let is_asked = is_new || action.installs();
+        if !is_asked || self.request.platform_check == PlatformCheck::Accepted {
             return None;
         }
         let platform = self.starts.host.platform_of(&self.request.host)?;
-        let is_supported = is_platform_supported(&detail.targets, &platform);
-        (!is_supported).then_some(StartAnswer::OtherPlatform(platform))
+        is_unfit_as_read(detail, &platform).then_some(StartAnswer::OtherPlatform(platform))
     }
 
     async fn named_in(

@@ -1,5 +1,7 @@
 use crate::arrow_details::banner::{action_row, Action, ProgressBlock};
 use crate::arrow_details::live::known_by_row;
+use crate::arrow_details::page::{not_made_for, PageNotice};
+use crate::arrow_details::unfit::is_unfit;
 use crate::domain::ArrowDetail;
 use crate::downloads::HostDownloads;
 use crate::i18n::Translator;
@@ -14,10 +16,38 @@ pub struct Featured {
     pub main: Option<Action>,
     pub beside: Option<Action>,
     pub block: Option<ProgressBlock>,
+    pub notice: Option<PageNotice>,
 }
 
 impl Featured {
     pub fn of(
+        listed: &ListedArrow,
+        downloads: &HostDownloads,
+        name_of: impl Fn(&str) -> String,
+        platform: &str,
+        translator: &Translator,
+    ) -> Self {
+        let made_for = match &listed.row {
+            Some(row) => &row.compatible_os,
+            None => &listed.found.compatible_os,
+        };
+        let known = Self::known(listed, downloads, name_of, translator);
+        let would_install = known.main.as_ref().is_some_and(Action::installs);
+        let is_unfit = would_install && is_unfit(made_for, platform);
+        Self {
+            notice: is_unfit.then(|| not_made_for(platform, translator)),
+            ..known
+        }
+    }
+
+    pub fn is_off(
+        &self,
+        action: &Action,
+    ) -> bool {
+        self.notice.is_some() && action.installs()
+    }
+
+    fn known(
         listed: &ListedArrow,
         downloads: &HostDownloads,
         name_of: impl Fn(&str) -> String,
@@ -49,6 +79,7 @@ impl Featured {
             main: row.main,
             beside: row.icons.into_iter().chain(row.menu).next(),
             block: row.block,
+            notice: None,
         }
     }
 }
@@ -65,6 +96,8 @@ mod tests {
 
     const APP: &str = "github.com/a/app";
     const OWN: &str = "github.com/rabbytesoftware/quiver.core";
+
+    const HOST: &str = "darwin/arm64";
 
     fn listed(
         namespace: &str,
@@ -85,7 +118,13 @@ mod tests {
         listed: &ListedArrow,
         downloads: &HostDownloads,
     ) -> Featured {
-        Featured::of(listed, downloads, str::to_owned, &Translator::default())
+        Featured::of(
+            listed,
+            downloads,
+            str::to_owned,
+            HOST,
+            &Translator::default(),
+        )
     }
 
     #[test]
@@ -166,5 +205,24 @@ mod tests {
         let updating = listed(APP, Some(ArrowState::Updating));
         let block = shown(&updating, &HostDownloads::default()).block;
         assert_eq!(block.map(|block| block.verb).as_deref(), Some("Updating"));
+    }
+
+    #[test]
+    fn what_is_not_made_for_the_host_says_so_and_cannot_be_installed() {
+        for (state, made_for, expected) in [
+            (None, "linux/amd64", Some("Not made for macOS · arm64")),
+            (None, HOST, None),
+            (Some(ArrowState::Ready), "linux/amd64", None),
+        ] {
+            let mut listed = listed(APP, state);
+            listed.found.compatible_os = vec![made_for.into()];
+            if let Some(row) = &mut listed.row {
+                row.compatible_os = vec![made_for.into()];
+            }
+            let featured = shown(&listed, &HostDownloads::default());
+            let line = featured.notice.as_ref().map(|notice| notice.line.as_str());
+            assert_eq!(line, expected, "{state:?} {made_for}");
+            assert_eq!(featured.is_off(&Action::Install), expected.is_some());
+        }
     }
 }

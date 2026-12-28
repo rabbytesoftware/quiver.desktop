@@ -2,6 +2,7 @@ use super::{ArrowNow, MenuCommand, MenuItem, MenuLabel, MenuLine};
 use crate::arrow_details::banner::Action;
 use crate::arrow_details::removal::Removal;
 use crate::arrow_details::settings_dialog::Management;
+use crate::arrow_details::unfit::is_unfit;
 use crate::domain::{target_for_platform, ArrowDetail};
 use crate::i18n::en::arrow_page::arrow_settings;
 use crate::i18n::en::{arrow, sidebar as text};
@@ -15,6 +16,7 @@ pub struct ArrowMenu {
     actions: Vec<Action>,
     interface: Interface,
     has_definition: bool,
+    is_unfit: bool,
     removals: Vec<Management>,
 }
 
@@ -33,9 +35,22 @@ impl ArrowMenu {
         Self {
             actions: now.offer(&arrow).into_actions(),
             interface: now.interface(),
+            is_unfit: now.is_unfit(&arrow),
             removals: now.removals(&arrow),
             has_definition: target_for_platform(&arrow.targets, now.platform).is_some(),
             arrow,
+        }
+    }
+
+    pub fn listed_for(
+        self,
+        platforms: &[String],
+        host: &str,
+    ) -> Self {
+        let is_unread = self.arrow.targets.is_empty();
+        Self {
+            is_unfit: self.is_unfit || (is_unread && is_unfit(platforms, host)),
+            ..self
         }
     }
 
@@ -108,7 +123,11 @@ impl ArrowMenu {
         is_wanted: impl Fn(&Action) -> bool,
     ) -> Vec<MenuLine> {
         let wanted = self.actions.iter().filter(|action| is_wanted(action));
-        wanted.cloned().map(MenuLine::acting).collect()
+        let line = |action: Action| match self.is_unfit && action.installs() {
+            true => MenuLine::Off(MenuLabel::Of(action)),
+            false => MenuLine::acting(action),
+        };
+        wanted.cloned().map(line).collect()
     }
 
     fn own_window(&self) -> Option<MenuLine> {

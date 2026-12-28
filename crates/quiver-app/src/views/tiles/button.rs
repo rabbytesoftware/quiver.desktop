@@ -20,6 +20,7 @@ pub(super) fn button(
         Some(action) => starting::act(&app, &acts_on, action, cx),
         None => app.update(cx, |model, cx| model.open_own_window(&acts_on, cx)),
     });
+    let action = action.disabled(model.is_unfit);
     let is_on_app_page = card.page_of.is_some();
     match icon(button).filter(|_| is_on_app_page) {
         Some(icon) => Some(action.icon(icon)),
