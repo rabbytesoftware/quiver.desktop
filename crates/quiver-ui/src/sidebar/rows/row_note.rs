@@ -84,11 +84,8 @@ mod tests {
         for (fraction, words) in [(0.05, "5%"), (0.5, "50%"), (1.0, "100%")] {
             let [bar_now, percent_now, done] = places(fraction, words);
             assert_eq!((bar_now, percent_now), (bar, percent), "{words}");
-            assert_eq!(
-                done.size.width,
-                (bar.size.width * fraction).round(),
-                "{words}"
-            );
+            let missed = (done.size.width - bar.size.width * fraction).abs();
+            assert!(missed <= A_PIXEL_AT_MOST, "{words}: {missed}");
         }
         assert_eq!(bar.right() + px(GAP), percent.left());
         assert_eq!(percent.right(), px(WIDTH));

@@ -26,6 +26,16 @@ fn row(arrow: &str) -> String {
     format!("sidebar.row.{arrow}")
 }
 
+async fn has_mark(
+    app: &mut App,
+    arrow: &str,
+    mark: &str,
+) {
+    let id = format!("{}.glyph", row(arrow));
+    app.matching(json!({"id": id, "label_contains": mark}))
+        .await;
+}
+
 async fn restart_core(
     app: &mut App,
     core: &Daemon,
@@ -63,6 +73,7 @@ async fn a_queue_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
     app.click("arrow.job.pause").await;
     app.node("arrow.job.resume").await;
     wait_paused(&core).await;
+    has_mark(&mut app, ARROWS[0], "download-at-rest").await;
     app.shot("paused").await;
     app.click(&row(ARROWS[2])).await;
     app.click("arrow.job.now").await;
@@ -73,6 +84,8 @@ async fn a_queue_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
     assert_eq!(upstream.last_range(held), None);
     app.matching(json!({"id": "arrow.progress", "label_contains": "Downloading"}))
         .await;
+    has_mark(&mut app, ARROWS[2], "downloading").await;
+    has_mark(&mut app, ARROWS[1], "download-at-rest").await;
     app.shot("last-one-first").await;
 
     wait_kept(&home, "e2e-download-3", HALF).await;
