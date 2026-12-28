@@ -46,7 +46,7 @@ impl HostedParagraph {
         &self,
         window: &Window,
     ) -> TrackedText {
-        let mark = self.mark(window).map(|mark| mark.width(window));
+        let mark = self.mark(window).map(|mark| mark.width());
         self.text.clone().indented(mark.unwrap_or_default())
     }
 }
