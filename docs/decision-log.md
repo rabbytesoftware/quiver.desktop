@@ -1609,3 +1609,10 @@ GPUI's test window runs what is waiting between the press and the release. An an
 button, so the release fell beside it, nothing was asked of Core, and `wait_call` waited for ever. `click` in
 `views/showing.rs` therefore looks for the button again before it lets go, and fails with its name when it lies outside
 the window. It can't tell that something else lies over a button: GPUI keeps what is hit to itself.
+
+## 2026-12-28 — What comes by itself moves nothing that can be pressed
+
+A press on a button that moves while it is held is lost. So what an answer brings stands on the side where nothing has
+to give way: "Update" left of "Check" in a row that ends on the right, Start as an icon behind the menu in the banner,
+which begins on the left, and the details of an arrow with its size below Uninstall. No room is kept for a button that
+isn't there.

@@ -469,3 +469,26 @@ async fn an_extension_with_a_wrong_value_leads_to_its_variables(cx: &mut TestApp
         assert_eq!(model.take_dialog(MAPS), Some(ArrowDialog::Variables));
     });
 }
+
+#[gpui::test]
+async fn uninstall_keeps_its_place_when_the_size_is_read(cx: &mut TestAppContext) {
+    let mut rig = shown(&ALONE, json!({}), cx).await;
+    turn_to(&mut rig, SettingsSection::General).await;
+    let dialog = dialog_of(&rig);
+    let mut place_with = |usage| {
+        dialog.update(rig.window, |dialog, cx| {
+            dialog.usage = usage;
+            dialog.read_again(cx);
+        });
+        rig.window.run_until_parked();
+        rig.window.debug_bounds(UNINSTALL)
+    };
+    let usage = Usage {
+        bytes: 1_500_000,
+        files: 12,
+        measured_at: String::new(),
+    };
+    let before = place_with(None);
+    assert!(before.is_some());
+    assert_eq!(place_with(Some(usage)), before);
+}

@@ -121,8 +121,8 @@ fn core_rows(
         translator: app.translator,
     };
     let actions = SettingRow::new(ACTIONS, app.t(screens::SETTINGS_ABOUT_CORE))
-        .child(updates.check_button(CHECK))
-        .children(updates.update_button());
+        .children(updates.update_button())
+        .child(updates.check_button(CHECK));
     let installed = rows.installed.clone().unwrap_or_else(unknown);
     [
         version("installed", keys::ENGINE_SELF_UPDATE_INSTALLED, installed),

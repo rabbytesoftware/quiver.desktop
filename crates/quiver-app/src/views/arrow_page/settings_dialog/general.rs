@@ -142,18 +142,18 @@ impl SettingsDialog {
             .map(|management| self.removal_row(name, *management, tr, palette, cx))
             .collect();
         let consent = model.has_allowed.then(|| self.consent_row(tr, palette, cx));
-        let heading = match has_info {
-            true => next_heading(tr.t(keys::MANAGE), palette),
-            false => first_heading(tr.t(keys::MANAGE), palette),
-        };
         let has_management = consent.is_some() || !removals.is_empty();
+        let details = match has_management {
+            true => next_heading(tr.t(keys::DETAILS), palette),
+            false => first_heading(tr.t(keys::DETAILS), palette),
+        };
         div()
-            .when(has_info, |body| {
-                body.child(first_heading(tr.t(keys::DETAILS), palette))
+            .when(has_management, |body| {
+                body.child(first_heading(tr.t(keys::MANAGE), palette))
             })
-            .children(info)
-            .when(has_management, |body| body.child(heading))
             .children(consent)
             .children(removals)
+            .when(has_info, |body| body.child(details))
+            .children(info)
     }
 }

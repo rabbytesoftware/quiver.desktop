@@ -104,9 +104,24 @@ impl<'a> OpenSettings<'a> {
         &mut self,
         part: QuiverPart,
     ) {
+        self.end_a_check(part, Some(Release::named("v99")));
+    }
+
+    pub fn find_nothing(
+        &mut self,
+        part: QuiverPart,
+    ) {
+        self.end_a_check(part, None);
+    }
+
+    fn end_a_check(
+        &mut self,
+        part: QuiverPart,
+        found: Option<Release>,
+    ) {
         self.core.update(self.window, |core, cx| {
             core.updates.begin_check(part);
-            core.checked(part, Some(Release::named("v99")), cx);
+            core.checked(part, found, cx);
         });
         self.window.run_until_parked();
     }

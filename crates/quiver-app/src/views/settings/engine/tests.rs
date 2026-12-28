@@ -173,3 +173,20 @@ async fn core_is_checked_and_updated_from_its_rows(cx: &mut TestAppContext) {
     let update = update_of(&stable());
     open.api.wait_call(Method::Post, &update).await;
 }
+
+#[gpui::test]
+async fn check_stays_where_it_is_when_an_update_is_found(cx: &mut TestAppContext) {
+    const CHECK: &str = "settings.core.check";
+    let (app, api) = with_two_versions(cx).await;
+    let mut open = OpenSettings::of(app, api, SettingsTab::Engine, cx)
+        .with_config()
+        .await;
+    let offered = |core: &CoreSettings| core.updates.card(QuiverPart::Core).available.is_some();
+    wait_for(&open.core, open.window, offered).await;
+    open.find_nothing(QuiverPart::Core);
+    assert!(!open.core.read_with(open.window, |core, _| offered(core)));
+    let before = open.window.debug_bounds(CHECK).unwrap();
+    open.find_a_release(QuiverPart::Core);
+    assert!(open.core.read_with(open.window, |core, _| offered(core)));
+    assert_eq!(open.window.debug_bounds(CHECK), Some(before));
+}

@@ -102,6 +102,18 @@ fn icon(
     Some(button)
 }
 
+fn icons<'a>(
+    view: &ArrowPageView,
+    row: &ActionRow,
+    actions: impl IntoIterator<Item = &'a Action>,
+    controls: BannerControls,
+    cx: &mut Context<ArrowPageView>,
+) -> Vec<AnyElement> {
+    let actions = actions.into_iter();
+    let buttons = actions.filter_map(|action| icon(view, row, action, controls, cx));
+    buttons.map(IntoElement::into_any_element).collect()
+}
+
 fn progress(
     block: &Progress,
     controls: BannerControls,
@@ -154,13 +166,11 @@ pub(super) fn actions(
     let row = &page.row;
     let beside_the_block = row.main.iter().filter(|_| row.block.is_some());
     let mut shown = Vec::from_iter(first(view, row, controls, cx));
-    for action in beside_the_block.chain(&row.icons) {
-        let button = icon(view, row, action, controls, cx);
-        shown.extend(button.map(IntoElement::into_any_element));
-    }
+    shown.extend(icons(view, row, beside_the_block, controls, cx));
     if !row.menu.is_empty() {
         shown.push(more_menu(view, controls, cx).into_any_element());
     }
+    shown.extend(icons(view, row, &row.icons, controls, cx));
     if let Some(block) = &row.block {
         shown.extend(job_buttons(view, block, controls, cx));
     }

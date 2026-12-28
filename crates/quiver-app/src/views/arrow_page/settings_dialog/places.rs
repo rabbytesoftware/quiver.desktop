@@ -45,7 +45,7 @@ async fn the_first_variable_stands_where_it_is_designed(cx: &mut TestAppContext)
 
 #[gpui::test]
 async fn a_long_name_leaves_the_button_beside_it_in_the_dialog(cx: &mut TestAppContext) {
-    let places: [Place; 1] = [("arrow.settings.uninstall", [962.0, 356.0, 112.0, 32.0])];
+    let places: [Place; 1] = [("arrow.settings.uninstall", [962.0, 258.0, 112.0, 32.0])];
     let mut open = OpenApp::on_a_dialog(LONG, ArrowDialog::Settings, cx).await;
     assert_eq!(open.places(&places), places);
 }
