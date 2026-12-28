@@ -5,7 +5,7 @@ mod picks_last;
 
 use std::sync::Arc;
 
-use gpui::{Entity, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext};
+use gpui::{Entity, KeyUpEvent, Keystroke, TestAppContext, VisualTestContext};
 use quiver_core_client::MissingRoutes;
 use quiver_state::arrow_details::invoke::{KeychainLimits, Starts};
 use quiver_state::core_api::{CoreApi, FakeCoreApi, Method};
@@ -23,6 +23,7 @@ use tokio::runtime::Builder;
 use self::no_release::NoRelease;
 use crate::demo::testing::{demo_services_on, TestWaker};
 use crate::model::AppModel;
+use crate::views::showing::click;
 
 pub use self::modals_of::ModalsOf;
 pub use self::page_and_modals::PageAndModals;
@@ -151,8 +152,7 @@ pub fn press(
     window: &mut VisualTestContext,
     button: &'static str,
 ) {
-    let bounds = window.debug_bounds(button).unwrap();
-    window.simulate_click(bounds.center(), Modifiers::none());
+    click(window, button);
 }
 
 pub async fn wait_for<T: 'static>(

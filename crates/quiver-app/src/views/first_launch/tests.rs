@@ -15,6 +15,7 @@ use crate::demo::testing::demo_app;
 use crate::model::{AppModel, Route};
 use crate::shell::AppShell;
 use crate::views::menus::testing::{right_click, MenuInHand};
+use crate::views::showing::click;
 use crate::window::testing::{rooted, wear};
 
 const CARD: &str = "first-launch.tile.github.com/rabbytesoftware/quiver.desktop";
@@ -65,9 +66,7 @@ fn press(
     selector: &'static str,
     cx: &mut VisualTestContext,
 ) {
-    let at = cx.debug_bounds(selector).expect(selector).center();
-    cx.simulate_click(at, Modifiers::none());
-    cx.run_until_parked();
+    click(cx, selector);
 }
 
 fn now(

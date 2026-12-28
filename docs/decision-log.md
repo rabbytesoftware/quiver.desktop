@@ -1602,3 +1602,10 @@ ask, and asking Core again for a picture of 14 px isn't worth a request.
 An outline as high as a capital can't be told apart at 8 px. The filled drawing is 1.2 times as high as the text, for
 every weight, and stands in the middle of the capitals. The two drawings leave different room on their grid, so each has
 its own measures (`ForgeIcon::drawing`). It is laid over the line, which keeps its height.
+
+## 2026-12-28 — A click of a test goes to its button, wherever that is by then
+
+GPUI's test window runs what is waiting between the press and the release. An answer that came in just then moved the
+button, so the release fell beside it, nothing was asked of Core, and `wait_call` waited for ever. `click` in
+`views/showing.rs` therefore looks for the button again before it lets go, and fails with its name when it lies outside
+the window. It can't tell that something else lies over a button: GPUI keeps what is hit to itself.

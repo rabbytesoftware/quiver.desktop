@@ -12,6 +12,7 @@ use quiver_ui::CameFrom;
 use super::AppShell;
 use crate::demo::testing::demo_app;
 use crate::model::{AppModel, Route};
+use crate::views::showing::click;
 use crate::views::sidebar::Sidebar;
 use crate::window::testing::{rooted, wear};
 
@@ -64,9 +65,7 @@ pub(super) fn press(
     selector: &'static str,
     cx: &mut VisualTestContext,
 ) {
-    let at = cx.debug_bounds(selector).expect(selector).center();
-    cx.simulate_click(at, Modifiers::none());
-    cx.run_until_parked();
+    click(cx, selector);
 }
 
 pub(crate) fn place_around_the_window(

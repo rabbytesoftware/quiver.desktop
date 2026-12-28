@@ -213,6 +213,7 @@ async fn a_press_in_the_console_leaves_the_hosts_open(cx: &mut TestAppContext) {
         app.turn_overview(OverviewEvent::HostButton, cx);
     });
     cx.run_until_parked();
+    let_it_slide(cx);
     let is_open = |cx: &VisualTestContext| app.read_with(cx, |app, _| app.overview.is_open());
     press("console.input", cx);
     assert!(is_open(cx));

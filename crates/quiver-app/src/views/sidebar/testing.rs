@@ -12,6 +12,7 @@ use quiver_theme::Mode;
 use super::Sidebar;
 use crate::demo::testing::demo_app;
 use crate::model::AppModel;
+use crate::views::showing::click;
 use crate::views::starting::testing::{core_app, GAME};
 use crate::window::testing::{rooted, wear};
 
@@ -101,7 +102,7 @@ pub(super) fn press(
 ) {
     let at = cx.debug_bounds(selector).expect(selector).center();
     cx.simulate_mouse_move(at, None, Modifiers::none());
-    cx.simulate_click(at, Modifiers::none());
+    click(cx, selector);
     let_it_fold(cx);
 }
 

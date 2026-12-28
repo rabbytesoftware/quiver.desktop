@@ -1,5 +1,6 @@
 use gpui::{
-    px, size, App, Context, Entity, Modifiers, Render, TestAppContext, VisualTestContext, Window,
+    px, size, App, Context, Entity, Modifiers, MouseButton, Pixels, Point, Render, TestAppContext,
+    VisualTestContext, Window,
 };
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
@@ -44,13 +45,29 @@ pub fn is_shown(
     window.debug_bounds(kept(selector)).is_some()
 }
 
+fn place_of(
+    window: &mut VisualTestContext,
+    selector: &'static str,
+) -> Point<Pixels> {
+    let bounds = window.debug_bounds(selector);
+    let bounds = bounds.unwrap_or_else(|| panic!("{selector} is not on the page"));
+    let at = bounds.center();
+    let sight = window.update(|window, _| window.viewport_size());
+    let is_in_sight = at.x < sight.width && at.y < sight.height && at.x.min(at.y) >= px(0.0);
+    assert!(is_in_sight, "{selector} is outside the window: {at:?}");
+    at
+}
+
 pub fn click(
     window: &mut VisualTestContext,
     selector: &str,
 ) {
-    let bounds = window.debug_bounds(kept(selector));
-    let at = bounds.unwrap_or_else(|| panic!("{selector} is not on the page"));
-    window.simulate_click(at.center(), Modifiers::none());
+    let selector = kept(selector);
+    let (button, held) = (MouseButton::Left, Modifiers::none());
+    let at = place_of(window, selector);
+    window.simulate_mouse_down(at, button, held);
+    let by_then = place_of(window, selector);
+    window.simulate_mouse_up(by_then, button, held);
     window.run_until_parked();
 }
 
@@ -92,4 +109,73 @@ pub fn right_click(
 
 fn kept(selector: &str) -> &'static str {
     Box::leak(selector.to_owned().into_boxed_str())
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::prelude::*;
+    use gpui::{div, MouseDownEvent};
+
+    use super::*;
+
+    const BUTTON: &str = "button";
+
+    #[derive(Default)]
+    struct MovesOnceItIsHeld {
+        has_moved: bool,
+        presses: usize,
+    }
+
+    impl MovesOnceItIsHeld {
+        fn moves_as_soon_as_it_can(
+            &self,
+            cx: &mut Context<Self>,
+        ) {
+            cx.spawn(async move |view, cx| {
+                view.update(cx, |view, cx| {
+                    view.has_moved = true;
+                    cx.notify();
+                })
+            })
+            .detach();
+        }
+    }
+
+    impl Render for MovesOnceItIsHeld {
+        fn render(
+            &mut self,
+            _: &mut Window,
+            cx: &mut Context<Self>,
+        ) -> impl IntoElement {
+            let hold = cx.listener(|view, _: &MouseDownEvent, _, cx| {
+                view.moves_as_soon_as_it_can(cx);
+            });
+            let button = div()
+                .id(BUTTON)
+                .debug_selector(|| BUTTON.into())
+                .size(px(20.0))
+                .on_mouse_down(MouseButton::Left, hold)
+                .on_click(cx.listener(|view, _, _, _| view.presses += 1));
+            let left = if self.has_moved { 200.0 } else { 0.0 };
+            div().pl(px(left)).child(button)
+        }
+    }
+
+    #[gpui::test]
+    fn a_button_that_moves_under_the_press_is_clicked_all_the_same(cx: &mut TestAppContext) {
+        let (view, window) = show(cx, |_| MovesOnceItIsHeld::default());
+        click(window, BUTTON);
+        let seen = view.read_with(window, |view, _| (view.has_moved, view.presses));
+        assert_eq!(seen, (true, 1));
+    }
+
+    #[gpui::test]
+    #[should_panic(expected = "button is outside the window")]
+    fn a_press_outside_the_window_names_what_was_wanted(cx: &mut TestAppContext) {
+        let (_, window) = show(cx, |_| MovesOnceItIsHeld::default());
+        click(window, BUTTON);
+        window.simulate_resize(size(px(100.0), px(100.0)));
+        window.run_until_parked();
+        click(window, BUTTON);
+    }
 }
