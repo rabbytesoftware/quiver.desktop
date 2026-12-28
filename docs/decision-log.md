@@ -993,7 +993,8 @@ one.
 
 Taffy, which lays out for GPUI, measures a text in a row at the width of its longest word as well, and can keep that
 width while the height is that of the full width. The second line of a name then lay over the description. A column
-stretches the text to its own width, so the texts of the large card and of a dialog's header stand in `wrapping_box`.
+stretches the text to its own width, so the texts of the large card, of its notice and of a dialog's header
+stand in `wrapping_box`.
 The page of an arrow gives its README the width in pixels when the side card stands below it, because the lists of
 `gpui-component` lost their text to the same measurement.
 

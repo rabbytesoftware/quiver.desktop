@@ -14,6 +14,7 @@ use crate::style::pressable::{ClickFn, Pressable};
 use crate::surfaces::tooltips::tip::tooltip;
 use crate::surfaces::tooltips::tip_ext::TipExt;
 use crate::text::tracked_text::TrackedText;
+use crate::text::wrapped_text::wrapping_box;
 use crate::tiles::large::large_card::DESCRIPTION_LINES;
 
 const LINE: f32 = 1.45;
@@ -113,13 +114,12 @@ impl RenderOnce for BannerNotice {
         let words = TrackedText::new(self.line.clone(), size, LINE * size, 0.0, ink)
             .weight(FontWeight::MEDIUM)
             .max_lines(DESCRIPTION_LINES);
-        let selector = format!("{}.line", self.id);
-        let line = div()
+        let [selector, painted] = ["line", "words"].map(|part| format!("{}.{part}", self.id));
+        let line = wrapping_box()
             .id(child_id(&self.id, "line"))
             .debug_selector(move || selector)
             .relative()
-            .min_w_0()
-            .child(words)
+            .child(wrapping_box().debug_selector(move || painted).child(words))
             .child(probe(
                 self.id.to_string(),
                 Kind::Text,

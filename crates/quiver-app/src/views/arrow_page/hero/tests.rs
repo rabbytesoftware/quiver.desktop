@@ -5,8 +5,9 @@ use quiver_state::shell::SIDEBAR_DEFAULT;
 use quiver_ui::LargeCardFit;
 use serde_json::json;
 
-use crate::model::{banner_place, OpenedCard};
+use crate::model::{banner_place, OpenedCard, Route};
 use crate::views::arrow_page::testing::{page_of, page_shown, path_of, PageRig};
+use crate::views::open_app::OpenApp;
 use crate::views::starting::testing::{core_app, GAME};
 
 #[gpui::test]
@@ -104,5 +105,24 @@ async fn every_button_of_the_banner_is_as_high_as_the_block_of_a_job(cx: &mut Te
         let row = ROW.map(|part| rig.window.debug_bounds(part).unwrap().size);
         assert_eq!(row[0].height, px(44.0), "{total:?} at {card}");
         assert_eq!(row[1], size(px(44.0), px(44.0)), "{total:?} at {card}");
+    }
+}
+
+#[gpui::test]
+async fn the_words_of_a_notice_have_the_width_of_their_line_in_every_window(
+    cx: &mut TestAppContext
+) {
+    let failed = Route::arrow("github.com/rabbyte/factorio");
+    let mut open = OpenApp::on(failed, cx).await;
+    for width in [1000.0, 1384.0, 1900.0] {
+        open.is_as_large_as((width, 900.0));
+        let parts = [
+            "arrow.notice.line",
+            "arrow.notice.words",
+            "arrow.notice.close",
+        ];
+        let [line, words, close] = parts.map(|part| open.window.debug_bounds(part).expect(part));
+        assert_eq!(words, line, "{width}");
+        assert_eq!(close.left() - line.right(), px(10.0), "{width}");
     }
 }
