@@ -1590,6 +1590,8 @@ fit, and none only shows some that don't.
   Core sends at most 100 results, counted before anything is left out.
 - An arrow of the library is always listed, and so is one whose whole address is typed.
 - The app of an extension that fits isn't offered as an app to search in when the app itself is left out.
+- A search that ends with nothing because of this names the platform. A host that refused or a pass that failed is told
+  instead, for more may have matched there. A chosen tag or source is the reason when nothing left out has it.
 
 ## 2026-12-28 — The way back has the icon that was seen
 

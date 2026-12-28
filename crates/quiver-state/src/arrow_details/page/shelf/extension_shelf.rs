@@ -2,7 +2,7 @@ use super::{ExtensionTab, ShelfInput};
 use crate::arrow_details::settings_dialog::SettingsSection;
 use crate::extensions::{ExtensionGroup, ExtensionsSection};
 use crate::i18n::en::arrow_page::page;
-use crate::i18n::{Key, Params, Translator};
+use crate::i18n::{Params, Translator};
 use crate::search::EmptyState;
 use crate::tile::TileInput;
 
@@ -16,7 +16,7 @@ pub struct ExtensionShelf {
     pub tabs: Vec<ExtensionTab>,
     pub chosen: usize,
     pub cards: Vec<TileInput>,
-    pub line: Option<Key>,
+    pub line: Option<String>,
     pub link: Option<String>,
 }
 
@@ -94,18 +94,23 @@ fn tabs(
     std::iter::once(all).chain(kinds).collect()
 }
 
-fn said_of_nothing(input: &ShelfInput<'_>) -> Option<Key> {
+fn said_of_nothing(
+    input: &ShelfInput<'_>,
+    tr: &Translator,
+) -> Option<String> {
     if !has_words(input) {
         let is_installed = matches!(input.section, ExtensionsSection::Installed(_));
-        return is_installed.then_some(page::NO_EXTENSION);
+        return is_installed.then(|| tr.t(page::NO_EXTENSION));
     }
     match &input.found.empty {
-        Some(EmptyState::Unreachable) => Some(EmptyState::Unreachable.text()),
-        Some(_) => Some(page::NO_EXTENSION),
+        Some(empty @ (EmptyState::Unreachable | EmptyState::OnlyUnfit { .. })) => {
+            Some(empty.text(tr))
+        }
+        Some(_) => Some(tr.t(page::NO_EXTENSION)),
         None => input
             .found
             .narrowed_to_nothing
-            .then_some(page::NO_EXTENSION),
+            .then(|| tr.t(page::NO_EXTENSION)),
     }
 }
 
@@ -146,7 +151,7 @@ impl ExtensionShelf {
         Self {
             is_shown: has_something(input),
             placeholder: tr.t_with(page::SEARCH_EXTENSIONS, &search),
-            line: said_of_nothing(input).filter(|_| cards.is_empty()),
+            line: said_of_nothing(input, tr).filter(|_| cards.is_empty()),
             link: link_to_all(count_of_all(input).max(cards.len()), &title, tr),
             cards: cards
                 .into_iter()
@@ -364,7 +369,8 @@ mod tests {
                 found: &found,
             };
             let shelf = ExtensionShelf::of(&input, &Translator::default());
-            let seen = (shelf.is_shown, shelf.line, shelf.cards.len());
+            let line = line.map(|line| Translator::default().t(line));
+            let seen = (shelf.is_shown, shelf.line.clone(), shelf.cards.len());
             assert_eq!(seen, (is_shown, line, 0), "{words} {kind:?}");
             assert_eq!(counts(&shelf), [("All", 0), ("Themes", 0), ("Tools", 0)]);
         }
@@ -382,17 +388,25 @@ mod tests {
             empty,
             ..ResultsModel::default()
         };
+        let tr = Translator::default();
+        let no_extension = Some(tr.t(page::NO_EXTENSION));
+        let unfit = EmptyState::OnlyUnfit {
+            platform: "linux/amd64".into(),
+        };
+        let narrowed_to_unfit = ResultsModel {
+            empty: Some(unfit.clone()),
+            ..narrowed.clone()
+        };
         for (found, line) in [
             (ended(None), None),
-            (narrowed, Some(page::NO_EXTENSION)),
-            (
-                ended(Some(EmptyState::EmptyEverywhere)),
-                Some(page::NO_EXTENSION),
-            ),
+            (narrowed, no_extension.clone()),
+            (ended(Some(EmptyState::EmptyEverywhere)), no_extension),
             (
                 ended(Some(EmptyState::Unreachable)),
-                Some(EmptyState::Unreachable.text()),
+                Some(EmptyState::Unreachable.text(&tr)),
             ),
+            (ended(Some(unfit.clone())), Some(unfit.text(&tr))),
+            (narrowed_to_unfit, Some(unfit.text(&tr))),
         ] {
             let shown = shelf(&library(), "zz", None, &found);
             assert_eq!((shown.line, shown.link), (line, None));

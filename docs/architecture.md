@@ -96,7 +96,8 @@ What the store keeps, and why:
 - Neither lane names a platform. `SearchPage` leaves out what isn't made for the host in use (`library/listing.rs`), as
   Discover does, unless the setting lists it. Both get the platform from `AppModel::lists_only_for`. The local lane asks for
   quiver.core's largest `limit`, 100, because sorting and narrowing work on the answer Desktop holds. Core counts those
-  100 before anything is left out, so with more matches than that an arrow that fits can be missing.
+  100 before anything is left out, so with more matches than that an arrow that fits can be missing. When every host has
+  answered and nothing is left to show for this reason alone, `EmptyState::OnlyUnfit` names the platform.
 - `SearchSession` keeps the host its search was asked on. On another host the same words are searched anew: what was
   found goes at once, and an answer of the host before is dropped (`Control`). Without words nothing is asked. A host
   that comes back is asked again only when the search on it had failed.

@@ -5,7 +5,7 @@ mod results_model;
 mod shelves;
 mod source_line;
 
-use self::answer::whole_answer;
+use self::answer::{matched, whole_answer};
 use self::shelves::Shelves;
 use super::narrow::{apply_selection, is_narrowed};
 use super::offered::{offered_facets, FacetColumn};
@@ -21,7 +21,8 @@ pub use source_line::SourceLine;
 
 pub fn build_results(input: &ResultsInput<'_>) -> ResultsModel {
     let extensions = input.extensions();
-    let answer = whole_answer(input, &extensions);
+    let matched = matched(input, &extensions);
+    let answer = whole_answer(input, &matched);
     let narrowed = apply_selection(&answer, input.selection);
     let shown = sort_entries(&narrowed, input.sort);
     let count = shown.len();
@@ -37,7 +38,7 @@ pub fn build_results(input: &ResultsInput<'_>) -> ResultsModel {
         pass_failed: input.pass_failed,
         sortable: is_settled(input),
         source_line: input.summary.map(SourceLine::of),
-        empty: EmptyState::of(input, &answer),
+        empty: EmptyState::of(input, &matched, &answer),
         facets: facets(input, &answer),
         answer,
     }

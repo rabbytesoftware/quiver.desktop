@@ -18,6 +18,7 @@ pub const SORT_STARS: Key = Key::new("search.sort.stars");
 pub const NO_APPS: Key = Key::new("search.for.none");
 pub const NO_TAGS: Key = Key::new("search.facet.noTags");
 pub const NARROW_CLEAR: Key = Key::new("search.narrow.clear");
+pub const RESULTS_ONLY_UNFIT: Key = Key::new("search.results.onlyUnfit");
 pub const NARROW_EMPTY: Key = Key::new("search.narrow.empty");
 pub const INSPECTOR_TITLE: Key = Key::new("search.inspector.title");
 pub const INSPECTOR_DESCRIPTION: Key = Key::new("search.inspector.description");
@@ -65,6 +66,10 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (
         RESULTS_EMPTY_WITH_REFUSAL,
         Message::Text("Nothing matched on the hosts that answered."),
+    ),
+    (
+        RESULTS_ONLY_UNFIT,
+        Message::Text("Nothing that matched is made for {platform}."),
     ),
     (SHELF_VAULT, Message::Text("In your library")),
     (SHELF_NETWORK, Message::Text("From the network")),

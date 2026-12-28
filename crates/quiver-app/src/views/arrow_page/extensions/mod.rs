@@ -215,7 +215,7 @@ impl Extensions {
         &self,
         cx: &Context<Self>,
     ) -> Option<Div> {
-        let words = self.app.read(cx).t(self.shelf.line?);
+        let words = self.shelf.line.clone()?;
         let quiet = cx.quiver().palette.muted_foreground;
         let shown = div()
             .relative()

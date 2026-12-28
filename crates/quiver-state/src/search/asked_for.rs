@@ -16,4 +16,12 @@ impl AskedFor<'_> {
     ) -> bool {
         is_listed(found, self.library, self.only_for) || is_address_of(self.words, found)
     }
+
+    pub(super) fn left_out<'e>(
+        &self,
+        found: impl IntoIterator<Item = &'e SearchEntry>,
+    ) -> Vec<&'e SearchEntry> {
+        let found = found.into_iter();
+        found.filter(|found| !self.lists(found)).collect()
+    }
 }

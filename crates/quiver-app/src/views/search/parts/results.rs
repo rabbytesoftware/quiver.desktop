@@ -29,7 +29,8 @@ pub(in crate::views::search) fn results(
         return nothing(view, empty, cx);
     }
     if model.narrowed_to_nothing {
-        return words("search.empty", text::NARROW_EMPTY, view, cx);
+        let said = view.app.read(cx).t(text::NARROW_EMPTY);
+        return words("search.empty", said, cx);
     }
     let vault = (!model.vault.is_empty()).then(|| {
         labelled("search.shelf.vault", model.vault_title, view, cx).child(cards(
@@ -101,8 +102,9 @@ fn nothing(
     empty: &EmptyState,
     cx: &Context<SearchView>,
 ) -> Div {
+    let said = empty.text(&view.app.read(cx).translator);
     if *empty != EmptyState::Unreachable {
-        return words("search.empty", empty.text(), view, cx);
+        return words("search.empty", said, cx);
     }
     let retry = view.app.read(cx).t(app::CRASH_RETRY);
     let (session, ask) = (view.session.clone(), view.path.ask());
@@ -110,7 +112,7 @@ fn nothing(
         .label(retry.clone())
         .child(probe("search.error.retry", Kind::Button, retry, true, ""))
         .on_click(move |_, _, _| session.restart(ask.clone()));
-    words("search.error", empty.text(), view, cx)
+    words("search.error", said, cx)
         .flex()
         .flex_col()
         .items_start()
@@ -120,11 +122,9 @@ fn nothing(
 
 fn words(
     id: &'static str,
-    key: Key,
-    view: &SearchView,
+    said: String,
     cx: &Context<SearchView>,
 ) -> Div {
-    let said = view.app.read(cx).t(key);
     let reported = probe(id, Kind::Other, said.clone(), true, "");
     div()
         .debug_selector(|| id.into())

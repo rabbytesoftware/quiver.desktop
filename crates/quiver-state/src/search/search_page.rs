@@ -72,7 +72,7 @@ impl SearchPage<'_> {
             only_for: self.only_for,
         };
         let known = self.state.local.iter().chain(&self.state.streamed);
-        let left_out = known.filter(|found| !asked.lists(found));
+        let left_out = asked.left_out(known).into_iter();
         left_out
             .map(|found| bare_namespace(&found.namespace))
             .collect()

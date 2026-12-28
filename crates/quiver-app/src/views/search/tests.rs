@@ -1,9 +1,9 @@
 use gpui::{size, Entity, TestAppContext, VisualTestContext};
 use gpui_component::Root;
 use quiver_state::core_api::{ApiResult, FakeCoreApi, Method};
-use quiver_state::domain::LOCAL_CONNECTION_ID;
-use quiver_state::search::AppInField;
-use quiver_state::store::SearchJob;
+use quiver_state::domain::{DiscoverySummary, LOCAL_CONNECTION_ID};
+use quiver_state::search::{AppInField, EmptyState};
+use quiver_state::store::{SearchJob, SearchPhase};
 use serde_json::json;
 use tokio::sync::Notify;
 
@@ -309,4 +309,51 @@ async fn an_open_search_follows_the_switch_and_the_platform_of_the_host(cx: &mut
     go_to(&app, &core, "lab", MAC, window).await;
     wait_for(&view, window, |view| shown(view).len() == 2).await;
     assert_eq!(read(window), [kept, mac]);
+}
+
+#[gpui::test]
+async fn a_search_that_found_only_what_is_made_for_another_platform_says_so(
+    cx: &mut TestAppContext
+) {
+    let (app, core) = core_app(cx).await;
+    app.update(cx, |app, _| app.demo = false);
+    core.route(Method::Get, RUST, json!([]));
+    go_to(&app, &core, LOCAL_CONNECTION_ID, LINUX, cx).await;
+    let (view, window) = show(&app, SearchPath::everything("rust"), cx);
+    let phase = |view: &SearchView| view.session.store.snapshot().phase;
+    wait_for(&view, window, |view| phase(view) == SearchPhase::Local).await;
+    let read = |window: &mut VisualTestContext| {
+        window.run_until_parked();
+        view.read_with(window, |view, _| {
+            (view.results.empty.clone(), view.results.is_asking)
+        })
+    };
+    view.read_with(window, |view, _| {
+        let store = &view.session.store;
+        store.begin_pass(SearchJob {
+            id: "job-1".into(),
+            expires_at: String::new(),
+        });
+        store.receive(made_for("rust", &[MAC]));
+    });
+    assert_eq!(read(window), (None, true));
+    view.read_with(window, |view, _| {
+        let store = &view.session.store;
+        store.end_pass(DiscoverySummary {
+            job_id: "job-1".into(),
+            query: "rust".into(),
+            found: 1,
+            verified: 1,
+            skipped: 0,
+            providers: Vec::new(),
+        });
+        store.settle(Vec::new());
+    });
+    let only_unfit = EmptyState::OnlyUnfit {
+        platform: LINUX.into(),
+    };
+    assert_eq!(read(window), (Some(only_unfit), false));
+    app.update(window, |app, cx| app.list_unfit(true, cx));
+    assert_eq!(read(window), (None, false));
+    assert_eq!(lists(&view, window), ["github.com/acme/rust"]);
 }

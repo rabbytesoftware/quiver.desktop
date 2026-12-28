@@ -2,6 +2,7 @@ use super::super::app_page::AppPage;
 use super::super::asked_for::AskedFor;
 use super::super::narrow::Selection;
 use super::super::sort::SortKey;
+use super::SourceLine;
 use crate::domain::{ArrowEntry, DiscoverySummary, SearchEntry};
 use crate::store::SearchPhase;
 
@@ -35,16 +36,20 @@ impl ResultsInput<'_> {
         is_under_way && !self.has_no_words() && !self.local_error && !self.pass_failed
     }
 
-    pub(super) fn lists(
-        &self,
-        found: &SearchEntry,
-    ) -> bool {
-        let asked = AskedFor {
+    pub(super) fn is_answered_by_all(&self) -> bool {
+        let is_whole = !self.is_asking() && !self.pass_failed && !self.local_error;
+        let unavailable = self
+            .summary
+            .map_or(0, |summary| SourceLine::of(summary).unavailable);
+        is_whole && unavailable == 0
+    }
+
+    pub(super) fn asked(&self) -> AskedFor<'_> {
+        AskedFor {
             words: self.query,
             library: self.library,
             only_for: self.only_for,
-        };
-        asked.lists(found)
+        }
     }
 
     pub(super) fn extensions(&self) -> Vec<ArrowEntry> {

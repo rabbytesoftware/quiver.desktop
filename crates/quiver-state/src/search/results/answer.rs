@@ -6,19 +6,30 @@ use super::ResultsInput;
 use crate::domain::{is_quiver_own_component, ArrowEntry, SearchEntry};
 use crate::namespace::bare_namespace;
 
-pub(super) fn whole_answer(
+pub(super) fn matched(
     input: &ResultsInput<'_>,
     extensions: &[ArrowEntry],
 ) -> Vec<SearchEntry> {
     let mut kept = installed_in(extensions);
     kept.extend_from_slice(input.local);
-    let mut seen = BTreeSet::new();
     relevant_local(&kept, input.query)
         .into_iter()
         .chain(input.streamed.iter().cloned())
         .filter(|entry| input.show_self_components || !is_quiver_own_component(&entry.namespace))
-        .filter(|entry| input.lists(entry))
-        .filter(|entry| seen.insert(bare_namespace(&entry.namespace).to_owned()))
+        .collect()
+}
+
+pub(super) fn whole_answer(
+    input: &ResultsInput<'_>,
+    matched: &[SearchEntry],
+) -> Vec<SearchEntry> {
+    let asked = input.asked();
+    let mut seen = BTreeSet::new();
+    matched
+        .iter()
+        .filter(|entry| asked.lists(entry))
+        .filter(|entry| seen.insert(bare_namespace(&entry.namespace)))
+        .cloned()
         .collect()
 }
 
@@ -50,7 +61,7 @@ mod tests {
                 streamed: &streamed,
                 ..settled("rust")
             };
-            assert_eq!(whole_answer(&input, &[]), expected);
+            assert_eq!(whole_answer(&input, &matched(&input, &[])), expected);
         }
     }
 
@@ -67,7 +78,7 @@ mod tests {
                 show_self_components,
                 ..settled("rust")
             };
-            assert_eq!(whole_answer(&input, &[]), expected);
+            assert_eq!(whole_answer(&input, &matched(&input, &[])), expected);
         }
     }
 }
