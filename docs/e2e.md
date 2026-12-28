@@ -132,7 +132,7 @@ not copy it):
 | `screen` | the windows as the X server sees them: `windows_titled(title)`, `window_titled(title)` (fails unless there is exactly one), `until_shown(title, holds)`, which waits for the server's own events (`x_events`). |
 | `arrow_windows` | the windows of arrows: `wait_window(title)` (exactly one, with its page), `wait_no_window(title)`, `wait_at_rest(app, identity)`; and what the app knows of them (`wait_open`, `wait_served`). |
 | `checks` | `partial` (how much of a file Core keeps), `printed` (what an arrow prints, from Core's output channel), `queue` (the jobs of the download queue), `server` (whether an arrow answers on its port), `PlacedApp` (where the desktop entry and the command of `e2e-app` lead, and what opens). |
-| `desktop` | the desktop around Quiver: `browser` (a stand-in for `xdg-open`), `ink` (how wide and high the white on a picture is), `native_menu`, `version_menu` (chooses a channel), `window_manager`. |
+| `desktop` | the desktop around Quiver: `browser` (a stand-in for `xdg-open`), `ink` (how wide and high the white on a picture is), `native_menu`, `version_menu` (chooses a channel), `native_alert` (`shown(app, words)` waits for the system's alert with exactly that title, text and buttons; `close` presses its OK and waits until the main window has the keyboard; `agree` goes on in a question), `window_manager`. |
 | `folder_events`, `process_end` | what the file system says (`Home::until(what, limit, check)` is the way in) and the end of a process (`end_of(pid)`). |
 | `wait` | `within(what, limit, wait)`: a time limit that ends a wait which failed. Nothing here sleeps or asks again by the clock. |
 
@@ -146,7 +146,10 @@ itself), `remote.toast` (label: what it says) with `remote.toast.close` while it
 `tile.<namespace>.badge` (label: the badge text) and the `[focused]`
 suffix on `sidebar.search`'s state. App signals: `first-frame`, `core.ready`, `connection.ready:<id>`,
 `connection.announced:<id>` (after a start or a switch: announcing Quiver to that Core is over, or was left out),
-`route:<path>`.
+`route:<path>`, `alert.native.open:<words>` (Linux: the title, the text and the buttons of the system's alert that is
+shown, each on a line of its own).
+
+A refused press is in no node: look for its alert. `arrow.notice` is a job or a run that failed later.
 
 The tabs of the sidebar are `sidebar.mode.{discover,library,downloads}` (state `selected`). Only the page of a
 tab lights it.
@@ -176,10 +179,10 @@ A row that shows a value has it as the label of `<row>.value`.
 | Tab | Ids |
 | --- | --- |
 | All of them | `screen.settings`, `settings.tab.{general,appearance,remote,engine,developer}`, `settings.search`, `settings.search.clear` |
-| General | `settings.language`, `settings.about.{desktop,core}` (`.update`, `.retry`), `settings.about.updates`, `settings.about.check` |
+| General | `settings.language`, `settings.about.{desktop,core}` (`.update`), `settings.about.updates`, `settings.about.check` |
 | Appearance | `settings.theme.{auto,manual}`, `theme-*` (the editor), `settings.side.{left,right}` |
 | Remote control | `remote.control` (state `checked`), `remote.row.<host>` (`.switch`, `.remove`), `remote.add`, `remote.add.{name,url,code,continue,back,cancel,submit}`, `remote.rename.{name,save,cancel}` |
-| Engine | `settings.engine.{port-start,port-end}`, `settings.engine.{logs-disk,logs-level}`, `settings.engine.channel-select`, `settings.engine.channel.retry`, `settings.engine.path.setup`, `settings.engine.retry`, `settings.core.{installed,available,actions}`, `settings.core.{check,update,retry}` |
+| Engine | `settings.engine.{port-start,port-end}`, `settings.engine.{logs-disk,logs-level}`, `settings.engine.channel-select`, `settings.engine.channel.retry`, `settings.engine.path.setup`, `settings.engine.retry`, `settings.core.{installed,available,actions}`, `settings.core.{check,update}` |
 | Developer | `settings.autoregister`, `settings.config.<option>`, `settings.indicator`, `settings.own-components`, `settings.console.open` |
 
 ### Ids of an arrow's page
@@ -187,11 +190,11 @@ A row that shows a value has it as the label of `<row>.value`.
 | Part | Ids |
 | --- | --- |
 | The page | `screen.arrow`, `arrow.missing`, `arrow.error.{retry,engine}` |
-| Banner | `arrow.hero.banner` (label: the name), `arrow.action.<action>` (the actions of `home.featured`, and `run` for a custom method), `arrow.progress` (label: what it does, state: the step), `arrow.job.{pause,resume,now,cancel}`, `arrow.preview`, `arrow.preview.steps`, `arrow.preview.configure`, `arrow.more`, `arrow.notice`, `arrow.notice.{action,close}` |
+| Banner | `arrow.hero.banner` (label: the name), `arrow.action.<action>` (the actions of `home.featured`, and `run` for a custom method), `arrow.progress` (label: what it does, state: the step), `arrow.job.{pause,resume,now,cancel}`, `arrow.preview`, `arrow.preview.steps`, `arrow.preview.configure`, `arrow.more`, `arrow.notice`, `arrow.notice.close` |
 | Under the banner | `arrow.open-settings`, `arrow.open-inspect`, `arrow.parent`, `arrow.auto-made`, `arrow.link.<link>` |
 | Side card | `arrow.version.{channel,version}` (before the arrow is in the library), `arrow.own-versions`, `arrow.build-match`, `arrow.runs-on`, `arrow.requirements`, `arrow.network`, `arrow.maintainers` |
 | Extensions | `arrow.extensions`, `arrow.extensions.search`, `arrow.extensions.kind.<kind>`, `arrow.extensions.open-in-search`, `arrow.extensions.none` |
-| Settings | `arrow.settings`, `arrow.settings.{general,variables,version,extensions,dependencies}` (state `selected`), `arrow.settings.value.<variable>` (state `value=<value>`, empty for a secret), `arrow.settings.version.{channel,version}`, `arrow.settings.status`, `arrow.settings.{apply,cancel,close,update,uninstall,remove,ask-again}`, for an extension `arrow.settings.<action>.<ns>`, `arrow.settings.uninstall.<ns>` and what it offers after a refusal, `arrow.settings.configure.<ns>` |
+| Settings | `arrow.settings`, `arrow.settings.{general,variables,version,extensions,dependencies}` (state `selected`), `arrow.settings.value.<variable>` (state `value=<value>`, empty for a secret), `arrow.settings.version.{channel,version}`, `arrow.settings.status`, `arrow.settings.{apply,cancel,close,update,uninstall,remove,ask-again}`, for an extension `arrow.settings.<action>.<ns>`, `arrow.settings.uninstall.<ns>` |
 | Inspect | `arrow.inspect`, `arrow.inspect.{what-it-does,manifest}` (state `selected`), `arrow.inspect.platform`, `arrow.inspect.close` |
 
 ### Ids of an arrow's own window

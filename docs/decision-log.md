@@ -507,7 +507,7 @@ From the RFC of the look:
   is gone.
 - https is never tried without a redirect, now or earlier on that server. A Core that answers over http without one stays on http, as before.
 - What a person sees when the certificate isn't valid: "The certificate of <host> isn't valid", under the address in the
-  dialog for a new remote and in the toast at a switch. The connection in use stays in use. That is so for an address
+  dialog for a new remote and in the alert at a switch. The connection in use stays in use. That is so for an address
   saved with https too.
 - reqwest doesn't say that a certificate was the reason, and the text of the error differs per system. So after an error
   of TLS `transport/http/certificate.rs` makes two handshakes of its own and sends nothing over them. The certificate is
@@ -676,10 +676,9 @@ changes. The views keep the result and draw it.
 Both windows live beside the page. Settings stays with the page when it is closed, so what was typed is there when it
 is opened again, not saved yet, and masked again. It goes when the page is left. What was typed goes along when the
 arrow is switched to another version, and not when another version is shown because the first one is gone. A save that
-fails once the window is closed is told in a toast, with the names of the variables and never a value.
+fails is told in the system's alert, with the names of the variables and never a value.
 
-Both close when the arrow is gone, because they have nothing to draw. One that stayed in the list of open dialogs would
-count as open: a save that fails would be told in a dialog that nobody sees.
+Both close when the arrow is gone, because they have nothing to draw.
 
 A masked field is neither copied nor cut. `gpui-component` copies the text itself, so the kit's `Input` takes both
 actions before the editor gets them.
@@ -1102,7 +1101,8 @@ part in the order of the Tab key and has the focus ring of Quiver's kit.
   opened meanwhile gets the config after the changes that still wait, and shows none before that.
 - What is asked of a Core goes to the connection that was in place when its turn came, and only if that is the host it is
   meant for. The rest is dropped.
-- A change that Core refuses after its page was left is told in a toast, in Core's words.
+- A change that Core refuses after its page was left is told in the system's alert, in Core's words. While its page is
+  open the value says it at its field.
 - What was typed in a field is sent when the page is left, for a key or the bar closes the page before the field loses
   the keyboard.
 - Every control of the theme's editor is a stop for Tab, except for the colours in the field: they are placed with the
@@ -1118,7 +1118,7 @@ part in the order of the Tab key and has the focus ring of Quiver's kit.
 - A failure is also over when the row was updated since without a job: its commit is another one than the first that was
   read after the failure was known, or it was installed after the job ended. That Core offers nothing is no evidence,
   for a release that was withdrawn or has no manifest can't be offered either. "Up to date" isn't said above a failure
-  that is still told, nor above a refused request. The last run is over with its job, and also when the commit changed
+  that is still told. The last run is over with its job, and also when the commit changed
   after it was read, so it doesn't come back when the queue is cleared.
 - A row that was replaced without a job before Quiver first read it after the failure can't be told from one that wasn't:
   Core stamps the time of installing for an install, not for an update, and a job doesn't name its commit.
@@ -1132,9 +1132,9 @@ part in the order of the Tab key and has the focus ring of Quiver's kit.
   and each time Core is back. A read that failed waits for one of these too. Only the answer of the newest read counts,
   and none of an earlier visit to the same host does. A check that found nothing says so when that answer is there.
   What a check found goes when the version or the commit changes. When another row of the part is shown, only an update
-  on its way is kept. A failure of it is told in a toast then, and the page of Settings stays.
-- A refused update or check is told until the row updates, has a newer job, another version or another commit. An answer
-  that was lost, so one without a status, isn't told when the job is there; a refusal is.
+  on its way is kept.
+- A refused update or check is told in the system's alert, once. An answer that was lost, so one without a status, isn't
+  told when the job is there; a refusal is.
 - Which job of a row is the newest is kept with the downloads of the host, and the page of an arrow and Settings both ask
   there. It is told by the order in which Quiver heard of the jobs, for the clock of Core can be set back; its time
   counts only among jobs that are heard at once. A job that is still going on when the newest has left or ended is the
@@ -1149,7 +1149,7 @@ part in the order of the Tab key and has the focus ring of Quiver's kit.
   nothing can tell, the run is shown.
 - An update on its way is kept for its row and its host, so it isn't offered again when another row or another host was
   shown in between. That holds too for one that was allowed while another row or host was shown. With
-  Core away such a yes sends nothing, and a toast says that Core is away.
+  Core away such a yes sends nothing, and the system's alert says that Core is away.
 - "Updates" in General checks both parts of Quiver at once. Quiver Desktop offers its update only while this computer
   is in use, for Core installs it, and the Core of another host would install it there.
 - What was typed or sent for one Core is dropped when another host is shown.
@@ -1560,3 +1560,26 @@ is the one question that is left.
 
 The library's list has the platforms of an arrow's first version for all of its versions. `startable` is told for each,
 and only a version with a target for the host has it, so such a row is offered whatever the list says.
+
+## 2026-12-28 — A press that is refused is answered by the system's alert
+
+A line that changes in the banner is seen by nobody who has just pressed Install, and a toast without the reason leaves
+them to guess. So whatever a person did in Quiver's windows and can't be done is told in the system's alert, with the
+whole reason, and nothing of it stays behind on a page. The banner is for what comes later without a press.
+
+- The refusals of a window and the notices of an arrow's window have owners of their own (`WaitingRefusals`,
+  `arrow_windows/telling.rs`). A page can ask for files without end, so its notices have a limit and are never repeated
+  while one waits. A refusal follows a press, so none is dropped, and only the same one twice in a row is told once.
+- A refusal that finds no alert to be shown in goes to a pinned toast. An `Auto` one would give way to the next, and one
+  of two refusals would be lost.
+- What Core refused on a host that was left meanwhile keeps Core's reason, for it is about what was pressed. What could
+  no longer be sent says that another host is in use.
+- What Quiver does by itself is no press. Going back to a host after a restart, or losing one, stays a toast.
+- "Couldn't save the settings" is the title for a change of Settings without a field of its own. A value that Core
+  refuses while its field is shown stays beside it, like any value of a form that isn't valid.
+- "Try again" beside a refused update, check or change of Settings is gone with the line it stood beside: the button that
+  was pressed is still there.
+- `Starts` takes an arrow out of the library through the removal it already has, with its checks. So an arrow that
+  another one needs meanwhile stays, and the log says so.
+- On Linux the dialog itself tells the bridge its words once it is shown, read from its labels. The box has no
+  accessibility bus, and a question asked of the request would only prove what was wanted.

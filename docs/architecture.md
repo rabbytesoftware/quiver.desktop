@@ -300,7 +300,7 @@ Every decision behind the arrow page, an app's extensions, downloads and saved s
 | --- | --- |
 | `arrow_details/banner` | The main button, the icon buttons, the menu and the progress block, from the state and the job |
 | `arrow_details/page` | Everything on the page of an arrow, from its detail, the library and the queue |
-| `arrow_details/page/notice` | The one line of the banner about what went wrong, without the arrow's name, the whole line for its tooltip, and what closing it closes |
+| `arrow_details/page/notice` | The one line of the banner about a job or a run that failed later, without the arrow's name, the whole line for its tooltip, and what closing it closes |
 | `arrow_details/run_failure` | Why a run failed, and which run broke a job, for the banner and for Downloads |
 | `arrow_details/settings_dialog` | The sections of an arrow's Settings and their rows |
 | `arrow_details/job_failure` | Why a download job failed, with the dependencies that did |
@@ -310,7 +310,8 @@ Every decision behind the arrow page, an app's extensions, downloads and saved s
 | `arrow_details/readme` | The blocks a README is shown in |
 | `arrow_details/reading` | Which version a page shows, and its detail as Core sends it |
 | `arrow_details/invoke` | Every start of a method |
-| `arrow_details/tries` | What a person asked for, whether it is under way, and why it failed |
+| `arrow_details/tries` | What a person asked for, whether it is under way, and what can refuse it |
+| `refused` | How a refused press reads: its title, its reason and the way on, and which one is told next |
 | `arrow_details/version` | Channels, when Switch is offered, and the release of Quiver's own row |
 | `arrow_details/variable_form` | The settings form and its limits, filled from what is saved |
 | `consent` | Which permissions to ask for, and which an earlier yes covers |
@@ -334,18 +335,37 @@ than five minutes.
 The same start, uninstall or removal is never sent twice at once. A second start or uninstall answers `UnderWay`, as
 does one of a method that the arrow already runs. Stop of an arrow that has stopped answers `UpToDate`.
 
-`Starts::tries` keeps the last failure of each arrow on each host: what was tried, and Core's message, the platform, the
-fields that don't fit or the release that wasn't found. It goes when it is closed, when Core has taken a later try, or
-when a later try fails and gives its own reason. A try that ends in a question about consent leaves it. An uninstall
-that takes too long to follow is no failure. `HostChanged` and `Replaced` are none either, and leave an earlier one.
+A start that put its arrow in the library and is refused takes it out again, before it answers. An arrow that was there
+already stays, and so does one whose job began. When it can't be taken out, that is logged and the answer is about the
+start.
 
-In `quiver-app`, `views/starting` is the way to it for the sidebar and the cards. It opens the consent dialog, or the
-arrow's page when a try failed. When the person went to another page meanwhile, a toast says what failed and for which
-arrow, and the reason waits on the arrow's page. A late `OpenParent` is told in the same way. An answer that arrives
-after the host changed is dropped. What was opened with `open_modal_of_this_host` closes when the host changes; `AppModel` sees to it. The dialog gives a yes back to who asked
-for it. A window over the page, such as an arrow's Settings, names itself in `AskedFrom::Modal`: while it is open it
-says a failure itself and the page stays. An update card in Settings calls `Starts` itself, because the card shows the result, also after a yes. It hands
-over every other answer, and every answer that comes after Settings was closed.
+`Starts::tries` keeps which runs were closed in the banner and what is being sent.
+
+In `quiver-app`, `views/starting` is the way to it for the page, the sidebar and the cards. It opens the consent dialog
+and tells what was refused. An answer that comes after the host changed is told as well: Core's own reason when Core
+gave one, else that another host is in use. What was opened with `open_modal_of_this_host` closes when the host changes;
+`AppModel` sees to it. The dialog gives a yes back to who asked for it. A late `OpenParent` opens nothing when the
+person went to another page, and is told instead. An update card in Settings calls `Starts` itself, because the card
+shows the update on its way, also after a yes.
+
+### A press that is refused
+
+What a person did in Quiver's windows and what came back refused, or couldn't be sent, is told in the system's alert.
+Its title says what failed, its text is the whole reason.
+
+- `quiver-state/src/refused` makes a `RefusedPress` of it. `reason_of` turns every error into a sentence without a code,
+  JSON, or the address of a socket. A `WayOn` is the one other button: "Add to Library anyway", or "Configure", which
+  opens the arrow's Settings at Variables. Everything else has OK alone.
+- `model/refusals.rs` takes it (`refuse`) and `WaitingRefusals` keeps the order: one is told at a time, the next when
+  that alert has ended, and none while another alert or question is open. The same one isn't told twice in a row.
+- `views/refused` shows it over the main window. Where no alert can be shown, a pinned toast says it, with the reason.
+- The banner has only what comes later without a press: a job or a run that failed, an arrow that Quiver lost track of
+  and one that isn't made for the host.
+- A toast tells what nobody pressed: a host that is lost by itself, a file or tree of Quiver's own that can't be read or
+  written. A value of a form that isn't valid is told at its field.
+
+The notices of an arrow's own window are kept by `arrow_windows/telling.rs`. They have a limit, are never repeated while
+one waits, and end with their window.
 
 A `StartRequest` names its host. A start takes one `PinnedApi` for that host and uses it to the end, so a switch in
 between can't send one host's secrets to another. A request made for another host answers `HostChanged`.
@@ -402,7 +422,7 @@ An arrow is known by its host and its namespace with the version.
   be reached, the window only closes.
 - When the arrow stops, for whatever reason, its window closes. So do all of them when Quiver shows another host, and
   no arrow of the host before is stopped.
-- A window that can't be opened, or whose page can't be made, is told in a toast. The arrow goes on.
+- A window that can't be opened, or whose page can't be made, is told in the system's alert. The arrow goes on.
 
 ### Saved settings
 
@@ -475,7 +495,7 @@ until then, and saving or clearing the field takes the mark off.
 Several values are saved one after the other by one `Saving`. It remembers how often the arrow had left when it began:
 removed, switched to another version, or missing from the library because another client removed it. Once the arrow has
 left again, every value that is still to be saved answers `ArrowGone`, so nothing is written for an arrow whose settings
-were deleted. The Settings of the arrow say it at the field, or a toast does when they are closed.
+were deleted. The system's alert names the values that weren't saved.
 
 Marks and answers aren't values. A version that has only these is one with nothing saved: a switch from it replaces
 nothing, and values can move to it. The other version gets its marks, but only for variables that it has no value of,
@@ -607,8 +627,8 @@ touches a system directly in five places, because each needs a type of wry, muda
 - `embedded/native/linux/`: GTK, gdkx11 and WebKitGTK.
 - `services/native_menu/`: the system's menu, through muda or GTK.
 - `services/motion/gtk_motion.rs`: whether GTK animates (`gtk-enable-animations`), read and followed on its thread.
-- `services/native_alert/`: the system's question before something is lost, and its notice that a page's file wasn't
-  saved, as a sheet, a GTK dialog or a task dialog.
+- `services/native_alert/`: the system's question before something is lost, and its notice that a press was refused or a
+  page's file wasn't saved, as a sheet, a GTK dialog or a task dialog.
 
 ## One Quiver for each data folder
 
