@@ -15,7 +15,7 @@ use gpui::{App, Context, Entity};
 use quiver_state::arrow_details::banner::Action;
 use quiver_state::arrow_details::invoke::{StartAnswer, StartRequest};
 
-use self::refusing::{refuse_without_core, title_of, with_its_name};
+use self::refusing::{is_without_core, refuse_without_core, title_of, with_its_name};
 use crate::bridge::spawn_action;
 use crate::model::AppModel;
 
@@ -54,8 +54,8 @@ pub fn start_from(
 ) {
     app.update(cx, |model, cx| {
         let request = with_its_name(request, model);
-        if refuse_without_core(model, |model| title_of(&request, model), cx) {
-            return;
+        if is_without_core(model) {
+            return refuse_without_core(model, title_of(&request, model), cx);
         }
         model.landings.forget(&request.host, &request.namespace);
         let entry = model.services.arrows.entry(&request.namespace);

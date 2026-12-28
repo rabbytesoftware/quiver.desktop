@@ -9,7 +9,7 @@ use quiver_state::extensions::removal_question;
 use quiver_state::store::ArrowStore;
 use quiver_state::Error;
 
-use super::refusing::{refuse_removal, refuse_without_core};
+use super::refusing::{is_without_core, refuse_removal, refuse_without_core};
 use super::{AskedFrom, RemovalAsked};
 use crate::bridge::spawn_action;
 use crate::model::AppModel;
@@ -125,8 +125,8 @@ impl Removal {
             log::warn!("{} is on {}, which is not in use", self.arrow, self.host);
             return self.refuse_on_another_host(model, cx);
         }
-        if refuse_without_core(model, |model| self.title(model), cx) {
-            return;
+        if is_without_core(model) {
+            return refuse_without_core(model, self.title(model), cx);
         }
         let begun = model.services.arrows.begin_removal(&self.arrow, self.kind);
         let Some(number) = begun else {
@@ -235,8 +235,10 @@ pub fn remove_from(
     cx: &mut App,
 ) -> Option<AskedRemoval> {
     let removal = Removal::new(app.read(cx), namespace, kind, from);
-    let title = |model: &AppModel| removal.title(model);
-    if app.update(cx, |model, cx| refuse_without_core(model, title, cx)) {
+    if is_without_core(app.read(cx)) {
+        app.update(cx, |model, cx| {
+            refuse_without_core(model, removal.title(model), cx)
+        });
         return None;
     }
     let model = app.read(cx);
@@ -267,9 +269,11 @@ fn asking_about(
     asked: RemovalAsked,
     cx: &mut App,
 ) -> Option<Asking> {
-    let title =
-        |model: &AppModel| tried(asked.kind).failed_line(&asked.detail.name, &model.translator);
-    if app.update(cx, |model, cx| refuse_without_core(model, title, cx)) {
+    if is_without_core(app.read(cx)) {
+        app.update(cx, |model, cx| {
+            let title = tried(asked.kind).failed_line(&asked.detail.name, &model.translator);
+            refuse_without_core(model, title, cx);
+        });
         return None;
     }
     let model = app.read(cx);

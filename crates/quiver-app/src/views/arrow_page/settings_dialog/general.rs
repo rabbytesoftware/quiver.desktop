@@ -1,16 +1,19 @@
 use gpui::prelude::*;
-use gpui::{div, App, Div, Window};
+use gpui::{div, App, Context, Div, Window};
 use quiver_state::arrow_details::removal::Removal;
 use quiver_state::arrow_details::settings_dialog::Management;
 use quiver_state::i18n::en::arrow_page::arrow_settings as keys;
 use quiver_state::i18n::{Params, Translator};
 use quiver_state::refused::RefusedPress;
+use quiver_state::Error;
 use quiver_ui::{IconName, Palette};
+use tokio::task::JoinError;
 
 use super::row_button::RowButton;
 use super::rows::{first_heading, mono_value, next_heading, SettingRow};
 use super::{SettingsDialog, SETTINGS};
 use crate::bridge::spawn_action;
+use crate::model::AppModel;
 use crate::views::starting::{self, AskedFrom};
 
 fn named(
@@ -23,6 +26,20 @@ fn named(
         Removal::RemoveFromLibrary => keys::REMOVE_NAMED,
     };
     tr.t_with(key, &Params::new().with("name", name))
+}
+
+fn taken_back<T>(
+    model: &mut AppModel,
+    title: String,
+    answer: Result<quiver_state::Result<T>, JoinError>,
+    cx: &mut Context<AppModel>,
+) {
+    let error = match answer {
+        Ok(Ok(_)) => return,
+        Ok(Err(error)) => error,
+        Err(broken) => Error::Backend(broken.to_string()),
+    };
+    model.refuse(RefusedPress::of(title, &error, &model.translator), cx);
 }
 
 impl SettingsDialog {
@@ -59,10 +76,7 @@ impl SettingsDialog {
         let taking_back = handle.spawn_blocking(move || saved.take_back(&host, &namespace));
         app.update(cx, |_, cx| {
             spawn_action(cx, &handle, taking_back, |model, answer, cx| {
-                if let Ok(Err(error)) = answer {
-                    let press = RefusedPress::of(title, &error, &model.translator);
-                    model.refuse(press, cx);
-                }
+                taken_back(model, title, answer, cx);
             });
         });
     }

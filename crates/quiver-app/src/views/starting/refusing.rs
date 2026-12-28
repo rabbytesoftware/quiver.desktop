@@ -39,17 +39,17 @@ pub(super) fn title_of(
     tried.failed_line(&name_of(request, model), &model.translator)
 }
 
+pub(super) fn is_without_core(model: &AppModel) -> bool {
+    model.services.status.status() == ConnectionStatus::Disconnected
+}
+
 pub(super) fn refuse_without_core(
     model: &mut AppModel,
-    title: impl FnOnce(&AppModel) -> String,
+    title: String,
     cx: &mut Context<AppModel>,
-) -> bool {
-    if model.services.status.status() != ConnectionStatus::Disconnected {
-        return false;
-    }
-    let press = RefusedPress::without_core(title(model), &model.translator);
+) {
+    let press = RefusedPress::without_core(title, &model.translator);
     model.refuse(press, cx);
-    true
 }
 
 pub(super) fn refuse_start(

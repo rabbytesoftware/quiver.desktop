@@ -21,7 +21,7 @@ fn failure(
     notice: &PageNotice,
     palette: &Palette,
 ) -> Div {
-    let id = format!("{SETTINGS}.refused.{extension}");
+    let id = format!("{SETTINGS}.notice.{extension}");
     failed_line(id, notice.line.clone(), palette)
 }
 
