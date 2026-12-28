@@ -8,7 +8,7 @@ use crate::support::family::{Family, MAP, MAP_NAME, PARENT};
 const WITHOUT_MAPS: &str = "ARROW.without-maps.md";
 const REFUSED: [&str; 3] = [
     "Couldn't install E2E Small Map",
-    "E2E Parent doesn't accept it: its type is unknown there (map).",
+    "E2E Parent doesn't accept it: its type is unknown there.",
     "OK",
 ];
 
