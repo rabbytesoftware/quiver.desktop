@@ -6,6 +6,7 @@ mod entries;
 mod keyboard;
 mod keys;
 mod log;
+mod moving;
 mod page;
 mod places;
 mod pointer;

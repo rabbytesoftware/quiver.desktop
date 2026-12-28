@@ -5,7 +5,7 @@ use quiver_state::console::Support;
 use quiver_state::i18n::en::console as words;
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{on_its_baseline, ActiveQuiver};
+use quiver_ui::{on_its_baseline, ActiveQuiver, ConsoleRule};
 
 use super::ConsoleDock;
 
@@ -41,11 +41,12 @@ impl ConsoleDock {
             .gap(px(GAP))
             .pl(px(PADDING_LEFT))
             .pr(px(PADDING_RIGHT))
-            .border_t_1()
-            .border_color(palette.line)
+            .relative()
+            .pt(px(ConsoleRule::THICKNESS))
             .font_family(FontFamily::Mono.family())
             .text_size(px(TEXT))
             .text_color(palette.foreground)
+            .child(ConsoleRule::on(self.card.clone()))
             .child(self.field(window, cx))
             .children(reconnecting)
             .into_any_element()

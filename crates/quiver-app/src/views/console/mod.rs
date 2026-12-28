@@ -25,7 +25,7 @@ use quiver_state::console::{
 };
 use quiver_state::domain::ConnectionStatus;
 use quiver_state::i18n::en::console as words;
-use quiver_ui::{CameFrom, ConsolePanel, DrawnLines, InputState};
+use quiver_ui::{CameFrom, ConsoleCard, ConsolePanel, ConsoleWay, DrawnLines, InputState};
 
 use crate::bridge::follow_store;
 use crate::model::AppModel;
@@ -53,6 +53,8 @@ pub struct ConsoleDock {
     timers: HashMap<TimerKind, Task<()>>,
     now_ms: Rc<dyn Fn() -> i64>,
     came_from: Option<CameFrom>,
+    card: ConsoleCard,
+    way: ConsoleWay,
     _subscriptions: [Subscription; 4],
 }
 
@@ -105,6 +107,8 @@ impl ConsoleDock {
             timers: HashMap::new(),
             now_ms,
             came_from: None,
+            card: ConsoleCard::default(),
+            way: ConsoleWay::default(),
             _subscriptions: subscriptions,
         };
         dock.sync_connection(cx);
@@ -135,6 +139,7 @@ impl ConsoleDock {
         let is_open = self.app.read(cx).console_open;
         if is_open != self.controller.state.open {
             self.drag = None;
+            self.way.go(is_open, &self.card, cx);
             let effects = self.controller.set_open(is_open);
             self.run_effects(effects, cx);
             self.move_the_keyboard(window, cx);
@@ -210,15 +215,17 @@ impl Render for ConsoleDock {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        if !self.controller.state.open {
-            return div();
-        }
+        let place = div().absolute().inset_0().child(self.card.measured());
+        let Some(stage) = self.way.stage(window, cx) else {
+            return place;
+        };
         let corners = shell::page_card_corners(self.app.read(cx));
-        let panel = ConsolePanel::new("console", corners)
+        self.card = self.card.rounded(corners);
+        let panel = ConsolePanel::new("console", self.card.clone(), stage)
             .child(self.log(cx))
             .child(self.prompt(window, cx))
             .child(screen_probe("console"));
-        self.with_keys(div(), cx).absolute().inset_0().child(panel)
+        self.with_keys(place, cx).child(panel)
     }
 }
 

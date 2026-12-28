@@ -108,6 +108,7 @@ impl ConsoleDock {
         match event {
             InputEvent::PressEnter { .. } => self.run_line(window, cx),
             InputEvent::Change => self.take_draft(&input.read(cx).value(), cx),
+            InputEvent::Focus if !self.controller.state.open => window.blur(),
             InputEvent::Focus | InputEvent::Blur => cx.notify(),
         }
     }

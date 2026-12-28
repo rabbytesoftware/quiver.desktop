@@ -106,8 +106,12 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 
 ### Look
 
-- A panel over the foot of the page, 340 px high and never higher than the page. It comes in over 24 px in 320 ms, and it
-  is gone at once when it closes. It has the log and the prompt, and no title bar, filters or scrollbar.
+- A panel over the foot of the page, 340 px high and never higher than the page, without a shadow. It has the log and the
+  prompt, and no title bar, filters or scrollbar.
+- It comes in from beyond the foot of the page as one sheet, at one constant speed: 340 px in 333 ms, so a lower one needs
+  less time. It goes out the same way, and pressed again on the way it turns round where it is. With reduced motion it is
+  there and gone at once.
+- While it goes out it takes no presses and no text, and the page under it can be used. Afterwards it is not drawn.
 - A line has four columns: time, level, source and message.
 
 | Entry                 | Time       | Level                            | Source                                     | Message                                       |
@@ -171,7 +175,7 @@ Request `{"line":"install github.com/char2cs/crowbar"}`, no leading `quiver`. Th
 | Cmd+C on macOS  | Copies the selection, as Edit, Copy does everywhere                                                      |
 | Escape          | Closes the console                                                                                      |
 
-Opening the console gives the prompt the keyboard. Closing it gives the keyboard back to what had it before, unless the
+The press that opens the console gives the prompt the keyboard, before it has come in. The press that closes it gives the keyboard back to what had it before, unless the
 person has moved it elsewhere meanwhile. When the host changes, what stands in the prompt goes: it was written for the
 other daemon.
 

@@ -1,13 +1,15 @@
-use gpui::{px, size, Bounds, Hitbox, MouseMoveEvent, Pixels, Window};
+use gpui::{fill, px, size, Bounds, Hitbox, MouseMoveEvent, Pixels, Window};
 
 use crate::console::line_colours::LineColours;
-use crate::console::rounded_row::RoundedRow;
+use crate::console::panel::console_card::ConsoleCard;
+use crate::console::panel::console_panel::ConsolePanel;
+use crate::console::panel::console_shape::ConsoleShape;
 
 pub(super) const EDGE: f32 = 2.0;
 
 pub(super) struct LineWash {
     pub colours: LineColours,
-    pub corner: Pixels,
+    pub card: Option<ConsoleCard>,
 }
 
 impl LineWash {
@@ -23,9 +25,14 @@ impl LineWash {
             false => self.colours.wash,
         };
         let edge = Bounds::new(row.origin, size(px(EDGE), row.size.height));
-        let panel = window.content_mask().bounds;
+        let view = window.content_mask().bounds;
+        let radius = px(ConsolePanel::INNER_RADIUS);
+        let shape = self.card.map(|card| ConsoleShape::of(view, radius, &card));
         for (part, colour) in [(row, wash), (edge, self.colours.edge)] {
-            RoundedRow::of(part, panel, self.corner).paint(colour, window);
+            match &shape {
+                Some(shape) => shape.paint(part, colour, window),
+                None => window.paint_quad(fill(part, colour)),
+            }
         }
         draw_again_when_the_pointer_comes_or_goes(pointed_at.clone(), is_hovered, window);
     }

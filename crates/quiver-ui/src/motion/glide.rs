@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use gpui::{App, Context, ElementId, Window};
 
 use crate::motion::moment::Moment;
@@ -44,6 +46,16 @@ impl Glide {
         self.from = self.value(now);
         self.to = target;
         self.course = Some((now, pace));
+    }
+
+    pub(crate) fn travel_to(
+        &mut self,
+        target: f32,
+        whole: Duration,
+        now: Moment,
+    ) {
+        let left = (target - self.value(now)).abs();
+        self.go_to(target, Pace::steady(whole.mul_f32(left)), now);
     }
 
     pub(crate) fn value(
@@ -132,7 +144,7 @@ fn shown_now(
 
 #[cfg(test)]
 mod tests {
-    use std::time::{Duration, Instant};
+    use std::time::Instant;
 
     use gpui::{div, Entity, IntoElement, Render, TestAppContext, VisualTestContext};
 
@@ -192,6 +204,18 @@ mod tests {
         glide.go_to(0.0, PACE, at(HALF));
         assert!(is_near(&glide, at(HALF), 5.0));
         assert!(is_near(&glide, at(SPAN), 2.5));
+    }
+
+    #[test]
+    fn a_way_is_as_long_as_it_is_far_and_turns_where_it_is() {
+        let at = from_now();
+        let mut glide = Glide::resting(0.0);
+        glide.travel_to(1.0, SPAN, at(Duration::ZERO));
+        assert!(is_near(&glide, at(HALF), 0.5));
+        glide.travel_to(0.0, SPAN, at(HALF));
+        assert!(is_near(&glide, at(HALF), 0.5));
+        assert!(is_near(&glide, at(HALF + HALF / 2), 0.25));
+        assert!(is_near(&glide, at(SPAN), 0.0) && !glide.is_running(at(SPAN)));
     }
 
     #[test]

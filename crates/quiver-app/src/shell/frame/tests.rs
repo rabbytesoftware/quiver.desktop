@@ -11,7 +11,9 @@ use quiver_state::sidebar::OverviewEvent;
 use quiver_ui::{tell_in_alert, AlertNotice, AlertSight};
 
 use crate::model::{AppModel, Route};
-use crate::shell::testing::{let_it_slide, move_to, open, press, shell_of, tap, HEIGHT, WIDTH};
+use crate::shell::testing::{
+    let_it_slide, let_the_console_in, move_to, open, press, shell_of, tap, HEIGHT, WIDTH,
+};
 use crate::shell::PointerWatch;
 use crate::views::alert_in_hand::AlertInHand;
 
@@ -195,6 +197,7 @@ async fn a_press_in_the_console_is_none_on_the_page(cx: &mut TestAppContext) {
     hide_and_leave(&app, cx);
     app.update(cx, |app, cx| app.set_console_open(true, cx));
     cx.run_until_parked();
+    let_the_console_in(cx);
     let page = cx.debug_bounds("page").unwrap();
     peek(&app, cx);
     press("console.input", cx);
@@ -214,6 +217,7 @@ async fn a_press_in_the_console_leaves_the_hosts_open(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     let_it_slide(cx);
+    let_the_console_in(cx);
     let is_open = |cx: &VisualTestContext| app.read_with(cx, |app, _| app.overview.is_open());
     press("console.input", cx);
     assert!(is_open(cx));

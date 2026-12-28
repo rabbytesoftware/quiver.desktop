@@ -2,6 +2,7 @@ use crate::motion::cubic_bezier::CubicBezier;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Easing {
+    Linear,
     Bezier(CubicBezier),
     Stops(&'static [(f32, f32)]),
 }
@@ -25,6 +26,7 @@ impl Easing {
     ) -> f32 {
         let t = t.clamp(0.0, 1.0);
         match *self {
+            Self::Linear => t,
             Self::Bezier(curve) => curve.ease(t),
             Self::Stops(stops) => along(stops.iter().copied(), t),
         }
@@ -87,6 +89,8 @@ mod tests {
             (LATE, 0.75, 0.6),
             (LATE, 2.0, 1.0),
             (Easing::Stops(&[]), 0.4, 0.4),
+            (Easing::Linear, 0.4, 0.4),
+            (Easing::Linear, 2.0, 1.0),
         ];
         for &(curve, t, expected) in CASES {
             let eased = curve.ease(t);

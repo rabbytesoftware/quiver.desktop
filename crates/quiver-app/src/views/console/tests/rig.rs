@@ -9,6 +9,7 @@ use gpui::{
 use quiver_state::console::{ConsoleEffect, ConsoleEntry, NewEntry, TimerKind, FLUSH_MS};
 use quiver_state::settings::RemoteControl;
 use quiver_theme::Mode;
+use quiver_ui::{ConsoleStage, ConsoleWay};
 
 use super::page::Page;
 use crate::demo::testing::demo_app;
@@ -67,9 +68,35 @@ impl<'a> Rig<'a> {
     }
 
     pub(super) fn open(&mut self) {
-        self.app
-            .update(self.cx, |model, cx| model.set_console_open(true, cx));
+        self.press_for_the_console(true);
+        self.cx.executor().advance_clock(ConsoleWay::WHOLE_HEIGHT);
+        self.draw();
+    }
+
+    pub(super) fn press_for_the_console(
+        &mut self,
+        is_wanted: bool,
+    ) {
+        self.app.update(self.cx, |model, cx| {
+            model.set_console_open(is_wanted, cx);
+        });
         self.cx.run_until_parked();
+    }
+
+    pub(super) fn draw(&mut self) {
+        self.dock.update(self.cx, |_, cx| cx.notify());
+        self.cx.run_until_parked();
+    }
+
+    pub(super) fn stage(&mut self) -> Option<ConsoleStage> {
+        let dock = self.dock.clone();
+        self.cx
+            .update(|window, cx| dock.read(cx).way.stage(window, cx))
+    }
+
+    pub(super) fn foot_of_the_log(&self) -> f32 {
+        let list = self.dock.read_with(self.cx, |dock, _| dock.log.state());
+        f32::from(list.viewport_bounds().bottom())
     }
 
     pub(super) fn says(

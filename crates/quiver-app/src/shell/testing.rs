@@ -7,7 +7,7 @@ use gpui::{
 use quiver_state::settings::SettingsTab;
 use quiver_state::shell::ShellSettings;
 use quiver_theme::Mode;
-use quiver_ui::CameFrom;
+use quiver_ui::{CameFrom, ConsoleWay};
 
 use super::AppShell;
 use crate::demo::testing::demo_app;
@@ -57,6 +57,12 @@ pub(super) fn open_with(
 
 pub(super) fn let_it_slide(cx: &mut VisualTestContext) {
     cx.executor().advance_clock(SLIDE);
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+}
+
+pub(super) fn let_the_console_in(cx: &mut VisualTestContext) {
+    cx.executor().advance_clock(ConsoleWay::WHOLE_HEIGHT);
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
 }

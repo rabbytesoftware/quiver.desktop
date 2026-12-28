@@ -22,6 +22,13 @@ impl Pace {
         }
     }
 
+    pub(crate) const fn steady(span: Duration) -> Self {
+        Self {
+            span,
+            curve: Easing::Linear,
+        }
+    }
+
     pub(crate) const fn spring(milliseconds: u64) -> Self {
         Self {
             span: Duration::from_millis(milliseconds),

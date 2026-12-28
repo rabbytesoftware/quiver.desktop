@@ -1616,3 +1616,19 @@ the window. It can't tell that something else lies over a button: GPUI keeps wha
 
 The row of Quiver Core ends on the right, so "Check" keeps its place when an update is found, and a press on it isn't
 lost. The banner of an arrow and an arrow's Settings keep the designed order, though an answer can move a button there.
+
+## 2026-12-28 — The console moves as Quake's does
+
+The whole console comes in from beyond the edge it belongs to and goes out the same way, at one speed and without a fade.
+Its shadow is gone: it is a part of the page and doesn't float over it.
+
+- `ConsoleWay` is the console's place on its way. It belongs to the dock and not to the panel, because the dock has to
+  know when the way out has ended: until then the log is still drawn, and afterwards nothing is.
+- What goes out keeps its text and loses its hitboxes (`OutOfReach` lets it be laid out under an empty mask). A layer over
+  it would keep the presses from the page as well.
+- GPUI cuts to rectangles only, and the lower corners of the card are round. So whatever reaches from edge to edge, the
+  ground, the washes of the lines and the rule over the prompt, is painted by `ConsoleShape`, which cuts it as the card is
+  cut. Text and chips stand further in than the corners reach.
+- A light rim showed at the lower corners though the radius was the card's own: two soft edges on one curve let half of
+  what is under them through. The console is drawn half a pixel further out there, under the line of the card.
+- Nothing but the person closes the console. Another host, a dialog or the first launch leave it as it is.

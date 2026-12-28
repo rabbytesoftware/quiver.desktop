@@ -6,7 +6,7 @@ use quiver_state::console::{
 };
 use quiver_state::i18n::en::console as words;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{ActiveQuiver, ConsoleLine, ConsolePanel, LineLook, TextPart, TextTone};
+use quiver_ui::{ActiveQuiver, ConsoleLine, LineLook, TextPart, TextTone};
 
 use super::opened::Opened;
 use super::ConsoleDock;
@@ -76,7 +76,7 @@ impl ConsoleDock {
         let probe = probe(id.clone(), Kind::Text, label, true, kind_of(&entry.body));
         let line = line_of(entry.id, text, self.shown_selection)
             .drawn_as(entry.id, self.drawn.clone())
-            .corner(px(ConsolePanel::INNER_RADIUS));
+            .on_card(self.card.clone());
         let line = match &entry.body {
             NewEntry::Log(_) => {
                 let entry = entry.id;

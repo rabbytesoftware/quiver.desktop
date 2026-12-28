@@ -1,5 +1,4 @@
 pub(crate) mod console_line;
-pub(crate) mod console_panel;
 pub(crate) mod drawn_line;
 pub(crate) mod drawn_lines;
 pub(crate) mod letter_around;
@@ -9,6 +8,6 @@ pub(crate) mod line_look;
 pub(crate) mod line_place;
 pub(crate) mod line_texts;
 pub(crate) mod line_wash;
-pub(crate) mod rounded_row;
+pub(crate) mod panel;
 pub(crate) mod text_part;
 pub(crate) mod text_tone;

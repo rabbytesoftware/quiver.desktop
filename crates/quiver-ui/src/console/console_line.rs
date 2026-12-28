@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use gpui::prelude::*;
 use gpui::{
-    canvas, div, px, App, ClickEvent, Div, ElementId, HitboxBehavior, Hsla, Pixels, SharedString,
+    canvas, div, px, App, ClickEvent, Div, ElementId, HitboxBehavior, Hsla, SharedString,
     StyledText, Window,
 };
 use gpui_component::ActiveTheme;
@@ -15,6 +15,7 @@ use crate::console::line_colours::LineColours;
 use crate::console::line_look::LineLook;
 use crate::console::line_texts::LineTexts;
 use crate::console::line_wash::{LineWash, EDGE};
+use crate::console::panel::console_card::ConsoleCard;
 use crate::console::text_part::{plain, selection, styled, TextPart};
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::palette::Palette;
@@ -42,7 +43,7 @@ pub struct ConsoleLine {
     details: Vec<Vec<TextPart>>,
     selected: Vec<Range<usize>>,
     drawn: Option<(u64, DrawnLines)>,
-    corner: Pixels,
+    card: Option<ConsoleCard>,
     press: Option<Press>,
 }
 
@@ -62,7 +63,7 @@ impl ConsoleLine {
             details: Vec::new(),
             selected: Vec::new(),
             drawn: None,
-            corner: Pixels::ZERO,
+            card: None,
             press: None,
         }
     }
@@ -116,11 +117,11 @@ impl ConsoleLine {
         self
     }
 
-    pub fn corner(
+    pub fn on_card(
         mut self,
-        radius: Pixels,
+        card: ConsoleCard,
     ) -> Self {
-        self.corner = radius;
+        self.card = Some(card);
         self
     }
 
@@ -195,8 +196,8 @@ impl RenderOnce for ConsoleLine {
             source: source.layout().clone(),
             message: message.iter().map(|line| line.layout().clone()).collect(),
         };
-        let corner = self.corner;
-        let behind = behind(LineWash { colours, corner }, self.drawn, texts);
+        let card = self.card;
+        let behind = behind(LineWash { colours, card }, self.drawn, texts);
         let line = div()
             .id(self.id)
             .w_full()
