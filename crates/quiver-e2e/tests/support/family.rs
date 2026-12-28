@@ -112,14 +112,21 @@ impl Family {
         self.wait_parent_page().await;
     }
 
-    pub async fn offer(
+    pub fn publish(
         &self,
-        parent: &str,
         manifest: &str,
     ) {
         let arrows = PathBuf::from(required("QUIVER_E2E_ARROWS"));
         let manifest = arrows.join("e2e-parent").join(manifest);
         Upstream::load().publish_manifest(PARENT_REPO, NEXT, &manifest);
+    }
+
+    pub async fn offer(
+        &self,
+        parent: &str,
+        manifest: &str,
+    ) {
+        self.publish(manifest);
         assert_eq!(check_now(&self.core, parent).await, OK);
     }
 }

@@ -1,11 +1,12 @@
-use serde_json::json;
-
 use crate::support::arrows::wait_arrow;
 use crate::support::checks::queue::jobs;
+use crate::support::desktop::native_alert::{close, shown};
 use crate::support::family::{Family, MAP, MAP_NAME, PARENT, THEME, THEME_NAME};
 use crate::support::lifecycle::runtime_of;
 
 const BEFORE: &str = "stable-1.0";
+const NOT_UPDATED: &str = "Couldn't update E2E Parent";
+const OK: &str = "OK";
 
 async fn update_that_strands(
     scenario: &str,
@@ -19,7 +20,8 @@ async fn update_that_strands(
     family.offer(&parent, manifest).await;
     family.open_parent().await;
     family.app.click("arrow.action.update").await;
-    family.app.node("arrow.notice").await;
+    let reason = format!("{name} would no longer fit.");
+    shown(&mut family.app, &[NOT_UPDATED, &reason, OK]).await;
     family.app.shot("refused").await;
     let kept = wait_arrow(&family.core, &parent, "as it was", |arrow| {
         arrow.state == "outdated"
@@ -31,8 +33,8 @@ async fn update_that_strands(
     assert_eq!(begun, None, "the update began");
     let last = runtime_of(&family.core, &parent).await["last_return"].clone();
     assert_eq!(last["method"], "_install", "a step of it ran: {last}");
-    let told = json!({"id": "arrow.notice", "label_contains": name});
-    family.app.matching(told).await;
+    close(&mut family.app).await;
+    family.app.gone("arrow.notice").await;
 }
 
 #[tokio::test]

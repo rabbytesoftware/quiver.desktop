@@ -28,6 +28,8 @@ mod extension_in_library;
 mod extension_in_settings;
 #[path = "scenarios/extensions/extension_installed.rs"]
 mod extension_installed;
+#[path = "scenarios/extensions/extension_refused.rs"]
+mod extension_refused;
 #[path = "scenarios/extensions/extension_uninstalled.rs"]
 mod extension_uninstalled;
 #[path = "scenarios/extensions/extension_without_parent.rs"]
