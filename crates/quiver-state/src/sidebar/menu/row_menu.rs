@@ -49,7 +49,6 @@ mod tests {
         let row = ArrowRow {
             folder: None,
             app: None,
-            type_label: None,
             extensions: Vec::new(),
             is_folded: false,
             has_state,

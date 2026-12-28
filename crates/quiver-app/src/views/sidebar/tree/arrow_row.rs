@@ -16,6 +16,7 @@ use super::rows_in_view::RowsInView;
 use super::Drawn;
 use crate::model::Route;
 use crate::views::menus::AsksForMenu;
+use crate::views::row_note::row_note;
 
 const NAME: &str = "name";
 
@@ -86,16 +87,20 @@ fn arrow_row(
         (false, true) => RowLook::Open,
         (false, false) => RowLook::Plain,
     };
-    let (note, state) = match is_selected {
-        true => (Some(arrow.second_line().into()), "selected"),
-        false => (None, ""),
+    let at_rest = is_selected.then(|| arrow.line_at_rest());
+    let line = arrow
+        .line_at_work(&sidebar.app.read(cx).translator)
+        .or(at_rest);
+    let state = match is_selected {
+        true => "selected",
+        false => "",
     };
     let (view, menu_row) = (cx.entity(), arrow.clone());
     let (app, page) = (sidebar.app.clone(), Route::arrow(&entry.namespace));
     let row = TreeRow::new(row_id(&entry.namespace), picture(entry), entry.name.clone());
     let row = row
         .look(look)
-        .note(note)
+        .note(line.map(row_note))
         .dimmed(arrow.is_dim())
         .still(drawn.is_still)
         .mark(glyph(arrow, cx))

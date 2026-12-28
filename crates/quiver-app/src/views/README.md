@@ -21,6 +21,8 @@ views/measured_banner.rs      the colours of a banner, read off the window's thr
 views/first_launch/           the card of the first launch and the library's place beside it
 views/carried_arrow/          an arrow in the person's hand (`CarriedArrow` is the drag's type)
 views/caption.rs              the small capitals over a group
+views/hosted.rs               a namespace for people to read, with the icon of its host
+views/row_note.rs             the second line of a row in the sidebar
 ```
 
 Register the module in `views/mod.rs`, then add the route arm in `shell/outlet.rs` (`page_for`).

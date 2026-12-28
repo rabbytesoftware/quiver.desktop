@@ -5,12 +5,11 @@ mod host_lists;
 mod list_input;
 mod marking;
 mod row_job;
+mod row_line;
 mod sidebar_list;
 mod sidebar_row;
 
-use crate::domain::{
-    is_quiver_own_component, AcceptedType, ArrowEntry, ArrowState, ConnectionStatus,
-};
+use crate::domain::{is_quiver_own_component, ArrowEntry, ArrowState, ConnectionStatus};
 use crate::extensions::extensions_of;
 use crate::library::tree::{Folder, TreeNode};
 use crate::store::CatalogStatus;
@@ -21,6 +20,7 @@ pub use folder_row::FolderRow;
 pub use host_lists::HostLists;
 use list_input::ListInput;
 pub use row_job::RowJob;
+pub use row_line::RowLine;
 pub use sidebar_list::SidebarList;
 pub use sidebar_row::SidebarRow;
 
@@ -74,7 +74,6 @@ fn arrow_row(
         entry: arrow.clone(),
         folder: folder.map(str::to_owned),
         app: None,
-        type_label: type_label(arrow, &[]),
         extensions: Vec::new(),
         is_folded: false,
         has_state: has_state(input, arrow),
@@ -120,7 +119,6 @@ fn extension_row(
     ArrowRow {
         folder: app.folder.clone(),
         app: Some(app.entry.namespace.clone()),
-        type_label: type_label(&extension, &app.entry.accepts),
         extensions: Vec::new(),
         is_folded: false,
         has_state: has_state(input, &extension),
@@ -129,17 +127,10 @@ fn extension_row(
     }
 }
 
-fn type_label(
-    arrow: &ArrowEntry,
-    accepts: &[AcceptedType],
-) -> Option<String> {
-    let extends = arrow.extends.as_ref()?;
-    Some(extends.label_in(accepts))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::AcceptedType;
     use crate::library::fixtures::{extension, plain};
     use crate::library::tree::fixtures::{folder, tree};
     use crate::library::tree::LibraryTree;
@@ -174,7 +165,6 @@ mod tests {
             entry: arrow.clone(),
             folder: None,
             app: None,
-            type_label: None,
             extensions: Vec::new(),
             is_folded: false,
             has_state: true,
@@ -206,7 +196,6 @@ mod tests {
         let of_the_app = ArrowRow {
             folder: Some("f".into()),
             app: Some("app@v1".into()),
-            type_label: Some("Theme".into()),
             ..row(&theme)
         };
         let in_the_folder = ArrowRow {
@@ -235,7 +224,6 @@ mod tests {
         let folded = ArrowRow {
             extensions: vec![ArrowRow {
                 app: Some("app@v1".into()),
-                type_label: Some("Theme".into()),
                 ..row(&theme)
             }],
             is_folded: true,

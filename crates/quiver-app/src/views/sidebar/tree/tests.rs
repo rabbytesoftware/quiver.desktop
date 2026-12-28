@@ -1,3 +1,5 @@
+mod lines_at_work;
+
 use gpui::{
     point, px, size, Entity, Modifiers, MouseDownEvent, MouseUpEvent, ScrollDelta,
     ScrollWheelEvent, TestAppContext, VisualTestContext,

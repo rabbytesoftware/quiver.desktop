@@ -13,7 +13,6 @@ use std::time::Duration;
 
 use crate::domain::QUIVER_DESKTOP_NAMESPACE;
 use crate::i18n::{en::home as text, Key, Translator};
-use crate::namespace::name_in;
 use crate::persistence::KeyValueStore;
 use crate::tile::TileInput;
 
@@ -119,11 +118,6 @@ impl FirstLaunch {
             CardPointer::DraggingOverSidebar => LibrarySlot::LandingRow,
         }
     }
-}
-
-pub fn second_line(translator: &Translator) -> String {
-    let version = translator.t(text::FIRST_LAUNCH_VERSION);
-    format!("{} · {version}", name_in(QUIVER_DESKTOP_NAMESPACE))
 }
 
 pub fn card(translator: &Translator) -> TileInput {

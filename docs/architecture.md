@@ -187,6 +187,11 @@ Quiver's own, which `OwnArrow` reads from the `ARROW.md` that is built into the 
   and shortens it.
 - Art without a banner is drawn on the colour of its icon. `ArtCache` in `quiver-state` decides it, for the window too,
   `ArtReader` reads the icon, and `ArtGrounds` in `quiver-ui` is how a card asks for it.
+- `views/hosted` is how a namespace is written for people: `Forge::before` knows github.com and gitlab.com by the whole
+  first segment, and `HostedText` draws the icon in place of the host. Probes, the clipboard, the search and Core get
+  the whole text.
+- `Sidebar::follow_jobs` gives the rows their `RowJob` when the downloads change; the list isn't built again. A job goes
+  before the state of its arrow: Core still says `absent` while the files of an install come.
 - A hidden sidebar is still drawn, past the edge of the window, so the Tab key reaches it. The focus in it brings it in
   as a card, as the pointer at the edge does. `AppFrame` gives the order of the keyboard: sidebar, its edge, page.
 - The overview of the hosts is open or closed in `AppModel::overview`, and `quiver-state` decides what turns it and

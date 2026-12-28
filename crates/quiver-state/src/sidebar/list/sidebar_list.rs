@@ -76,7 +76,6 @@ mod tests {
             entry: entry(namespace, "Name"),
             folder: None,
             app: None,
-            type_label: None,
             extensions,
             is_folded: false,
             has_state: true,

@@ -1,6 +1,8 @@
+use super::RowLine;
 use crate::arrow_details::StatusGlyph;
 use crate::domain::DownloadJob;
-use crate::downloads::{CardJob, DownloadFacts, HostDownloads};
+use crate::downloads::{amounts, CardJob, CardStage, DownloadFacts, HostDownloads};
+use crate::i18n::Translator;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RowJob {
@@ -22,5 +24,30 @@ impl RowJob {
 
     pub(super) fn glyph(&self) -> StatusGlyph {
         self.card.stage.glyph()
+    }
+
+    pub(super) fn line(
+        &self,
+        tr: &Translator,
+    ) -> Option<RowLine> {
+        let is_at_a_step = self.card.has_started() && self.card.waits_for.is_none();
+        match self.card.stage {
+            CardStage::Downloading | CardStage::Paused => Some(self.received(tr)),
+            CardStage::Installing if is_at_a_step => None,
+            CardStage::Waiting | CardStage::Installing => {
+                Some(RowLine::Words(self.card.short_text(tr)))
+            }
+        }
+    }
+
+    fn received(
+        &self,
+        tr: &Translator,
+    ) -> RowLine {
+        let amounts = amounts(&self.facts, tr);
+        match amounts.share.zip(amounts.percent) {
+            Some((fraction, percent)) => RowLine::Share { fraction, percent },
+            None => RowLine::Words(amounts.received),
+        }
     }
 }

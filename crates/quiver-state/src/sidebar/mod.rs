@@ -6,7 +6,9 @@ mod overview;
 mod resize;
 
 pub use dragging::{EdgeScroll, Travel};
-pub use list::{ArrowRow, DropMark, FolderRow, HostLists, RowJob, SidebarList, SidebarRow};
+pub use list::{
+    ArrowRow, DropMark, FolderRow, HostLists, RowJob, RowLine, SidebarList, SidebarRow,
+};
 pub use menu::{
     folder_menu, host_menu, sidebar_menu, ArrowMenu, ArrowNow, ListState, MenuCommand, MenuItem,
     MenuLabel, MenuLine,

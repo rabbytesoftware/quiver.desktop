@@ -9,6 +9,8 @@ use crate::i18n::{
     en::{design, home as text},
     Translator,
 };
+use crate::namespace::address_of;
+use crate::sidebar::RowLine;
 
 impl FirstLaunch {
     pub fn entry(
@@ -57,6 +59,17 @@ impl FirstLaunch {
         }
     }
 
+    pub fn row_line(
+        self,
+        tr: &Translator,
+    ) -> RowLine {
+        let Self::Installing { steps_done } = self else {
+            let version = tr.t(text::FIRST_LAUNCH_VERSION);
+            return RowLine::Address(address_of(QUIVER_DESKTOP_NAMESPACE, &version));
+        };
+        RowLine::Words(step_after(steps_done, tr).title.read(tr))
+    }
+
     pub fn action_row(
         self,
         tr: &Translator,
@@ -86,21 +99,28 @@ impl FirstLaunch {
         let Self::Installing { steps_done } = self else {
             return None;
         };
-        let total = INSTALL_STEPS.len();
-        let index = steps_done.min(total - 1);
-        let step = JobStep {
-            number: index + 1,
-            total,
-            title: StepTitle::Own(tr.t(INSTALL_STEPS[index])),
-        };
+        let step = step_after(steps_done, tr);
         let line = step.text(tr);
         Some(ProgressBlock {
             verb: tr.t(design::VERB_INSTALLING),
             details: line.clone(),
             line,
-            share: Some(steps_done as f32 / total as f32),
+            share: Some(steps_done as f32 / step.total as f32),
             ..ProgressBlock::default()
         })
+    }
+}
+
+fn step_after(
+    steps_done: usize,
+    tr: &Translator,
+) -> JobStep {
+    let total = INSTALL_STEPS.len();
+    let index = steps_done.min(total - 1);
+    JobStep {
+        number: index + 1,
+        total,
+        title: StepTitle::Own(tr.t(INSTALL_STEPS[index])),
     }
 }
 
@@ -201,5 +221,20 @@ mod tests {
                 expected.state
             )
         );
+    }
+
+    #[test]
+    fn its_row_says_the_step_and_else_its_address() {
+        let tr = Translator::new(Locale::En);
+        let address = "github.com/rabbytesoftware/quiver.desktop@latest";
+        let step = |index: usize| RowLine::Words(tr.t(INSTALL_STEPS[index]));
+        for (now, expected) in [
+            (FirstLaunch::Waiting, RowLine::Address(address.into())),
+            (FirstLaunch::Installing { steps_done: 0 }, step(0)),
+            (FirstLaunch::Installing { steps_done: 4 }, step(3)),
+            (FirstLaunch::Over, RowLine::Address(address.into())),
+        ] {
+            assert_eq!(now.row_line(&tr), expected, "{now:?}");
+        }
     }
 }

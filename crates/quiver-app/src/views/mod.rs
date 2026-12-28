@@ -25,6 +25,7 @@ pub mod open_app;
 pub mod recommended;
 pub mod remote;
 pub mod removal;
+pub mod row_note;
 pub mod search;
 pub mod settings;
 #[cfg(test)]

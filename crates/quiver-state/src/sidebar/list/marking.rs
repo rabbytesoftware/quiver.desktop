@@ -118,7 +118,6 @@ mod tests {
             entry: entry(namespace, namespace),
             folder: None,
             app: None,
-            type_label: None,
             extensions: extensions.iter().map(|name| arrow(name, &[])).collect(),
             is_folded: false,
             has_state: true,

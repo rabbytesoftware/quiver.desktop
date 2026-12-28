@@ -7,6 +7,7 @@ use quiver_ui::{GlyphKind, Icon, IconName, RowLook, StatusGlyph, TreeRow};
 
 use crate::model::AppModel;
 use crate::views::carried_arrow::CarriedArrow;
+use crate::views::row_note::row_note;
 use crate::views::tiles;
 
 const SLOT: &str = "first-launch.slot";
@@ -39,7 +40,9 @@ pub fn library_slot(
         LibrarySlot::LandingRow => row(model, "landing").look(RowLook::Nesting),
         LibrarySlot::Row => row(model, "busy")
             .look(RowLook::Selected)
-            .note(Some(first_launch::second_line(&model.translator).into()))
+            .note(Some(row_note(
+                model.first_launch.row_line(&model.translator),
+            )))
             .mark(Some(StatusGlyph::new(GLYPH, GlyphKind::Busy))),
     }
 }

@@ -1,20 +1,19 @@
-use super::RowJob;
+use super::{RowJob, RowLine};
 use crate::arrow_details::StatusGlyph;
 use crate::domain::ArrowEntry;
+use crate::downloads::JobStep;
+use crate::i18n::Translator;
 use crate::library::placement::DropTarget;
-use crate::namespace::bare_namespace;
 use crate::tile::runs_a_method_at_rest;
 
 const TOP_OF_A_ROW: f32 = 0.0;
 const UNDER_A_ROW: f32 = 1.0;
-const REPOSITORY_SEGMENT: usize = 2;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ArrowRow {
     pub entry: ArrowEntry,
     pub folder: Option<String>,
     pub app: Option<String>,
-    pub type_label: Option<String>,
     pub extensions: Vec<ArrowRow>,
     pub is_folded: bool,
     pub has_state: bool,
@@ -63,24 +62,37 @@ impl ArrowRow {
         }
     }
 
-    pub fn second_line(&self) -> String {
-        let bare = bare_namespace(&self.entry.namespace);
-        let about = self
-            .type_label
-            .as_deref()
-            .or_else(|| bare.split('/').nth(REPOSITORY_SEGMENT))
-            .unwrap_or(bare);
-        match self.entry.version.as_str() {
-            "" => about.to_owned(),
-            version => format!("{about} · {version}"),
+    pub fn line_at_rest(&self) -> RowLine {
+        RowLine::Address(self.entry.namespace.clone())
+    }
+
+    pub fn line_at_work(
+        &self,
+        tr: &Translator,
+    ) -> Option<RowLine> {
+        let Some(job) = &self.job else {
+            return self.step(tr);
+        };
+        let line = job.line(tr).or_else(|| self.step(tr));
+        Some(line.unwrap_or_else(|| self.line_at_rest()))
+    }
+
+    fn step(
+        &self,
+        tr: &Translator,
+    ) -> Option<RowLine> {
+        if self.glyph() != StatusGlyph::Busy {
+            return None;
         }
+        let step = JobStep::of(self.entry.active_run.as_ref()?)?;
+        Some(RowLine::Words(step.title.read(tr)))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{ActiveRun, ArrowState, DownloadVerb};
+    use crate::domain::{example_step, ActiveRun, ArrowState, DownloadVerb, StepStatus};
     use crate::downloads::{CardJob, CardStage, DownloadFacts};
     use crate::library::fixtures::entry;
 
@@ -89,29 +101,10 @@ mod tests {
             entry: entry(namespace, "Name"),
             folder: None,
             app: None,
-            type_label: None,
             extensions: Vec::new(),
             is_folded: false,
             has_state: true,
             job: None,
-        }
-    }
-
-    #[test]
-    fn the_second_line_says_what_it_is_and_its_version() {
-        let extension = ArrowRow {
-            type_label: Some("Theme".into()),
-            ..row("github.com/acme/dark@stable")
-        };
-        let mut unresolved = row("github.com/acme/blender@stable");
-        unresolved.entry.version = String::new();
-        for (row, expected) in [
-            (row("github.com/acme/blender@stable"), "blender · v1"),
-            (row("local"), "local · v1"),
-            (extension, "Theme · v1"),
-            (unresolved, "blender"),
-        ] {
-            assert_eq!(row.second_line(), expected);
         }
     }
 
@@ -190,6 +183,125 @@ mod tests {
                 assert_eq!(told, (expected, false), "{stage:?} {state:?}");
             }
         }
+    }
+
+    fn received(
+        received: u64,
+        total: Option<u64>,
+    ) -> DownloadFacts {
+        DownloadFacts {
+            received,
+            total,
+            ..DownloadFacts::default()
+        }
+    }
+
+    fn working(
+        stage: CardStage,
+        facts: DownloadFacts,
+    ) -> ArrowRow {
+        let job = job(stage).map(|job| RowJob { facts, ..job });
+        ArrowRow {
+            job,
+            ..row("github.com/acme/game@stable")
+        }
+    }
+
+    fn stepping(
+        row: ArrowRow,
+        titles: &[&str],
+    ) -> ArrowRow {
+        let step = |title: &&str| example_step(0, title, StepStatus::Running);
+        let entry = ArrowEntry {
+            active_run: Some(ActiveRun {
+                steps: titles.iter().map(step).collect(),
+                ..ActiveRun::default()
+            }),
+            ..row.entry
+        };
+        ArrowRow { entry, ..row }
+    }
+
+    fn at(
+        state: ArrowState,
+        titles: &[&str],
+    ) -> ArrowRow {
+        let mut row = stepping(row("a"), titles);
+        row.entry.state = state;
+        row
+    }
+
+    #[test]
+    fn a_job_says_how_far_it_is_or_what_it_waits_for() {
+        let share = |fraction, percent: &str| {
+            let percent = percent.to_owned();
+            Some(RowLine::Share { fraction, percent })
+        };
+        let words = |words: &str| Some(RowLine::Words(words.into()));
+        let mut held = working(CardStage::Installing, DownloadFacts::default());
+        if let Some(job) = &mut held.job {
+            job.card.waits_for = Some("Java".into());
+        }
+        for (row, expected) in [
+            (
+                working(CardStage::Downloading, received(5, Some(100))),
+                share(0.05, "5%"),
+            ),
+            (
+                working(CardStage::Downloading, received(100, Some(100))),
+                share(1.0, "100%"),
+            ),
+            (
+                working(CardStage::Paused, received(50, Some(100))),
+                share(0.5, "50%"),
+            ),
+            (
+                working(CardStage::Downloading, received(2_000_000, None)),
+                words("2.0 MB"),
+            ),
+            (
+                working(CardStage::Paused, received(2_000_000, None)),
+                words("2.0 MB"),
+            ),
+            (
+                working(CardStage::Waiting, received(0, Some(100))),
+                words("Waiting"),
+            ),
+            (stepping(held, &["Unpack"]), words("Waiting")),
+        ] {
+            let found = row.line_at_work(&Translator::default());
+            assert_eq!(found, expected, "{:?}", row.job);
+        }
+    }
+
+    #[test]
+    fn what_runs_steps_says_the_title_of_its_step_alone() {
+        let words = |words: &str| Some(RowLine::Words(words.into()));
+        let installing = || working(CardStage::Installing, DownloadFacts::default());
+        let address = RowLine::Address("github.com/acme/game@stable".into());
+        for (row, expected) in [
+            (
+                stepping(installing(), &["Unpack", "Start"]),
+                words("Unpack"),
+            ),
+            (stepping(installing(), &[]), Some(address.clone())),
+            (installing(), Some(address)),
+            (at(ArrowState::Uninstalling, &["Delete"]), words("Delete")),
+            (at(ArrowState::Uninstalling, &[]), None),
+            (at(ArrowState::Ready, &["Back up"]), words("Back up")),
+            (at(ArrowState::Running, &["Listen"]), None),
+        ] {
+            let found = row.line_at_work(&Translator::default());
+            assert_eq!(found, expected, "{:?}", row.entry.state);
+        }
+    }
+
+    #[test]
+    fn at_rest_a_row_has_no_line_of_work_and_its_whole_address() {
+        let row = row("gitlab.com/acme/tools/game@feat/x");
+        assert_eq!(row.line_at_work(&Translator::default()), None);
+        let address = "gitlab.com/acme/tools/game@feat/x".to_owned();
+        assert_eq!(row.line_at_rest(), RowLine::Address(address));
     }
 
     #[test]
