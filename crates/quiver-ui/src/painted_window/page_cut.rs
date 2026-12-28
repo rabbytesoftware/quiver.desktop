@@ -105,6 +105,9 @@ mod tests {
             ],
         };
         assert_eq!(found, wanted);
+        let [top_left, bottom_left, top_right, bottom_right] = wanted.corners;
+        assert_eq!(found.at_the_top(), [top_left, top_right]);
+        assert_eq!(found.at_the_foot(), [bottom_left, bottom_right]);
     }
 
     #[test]

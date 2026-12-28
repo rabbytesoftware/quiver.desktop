@@ -3,8 +3,9 @@ use gpui::{canvas, div, App, Bounds, ContentMask, Div, ElementId, Entity, Pixels
 use quiver_theme::gradient::{Fill, TextureKind};
 use quiver_theme::WindowCoat;
 
-use crate::painted_window::corners::paint_corners;
+use crate::painted_window::corners::{paint_corners, paint_the_ground};
 use crate::painted_window::grain::Grain;
+use crate::painted_window::hidden_foot::HiddenFoot;
 use crate::painted_window::page_cut::PageCut;
 use crate::painted_window::wash::Wash;
 
@@ -13,6 +14,7 @@ pub struct WindowPaint {
     id: ElementId,
     coat: WindowCoat,
     cut: Option<PageCut>,
+    foot: HiddenFoot,
 }
 
 impl WindowPaint {
@@ -24,6 +26,7 @@ impl WindowPaint {
             id: id.into(),
             coat,
             cut: None,
+            foot: HiddenFoot::default(),
         }
     }
 
@@ -32,6 +35,14 @@ impl WindowPaint {
         cut: PageCut,
     ) -> Self {
         self.cut = Some(cut);
+        self
+    }
+
+    pub(crate) fn foot(
+        mut self,
+        foot: HiddenFoot,
+    ) -> Self {
+        self.foot = foot;
         self
     }
 
@@ -69,7 +80,7 @@ impl RenderOnce for WindowPaint {
         sheet()
             .child(washed(wash, fill.clone(), beside))
             .child(washed(page_wash, page.fill.clone(), inside))
-            .child(rounded_off(cut, fill, page.fill))
+            .child(rounded_off(cut, self.foot, fill, page.fill))
             .child(grained(grain.clone(), kind, beside).opacity(opacity))
             .child(grained(grain, kind, on_page).opacity(page_opacity))
     }
@@ -119,6 +130,7 @@ fn painted_in(
 
 fn rounded_off(
     cut: PageCut,
+    foot: HiddenFoot,
     outside: Fill,
     page: Fill,
 ) -> Div {
@@ -126,7 +138,13 @@ fn rounded_off(
         |_, _, _| (),
         move |whole, (), window, _| {
             let pieces = cut.pieces(whole, window.scale_factor());
-            paint_corners(&pieces, [&outside, &page], whole, window);
+            let fills = [&outside, &page];
+            paint_corners(pieces.at_the_top(), pieces.page, fills, whole, window);
+            let foot_corners = pieces.at_the_foot();
+            match foot.is_hidden() {
+                true => paint_the_ground(foot_corners, &outside, whole, window),
+                false => paint_corners(foot_corners, pieces.page, fills, whole, window),
+            }
         },
     );
     sheet().child(painted.size_full())

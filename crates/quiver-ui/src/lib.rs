@@ -74,6 +74,7 @@ pub use motion::moment::Moment;
 pub use motion::pace::Pace;
 pub use motion::pointer_glide::PointerGlide;
 pub use motion::wanted_motion::WantedMotion;
+pub use painted_window::hidden_foot::HiddenFoot;
 pub use painted_window::window_paint::WindowPaint;
 pub use pictures::arrow_icon::ArrowIcon;
 pub use pictures::assets::assets;

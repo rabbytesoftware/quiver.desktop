@@ -1,4 +1,4 @@
-use gpui::{size, Bounds};
+use gpui::{px, size, Bounds};
 
 use super::*;
 
@@ -39,9 +39,9 @@ fn in_the_corners(
 ) -> Option<ShapePiece> {
     Some(ShapePiece {
         within: bounds(within),
-        shape: bounds([259.5, top, 1000.5, 600.5]),
+        shape: bounds([260.0, top, 1000.0, 600.0]),
         corners: Corners {
-            bottom_left: px(14.5),
+            bottom_left: px(14.0),
             ..Corners::default()
         },
     })

@@ -1,9 +1,8 @@
-use gpui::{point, px, Bounds, Corners, Hsla, Pixels, Window};
+use gpui::{point, Bounds, Corners, Hsla, Pixels, Window};
 
 use crate::console::panel::console_card::ConsoleCard;
 use crate::console::panel::shape_piece::ShapePiece;
 
-const UNDER_THE_LINE: f32 = 0.5;
 const NONE: Pixels = Pixels::ZERO;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -14,6 +13,7 @@ pub(in crate::console) struct ConsoleShape {
     foot: Pixels,
     radius: Pixels,
     corners: Corners<Pixels>,
+    deepest: Pixels,
 }
 
 impl ConsoleShape {
@@ -29,6 +29,7 @@ impl ConsoleShape {
             foot: card.foot(),
             radius,
             corners: card.corners,
+            deepest: card.deepest_corner(),
         }
     }
 
@@ -75,33 +76,21 @@ impl ConsoleShape {
                 ..Corners::default()
             },
         };
-        let out = px(UNDER_THE_LINE);
-        let grown = |round: Pixels| match round > NONE {
-            true => round + out,
-            false => NONE,
-        };
-        let tall = corners_begin.min(self.top) - self.deepest() * 2.0;
+        let tall = corners_begin.min(self.top) - self.deepest * 2.0;
         let in_the_corners = ShapePiece {
             within: part.intersect(&self.between(corners_begin.max(self.top), self.foot)),
-            shape: Bounds::from_corners(
-                point(self.left - out, tall),
-                point(self.right + out, self.foot + out),
-            ),
+            shape: self.between(tall, self.foot),
             corners: Corners {
-                bottom_left: grown(self.corners.bottom_left),
-                bottom_right: grown(self.corners.bottom_right),
-                ..Corners::default()
+                top_left: NONE,
+                top_right: NONE,
+                ..self.corners
             },
         };
         [above, in_the_corners].map(|piece| Some(piece).filter(|piece| !piece.within.is_empty()))
     }
 
-    fn deepest(&self) -> Pixels {
-        self.corners.bottom_left.max(self.corners.bottom_right)
-    }
-
     fn corners_begin(&self) -> Pixels {
-        self.foot - self.deepest()
+        self.foot - self.deepest
     }
 
     fn between(

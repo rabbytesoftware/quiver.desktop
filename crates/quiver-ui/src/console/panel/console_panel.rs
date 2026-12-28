@@ -7,7 +7,6 @@ use crate::console::panel::console_stage::ConsoleStage;
 use crate::console::panel::out_of_reach::OutOfReach;
 use crate::style::active_quiver::ActiveQuiver;
 
-const RADIUS: f32 = 12.0;
 const BORDER: f32 = 1.0;
 
 #[derive(IntoElement)]
@@ -20,7 +19,8 @@ pub struct ConsolePanel {
 
 impl ConsolePanel {
     pub const HEIGHT: f32 = 340.0;
-    pub(in crate::console) const INNER_RADIUS: f32 = RADIUS - BORDER;
+    pub(super) const RADIUS: f32 = 12.0;
+    pub(in crate::console) const INNER_RADIUS: f32 = Self::RADIUS - BORDER;
 
     pub fn new(
         id: impl Into<ElementId>,
@@ -59,9 +59,12 @@ impl RenderOnce for ConsolePanel {
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
+        let lowered = self.lowered(window.scale_factor());
+        self.card
+            .hide_its_foot_under(self.card.console_height() - lowered);
         let sheet = div()
             .absolute()
-            .top(self.lowered(window.scale_factor()))
+            .top(lowered)
             .left_0()
             .right_0()
             .h_full()
@@ -95,7 +98,7 @@ fn ground(
     canvas(
         |_, _, _| (),
         move |sheet, (), window, _| {
-            let shape = ConsoleShape::of(sheet, px(RADIUS), &card);
+            let shape = ConsoleShape::of(sheet, px(ConsolePanel::RADIUS), &card);
             shape.paint_whole(palette.console, (px(BORDER), palette.line), window);
         },
     )

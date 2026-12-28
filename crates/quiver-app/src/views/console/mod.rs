@@ -25,7 +25,9 @@ use quiver_state::console::{
 };
 use quiver_state::domain::ConnectionStatus;
 use quiver_state::i18n::en::console as words;
-use quiver_ui::{CameFrom, ConsoleCard, ConsolePanel, ConsoleWay, DrawnLines, InputState};
+use quiver_ui::{
+    CameFrom, ConsoleCard, ConsolePanel, ConsoleWay, DrawnLines, HiddenFoot, InputState,
+};
 
 use crate::bridge::follow_store;
 use crate::model::AppModel;
@@ -116,6 +118,10 @@ impl ConsoleDock {
             dock.show_the_demo(cx);
         }
         dock
+    }
+
+    pub fn page_foot(&self) -> HiddenFoot {
+        self.card.page_foot()
     }
 
     fn show_the_demo(
@@ -217,6 +223,7 @@ impl Render for ConsoleDock {
     ) -> impl IntoElement {
         let place = div().absolute().inset_0().child(self.card.measured());
         let Some(stage) = self.way.stage(window, cx) else {
+            self.card.show_its_foot();
             return place;
         };
         let corners = shell::page_card_corners(self.app.read(cx));

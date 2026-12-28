@@ -57,6 +57,7 @@ impl AppShell {
             .side(painted(shell.sidebar_side))
             .place(place_of(shell.sidebar))
             .paint(self.look.read(cx).paint())
+            .foot(self.console.read(cx).page_foot())
             .rail(self.rail.clone(), opening)
     }
 

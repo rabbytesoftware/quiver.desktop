@@ -1629,6 +1629,7 @@ Its shadow is gone: it is a part of the page and doesn't float over it.
 - GPUI cuts to rectangles only, and the lower corners of the card are round. So whatever reaches from edge to edge, the
   ground, the washes of the lines and the rule over the prompt, is painted by `ConsoleShape`, which cuts it as the card is
   cut. Text and chips stand further in than the corners reach.
-- A light rim showed at the lower corners though the radius was the card's own: two soft edges on one curve let half of
-  what is under them through. The console is drawn half a pixel further out there, under the line of the card.
+- A light rim showed at the lower corners though the radius was the card's own: two soft edges on one curve let a part of
+  what is between them through. So the page isn't painted there while the console covers its corners (`HiddenFoot`). Drawing
+  the console a little larger doesn't help: the line of the card can be seen through, and gets lighter.
 - Nothing but the person closes the console. Another host, a dialog or the first launch leave it as it is.

@@ -1,13 +1,17 @@
 use std::time::Duration;
 
 use gpui::prelude::*;
-use gpui::{div, px, transparent_black, AnyElement, App, Div, ElementId, Hsla, Window};
+use gpui::{
+    canvas, div, fill, px, size, transparent_black, AnyElement, App, Bounds, ContentMask, Corners,
+    Div, ElementId, Hsla, Pixels, Window,
+};
 use quiver_theme::gradient::SidebarSide;
 
 use crate::motion::cubic_bezier::CubicBezier;
 use crate::motion::easing::Easing;
 use crate::motion::glide::glided;
 use crate::motion::pace::Pace;
+use crate::painted_window::hidden_foot::HiddenFoot;
 use crate::painted_window::page_cut::PageCut;
 use crate::painted_window::window_paint::WindowPaint;
 use crate::sidebar::frame::frame_sides::{
@@ -47,6 +51,7 @@ pub struct AppFrame {
     paint: Option<WindowPaint>,
     rail: Option<AnyElement>,
     overview: f32,
+    foot: HiddenFoot,
 }
 
 impl AppFrame {
@@ -68,6 +73,7 @@ impl AppFrame {
             paint: None,
             rail: None,
             overview: 0.0,
+            foot: HiddenFoot::default(),
         }
     }
 
@@ -92,6 +98,14 @@ impl AppFrame {
         paint: Option<WindowPaint>,
     ) -> Self {
         self.paint = paint;
+        self
+    }
+
+    pub fn foot(
+        mut self,
+        foot: HiddenFoot,
+    ) -> Self {
+        self.foot = foot;
         self
     }
 
@@ -155,12 +169,14 @@ impl RenderOnce for AppFrame {
         let SidebarMeasure { width, inset } = self.measure;
         let (card_distance, grip_distance) = (self.card_distance(shown), self.grip_distance(shown));
         let cut = self.page_cut();
-        let paint = self.paint.map(|paint| paint.around(cut));
+        let paint = self
+            .paint
+            .map(|paint| paint.around(cut).foot(self.foot.clone()));
         let pane = match paint.as_ref().is_some_and(WindowPaint::has_the_page) {
             true => transparent_black(),
             false => palette.pane,
         };
-        let page = page_card(self.page, pane, side, place, cx);
+        let page = page_card(self.page, pane, self.foot, side, place, cx);
         let grip = grip_strip(self.grip.beside(side, place), place);
         let row = div()
             .size_full()
@@ -260,6 +276,7 @@ fn grip_strip(
 fn page_card(
     page: AnyElement,
     background: Hsla,
+    foot: HiddenFoot,
     side: SidebarSide,
     place: SidebarPlace,
     cx: &App,
@@ -270,7 +287,7 @@ fn page_card(
         .flex()
         .flex_col()
         .overflow_hidden()
-        .bg(background)
+        .child(ground(background, foot, page_corners(side, place)))
         .child(page);
     let outline = div()
         .absolute()
@@ -288,11 +305,36 @@ fn page_card(
         .flex_1()
         .min_w_0()
         .h_full()
-        .child(rounded(pane, page_corners(side, place)))
+        .child(pane)
         .child(rounded(
             outline,
             corners_of(side, place, PAGE_RADIUS + PAGE_LINE),
         ))
+}
+
+fn ground(
+    colour: Hsla,
+    foot: HiddenFoot,
+    corners: Corners<Pixels>,
+) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |card, (), window, _| {
+            let deepest = corners.bottom_left.max(corners.bottom_right);
+            let shown = match foot.is_hidden() {
+                true => card.size.height - deepest,
+                false => card.size.height,
+            };
+            let mask = ContentMask {
+                bounds: Bounds::new(card.origin, size(card.size.width, shown)),
+            };
+            window.with_content_mask(Some(mask), |window| {
+                window.paint_quad(fill(card, colour).corner_radii(corners));
+            });
+        },
+    )
+    .absolute()
+    .inset_0()
 }
 
 #[cfg(test)]

@@ -32,6 +32,11 @@ fn lowered_by(rig: &Rig<'_>) -> f32 {
     rig.foot_of_the_log() - STANDS_AT
 }
 
+fn hides_the_foot_of_the_page(rig: &Rig<'_>) -> bool {
+    let foot = rig.dock.read_with(rig.cx, |dock, _| dock.page_foot());
+    foot.is_hidden()
+}
+
 fn is_near(
     found: f32,
     wanted: f32,
@@ -68,6 +73,7 @@ async fn the_console_comes_in_from_beyond_the_foot_as_one_sheet(cx: &mut TestApp
     assert_eq!(after(&mut rig, HALF + 1), 0.0);
     let there = (rig.is_at_newest(), rig.view_height(), rig.first_shown());
     assert_eq!((there, rig.stage()), (first, Some(ConsoleStage::OPEN)));
+    assert!(hides_the_foot_of_the_page(&rig));
 }
 
 #[gpui::test]
@@ -78,7 +84,9 @@ async fn it_goes_out_the_same_way_and_is_not_drawn_afterwards(cx: &mut TestAppCo
     assert_eq!(lowered_by(&rig), 0.0);
     assert!(is_near(after(&mut rig, HALF), HEIGHT / 2.0));
     rig.let_pass(HALF + 1);
+    rig.draw();
     assert_eq!(rig.stage(), None);
+    assert!(!hides_the_foot_of_the_page(&rig));
 }
 
 #[gpui::test]
