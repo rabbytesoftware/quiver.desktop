@@ -1,4 +1,5 @@
 use super::super::app_page::AppPage;
+use super::super::asked_for::AskedFor;
 use super::super::narrow::Selection;
 use super::super::sort::SortKey;
 use crate::domain::{ArrowEntry, DiscoverySummary, SearchEntry};
@@ -16,6 +17,7 @@ pub struct ResultsInput<'a> {
     pub local_error: bool,
     pub pass_failed: bool,
     pub show_self_components: bool,
+    pub only_for: Option<&'a str>,
     pub selection: &'a Selection,
     pub sort: SortKey,
 }
@@ -31,6 +33,18 @@ impl ResultsInput<'_> {
             SearchPhase::Idle | SearchPhase::Local | SearchPhase::Discovering
         );
         is_under_way && !self.has_no_words() && !self.local_error && !self.pass_failed
+    }
+
+    pub(super) fn lists(
+        &self,
+        found: &SearchEntry,
+    ) -> bool {
+        let asked = AskedFor {
+            words: self.query,
+            library: self.library,
+            only_for: self.only_for,
+        };
+        asked.lists(found)
     }
 
     pub(super) fn extensions(&self) -> Vec<ArrowEntry> {
@@ -62,6 +76,7 @@ pub(super) mod fixtures {
             local_error: false,
             pass_failed: false,
             show_self_components: true,
+            only_for: None,
             selection: &NO_SELECTION,
             sort: SortKey::Relevance,
         }

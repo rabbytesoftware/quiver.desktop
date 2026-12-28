@@ -1,7 +1,11 @@
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
+use quiver_state::domain::LOCAL_CONNECTION_ID;
+
 use super::*;
+use crate::views::listing::testing::{go_to, made_for, recommend, LINUX, MAC};
 use crate::views::showing::{app_of_the_boards, click, is_shown, show};
+use crate::views::starting::testing::core_app;
 
 const GAME: &str = "recommended.tile.github.com/aetherforge/terraria-server";
 
@@ -55,4 +59,32 @@ async fn a_page_that_cannot_be_read_is_asked_for_again(cx: &mut TestAppContext) 
     let before = asked(window);
     click(window, "recommended.error.retry");
     assert!(asked(window) > before);
+}
+
+#[gpui::test]
+async fn view_all_lists_what_fits_the_host_and_everything_once_that_is_asked_for(
+    cx: &mut TestAppContext
+) {
+    let (app, core) = core_app(cx).await;
+    let arrows = [
+        made_for("mac", &[MAC]),
+        made_for("both", &[MAC, LINUX]),
+        made_for("unknown", &[]),
+    ];
+    recommend(&app, &arrows, cx);
+    go_to(&app, &core, LOCAL_CONNECTION_ID, LINUX, cx).await;
+    let shown = app.clone();
+    let (view, window) = show(cx, |cx| RecommendedView::new(shown, cx));
+    for (is_listed, wanted) in [
+        (false, vec!["both", "unknown"]),
+        (true, vec!["mac", "both", "unknown"]),
+    ] {
+        app.update(window, |app, cx| app.list_unfit(is_listed, cx));
+        window.run_until_parked();
+        view.read_with(window, |view, _| {
+            let arrows = view.model.arrows.iter();
+            let names: Vec<&str> = arrows.map(|listed| listed.found.name.as_str()).collect();
+            assert_eq!(names, wanted);
+        });
+    }
 }

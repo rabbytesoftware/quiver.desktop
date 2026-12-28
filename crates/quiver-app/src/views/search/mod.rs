@@ -15,6 +15,7 @@ use self::session::SearchSession;
 use crate::bridge::{follow_store, observe_store};
 use crate::model::{AppModel, Route};
 use crate::views::grid_page::{back_link, page};
+use crate::views::listing::follow_listing;
 
 const SCREEN: &str = "search";
 const FILTERS_WIDTH: f32 = 190.0;
@@ -50,6 +51,7 @@ impl SearchView {
         follow_store(cx, services.arrows.store(), Self::refresh);
         observe_store(cx, services.downloads.store());
         follow_store(cx, services.host.store(), Self::follow_the_host);
+        follow_listing(cx, &app, Self::refresh);
         let app_filter = cx.new(|cx| InputState::new(window, cx));
         cx.subscribe(&app_filter, Self::app_filter_changed).detach();
         let mut view = Self {

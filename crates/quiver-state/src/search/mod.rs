@@ -1,5 +1,6 @@
 pub mod app_page;
 pub mod apps_for;
+mod asked_for;
 pub mod lookup;
 pub mod narrow;
 pub mod offered;

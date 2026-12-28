@@ -7,6 +7,7 @@ use crate::persistence::KeyValueStore;
 
 pub const LOCALE_STORAGE_KEY: &str = "quiver.locale";
 const OWN_ARROWS_KEY: &str = "quiver.catalogVisibility";
+const LISTS_UNFIT_KEY: &str = "quiver.listsUnfitArrows";
 const REMOTE_CONTROL_KEY: &str = "quiver.remoteControl";
 
 fn flag(raw: Option<String>) -> Option<bool> {
@@ -43,6 +44,17 @@ pub fn save_show_self_components(
     show: bool,
 ) {
     write(store, OWN_ARROWS_KEY, &show.to_string());
+}
+
+pub fn load_lists_unfit(store: &dyn KeyValueStore) -> bool {
+    flag(read(store, LISTS_UNFIT_KEY)).unwrap_or_default()
+}
+
+pub fn save_lists_unfit(
+    store: &dyn KeyValueStore,
+    lists_unfit: bool,
+) {
+    write(store, LISTS_UNFIT_KEY, &lists_unfit.to_string());
 }
 
 pub fn load_remote_control(store: &dyn KeyValueStore) -> RemoteControl {
@@ -111,6 +123,16 @@ mod tests {
         setting.set(false);
         save_build_indicator(&store, &setting);
         assert!(!load_build_indicator(&store, BuildChannel::Stable).changed());
+    }
+
+    #[test]
+    fn what_does_not_fit_is_not_listed_until_that_is_chosen() {
+        let store = InMemoryKeyValueStore::new();
+        assert!(!load_lists_unfit(&store));
+        for lists_unfit in [true, false] {
+            save_lists_unfit(&store, lists_unfit);
+            assert_eq!(load_lists_unfit(&store), lists_unfit);
+        }
     }
 
     #[test]

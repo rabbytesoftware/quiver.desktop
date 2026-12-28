@@ -88,11 +88,13 @@ impl SearchView {
         let app = self.app.read(cx);
         let state = self.session.store.snapshot();
         let library = app.services.arrows.entries();
+        let only_for = app.lists_only_for();
         let page = SearchPage {
             path: &self.path,
             state: &state,
             library: &library,
             show_self_components: app.show_self_components,
+            only_for: only_for.as_deref(),
             selection: &self.selection,
             sort: self.sort,
         };

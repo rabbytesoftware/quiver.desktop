@@ -17,6 +17,7 @@ use quiver_ui::{
 use super::shown_arrow::ShownArrow;
 use crate::bridge::follow_store;
 use crate::model::AppModel;
+use crate::views::listing::follow_listing;
 use crate::views::search::session::SearchSession;
 use crate::views::tiles::Cards;
 
@@ -64,6 +65,7 @@ impl Extensions {
         follow_store(cx, session.store.store(), Self::refresh);
         follow_store(cx, services.arrows.store(), Self::refresh);
         follow_store(cx, services.host.store(), Self::follow_the_host);
+        follow_listing(cx, &app, Self::refresh);
         let field = cx.new(|cx| InputState::new(window, cx));
         let following = [
             cx.observe(&arrow, |section, _, cx| section.follow_the_arrow(cx)),

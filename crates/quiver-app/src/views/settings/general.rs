@@ -10,12 +10,13 @@ use quiver_ui::inspect::Kind;
 use quiver_ui::{Button, IconName, Select, SelectOption};
 
 use super::part_updates::PartUpdates;
-use super::rows::{action_button, reported, value_text, SettingRow, SettingSection};
+use super::rows::{action_button, reported, switch, value_text, SettingRow, SettingSection};
 use super::SettingsView;
 use crate::model::{desktop_build, AppModel};
 
 const LANGUAGE: &str = "settings.language";
 const SYSTEM: &str = "system";
+const UNFIT_ARROWS: &str = "settings.unfit-arrows";
 const UPDATES: &str = "settings.about.updates";
 const CHECK: &str = "settings.about.check";
 
@@ -29,7 +30,7 @@ pub(super) fn general(
     let about = SettingSection::new(app.t(screens::SETTINGS_ABOUT_TITLE))
         .children(QuiverPart::ALL.map(|part| part_row(view, part, cx)))
         .child(updates_row(view, cx));
-    div().child(language).child(about)
+    div().child(language).child(arrows(view, cx)).child(about)
 }
 
 fn language_row(
@@ -52,6 +53,25 @@ fn language_row(
     SettingRow::new(LANGUAGE, label)
         .described(app.t(keys::GENERAL_LANGUAGE_HINT))
         .child(select)
+}
+
+fn arrows(
+    view: &SettingsView,
+    cx: &Context<SettingsView>,
+) -> SettingSection {
+    let app = view.app.read(cx);
+    let label = app.t(keys::GENERAL_ARROWS_UNFIT);
+    let model = view.app.clone();
+    let control = switch(
+        UNFIT_ARROWS,
+        label.clone(),
+        app.lists_unfit(),
+        move |is_on, cx| {
+            model.update(cx, |app, cx| app.list_unfit(is_on, cx));
+        },
+    );
+    let row = SettingRow::new(UNFIT_ARROWS, label).child(control);
+    SettingSection::new(app.t(keys::GENERAL_ARROWS_TITLE)).child(row)
 }
 
 fn languages(app: &AppModel) -> Vec<SelectOption> {

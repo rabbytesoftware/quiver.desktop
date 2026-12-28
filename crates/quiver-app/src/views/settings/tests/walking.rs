@@ -7,7 +7,11 @@ use crate::model::Route;
 #[gpui::test]
 async fn tab_walks_through_general_and_back(cx: &mut TestAppContext) {
     let mut walk = Walk::on(SettingsTab::General, cx).await;
-    walk.there_and_back(&["settings.language", "settings.about.check"]);
+    walk.there_and_back(&[
+        "settings.language",
+        "settings.unfit-arrows",
+        "settings.about.check",
+    ]);
 }
 
 #[gpui::test]

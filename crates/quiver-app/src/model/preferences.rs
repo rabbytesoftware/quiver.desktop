@@ -2,7 +2,8 @@ use gpui::Context;
 use quiver_state::console::build_info::{BuildDescriptor, BuildIndicatorSetting, DesktopStamp};
 use quiver_state::i18n::{detect_locale, LocalePreference, Translator};
 use quiver_state::settings::preferences::{
-    load_build_indicator, save_build_indicator, save_locale, save_show_self_components,
+    load_build_indicator, save_build_indicator, save_lists_unfit, save_locale,
+    save_show_self_components,
 };
 
 use super::AppModel;
@@ -50,6 +51,27 @@ impl AppModel {
         self.show_self_components = is_shown;
         save_show_self_components(self.services.key_value.as_ref(), is_shown);
         cx.notify();
+    }
+
+    pub fn lists_unfit(&self) -> bool {
+        self.lists_unfit
+    }
+
+    pub fn list_unfit(
+        &mut self,
+        is_listed: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.lists_unfit = is_listed;
+        save_lists_unfit(self.services.key_value.as_ref(), is_listed);
+        cx.notify();
+    }
+
+    pub fn lists_only_for(&self) -> Option<String> {
+        if self.lists_unfit {
+            return None;
+        }
+        self.services.host.platform()
     }
 
     pub fn show_builds(

@@ -1,31 +1,24 @@
 use std::sync::Arc;
 
 use super::{is_blank, Shared, SEARCH_LIMIT};
-use crate::core_api::{CoreApiExt, PinnedApi};
+use crate::core_api::CoreApiExt;
 use crate::dto::search::{to_search_entry, SearchResultDto};
 use crate::namespace::encode_uri_component;
 use crate::Result;
 
 impl Shared {
-    async fn local_path(
-        &self,
-        pinned: &PinnedApi,
-    ) -> String {
-        let os = self.os_of(pinned).await;
-        let os = os.map(|os| format!("&{os}")).unwrap_or_default();
+    fn local_path(&self) -> String {
         let ask = self.ask();
         let words = encode_uri_component(&ask.words);
         let extends = ask
             .extends
             .map(|app| format!("&extends={}", encode_uri_component(&app)))
             .unwrap_or_default();
-        format!("/v0/search?q={words}&limit={SEARCH_LIMIT}{os}{extends}")
+        format!("/v0/search?q={words}&limit={SEARCH_LIMIT}{extends}")
     }
 
     async fn read_local(&self) -> Result<Vec<SearchResultDto>> {
-        let pinned = self.api.pin().await;
-        let path = self.local_path(&pinned).await;
-        pinned.api.get(&path).await
+        self.api.get(&self.local_path()).await
     }
 
     pub(super) async fn run_local(

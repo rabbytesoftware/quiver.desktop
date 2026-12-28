@@ -1,9 +1,13 @@
+mod recommended_input;
+
 use std::collections::HashSet;
 
-use crate::domain::{ArrowEntry, Home, SearchEntry};
-use crate::library::ListedArrow;
+use crate::domain::{Home, SearchEntry};
+use crate::library::{is_listed, ListedArrow};
 use crate::namespace::bare_namespace;
 use crate::page_state::PageState;
+
+pub use recommended_input::RecommendedInput;
 
 const CATEGORY_TAKE: usize = 8;
 
@@ -14,19 +18,18 @@ pub struct RecommendedModel {
     pub arrows: Vec<ListedArrow>,
 }
 
-pub fn build_recommended(
-    home: Option<&Home>,
-    has_failed: bool,
-    library: &[ArrowEntry],
-    category: Option<&str>,
-) -> RecommendedModel {
-    let all = home.map(each_arrow_once).unwrap_or_default();
+pub fn build_recommended(input: &RecommendedInput<'_>) -> RecommendedModel {
+    let mut all = input.home.map(each_arrow_once).unwrap_or_default();
+    all.retain(|found| is_listed(found, input.library, input.only_for));
     let categories = categories_of(&all);
-    let state = state_of(home, has_failed, all.is_empty());
+    let state = state_of(input.home, input.has_failed, all.is_empty());
     let arrows: Vec<ListedArrow> = all
         .into_iter()
-        .filter(|entry| category.is_none_or(|wanted| entry.tags.iter().any(|tag| tag == wanted)))
-        .map(|entry| ListedArrow::of(entry, library))
+        .filter(|entry| {
+            let wanted = input.category;
+            wanted.is_none_or(|wanted| entry.tags.iter().any(|tag| tag == wanted))
+        })
+        .map(|entry| ListedArrow::of(entry, input.library))
         .collect();
     RecommendedModel {
         state,
@@ -119,7 +122,11 @@ mod tests {
             (Some("music"), vec![]),
         ] {
             assert_eq!(
-                build_recommended(Some(&home), false, &[], category),
+                build_recommended(&RecommendedInput {
+                    home: Some(&home),
+                    category,
+                    ..RecommendedInput::default()
+                }),
                 RecommendedModel {
                     state: PageState::Shown,
                     categories: ["game", "chat", "database"].map(str::to_owned).to_vec(),
@@ -153,7 +160,11 @@ mod tests {
             (Some("music"), vec![]),
         ] {
             assert_eq!(
-                build_recommended(Some(&home), false, &[], category),
+                build_recommended(&RecommendedInput {
+                    home: Some(&home),
+                    category,
+                    ..RecommendedInput::default()
+                }),
                 RecommendedModel {
                     state: PageState::Shown,
                     categories: ["chat", "game"].map(str::to_owned).to_vec(),
@@ -174,7 +185,11 @@ mod tests {
         let other = open(1, &[]);
         let home = home(vec![mine.clone(), other.clone()]);
         assert_eq!(
-            build_recommended(Some(&home), false, &library, None),
+            build_recommended(&RecommendedInput {
+                home: Some(&home),
+                library: &library,
+                ..RecommendedInput::default()
+            }),
             RecommendedModel {
                 state: PageState::Shown,
                 categories: vec![],
@@ -214,7 +229,10 @@ mod tests {
                 categories: vec![],
                 arrows: arrows.iter().map(new).collect(),
             };
-            let model = build_recommended(Some(&snapshot), false, &[], None);
+            let model = build_recommended(&RecommendedInput {
+                home: Some(&snapshot),
+                ..RecommendedInput::default()
+            });
             assert_eq!(model, expected, "{refreshing} {was_filled}");
         }
     }
@@ -231,8 +249,42 @@ mod tests {
             (None, false, PageState::Loading),
             (None, true, PageState::Failed),
         ] {
-            let model = build_recommended(snapshot.as_ref(), has_failed, &[], None);
+            let model = build_recommended(&RecommendedInput {
+                home: snapshot.as_ref(),
+                has_failed,
+                ..RecommendedInput::default()
+            });
             assert_eq!(model.state, state);
+        }
+    }
+
+    #[test]
+    fn nothing_that_fits_is_an_empty_page_and_its_tags_go_too() {
+        let mac = SearchEntry {
+            compatible_os: vec!["mac".into()],
+            ..open(0, &["chat"])
+        };
+        let home = home(vec![mac.clone()]);
+        let everything = RecommendedModel {
+            state: PageState::Shown,
+            categories: vec!["chat".into()],
+            arrows: vec![new(&mac)],
+        };
+        let nothing = RecommendedModel {
+            state: PageState::Empty,
+            ..RecommendedModel::default()
+        };
+        for (only_for, wanted) in [
+            (Some("mac"), &everything),
+            (None, &everything),
+            (Some("linux"), &nothing),
+        ] {
+            let model = build_recommended(&RecommendedInput {
+                home: Some(&home),
+                only_for,
+                ..RecommendedInput::default()
+            });
+            assert_eq!(&model, wanted, "{only_for:?}");
         }
     }
 }

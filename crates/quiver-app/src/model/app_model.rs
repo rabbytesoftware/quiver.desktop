@@ -11,7 +11,9 @@ use quiver_state::library::placement::AwaitedLandings;
 use quiver_state::observable::Store;
 use quiver_state::queries::Query;
 use quiver_state::refused::WaitingRefusals;
-use quiver_state::settings::preferences::{load_remote_control, load_show_self_components};
+use quiver_state::settings::preferences::{
+    load_lists_unfit, load_remote_control, load_show_self_components,
+};
 use quiver_state::settings::RemoteControl;
 use quiver_state::shell::{ShellSettings, WindowButtons, WindowTheme};
 use quiver_state::sidebar::{HostCrossing, Overview, OverviewEvent};
@@ -46,6 +48,7 @@ pub struct AppModel {
     pub theme: WindowTheme,
     pub(super) page_art: Option<(Route, NamedArt)>,
     pub show_self_components: bool,
+    pub(super) lists_unfit: bool,
     pub remote_control: RemoteControl,
     pub overview: Overview,
     pub crossing: Store<HostCrossing>,
@@ -91,6 +94,7 @@ impl AppModel {
         }
         let (shell, theme) = shell_state::load(services.key_value.as_ref());
         let show_self_components = load_show_self_components(services.key_value.as_ref());
+        let lists_unfit = load_lists_unfit(services.key_value.as_ref());
         let remote_control = load_remote_control(services.key_value.as_ref());
         let crossing = Store::new(hosts::crossing_on(&services.connections.snapshot()));
         Self {
@@ -107,6 +111,7 @@ impl AppModel {
             theme,
             page_art: None,
             show_self_components,
+            lists_unfit,
             remote_control,
             overview: Overview::Closed,
             crossing,

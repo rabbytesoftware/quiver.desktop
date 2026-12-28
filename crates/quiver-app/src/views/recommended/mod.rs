@@ -5,7 +5,7 @@ use gpui::{div, Context, Div, Entity, Window};
 use quiver_state::i18n::en::{design, recommended as text};
 use quiver_state::page_state::PageState;
 use quiver_state::queries::keys::home_key;
-use quiver_state::recommended::{build_recommended, RecommendedModel};
+use quiver_state::recommended::{build_recommended, RecommendedInput, RecommendedModel};
 use quiver_state::tile::TileInput;
 
 use crate::bridge::{follow_store, observe_store};
@@ -14,6 +14,7 @@ use crate::views::grid_page::{
     below_the_header, below_the_way_back, failed_read, notice, page, page_header, placeholder_tags,
     placeholders, tag_chips,
 };
+use crate::views::listing::follow_listing;
 use crate::views::tiles::Cards;
 
 const SCREEN: &str = "recommended";
@@ -36,7 +37,7 @@ impl RecommendedView {
         let services = app.read(cx).services.clone();
         follow_store(cx, services.arrows.store(), Self::refresh);
         observe_store(cx, services.downloads.store());
-        observe_store(cx, services.host.store());
+        follow_listing(cx, &app, Self::refresh);
         let mut view = Self {
             app,
             category: None,
@@ -52,12 +53,13 @@ impl RecommendedView {
     ) {
         let app = self.app.read(cx);
         let read = app.home.snapshot();
-        let model = build_recommended(
-            read.data.as_ref(),
-            read.error.is_some(),
-            &app.services.arrows.entries(),
-            self.category.as_deref(),
-        );
+        let model = build_recommended(&RecommendedInput {
+            home: read.data.as_ref(),
+            has_failed: read.error.is_some(),
+            library: &app.services.arrows.entries(),
+            category: self.category.as_deref(),
+            only_for: app.lists_only_for().as_deref(),
+        });
         if *self.model != model {
             self.model = Rc::new(model);
             cx.notify();

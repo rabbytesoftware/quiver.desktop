@@ -12,6 +12,7 @@ pub struct HomeInput<'a> {
     pub collections_loading: bool,
     pub home_failed: bool,
     pub show_self_components: bool,
+    pub only_for: Option<&'a str>,
 }
 
 impl HomeInput<'_> {

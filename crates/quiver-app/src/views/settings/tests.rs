@@ -8,7 +8,7 @@ mod words_and_buttons;
 
 use gpui::TestAppContext;
 use quiver_state::core_api::Method;
-use quiver_state::settings::preferences::load_locale;
+use quiver_state::settings::preferences::{load_lists_unfit, load_locale};
 use quiver_state::settings::{QuiverPart, SettingsTab};
 use quiver_state::shell::SidebarSide;
 use quiver_state::theme::{ManualTheme, Scheme, ThemeChoice, ThemeMode};
@@ -32,6 +32,22 @@ async fn the_language_picked_is_kept(cx: &mut TestAppContext) {
     assert_eq!(saved_language(&open), "system");
     open.pick("settings.language", "English");
     assert_eq!(saved_language(&open), "en");
+}
+
+#[gpui::test]
+async fn what_does_not_fit_the_host_is_listed_once_that_is_switched_on(cx: &mut TestAppContext) {
+    let mut open = OpenSettings::on(SettingsTab::General, cx).await;
+    let kept = |open: &OpenSettings| {
+        open.app(|app| {
+            let store = app.services.key_value.as_ref();
+            [app.lists_unfit(), load_lists_unfit(store)]
+        })
+    };
+    assert_eq!(kept(&open), [false; 2]);
+    open.press("settings.unfit-arrows");
+    assert_eq!(kept(&open), [true; 2]);
+    open.press("settings.unfit-arrows");
+    assert_eq!(kept(&open), [false; 2]);
 }
 
 #[gpui::test]

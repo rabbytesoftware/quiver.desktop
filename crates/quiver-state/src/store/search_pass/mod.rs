@@ -1,10 +1,8 @@
 mod after_close;
 mod control;
-mod host_platform;
 mod local_lane;
 mod network_lane;
 mod opening;
-mod platform_source;
 mod shared;
 
 use std::sync::{Arc, Mutex};
@@ -14,9 +12,6 @@ use super::search::SearchStore;
 use crate::core_api::CoreApi;
 use crate::search::SearchAsk;
 use shared::Shared;
-
-pub use host_platform::HostPlatform;
-pub use platform_source::PlatformSource;
 
 pub const IDLE_BEFORE_PASS: Duration = Duration::from_millis(600);
 pub const PASS_DEADLINE: Duration = Duration::from_millis(25_000);
@@ -36,13 +31,11 @@ impl SearchController {
     pub fn new(
         api: Arc<dyn CoreApi>,
         store: SearchStore,
-        platform_source: Arc<dyn PlatformSource>,
     ) -> Self {
         Self {
             shared: Arc::new(Shared {
                 api,
                 store,
-                platform_source,
                 control: Mutex::default(),
             }),
         }

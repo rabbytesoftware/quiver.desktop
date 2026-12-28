@@ -4,6 +4,7 @@ use crate::domain::{ArrowEntry, SearchEntry};
 pub struct AppsForInput<'a> {
     pub answer: &'a [SearchEntry],
     pub library: &'a [ArrowEntry],
+    pub left_out: &'a [&'a str],
     pub words: &'a str,
     pub filter: &'a str,
 }

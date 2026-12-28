@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use quiver_state::core_api::CoreApi;
 use quiver_state::queries::Host;
 use quiver_state::search::SearchAsk;
-use quiver_state::store::search_pass::{HostPlatform, SearchController};
+use quiver_state::store::search_pass::SearchController;
 use quiver_state::store::SearchStore;
 use tokio::runtime::Handle;
 
@@ -20,15 +20,6 @@ pub struct SearchSession {
     handle: Handle,
 }
 
-fn controller_of(
-    api: &Arc<dyn CoreApi>,
-    store: &SearchStore,
-    host: &Host,
-) -> SearchController {
-    let platform = HostPlatform(host.clone());
-    SearchController::new(api.clone(), store.clone(), Arc::new(platform))
-}
-
 impl SearchSession {
     pub fn new(
         services: &AppServices,
@@ -37,7 +28,7 @@ impl SearchSession {
         let store = SearchStore::default();
         let (api, host) = (services.api.clone(), services.host.clone());
         Self {
-            asked: Mutex::new((host.id(), controller_of(&api, &store, &host))),
+            asked: Mutex::new((host.id(), SearchController::new(api.clone(), store.clone()))),
             store,
             api,
             host,
@@ -55,7 +46,7 @@ impl SearchSession {
     }
 
     fn begin_anew(&self) -> SearchController {
-        let fresh = controller_of(&self.api, &self.store, &self.host);
+        let fresh = SearchController::new(self.api.clone(), self.store.clone());
         let begun = (self.host.id(), fresh.clone());
         let (_, left) = mem::replace(&mut *self.asked(), begun);
         left.dispose();

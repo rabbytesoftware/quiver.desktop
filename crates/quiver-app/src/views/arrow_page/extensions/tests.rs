@@ -143,10 +143,7 @@ async fn an_app_without_extensions_has_no_section_until_one_is_there(cx: &mut Te
 const EXTENSION: &str = "github.com/acme/maps@stable";
 const WORDS: &str = "biomes";
 const PLATFORM: &str = "/v0/system/platform";
-const HERE: &str =
-    "/v0/search?q=biomes&limit=100&os=linux%2Famd64&extends=github.com%2Facme%2Fgame";
-const THERE: &str =
-    "/v0/search?q=biomes&limit=100&os=darwin%2Farm64&extends=github.com%2Facme%2Fgame";
+const BIOMES: &str = "/v0/search?q=biomes&limit=100&extends=github.com%2Facme%2Fgame";
 
 fn finds(
     core: &FakeCoreApi,
@@ -171,14 +168,14 @@ async fn an_open_search_for_extensions_searches_again_on_another_host(cx: &mut T
     let extra = json!({ "accepts": accepts });
     let mut rig = page_shown(&[(GAME, None), (EXTENSION, Some(GAME))], extra, cx).await;
     let core = rig.core.clone();
-    finds(&core, HERE, "biomes-here");
-    finds(&core, THERE, "biomes-there");
+    finds(&core, BIOMES, "biomes-here");
     let section = section(&rig);
     type_words(&mut rig, WORDS);
     wait_for(&section, rig.window, |section| {
         names(section) == ["biomes-here"]
     })
     .await;
+    finds(&core, BIOMES, "biomes-there");
     core.set_active_host("lab");
     core.route(Method::Get, PLATFORM, json!({"platform": "darwin/arm64"}));
     rig.app
@@ -189,5 +186,5 @@ async fn an_open_search_for_extensions_searches_again_on_another_host(cx: &mut T
     .await;
     let typed = section.read_with(rig.window, |section, cx| section.field.read(cx).value());
     assert_eq!(typed.as_ref(), WORDS);
-    assert_eq!(core.calls_to(Method::Get, HERE), 1);
+    assert_eq!(core.calls_to(Method::Get, BIOMES), 2);
 }

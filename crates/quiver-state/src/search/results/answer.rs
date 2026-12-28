@@ -17,6 +17,7 @@ pub(super) fn whole_answer(
         .into_iter()
         .chain(input.streamed.iter().cloned())
         .filter(|entry| input.show_self_components || !is_quiver_own_component(&entry.namespace))
+        .filter(|entry| input.lists(entry))
         .filter(|entry| seen.insert(bare_namespace(&entry.namespace).to_owned()))
         .collect()
 }

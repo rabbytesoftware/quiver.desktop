@@ -3,17 +3,15 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use super::after_close::AfterClose;
 use super::control::Control;
 use super::opening::Opening;
-use super::{is_blank, PlatformSource, IDLE_BEFORE_PASS, PASS_DEADLINE};
-use crate::core_api::{CloseInfo, CoreApi, CoreApiExt, PinnedApi};
+use super::{is_blank, IDLE_BEFORE_PASS, PASS_DEADLINE};
+use crate::core_api::{CloseInfo, CoreApi, CoreApiExt};
 use crate::dto::search::{to_discovery_summary, DiscoveryJobDto};
-use crate::namespace::encode_uri_component;
 use crate::search::SearchAsk;
 use crate::store::search::{SearchJob, SearchStore};
 
 pub(super) struct Shared {
     pub(super) api: Arc<dyn CoreApi>,
     pub(super) store: SearchStore,
-    pub(super) platform_source: Arc<dyn PlatformSource>,
     pub(super) control: Mutex<Control>,
 }
 
@@ -68,14 +66,6 @@ impl Shared {
         }
     }
 
-    pub(super) async fn os_of(
-        &self,
-        pinned: &PinnedApi,
-    ) -> Option<String> {
-        let platform = self.platform_source.platform_of(pinned).await?;
-        Some(format!("os={}", encode_uri_component(&platform)))
-    }
-
     pub(super) fn arm(self: &Arc<Self>) {
         let (generation, blank) = {
             let mut c = self.ctl();
@@ -116,14 +106,12 @@ impl Shared {
         self.tell_of_the_pass(generation, |store| store.begin_pass(job));
 
         let path = format!("/v0/search/discover/{}", started.job_id);
-        let os = self.os_of(&self.api.pin().await).await;
         if !self.is_current(generation) {
             return;
         }
         self.connect(Opening {
             generation,
             path,
-            os,
             reconnects: 0,
         });
     }
@@ -144,7 +132,7 @@ impl Shared {
         id: u64,
         opening: Opening,
     ) {
-        let close = match self.api.open_stream(&opening.address()).await {
+        let close = match self.api.open_stream(&opening.path).await {
             Ok(stream) => self.read_until_closed(opening.generation, stream).await,
             Err(err) => {
                 let reason = err.without_what_core_said();

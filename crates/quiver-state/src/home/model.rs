@@ -68,7 +68,7 @@ pub fn build_home(input: &HomeInput<'_>) -> HomeModel {
         .filter(|arrow| input.show_self_components || !is_quiver_own_component(&arrow.namespace))
         .collect();
     let recents = last_used(&library);
-    let popular = popular_shelf(input.home, input.arrows, input.category);
+    let popular = popular_shelf(input);
     let sections: Vec<HomeSection> = [
         (HomeSection::Continue, !recents.is_empty()),
         (HomeSection::Popular, popular.hero.is_some()),
@@ -135,6 +135,7 @@ mod tests {
             collections_loading: false,
             home_failed: false,
             show_self_components: true,
+            only_for: None,
         }
     }
 

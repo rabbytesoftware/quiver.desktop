@@ -1,9 +1,11 @@
+use super::asked_for::AskedFor;
 use super::{
     apps_for, build_results, AppPage, AppsForInput, ForGroup, ResultsInput, ResultsModel,
     SearchPath, Selection, SortKey,
 };
 use crate::domain::{AcceptedType, ArrowEntry};
 use crate::library::rows::row_named;
+use crate::namespace::bare_namespace;
 use crate::store::SearchState;
 use crate::theme::{NamedArt, PageArt};
 
@@ -13,6 +15,7 @@ pub struct SearchPage<'a> {
     pub state: &'a SearchState,
     pub library: &'a [ArrowEntry],
     pub show_self_components: bool,
+    pub only_for: Option<&'a str>,
     pub selection: &'a Selection,
     pub sort: SortKey,
 }
@@ -42,6 +45,7 @@ impl SearchPage<'_> {
             local_error: state.local_error,
             pass_failed: state.pass_failed,
             show_self_components: self.show_self_components,
+            only_for: self.only_for,
             selection: self.selection,
             sort: self.sort,
         })
@@ -55,9 +59,23 @@ impl SearchPage<'_> {
         apps_for(&AppsForInput {
             answer: &results.answer,
             library: self.library,
+            left_out: &self.left_out(),
             words: &self.path.words,
             filter,
         })
+    }
+
+    fn left_out(&self) -> Vec<&str> {
+        let asked = AskedFor {
+            words: &self.path.words,
+            library: self.library,
+            only_for: self.only_for,
+        };
+        let known = self.state.local.iter().chain(&self.state.streamed);
+        let left_out = known.filter(|found| !asked.lists(found));
+        left_out
+            .map(|found| bare_namespace(&found.namespace))
+            .collect()
     }
 }
 
@@ -90,7 +108,10 @@ pub fn art_of(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::{Extends, SearchEntry};
     use crate::library::fixtures::plain;
+    use crate::namespace::name_in;
+    use crate::search::relevance::fixtures::entry as found;
     use crate::search::{AppInField, DEFAULT_SORT};
     use crate::store::SearchPhase;
 
@@ -127,7 +148,7 @@ mod tests {
 
     #[test]
     fn an_answer_to_other_words_is_not_shown() {
-        let found = crate::search::relevance::fixtures::entry("github.com/a/rust", "rust");
+        let found = found("github.com/a/rust", "rust");
         let state = SearchState {
             query: "rust".into(),
             phase: SearchPhase::Settled,
@@ -141,6 +162,7 @@ mod tests {
                 state: &state,
                 library: &[],
                 show_self_components: true,
+                only_for: None,
                 selection: &Selection::default(),
                 sort: DEFAULT_SORT,
             };
@@ -161,5 +183,66 @@ mod tests {
             assert_eq!(art.banner.as_deref(), banner);
         }
         assert_eq!(art_of(&SearchPath::everything("rust"), &[]), None);
+    }
+
+    fn on(
+        made_for: &str,
+        name: &str,
+    ) -> SearchEntry {
+        SearchEntry {
+            compatible_os: vec![made_for.into()],
+            ..found(&format!("github.com/a/{name}"), "rust")
+        }
+    }
+
+    #[test]
+    fn what_does_not_fit_is_left_out_of_both_lanes_and_of_the_apps_that_are_offered() {
+        let extension = SearchEntry {
+            extends: Some(Extends {
+                namespace: "github.com/a/mac-app".into(),
+                extension_type: "tool".into(),
+            }),
+            ..on("linux", "tool")
+        };
+        let app = SearchEntry {
+            accepts: types("tool"),
+            ..on("mac", "mac-app")
+        };
+        let state = |words: &str| SearchState {
+            query: words.into(),
+            phase: SearchPhase::Settled,
+            local: vec![on("linux", "local"), on("mac", "local-mac"), app.clone()],
+            streamed: vec![extension.clone(), on("mac", "kept"), on("mac", "mac")],
+            ..SearchState::default()
+        };
+        let library = [plain("github.com/a/kept@stable")];
+        let everything = ["kept", "local", "local-mac", "mac", "mac-app", "tool"];
+        for (words, only_for, wanted, apps) in [
+            ("rust", Some("linux"), &["kept", "local", "tool"][..], 0),
+            ("rust", None, &everything, 1),
+            (
+                "github.com/a/mac",
+                Some("linux"),
+                &["kept", "mac", "tool"],
+                0,
+            ),
+        ] {
+            let (path, state) = (SearchPath::everything(words), state(words));
+            let page = SearchPage {
+                path: &path,
+                state: &state,
+                library: &library,
+                show_self_components: true,
+                only_for,
+                selection: &Selection::default(),
+                sort: DEFAULT_SORT,
+            };
+            let results = page.results();
+            let answer = results.answer.iter();
+            let mut names: Vec<&str> = answer.map(|it| name_in(&it.namespace)).collect();
+            names.sort_unstable();
+            assert_eq!(names, wanted, "{words} {only_for:?}");
+            assert_eq!(page.apps(&results, "").total, apps, "{words} {only_for:?}");
+        }
     }
 }

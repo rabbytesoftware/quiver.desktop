@@ -13,6 +13,7 @@ use crate::bridge::{follow_store, observe_store};
 use crate::model::{AppModel, Route};
 use crate::views::collections;
 use crate::views::grid_page::{page, Feed};
+use crate::views::listing::follow_listing;
 use crate::views::measured_banner::MeasuredBanner;
 
 const SCREEN: &str = "home";
@@ -39,7 +40,7 @@ impl HomeView {
         follow_store(cx, services.arrows.store(), Self::refresh);
         follow_store(cx, services.status.store(), Self::refresh);
         observe_store(cx, services.downloads.store());
-        observe_store(cx, services.host.store());
+        follow_listing(cx, &app, Self::refresh);
         let banner = cx.new(|_| MeasuredBanner::default());
         cx.observe(&banner, |_, _, cx| cx.notify()).detach();
         let followed_feeds = collections::follow(&app, &followed, cx);
@@ -80,6 +81,7 @@ impl HomeView {
         let (catalog, arrows) = app.services.arrows.with_status();
         let home = app.home.snapshot();
         let followed = self.followed.snapshot();
+        let only_for = app.lists_only_for();
         build_home(&HomeInput {
             arrows: &arrows,
             collections: followed.data.as_deref().unwrap_or_default(),
@@ -90,6 +92,7 @@ impl HomeView {
             home_failed: home.error.is_some(),
             collections_loading: followed.data.is_none() && followed.error.is_none(),
             show_self_components: app.show_self_components,
+            only_for: only_for.as_deref(),
         })
     }
 

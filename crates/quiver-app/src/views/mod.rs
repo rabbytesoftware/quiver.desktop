@@ -18,6 +18,7 @@ mod hover_cost;
 pub mod library;
 #[cfg(test)]
 mod list_places;
+mod listing;
 pub mod measured_banner;
 pub mod menus;
 #[cfg(test)]

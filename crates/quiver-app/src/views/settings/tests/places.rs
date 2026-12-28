@@ -32,13 +32,14 @@ async fn the_column_and_the_first_row_of_general_stand_where_they_are_designed(
 ) {
     let mut open = open(SettingsTab::General, cx).await;
     assert_eq!(open.places(&COLUMN), COLUMN);
-    let rows: [Rows; 6] = [
+    let rows: [Rows; 7] = [
         ("Language.heading", [96.0, 28.2]),
         ("settings.language.label", [131.5, 18.0]),
         ("settings.language.description", [151.5, 17.4]),
         ("settings.language", [132.2, 36.0]),
-        ("About.heading", [208.2, 28.2]),
-        ("settings.about.check", [348.4, 36.0]),
+        ("Arrows.heading", [208.2, 28.2]),
+        ("About.heading", [320.5, 28.2]),
+        ("settings.about.check", [460.5, 36.0]),
     ];
     assert_eq!(open.rows(&rows), rows);
 }

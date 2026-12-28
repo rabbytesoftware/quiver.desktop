@@ -20,6 +20,8 @@ pub const GENERAL_LANGUAGE_TITLE: Key = Key::new("settings.general.language.titl
 pub const GENERAL_LANGUAGE_LABEL: Key = Key::new("settings.general.language.label");
 pub const GENERAL_LANGUAGE_HINT: Key = Key::new("settings.general.language.hint");
 pub const GENERAL_LANGUAGE_SYSTEM: Key = Key::new("settings.general.language.system");
+pub const GENERAL_ARROWS_TITLE: Key = Key::new("settings.general.arrows.title");
+pub const GENERAL_ARROWS_UNFIT: Key = Key::new("settings.general.arrows.unfit");
 pub const GENERAL_BUILD_TITLE: Key = Key::new("settings.general.build.title");
 pub const GENERAL_BUILD_INDICATOR: Key = Key::new("settings.general.build.indicator");
 pub const GENERAL_BUILD_INDICATOR_DESCRIPTION: Key =
@@ -125,7 +127,7 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (TAB_REMOTE, Message::Text("Remote control")),
     (
         TAB_GENERAL_CONTENTS,
-        Message::Text("language about updates version"),
+        Message::Text("language arrows host about updates version"),
     ),
     (
         TAB_APPEARANCE_CONTENTS,
@@ -172,6 +174,11 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
         Message::Text("Logs and commands from quiver.core"),
     ),
     (GENERAL_BUILD_OPEN_CONSOLE, Message::Text("Open console")),
+    (GENERAL_ARROWS_TITLE, Message::Text("Arrows")),
+    (
+        GENERAL_ARROWS_UNFIT,
+        Message::Text("List arrows not made for the current host"),
+    ),
     (GENERAL_LIBRARY_TITLE, Message::Text("Library")),
     (
         GENERAL_LIBRARY_LABEL,

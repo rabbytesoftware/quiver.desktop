@@ -1,12 +1,16 @@
 use gpui::{size, Entity, TestAppContext, VisualTestContext};
 use gpui_component::Root;
 use quiver_state::core_api::{ApiResult, FakeCoreApi, Method};
+use quiver_state::domain::LOCAL_CONNECTION_ID;
 use quiver_state::search::AppInField;
+use quiver_state::store::SearchJob;
 use serde_json::json;
 use tokio::sync::Notify;
 
 use super::*;
+use crate::views::listing::testing::{go_to, made_for, LINUX, MAC};
 use crate::views::showing::{app_of_the_boards, click};
+use crate::views::sidebar::testing::record;
 use crate::views::starting::testing::{core_app, wait_for};
 
 pub(super) fn show<'a>(
@@ -93,8 +97,7 @@ async fn the_types_of_an_app_that_is_not_in_the_library_are_read(cx: &mut TestAp
 
 const LAB: &str = "lab";
 const PLATFORM: &str = "/v0/system/platform";
-const HERE: &str = "/v0/search?q=rust&limit=100&os=linux%2Famd64";
-const THERE: &str = "/v0/search?q=rust&limit=100&os=darwin%2Farm64";
+const RUST: &str = "/v0/search?q=rust&limit=100";
 
 fn finds(
     core: &FakeCoreApi,
@@ -126,12 +129,12 @@ async fn an_open_search_searches_again_on_the_host_that_is_gone_to(cx: &mut Test
     let (app, core) = core_app(cx).await;
     app.update(cx, |app, _| app.demo = false);
     core.route(Method::Get, PLATFORM, json!({"platform": "linux/amd64"}));
-    finds(&core, HERE, "github.com/a/here");
+    finds(&core, RUST, "github.com/a/here");
     let (view, window) = show(&app, SearchPath::everything("rust"), cx);
     wait_for(&view, window, |view| shown(view) == ["github.com/a/here"]).await;
     let answer = Arc::new(Notify::new());
     let held = answer.clone();
-    core.route_fn(Method::Get, THERE, move |_| {
+    core.route_fn(Method::Get, RUST, move |_| {
         let held = held.clone();
         async move {
             held.notified().await;
@@ -141,7 +144,7 @@ async fn an_open_search_searches_again_on_the_host_that_is_gone_to(cx: &mut Test
         }
     });
     go_to_the_lab(&app, &core, window);
-    core.wait_call(Method::Get, THERE).await;
+    core.wait_calls(Method::Get, RUST, 2).await;
     window.run_until_parked();
     view.read_with(window, |view, _| {
         assert_eq!(
@@ -164,14 +167,14 @@ async fn a_search_opened_again_on_another_host_does_not_show_what_was_found_befo
     let (app, core) = core_app(cx).await;
     app.update(cx, |app, _| app.demo = false);
     core.route(Method::Get, PLATFORM, json!({"platform": "linux/amd64"}));
-    finds(&core, HERE, "github.com/a/here");
-    finds(&core, THERE, "github.com/a/there");
+    finds(&core, RUST, "github.com/a/here");
     let (view, window) = show(&app, SearchPath::everything("rust"), cx);
     wait_for(&view, window, |view| shown(view) == ["github.com/a/here"]).await;
     window.update(|window, _| window.remove_window());
     drop(view);
     window.run_until_parked();
     go_to_the_lab(&app, &core, window);
+    finds(&core, RUST, "github.com/a/there");
     let (view, window) = show(&app, SearchPath::everything("rust"), window);
     wait_for(&view, window, |view| shown(view) == ["github.com/a/there"]).await;
 }
@@ -187,9 +190,9 @@ async fn without_words_another_host_is_asked_nothing(cx: &mut TestAppContext) {
         view.path = SearchPath::everything("rust");
         view.ask(cx);
     });
-    core.wait_call(Method::Get, THERE).await;
-    let asked = core.calls().into_iter().map(|call| call.path);
-    assert_eq!(asked.take(2).collect::<Vec<_>>(), [PLATFORM, THERE]);
+    core.wait_call(Method::Get, RUST).await;
+    let first = core.calls().into_iter().next().map(|call| call.path);
+    assert_eq!(first.as_deref(), Some(RUST));
 }
 
 fn comes_back(
@@ -207,7 +210,7 @@ async fn the_same_host_that_comes_back_is_asked_nothing(cx: &mut TestAppContext)
     let (app, core) = core_app(cx).await;
     app.update(cx, |app, _| app.demo = false);
     core.route(Method::Get, PLATFORM, json!({"platform": "linux/amd64"}));
-    finds(&core, HERE, "github.com/a/here");
+    finds(&core, RUST, "github.com/a/here");
     let (view, window) = show(&app, SearchPath::everything("rust"), cx);
     wait_for(&view, window, |view| shown(view) == ["github.com/a/here"]).await;
     comes_back(&app, window);
@@ -223,10 +226,10 @@ async fn a_search_that_failed_is_repeated_once_its_host_is_there(cx: &mut TestAp
     let (app, core) = core_app(cx).await;
     app.update(cx, |app, _| app.demo = false);
     core.route(Method::Get, PLATFORM, json!({"platform": "linux/amd64"}));
-    core.route_error(Method::Get, HERE, 502, "no answer");
+    core.route_error(Method::Get, RUST, 502, "no answer");
     let (view, window) = show(&app, SearchPath::everything("rust"), cx);
     wait_for(&view, window, |view| view.session.has_failed()).await;
-    finds(&core, HERE, "github.com/a/here");
+    finds(&core, RUST, "github.com/a/here");
     comes_back(&app, window);
     wait_for(&view, window, |view| shown(view) == ["github.com/a/here"]).await;
 }
@@ -248,4 +251,62 @@ async fn enter_pressed_for_a_search_on_another_host_is_kept(cx: &mut TestAppCont
         (state.query.as_str(), state.submit_query.as_deref()),
         ("rust", Some("rust"))
     );
+}
+
+fn lists(
+    view: &Entity<SearchView>,
+    window: &mut VisualTestContext,
+) -> Vec<String> {
+    window.run_until_parked();
+    view.read_with(window, |view, _| shown(view))
+}
+
+#[gpui::test]
+async fn an_open_search_follows_the_switch_and_the_platform_of_the_host(cx: &mut TestAppContext) {
+    let (app, core) = core_app(cx).await;
+    app.update(cx, |app, _| app.demo = false);
+    let of = |name: &str, platforms: &[&str]| {
+        json!({
+            "namespace": format!("github.com/acme/{name}"), "name": "Rust", "known": true,
+            "compatible_os": platforms
+        })
+    };
+    let kept = of("kept", &[MAC]);
+    core.route(
+        Method::Get,
+        RUST,
+        json!([of("linux", &[LINUX]), of("mac", &[MAC]), kept]),
+    );
+    go_to(&app, &core, LOCAL_CONNECTION_ID, LINUX, cx).await;
+    app.read_with(cx, |app, _| {
+        let row = record("github.com/acme/kept@stable", "Rust");
+        app.services.arrows.set_catalog(&[row]);
+    });
+    let (view, window) = show(&app, SearchPath::everything("rust"), cx);
+    let [linux, mac, kept] = ["linux", "mac", "kept"].map(|name| format!("github.com/acme/{name}"));
+    let fitting = [kept.clone(), linux.clone()];
+    wait_for(&view, window, |view| !shown(view).is_empty()).await;
+    let read = |window: &mut VisualTestContext| {
+        let mut shown = lists(&view, window);
+        shown.sort();
+        shown
+    };
+    assert_eq!(read(window), fitting);
+    view.read_with(window, |view, _| {
+        let streamed = made_for("mac-by-the-stream", &[MAC]);
+        view.session.store.begin_pass(SearchJob {
+            id: "job-1".into(),
+            expires_at: String::new(),
+        });
+        view.session.store.receive(streamed);
+    });
+    assert_eq!(read(window), fitting);
+    app.update(window, |app, cx| app.list_unfit(true, cx));
+    let streamed = "github.com/acme/mac-by-the-stream".to_owned();
+    assert_eq!(read(window), [kept.clone(), linux, mac.clone(), streamed]);
+    app.update(window, |app, cx| app.list_unfit(false, cx));
+    assert_eq!(read(window), fitting);
+    go_to(&app, &core, "lab", MAC, window).await;
+    wait_for(&view, window, |view| shown(view).len() == 2).await;
+    assert_eq!(read(window), [kept, mac]);
 }

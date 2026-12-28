@@ -4,6 +4,9 @@ mod target_kind;
 pub use namespace_target::NamespaceTarget;
 pub use target_kind::TargetKind;
 
+use crate::domain::SearchEntry;
+use crate::namespace::bare_namespace;
+
 const LEAST_PARTS: usize = 3;
 
 pub fn looks_like_namespace(input: &str) -> bool {
@@ -15,6 +18,14 @@ pub fn looks_like_namespace(input: &str) -> bool {
         && !input.starts_with('/')
         && !input.ends_with('/')
         && !input.contains("//")
+}
+
+pub fn is_address_of(
+    words: &str,
+    found: &SearchEntry,
+) -> bool {
+    let [typed, own] = [words.trim(), &found.namespace].map(bare_namespace);
+    looks_like_namespace(words) && typed.eq_ignore_ascii_case(own)
 }
 
 pub fn should_check_collection(namespace: &str) -> bool {
@@ -38,6 +49,7 @@ pub fn pick_target(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::search::relevance::fixtures::entry;
 
     #[test]
     fn only_a_namespace_shaped_input_is_worth_two_round_trips() {
@@ -61,6 +73,20 @@ mod tests {
             "github.com/a/",
         ] {
             assert!(!looks_like_namespace(no), "{no:?}");
+        }
+    }
+
+    #[test]
+    fn an_address_typed_in_full_names_its_arrow_and_a_part_of_it_does_not() {
+        let found = entry("github.com/ppy/osu", "osu!");
+        for (words, expected) in [
+            ("github.com/ppy/osu", true),
+            (" GitHub.com/ppy/osu@stable ", true),
+            ("github.com/ppy", false),
+            ("github.com/ppy/osu-web", false),
+            ("osu", false),
+        ] {
+            assert_eq!(is_address_of(words, &found), expected, "{words}");
         }
     }
 

@@ -49,6 +49,7 @@ fn apps_found<'a>(input: &AppsForInput<'a>) -> BTreeMap<&'a str, usize> {
             *found.entry(bare_namespace(&extends.namespace)).or_insert(0) += 1;
         }
     }
+    found.retain(|namespace, _| !input.left_out.contains(namespace));
     found
 }
 
@@ -143,6 +144,7 @@ mod tests {
         apps_for(&AppsForInput {
             answer: &sample(),
             library,
+            left_out: &[],
             words,
             filter,
         })

@@ -103,11 +103,13 @@ impl Extensions {
             extension_type: self.kind.clone(),
             ..Selection::default()
         };
+        let only_for = app.lists_only_for();
         let page = SearchPage {
             path: &path,
             state: &self.session.store.snapshot(),
             library: &app.services.arrows.entries(),
             show_self_components: app.show_self_components,
+            only_for: only_for.as_deref(),
             selection: &selection,
             sort: DEFAULT_SORT,
         };

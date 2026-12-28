@@ -40,7 +40,6 @@ fn found(store: &SearchStore) -> Vec<String> {
     found.map(|entry| entry.namespace).collect()
 }
 
-const THERE: &str = "/v0/search?q=server&limit=100&os=darwin%2Farm64";
 const OF_THE_HOST_BEFORE: &str = "github.com/a/before";
 const OF_THE_HOST_NOW: &str = "github.com/a/now";
 
@@ -49,15 +48,14 @@ async fn an_answer_of_the_host_before_is_dropped_whenever_it_comes() {
     for comes_first in [true, false] {
         let rig = rig();
         let before = hold(&rig.api, LANE_A, OF_THE_HOST_BEFORE);
-        let now = hold(&rig.api, THERE, OF_THE_HOST_NOW);
+        let there = FakeCoreApi::new();
+        let now = hold(&there, LANE_A, OF_THE_HOST_NOW);
         rig.controller.set_query("server", false);
         rig.api.wait_call(Method::Get, LANE_A).await;
         rig.controller.dispose();
-        let api = Arc::new(rig.api.clone());
-        let mac = Arc::new(MadeFor(Some("darwin/arm64")));
-        let next = SearchController::new(api, rig.store.clone(), mac);
+        let next = SearchController::new(Arc::new(there.clone()), rig.store.clone());
         next.set_query("server", false);
-        rig.api.wait_call(Method::Get, THERE).await;
+        there.wait_call(Method::Get, LANE_A).await;
         if comes_first {
             before.answers().await;
             assert_eq!(found(&rig.store), Vec::<String>::new());
