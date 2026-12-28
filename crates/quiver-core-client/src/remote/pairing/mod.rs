@@ -46,7 +46,7 @@ pub async fn redeem_pairing_code(
 
     let resp = match transport.request(req).await {
         Ok(resp) => resp,
-        Err(error) => return Err(refused(named(error).await)),
+        Err(error) => return Err(named(error).await),
     };
 
     if !resp.status().is_success() {
@@ -60,11 +60,4 @@ pub async fn redeem_pairing_code(
         .data
         .map(|d| d.token)
         .ok_or_else(|| Error::Pairing("pairing failed: no token in response".into()))
-}
-
-fn refused(error: Error) -> Error {
-    match error {
-        Error::Certificate { .. } | Error::Moved => error,
-        _ => Error::Pairing(format!("pairing: {error}")),
-    }
 }

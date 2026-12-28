@@ -10,6 +10,8 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::events::{config_of, snapshot_of, ChannelEvents};
 
+const PAIRING_ANSWER: &str = "the answer to the pairing code";
+
 pub struct NativeBackend {
     manager: Arc<ConnectionManager>,
     events: Arc<ChannelEvents>,
@@ -37,8 +39,13 @@ fn backend_error(err: CoreError) -> Error {
         CoreError::Superseded => Error::Superseded,
         CoreError::ConnectionNotFound(_) => Error::HostRemoved,
         CoreError::PairingRefused(_) => Error::PairingRefused,
+        CoreError::Pairing(message) => Error::Decode {
+            what: PAIRING_ANSWER,
+            message,
+        },
         CoreError::CannotRemoveLocal
         | CoreError::CannotRenameLocal
+        | CoreError::Health(_)
         | CoreError::Settings(_)
         | CoreError::Secret(_)
         | CoreError::Daemon(_) => Error::Backend(err.to_string()),
@@ -201,6 +208,15 @@ mod tests {
         assert_eq!(backend_error(down), wanted);
         let refused = backend_error(CoreError::PairingRefused(401));
         assert_eq!(refused, Error::PairingRefused);
+        let odd = CoreError::Pairing("no token in response".into());
+        let wanted = Error::Decode {
+            what: PAIRING_ANSWER,
+            message: "no token in response".into(),
+        };
+        assert_eq!(backend_error(odd), wanted);
+        let ill = CoreError::Health("the health check answered 503".into());
+        let wanted = Error::Backend("the health check answered 503".into());
+        assert_eq!(backend_error(ill), wanted);
         let full = CoreError::Settings("no room left".into());
         assert_eq!(backend_error(full), Error::Backend("no room left".into()));
     }
