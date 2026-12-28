@@ -110,6 +110,7 @@ mod tests {
             ("APPEAR", vec![Appearance]),
             (" texture ", vec![Appearance]),
             ("updates", vec![General, Engine]),
+            ("arrows", vec![General]),
             ("pineapple", vec![]),
         ] {
             assert_eq!(tabs_found(words, &ENGLISH), expected, "{words}");

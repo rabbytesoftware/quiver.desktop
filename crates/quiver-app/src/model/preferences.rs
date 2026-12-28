@@ -102,3 +102,25 @@ impl AppModel {
         cx.notify();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{AppContext as _, TestAppContext};
+
+    use super::*;
+    use crate::demo::testing::demo_app;
+
+    #[gpui::test]
+    async fn what_was_chosen_to_be_listed_is_still_chosen_after_a_restart(cx: &mut TestAppContext) {
+        let app = demo_app(cx).await;
+        for is_listed in [false, true] {
+            let services = app.update(cx, |app, cx| {
+                app.list_unfit(is_listed, cx);
+                app.services.clone()
+            });
+            let restarted = cx.new(|_| AppModel::new(services, true));
+            let kept = restarted.read_with(cx, |app, _| app.lists_unfit());
+            assert_eq!(kept, is_listed);
+        }
+    }
+}
