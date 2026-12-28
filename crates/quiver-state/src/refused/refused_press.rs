@@ -13,6 +13,7 @@ use crate::i18n::{Params, Translator};
 use crate::namespace::name_in;
 use crate::Error;
 
+const MISSING_VALUE: &str = "missing_variable";
 const NEXT: &str = ", ";
 const BETWEEN_SENTENCES: &str = " ";
 
@@ -102,6 +103,14 @@ fn reason(
     with_its_end(&said)
 }
 
+fn can_be_configured(failure: &TryFailure) -> bool {
+    match failure {
+        TryFailure::FixValues(_) => true,
+        TryFailure::Failed(Error::Api(answer)) => answer.code.as_deref() == Some(MISSING_VALUE),
+        _ => false,
+    }
+}
+
 fn way_on(
     request: &StartRequest,
     failure: &TryFailure,
@@ -110,7 +119,7 @@ fn way_on(
         (TryFailure::OtherPlatform(_), Action::AddToLibrary) => {
             Some(WayOn::Anyway(request.clone().on_any_platform()))
         }
-        (TryFailure::FixValues(_), _) => Some(WayOn::Configure {
+        (failure, _) if can_be_configured(failure) => Some(WayOn::Configure {
             host: request.host.clone(),
             arrow: request.shown_on.clone(),
         }),

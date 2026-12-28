@@ -65,6 +65,18 @@ fn a_refused_start_says_what_failed_and_why_and_what_can_be_done() {
             press("Couldn't start Game", "A service cannot start.", None),
         ),
         (
+            Action::Install,
+            TryFailure::Failed(Error::Api(ApiError {
+                code: Some("missing_variable".into()),
+                ..ApiError::new("required variable not provided: \"PORT\"", 422)
+            })),
+            press(
+                "Couldn't install Game",
+                "Required variable not provided: \"PORT\".",
+                Some(configure.clone()),
+            ),
+        ),
+        (
             Action::Start,
             TryFailure::Failed(Error::HostChanged),
             press("Couldn't start Game", "Another host is in use.", None),
