@@ -22,6 +22,7 @@ pub struct TrackedText {
     breaks_after: Option<char>,
     keeps_words: bool,
     is_tabular: bool,
+    indent: Pixels,
 }
 
 impl TrackedText {
@@ -45,6 +46,7 @@ impl TrackedText {
             breaks_after: None,
             keeps_words: false,
             is_tabular: false,
+            indent: px(0.0),
         }
     }
 
@@ -67,6 +69,7 @@ impl TrackedText {
             breaks_after: None,
             keeps_words: false,
             is_tabular: false,
+            indent: px(0.0),
         }
     }
 
@@ -96,6 +99,14 @@ impl TrackedText {
 
     pub(crate) fn tabular(mut self) -> Self {
         self.is_tabular = true;
+        self
+    }
+
+    pub(super) fn indented(
+        mut self,
+        indent: Pixels,
+    ) -> Self {
+        self.indent = indent;
         self
     }
 
@@ -161,11 +172,19 @@ impl TrackedText {
         }
     }
 
+    pub(super) fn shaped(
+        &self,
+        look: &TextLook,
+        window: &Window,
+    ) -> ShapedText {
+        ShapedText::of(self.words(), look, window).indented(self.indent)
+    }
+
     pub(crate) fn drawn_width(
         &self,
         window: &Window,
     ) -> Pixels {
-        let shaped = ShapedText::of(self.words(), &self.look(window), window);
+        let shaped = self.shaped(&self.look(window), window);
         shaped.width().max(px(0.0)).ceil()
     }
 
@@ -174,7 +193,7 @@ impl TrackedText {
         width: f32,
         window: &Window,
     ) -> bool {
-        let shaped = ShapedText::of(self.words(), &self.look(window), window);
+        let shaped = self.shaped(&self.look(window), window);
         let rows = shaped.rows(Some(px(width))).len();
         self.most_rows(rows) < rows
     }
@@ -184,7 +203,7 @@ impl TrackedText {
         width: f32,
         window: &Window,
     ) -> usize {
-        let shaped = ShapedText::of(self.words(), &self.look(window), window);
+        let shaped = self.shaped(&self.look(window), window);
         let rows = shaped.rows(Some(rounded(px(width)))).len();
         self.most_rows(rows).max(1)
     }
@@ -195,7 +214,7 @@ impl TrackedText {
         window: &mut Window,
     ) {
         let look = self.look(window);
-        let shaped = ShapedText::of(self.words(), &look, window);
+        let shaped = self.shaped(&look, window);
         let ellipsis = ShapedText::ellipsis(&look, window).width();
         let row = shaped.on_one_row(bounds.size.width, ellipsis);
         shaped.paint_row(row, bounds.origin, &look, window);

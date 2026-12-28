@@ -6,6 +6,7 @@ use quiver_state::i18n::Translator;
 use quiver_ui::{ActiveQuiver, WordButton};
 
 use super::section;
+use crate::views::hosted::hosted;
 
 const LINKS: &str = "arrow.links";
 const LINK_TEXT: f32 = 12.0;
@@ -29,6 +30,7 @@ pub(super) fn links(
             cx.open_url(&url);
         };
         let link = WordButton::new(id, link.label.clone(), open)
+            .written(hosted(&link.label))
             .weight(FontWeight::SEMIBOLD)
             .text(LINK_TEXT)
             .ink(ink);

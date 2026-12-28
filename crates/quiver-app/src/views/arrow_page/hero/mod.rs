@@ -18,6 +18,7 @@ use super::ArrowPageView;
 use crate::model::OpenedCard;
 use crate::views::banner_controls::BannerControls;
 use crate::views::grid_page::content_width;
+use crate::views::hosted::hosted;
 
 const HERO: &str = "arrow.hero";
 
@@ -42,7 +43,7 @@ pub(super) fn hero(
         .map(|notice| notice::notice(view, notice, fit.description, controls.ink, cx));
     LargeCard::new(HERO, fit, art, surface)
         .perch(perch)
-        .source(page.hero.address.clone())
+        .source(hosted(&page.hero.address))
         .description(page.hero.description.clone())
         .notice(notice)
         .children(actions::actions(view, page, controls, cx))
@@ -59,7 +60,7 @@ pub(super) fn before_it_is_read(
     let surface = view.arrow.read(cx).banner().read(cx).surface();
     LargeCard::new(HERO, fit, card.art.clone(), surface)
         .perch(app.perch_of_banner(&card.opens))
-        .source(card.address.clone())
+        .source(hosted(&card.address))
         .description(card.description.clone())
         .child(div().h(px(fit.control_height)))
 }

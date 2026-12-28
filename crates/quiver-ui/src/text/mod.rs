@@ -3,6 +3,7 @@ mod baseline;
 pub(crate) mod cut_text;
 mod digit_runs;
 pub(crate) mod flowing;
+pub(crate) mod hosted;
 pub(crate) mod page_header;
 pub(crate) mod ruled_label;
 pub(crate) mod section_header;

@@ -8,6 +8,7 @@ use quiver_ui::{ActiveQuiver, Button, TrackedText};
 use super::ArrowPageView;
 use crate::model::Route;
 use crate::views::caption::caption;
+use crate::views::hosted::hosted;
 
 const MISSING: &str = "arrow.missing";
 const DISCOVER: &str = "arrow.missing.discover";
@@ -51,7 +52,11 @@ pub(super) fn missing(
     let discover = discover.on_click(cx.listener(|view, _, _, cx| {
         view.app.update(cx, |app, cx| app.navigate(Route::Home, cx));
     }));
-    let quiet = palette.muted_foreground;
+    let address = hosted(&asked).written(|asked| {
+        TrackedText::new(asked, ADDRESS, ADDRESS_LINE, 0.0, palette.muted_foreground)
+            .family(FontFamily::Mono.family())
+            .wrap()
+    });
     div()
         .relative()
         .flex()
@@ -72,11 +77,9 @@ pub(super) fn missing(
         )
         .child(
             div()
-                .font_family(FontFamily::Mono.family())
-                .text_size(px(ADDRESS))
-                .line_height(px(ADDRESS_LINE))
-                .text_color(quiet)
-                .child(asked.clone()),
+                .debug_selector(|| "arrow.missing.address".into())
+                .max_w_full()
+                .child(address),
         )
         .child(discover)
         .child(probe(MISSING, Kind::Other, words, true, asked))

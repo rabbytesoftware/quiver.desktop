@@ -13,6 +13,7 @@ use quiver_ui::{
 use crate::views::banner_controls::BannerControls;
 use crate::views::collection::CollectionView;
 use crate::views::grid_page::content_width;
+use crate::views::hosted::hosted;
 use crate::views::tiles;
 
 const FOLLOW: &str = "collection.follow";
@@ -42,7 +43,7 @@ pub(in crate::views::collection) fn hero(
         .t_with(design::COLLECTION_UNRESOLVED, &Params::count(unresolved));
     let follow = follow_button(view, item.followed, ink, cx);
     let card = LargeCard::new("collection.hero", fit, art, surface)
-        .source(item.namespace.clone())
+        .source(hosted(&item.namespace))
         .description(item.description.clone())
         .child(follow);
     match unresolved {

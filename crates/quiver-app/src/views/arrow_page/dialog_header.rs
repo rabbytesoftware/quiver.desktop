@@ -5,6 +5,7 @@ use quiver_ui::{ArtHeader, LargeCard};
 use super::art::art_of;
 use super::shown_arrow::ShownArrow;
 use crate::model::AppModel;
+use crate::views::hosted::hosted;
 
 pub(super) fn header_ink(
     arrow: &Entity<ShownArrow>,
@@ -28,7 +29,7 @@ pub(super) fn dialog_header(
     let app = shown.app().clone();
     let label = app.read(cx).t(text::CLOSE);
     let header = ArtHeader::new(art_width, art_of(hero, detail), surface)
-        .source(hero.address.clone())
+        .source(hosted(&hero.address))
         .on_close(cross, label, move |_, _, cx| close(&app, cx));
     Some(header)
 }

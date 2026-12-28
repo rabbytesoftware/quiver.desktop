@@ -12,7 +12,7 @@ use crate::pictures::icon_name::IconName;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus_ring::FocusRing;
 use crate::style::pressable::{ClickFn, Pressable, DISABLED_OPACITY};
-use crate::text::cut_text::CutText;
+use crate::text::hosted::hosted_text::HostedText;
 
 const TEXT: f32 = 12.0;
 const UNDERLINED_TEXT: f32 = 11.5;
@@ -26,6 +26,7 @@ const ICON: f32 = 14.0;
 pub struct WordButton {
     id: ElementId,
     label: SharedString,
+    written: HostedText,
     icon: Option<IconName>,
     weight: FontWeight,
     is_selected: bool,
@@ -43,9 +44,11 @@ impl WordButton {
         label: impl Into<SharedString>,
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
+        let label = label.into();
         Self {
             id: id.into(),
-            label: label.into(),
+            written: label.clone().into(),
+            label,
             icon: None,
             weight: FontWeight::NORMAL,
             is_selected: false,
@@ -56,6 +59,14 @@ impl WordButton {
             is_disabled: false,
             on_click: Rc::new(on_click),
         }
+    }
+
+    pub fn written(
+        mut self,
+        words: HostedText,
+    ) -> Self {
+        self.written = words;
+        self
     }
 
     pub fn icon(
@@ -143,7 +154,7 @@ impl RenderOnce for WordButton {
         let reported = probe(
             self.id.to_string(),
             Kind::Button,
-            self.label.clone(),
+            self.label,
             !self.is_disabled,
             state,
         );
@@ -169,7 +180,7 @@ impl RenderOnce for WordButton {
             .when(self.is_underlined, |button| button.underline())
             .child(over.watcher())
             .when(self.is_disabled, |button| button.opacity(DISABLED_OPACITY))
-            .child(CutText::new(self.label))
+            .child(self.written.on_one_line())
             .children(self.icon.map(|icon| Icon::new(icon).size(ICON)))
             .child(reported)
     }

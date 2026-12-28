@@ -7,6 +7,7 @@ use quiver_ui::Palette;
 
 use super::rows::{arrow_row, first_heading, mono_value, next_heading};
 use crate::views::arrow_page::icon::icon_of;
+use crate::views::hosted::hosted;
 
 fn row(
     line: &DependencyLine,
@@ -19,7 +20,7 @@ fn row(
     arrow_row(
         icon_of(&line.name, &line.namespace, line.icon.as_ref()),
         line.name.clone().into(),
-        line.namespace.clone().into(),
+        hosted(&line.namespace),
         kind.into_iter().collect(),
         palette,
     )

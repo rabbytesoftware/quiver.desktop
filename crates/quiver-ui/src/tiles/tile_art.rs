@@ -1,7 +1,7 @@
 use gpui::prelude::*;
 use gpui::{
-    black, div, linear_color_stop, linear_gradient, px, relative, transparent_black, white, App,
-    Div, Hsla, Pixels, SharedString, Size, Window,
+    black, div, linear_color_stop, linear_gradient, px, relative, transparent_black, white,
+    AnyElement, App, Div, Hsla, Pixels, SharedString, Size, Window,
 };
 use quiver_theme::art::{ArtGround, Surface};
 use quiver_theme::Radius;
@@ -13,7 +13,7 @@ use crate::pictures::photo::Photo;
 use crate::pictures::picture_progress::PictureProgress;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::palette::{hsla, Palette};
-use crate::text::tracked_text::TrackedText;
+use crate::text::hosted::hosted_text::HostedText;
 use crate::tiles::art::art_grounds::ArtGrounds;
 use crate::tiles::art::art_text::{self, OWNER_TEXT, SOURCE_LINE};
 use crate::tiles::art::drawn_look::DrawnLook;
@@ -58,7 +58,7 @@ pub struct TileArt {
     hue: f32,
     pub(crate) icon: Option<SharedString>,
     banner: Option<SharedString>,
-    source: Option<SharedString>,
+    source: Option<HostedText>,
     width: f32,
 }
 
@@ -125,7 +125,7 @@ impl TileArt {
 
     pub(crate) fn naming(
         mut self,
-        source: Option<SharedString>,
+        source: Option<HostedText>,
     ) -> Self {
         self.source = source;
         self
@@ -143,20 +143,24 @@ impl TileArt {
         &self,
         ink: Hsla,
         window: &Window,
-    ) -> Option<(TrackedText, f32)> {
+    ) -> Option<(AnyElement, f32)> {
         let address = art_text::source(self.source.clone()?, ink);
         let wanted = address.rows_at(self.width - 2.0 * MARGIN, window);
         let rows = FootFit::rows_that_fit(self.width / 2.0, SOURCE_LINE, wanted);
-        Some((address.max_lines(rows), SOURCE_LINE * rows as f32))
+        let address = address.max_lines(rows).into_any_element();
+        Some((address, SOURCE_LINE * rows as f32))
     }
 
     fn line(
         &self,
         ink: Hsla,
         window: &Window,
-    ) -> Option<(TrackedText, f32)> {
+    ) -> Option<(AnyElement, f32)> {
         let has_owner = !self.owner.is_empty();
-        let owner = has_owner.then(|| (art_text::owner(&self.owner, ink), OWNER_TEXT));
+        let owner = has_owner.then(|| {
+            let owner = art_text::owner(&self.owner, ink);
+            (owner.into_any_element(), OWNER_TEXT)
+        });
         self.address(ink, window).or(owner)
     }
 

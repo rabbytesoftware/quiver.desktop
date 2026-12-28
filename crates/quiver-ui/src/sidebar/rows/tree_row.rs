@@ -3,7 +3,7 @@ use std::rc::Rc;
 use gpui::prelude::*;
 use gpui::{
     div, px, transparent_black, AnyElement, App, ClickEvent, Div, ElementId, FocusHandle,
-    FontWeight, Hsla, Interactivity, SharedString, Stateful, StatefulInteractiveElement, Window,
+    FontWeight, Hsla, Interactivity, Stateful, StatefulInteractiveElement, Window,
 };
 use quiver_theme::{FontFamily, Radius};
 
@@ -12,6 +12,7 @@ use crate::motion::pointer_glide::PointerGlide;
 use crate::presses::{clicked, forget_a_press_on};
 use crate::sidebar::rows::drop_line::DropLine;
 use crate::sidebar::rows::row_look::{hover_wash, RowLook, BORDER};
+use crate::sidebar::rows::row_note::RowNote;
 use crate::sidebar::rows::row_title::RowTitle;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::style::focus::{keyed_focus, FocusableExt};
@@ -21,7 +22,6 @@ use crate::style::pressable::ClickFn;
 use crate::style::reveal::revealed;
 use crate::style::tab_place::keeps_place::KeepsPlace;
 use crate::style::tab_place::keyboard_holder::note_the_holder;
-use crate::text::cut_text::CutText;
 
 pub(super) const HEIGHT: f32 = 36.0;
 pub(crate) const ROW_MARGIN_X: f32 = 6.0;
@@ -45,7 +45,7 @@ pub struct TreeRow {
     look: RowLook,
     picture: AnyElement,
     title: RowTitle,
-    note: Option<SharedString>,
+    note: Option<RowNote>,
     mark: Option<AnyElement>,
     trailing: Vec<AnyElement>,
     is_dimmed: bool,
@@ -94,7 +94,7 @@ impl TreeRow {
 
     pub fn note(
         mut self,
-        note: Option<SharedString>,
+        note: Option<RowNote>,
     ) -> Self {
         self.note = note;
         self
@@ -292,7 +292,7 @@ fn picture(picture: AnyElement) -> Div {
 
 fn label(
     title: RowTitle,
-    note: Option<SharedString>,
+    note: Option<RowNote>,
     note_ink: Hsla,
 ) -> Div {
     let note = note.map(|note| {
@@ -302,7 +302,7 @@ fn label(
             .text_size(px(NOTE_TEXT))
             .line_height(px(NOTE_LINE))
             .text_color(note_ink)
-            .child(CutText::new(note))
+            .child(note.into_element(note_ink))
     });
     div()
         .flex()

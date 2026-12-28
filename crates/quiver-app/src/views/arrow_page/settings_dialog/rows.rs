@@ -2,7 +2,7 @@ use gpui::prelude::*;
 use gpui::{div, px, relative, AnyElement, Div, FontWeight, SharedString};
 use quiver_theme::FontFamily;
 use quiver_ui::inspect::{probe, Kind};
-use quiver_ui::{words, ArrowIcon, CutText, Palette, TrackedText};
+use quiver_ui::{words, ArrowIcon, CutText, HostedText, Palette, TrackedText};
 
 const HEADING: f32 = 20.0;
 const HEADING_LINE: f32 = 1.1 * HEADING;
@@ -142,7 +142,7 @@ fn framed(
 pub fn arrow_row(
     icon: ArrowIcon,
     name: SharedString,
-    address: SharedString,
+    address: HostedText,
     controls: Vec<AnyElement>,
     palette: &Palette,
 ) -> Div {
@@ -157,7 +157,7 @@ pub fn arrow_row(
         .text_size(px(ADDRESS))
         .line_height(px(ADDRESS_LINE))
         .text_color(palette.muted_foreground)
-        .child(CutText::new(address));
+        .child(address.on_one_line());
     let texts = div()
         .flex()
         .flex_1()

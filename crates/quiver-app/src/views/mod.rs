@@ -12,6 +12,7 @@ pub mod downloads;
 pub mod first_launch;
 pub mod grid_page;
 pub mod home;
+pub mod hosted;
 #[cfg(test)]
 mod hover_cost;
 pub mod library;

@@ -1,3 +1,7 @@
+mod forge;
+
+pub use forge::Forge;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamespaceParts<'a> {
     pub head: &'a str,

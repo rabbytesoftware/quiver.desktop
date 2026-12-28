@@ -72,7 +72,7 @@ impl Element for WrappedText {
                             available: Size<AvailableSpace>,
                             window: &mut Window,
                             _: &mut App| {
-            let shaped = ShapedText::of(text.words(), &look, window);
+            let shaped = text.shaped(&look, window);
             let rows = shaped.rows(
                 known
                     .width
@@ -115,7 +115,7 @@ impl Element for WrappedText {
         _: &mut App,
     ) {
         let look = self.0.look(window);
-        let shaped = ShapedText::of(self.0.words(), &look, window);
+        let shaped = self.0.shaped(&look, window);
         let rows = self.rows(rounded(bounds.size.width), &shaped, &look, window);
         let ellipsis = ShapedText::ellipsis(&look, window).width();
         let row_width = |row: &TextRow| match row.is_cut {

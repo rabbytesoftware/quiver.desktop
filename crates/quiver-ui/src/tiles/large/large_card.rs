@@ -19,6 +19,8 @@ use crate::style::ids::child_id;
 use crate::style::palette::hsla;
 use crate::style::pressable::{ClickFn, Pressable};
 use crate::style::tab_place::keeps_place::KeepsPlace;
+use crate::text::hosted::hosted_paragraph::HostedParagraph;
+use crate::text::hosted::hosted_text::HostedText;
 use crate::text::tracked_text::TrackedText;
 use crate::tiles::flying::flying_art::FlyingArt;
 use crate::tiles::large::banner_notice::BannerNotice;
@@ -47,7 +49,7 @@ pub struct LargeCard {
     fit: LargeCardFit,
     art: TileArt,
     surface: Option<Surface>,
-    source: SharedString,
+    source: HostedText,
     icon: Option<ArrowIcon>,
     description: SharedString,
     notice: Option<BannerNotice>,
@@ -70,7 +72,7 @@ impl LargeCard {
             fit,
             art,
             surface,
-            source: SharedString::default(),
+            source: HostedText::default(),
             icon: None,
             description: SharedString::default(),
             notice: None,
@@ -92,7 +94,7 @@ impl LargeCard {
 
     pub fn source(
         mut self,
-        source: impl Into<SharedString>,
+        source: impl Into<HostedText>,
     ) -> Self {
         self.source = source.into();
         self
@@ -299,14 +301,16 @@ impl RenderOnce for LargeCard {
 }
 
 pub(super) fn naming(
-    source: SharedString,
+    source: HostedText,
     ink: Hsla,
-) -> TrackedText {
+) -> HostedParagraph {
     let faded = ink.opacity(SOURCE_OPACITY);
-    TrackedText::new(source, SOURCE, SOURCE_LINE, 0.0, faded)
-        .family(FontFamily::Mono.family())
-        .breaking_after('/')
-        .wrap()
+    source.written(|source| {
+        TrackedText::new(source, SOURCE, SOURCE_LINE, 0.0, faded)
+            .family(FontFamily::Mono.family())
+            .breaking_after('/')
+            .wrap()
+    })
 }
 
 fn describing(

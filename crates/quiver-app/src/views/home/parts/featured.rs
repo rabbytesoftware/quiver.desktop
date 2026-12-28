@@ -16,6 +16,7 @@ use crate::model::OpenedCard;
 use crate::views::banner_controls::{action_icon, BannerControls};
 use crate::views::grid_page::content_width;
 use crate::views::home::HomeView;
+use crate::views::hosted::hosted;
 use crate::views::{starting, tiles};
 
 const ID: &str = "home.featured";
@@ -47,7 +48,7 @@ pub(super) fn card(
     let opened = tiles::opened(&host, &input, place, ArtLook::Banner);
     LargeCard::new(ID, fit, art, surface)
         .perch(app.perch_of(&opened))
-        .source(featured.namespace.clone())
+        .source(hosted(&featured.namespace))
         .description(input.description)
         .children(block.map(|block| progress(block, controls)))
         .children(at_first.map(|action| main_button(view, action, &featured, controls, cx)))

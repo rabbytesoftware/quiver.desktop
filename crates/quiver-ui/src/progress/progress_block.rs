@@ -7,6 +7,7 @@ use quiver_theme::Radius;
 
 use crate::buttons::banner_role::BannerRole;
 use crate::buttons::button_tone::ButtonTone;
+use crate::progress::share_bar::ShareBar;
 use crate::style::active_quiver::ActiveQuiver;
 use crate::surfaces::tooltips::tip::Tip;
 use crate::surfaces::tooltips::tip_ext::TipExt;
@@ -19,8 +20,6 @@ const TEXT: f32 = 14.0;
 const LINE: f32 = 1.2;
 const STEP_TEXT: f32 = 11.5;
 const STEP_OPACITY: f32 = 0.6;
-const BAR_HEIGHT: f32 = 3.0;
-const TRACK_OPACITY: f32 = 0.18;
 
 #[derive(IntoElement)]
 pub struct ProgressBlock {
@@ -130,15 +129,10 @@ impl RenderOnce for ProgressBlock {
             .left_0()
             .right_0()
             .bottom_0()
-            .h(px(BAR_HEIGHT))
-            .bg(face.text.opacity(TRACK_OPACITY))
-            .child(
-                div()
-                    .debug_selector(|| "progress-done".into())
-                    .h_full()
-                    .w(relative(self.fraction))
-                    .bg(face.text),
-            );
+            .child(ShareBar {
+                fraction: self.fraction,
+                ink: face.text,
+            });
         let block = div()
             .debug_selector(|| "progress-block".into())
             .relative()

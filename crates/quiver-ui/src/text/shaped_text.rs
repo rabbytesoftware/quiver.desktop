@@ -24,6 +24,7 @@ pub(super) struct ShapedText {
     joints: Vec<bool>,
     keeps_words: bool,
     baseline: Pixels,
+    indent: Pixels,
 }
 
 fn apart(mut run: TextRun) -> TextRun {
@@ -74,7 +75,16 @@ impl ShapedText {
             joints,
             keeps_words: look.keeps_words,
             baseline: baseline_of(&line, look.line_height),
+            indent: px(0.0),
         }
+    }
+
+    pub(super) fn indented(
+        mut self,
+        indent: Pixels,
+    ) -> Self {
+        self.indent = indent;
+        self
     }
 
     pub(super) fn ellipsis(
@@ -92,7 +102,17 @@ impl ShapedText {
         &self,
         span: &Range<usize>,
     ) -> Pixels {
-        self.advance[span.end] - self.advance[span.start]
+        self.indent_of(span) + self.advance[span.end] - self.advance[span.start]
+    }
+
+    fn indent_of(
+        &self,
+        span: &Range<usize>,
+    ) -> Pixels {
+        match span.start {
+            0 => self.indent,
+            _ => px(0.0),
+        }
     }
 
     pub(super) fn on_one_row(
@@ -141,7 +161,7 @@ impl ShapedText {
         look: &TextLook,
         window: &mut Window,
     ) {
-        let start = corner.x - self.advance[span.start];
+        let start = corner.x + self.indent_of(&span) - self.advance[span.start];
         let baseline = corner.y + self.baseline;
         let baseline = baseline + down_to_the_nearest_pixel(baseline, window);
         for index in span {

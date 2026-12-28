@@ -22,6 +22,7 @@ use crate::style::pressable::ClickFn;
 use crate::style::reveal::revealed;
 use crate::style::tab_place::keeps_place::KeepsPlace;
 use crate::style::tab_place::keyboard_holder::note_the_holder;
+use crate::text::hosted::hosted_text::HostedText;
 use crate::tiles::caption_words::CaptionWords;
 use crate::tiles::flying::flying_art::FlyingArt;
 use crate::tiles::tile_action::TileAction;
@@ -45,7 +46,7 @@ const LIFTED: &str = "lifted";
 pub struct Tile {
     id: ElementId,
     base: Stateful<Div>,
-    source: SharedString,
+    source: HostedText,
     width: f32,
     art: TileArt,
     strip: Option<TileStrip>,
@@ -62,7 +63,7 @@ pub struct Tile {
 impl Tile {
     pub fn new(
         id: impl Into<ElementId>,
-        source: impl Into<SharedString>,
+        source: impl Into<HostedText>,
         width: f32,
         art: TileArt,
     ) -> Self {

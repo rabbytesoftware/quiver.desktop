@@ -103,7 +103,7 @@ fn cut_to(
     shaped(cut, style, window)
 }
 
-fn line_height(
+pub(super) fn line_height(
     style: &TextStyle,
     window: &Window,
 ) -> Pixels {

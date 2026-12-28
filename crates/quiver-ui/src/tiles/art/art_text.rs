@@ -1,6 +1,8 @@
 use gpui::{FontWeight, Hsla, SharedString};
 use quiver_theme::FontFamily;
 
+use crate::text::hosted::hosted_paragraph::HostedParagraph;
+use crate::text::hosted::hosted_text::HostedText;
 use crate::text::tracked_text::TrackedText;
 
 pub(crate) const OWNER_TEXT: f32 = 10.0;
@@ -45,13 +47,15 @@ pub(crate) fn owner(
 }
 
 pub(crate) fn source(
-    text: SharedString,
+    text: HostedText,
     ink: Hsla,
-) -> TrackedText {
-    TrackedText::new(text, SOURCE_TEXT, SOURCE_LINE, 0.0, ink)
-        .weight(FontWeight::MEDIUM)
-        .family(FontFamily::Mono.family())
-        .wrap()
+) -> HostedParagraph {
+    text.written(|text| {
+        TrackedText::new(text, SOURCE_TEXT, SOURCE_LINE, 0.0, ink)
+            .weight(FontWeight::MEDIUM)
+            .family(FontFamily::Mono.family())
+            .wrap()
+    })
 }
 
 fn display(

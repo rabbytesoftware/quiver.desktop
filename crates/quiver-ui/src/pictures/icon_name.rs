@@ -67,6 +67,8 @@ icon_names! {
     "funnel" { Funnel: regular },
     "gauge" { Gauge: regular },
     "gear" { Gear: regular },
+    "github-logo" { GithubLogo: regular, GithubLogoBold: bold },
+    "gitlab-logo" { GitlabLogo: regular, GitlabLogoBold: bold },
     "globe" { Globe: regular },
     "hard-drive" { HardDrive: regular },
     "hard-drives" { HardDrives: regular },

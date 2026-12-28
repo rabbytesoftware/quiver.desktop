@@ -14,6 +14,7 @@ use super::rows::{arrow_row, failed_line, first_heading, mono_value, value};
 use super::{close, SettingsDialog, SETTINGS};
 use crate::model::ArrowDialog;
 use crate::views::arrow_page::icon::icon_of;
+use crate::views::hosted::hosted;
 use crate::views::starting::{self, AskedFrom};
 
 const NEXT_GAP: f32 = 8.0;
@@ -153,7 +154,7 @@ impl SettingsDialog {
         let row = arrow_row(
             icon_of(&entry.name, &entry.namespace, entry.icon.as_ref()),
             entry.name.clone().into(),
-            entry.namespace.clone().into(),
+            hosted(&entry.namespace),
             controls,
             palette,
         );

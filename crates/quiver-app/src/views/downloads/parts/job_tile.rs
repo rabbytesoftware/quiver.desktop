@@ -4,6 +4,7 @@ use quiver_state::tile::{build_tile, TileInput};
 use quiver_ui::{Badge, Tile};
 
 use crate::model::AppModel;
+use crate::views::hosted::hosted;
 use crate::views::tiles;
 
 pub(super) struct JobTile {
@@ -31,7 +32,7 @@ impl JobTile {
         let id = Self::id(&self.job_id);
         let probe = format!("downloads.tile.{}", bare_namespace(&card.namespace));
         let named = SharedString::from(id.clone());
-        let tile = Tile::new(named, card.namespace.clone(), width, tiles::art(&shown))
+        let tile = Tile::new(named, hosted(&card.namespace), width, tiles::art(&shown))
             .strip(tiles::strip(&id, &shown, app, cx))
             .badge(Some(self.badge))
             .heading(Some(self.line.into()))

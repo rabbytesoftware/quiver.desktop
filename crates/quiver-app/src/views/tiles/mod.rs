@@ -12,6 +12,7 @@ use quiver_ui::{ArtLook, Tile};
 
 use crate::model::{AppModel, OpenedCard, Route};
 use crate::views::carried_arrow::CarriedArrow;
+use crate::views::hosted::hosted;
 use crate::views::menus::AsksForMenu;
 
 pub use cards::Cards;
@@ -101,7 +102,7 @@ pub fn face_of(
     let host = model.services.host.id();
     let downloaded = model.services.downloads.arrow_share(&host, &card.namespace);
     let named = SharedString::from(id.clone());
-    Tile::new(named, card.namespace.clone(), width, face::art(&shown))
+    Tile::new(named, hosted(&card.namespace), width, face::art(&shown))
         .strip(strip::strip(&id, &shown, app, cx))
         .badge(face::badge(&shown, page, model))
         .actions(button::button(&shown, card, app, cx))

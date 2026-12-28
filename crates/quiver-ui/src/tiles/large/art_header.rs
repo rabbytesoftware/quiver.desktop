@@ -13,6 +13,7 @@ use crate::buttons::icon_button_look::IconButtonLook;
 use crate::inspect::{probe, Kind};
 use crate::pictures::icon_name::IconName;
 use crate::style::pressable::ClickFn;
+use crate::text::hosted::hosted_text::HostedText;
 use crate::text::tracked_text::TrackedText;
 use crate::text::wrapped_text::wrapping_box;
 use crate::tiles::large::ground::ground;
@@ -29,7 +30,7 @@ pub struct ArtHeader {
     art_width: f32,
     art: TileArt,
     surface: Option<Surface>,
-    source: SharedString,
+    source: HostedText,
     close: Option<(ElementId, SharedString, ClickFn)>,
     controls: Vec<AnyElement>,
 }
@@ -44,7 +45,7 @@ impl ArtHeader {
             art_width,
             art,
             surface,
-            source: SharedString::default(),
+            source: HostedText::default(),
             close: None,
             controls: Vec::new(),
         }
@@ -52,7 +53,7 @@ impl ArtHeader {
 
     pub fn source(
         mut self,
-        source: impl Into<SharedString>,
+        source: impl Into<HostedText>,
     ) -> Self {
         self.source = source.into();
         self

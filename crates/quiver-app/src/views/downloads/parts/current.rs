@@ -10,6 +10,7 @@ use super::banner_buttons::banner_button;
 use crate::views::banner_controls::BannerControls;
 use crate::views::downloads::carried_job::CarriedJob;
 use crate::views::downloads::DownloadsView;
+use crate::views::hosted::hosted;
 use crate::views::tiles;
 
 const LARGE: &str = "downloads.current";
@@ -58,7 +59,7 @@ fn large_card(
     let buttons = card.buttons.iter();
     let buttons = buttons.map(|button| banner_button(card, *button, controls, view, cx));
     LargeCard::new(LARGE, fit, art, surface)
-        .source(card.address.clone())
+        .source(hosted(&card.address))
         .icon(icon)
         .description(line)
         .perch(perch)
