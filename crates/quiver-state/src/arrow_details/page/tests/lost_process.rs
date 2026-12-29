@@ -52,7 +52,7 @@ fn a_stop_core_could_not_carry_out_is_told_until_it_is_closed() {
 fn a_process_quiver_lost_goes_before_any_other_failure_than_a_stop() {
     let detail = ArrowDetail {
         last_return: Some(failed("_execute", None)),
-        last_side_return: Some(failed("backup", None)),
+        last_beside_return: Some(failed("backup", None)),
         ..game(S::Detached)
     };
     let notice = page_of(&input(&detail, &HostDownloads::default())).notice;

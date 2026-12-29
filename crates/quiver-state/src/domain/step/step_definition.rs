@@ -69,6 +69,17 @@ impl ArrowStepDefinition {
     }
 }
 
+impl ArrowStepDefinition {
+    pub fn written(&self) -> Option<&str> {
+        let text = match self {
+            Self::Run { command, .. } => command,
+            Self::Fetch { url, .. } => url,
+            _ => return None,
+        };
+        text.written().map(String::as_str)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;

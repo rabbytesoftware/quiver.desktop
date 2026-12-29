@@ -12,6 +12,7 @@ pub const STEP: Key = Key::new("misfit.step");
 pub const ELEVATED: Key = Key::new("misfit.elevated");
 pub const INTERFACE: Key = Key::new("misfit.interface");
 pub const OUTSIDE: Key = Key::new("misfit.outside");
+pub const RELEASE: Key = Key::new("misfit.release");
 pub const PLACE: Key = Key::new("misfit.place");
 
 pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
@@ -27,5 +28,9 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
     (ELEVATED, Message::Text("a step needs administrator rights")),
     (INTERFACE, Message::Text("it has an interface")),
     (OUTSIDE, Message::Text("a path is outside its folder")),
+    (
+        RELEASE,
+        Message::Text("its version has characters that aren't allowed"),
+    ),
     (PLACE, Message::Text("{line} ({place})")),
 ];

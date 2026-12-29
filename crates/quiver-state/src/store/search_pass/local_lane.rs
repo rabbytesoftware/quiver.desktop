@@ -13,12 +13,18 @@ impl Shared {
         ask: SearchAsk,
     ) -> Result<Vec<SearchResultDto>> {
         let words = encode_uri_component(&ask.words);
-        let extends = ask
-            .extends
-            .map(|app| format!("&extends={}", encode_uri_component(&app)))
-            .unwrap_or_default();
-        let path = format!("/v0/search?q={words}&limit={SEARCH_LIMIT}{extends}");
-        self.api.get(&path).await
+        let path = format!("/v0/search?q={words}&limit={SEARCH_LIMIT}");
+        let found: Vec<SearchResultDto> = self.api.get(&path).await?;
+        let Some(app) = ask.extends else {
+            return Ok(found);
+        };
+        let is_of_the_app = |result: &SearchResultDto| {
+            result
+                .extends
+                .as_ref()
+                .is_some_and(|it| it.namespace == app)
+        };
+        Ok(found.into_iter().filter(is_of_the_app).collect())
     }
 
     pub(super) async fn run_local(

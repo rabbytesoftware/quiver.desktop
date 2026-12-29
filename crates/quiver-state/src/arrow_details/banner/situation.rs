@@ -47,7 +47,7 @@ impl Situation {
             ArrowState::Absent => Self::NotInstalled,
             ArrowState::Removed => Self::Uninstalled,
             ArrowState::Ready | ArrowState::Outdated => at_rest(detail, job),
-            ArrowState::Running if detail.side_run.is_some() => Self::MethodBeside,
+            ArrowState::Running if detail.beside_run.is_some() => Self::MethodBeside,
             ArrowState::Running => Self::Running,
             ArrowState::Detached => Self::NeedsAttention,
             ArrowState::Installing

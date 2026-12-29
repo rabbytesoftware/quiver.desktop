@@ -71,7 +71,7 @@ pub(super) fn of_run(
     closed: &BTreeSet<ClosedRun>,
     tr: &Translator,
 ) -> Option<PageNotice> {
-    let beside = detail.last_side_return.as_ref();
-    let beside = beside.filter(|last| detail.side_run.is_none() && is_told(last, closed));
+    let beside = detail.last_beside_return.as_ref();
+    let beside = beside.filter(|last| detail.beside_run.is_none() && is_told(last, closed));
     of_main_run(detail, closed, tr).or_else(|| Some(failure_of(beside?, detail, tr)))
 }

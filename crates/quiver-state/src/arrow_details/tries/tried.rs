@@ -72,7 +72,7 @@ impl Tried {
         &self,
         detail: &ArrowDetail,
     ) -> bool {
-        let runs = [&detail.active_run, &detail.side_run];
+        let runs = [&detail.active_run, &detail.beside_run];
         self.method().is_some_and(|method| {
             runs.into_iter()
                 .flatten()
@@ -98,7 +98,7 @@ mod tests {
     fn a_method_that_runs_already_is_known_whatever_run_it_is() {
         let detail = ArrowDetail {
             active_run: run("_execute"),
-            side_run: run("backup"),
+            beside_run: run("backup"),
             ..ArrowDetail::default()
         };
         for (tried, expected) in [

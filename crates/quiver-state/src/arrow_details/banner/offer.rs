@@ -174,7 +174,7 @@ mod tests {
         };
         let beside = ArrowDetail {
             active_run: Some(run("_execute")),
-            side_run: Some(run("backup")),
+            beside_run: Some(run("backup")),
             ..game(ArrowState::Running)
         };
         assert_eq!(offered(&working), []);

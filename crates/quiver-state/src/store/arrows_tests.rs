@@ -340,24 +340,54 @@ fn reset_clears_the_projection_and_keeps_catalog_order() {
 }
 
 #[test]
-fn a_run_beside_the_arrow_shows_and_its_return_stays_after_it_ends() {
-    let store = ArrowStore::default();
-    store.set_catalog(&[record("a@1")]);
-    store.apply_runtime_update(RuntimeUpdate {
-        side_run: Some(run("backup")),
-        ..update("a@1", ArrowState::Running)
-    });
-    assert_eq!(store.entry("a@1").unwrap().side_run, Some(run("backup")));
-    store.apply_runtime_update(RuntimeUpdate {
-        last_side_return: Some(success("backup")),
-        ..update("a@1", ArrowState::Running)
-    });
-    store.apply_runtime_update(update("a@1", ArrowState::Running));
-    let entry = store.entry("a@1").unwrap();
-    assert_eq!(
-        (entry.side_run, entry.last_side_return),
-        (None, Some(success("backup")))
-    );
+fn a_run_beside_the_arrow_shows_and_its_return_is_told_only_when_its_end_was_seen() {
+    let returned = |method: &str, id: &str| LastReturn {
+        execution_id: Some(id.into()),
+        ..success(method)
+    };
+    let seen = |before: Option<LastReturn>, beside: Option<ActiveRun>, now: LastReturn| {
+        let store = ArrowStore::default();
+        store.set_catalog(&[record("a@1")]);
+        store.apply_runtime_update(RuntimeUpdate {
+            beside_run: beside.clone(),
+            last_return: before,
+            ..update("a@1", ArrowState::Running)
+        });
+        assert_eq!(store.entry("a@1").unwrap().beside_run, beside);
+        store.apply_runtime_update(RuntimeUpdate {
+            last_return: Some(now),
+            ..update("a@1", ArrowState::Running)
+        });
+        store.apply_runtime_update(update("a@1", ArrowState::Running));
+        let entry = store.entry("a@1").unwrap();
+        (entry.beside_run, entry.last_beside_return)
+    };
+    let backup = returned("backup", "2");
+    for (before, beside, now, told) in [
+        (
+            None,
+            Some(run("backup")),
+            backup.clone(),
+            Some(backup.clone()),
+        ),
+        (
+            Some(returned("backup", "1")),
+            Some(run("backup")),
+            backup.clone(),
+            Some(backup.clone()),
+        ),
+        (
+            Some(backup.clone()),
+            Some(run("backup")),
+            backup.clone(),
+            None,
+        ),
+        (None, None, backup, None),
+        (None, Some(run("backup")), returned("_stop", "3"), None),
+    ] {
+        let case = format!("{before:?} {beside:?} {now:?}");
+        assert_eq!(seen(before, beside, now), (None, told), "{case}");
+    }
 }
 
 #[test]

@@ -23,7 +23,7 @@ fn shown_block(
     let job = downloads.active_job(&detail.namespace);
     let (state, run) = (detail.state, detail.active_run.as_ref());
     match (Situation::of(detail, job), job) {
-        (Situation::MethodBeside, _) => Some(run_block(detail.side_run.as_ref(), state, tr)),
+        (Situation::MethodBeside, _) => Some(run_block(detail.beside_run.as_ref(), state, tr)),
         (_, Some(job)) => Some(job_block(job, downloads, run, name_of, tr)),
         (Situation::Working, None) => Some(run_block(run, state, tr)),
         _ => None,

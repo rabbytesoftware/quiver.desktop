@@ -6,6 +6,20 @@ use super::ResultsInput;
 use crate::domain::{is_quiver_own_component, ArrowEntry, SearchEntry};
 use crate::namespace::bare_namespace;
 
+fn with_what_it_extends(
+    entry: SearchEntry,
+    streamed: &[SearchEntry],
+) -> SearchEntry {
+    let bare = bare_namespace(&entry.namespace);
+    let is_it = |found: &&SearchEntry| bare_namespace(&found.namespace) == bare;
+    let found = streamed.iter().find(is_it);
+    let extends = entry.extends.clone();
+    SearchEntry {
+        extends: extends.or_else(|| found?.extends.clone()),
+        ..entry
+    }
+}
+
 pub(super) fn matched(
     input: &ResultsInput<'_>,
     extensions: &[ArrowEntry],
@@ -14,6 +28,7 @@ pub(super) fn matched(
     kept.extend_from_slice(input.local);
     relevant_local(&kept, input.query)
         .into_iter()
+        .map(|entry| with_what_it_extends(entry, input.streamed))
         .chain(input.streamed.iter().cloned())
         .filter(|entry| input.show_self_components || !is_quiver_own_component(&entry.namespace))
         .collect()
@@ -37,6 +52,7 @@ pub(super) fn whole_answer(
 mod tests {
     use super::super::results_input::fixtures::{held, network, settled};
     use super::*;
+    use crate::domain::Extends;
 
     #[test]
     fn the_library_is_narrowed_to_the_words_and_the_network_stays_whole() {
@@ -63,6 +79,24 @@ mod tests {
             };
             assert_eq!(whole_answer(&input, &matched(&input, &[])), expected);
         }
+    }
+
+    #[test]
+    fn what_only_the_network_says_of_an_extension_is_kept() {
+        let seen = network("github.com/a/rust-map", "rust map");
+        let extension = SearchEntry {
+            extends: Some(Extends {
+                namespace: "github.com/a/game".into(),
+                extension_type: "map".into(),
+            }),
+            ..seen.clone()
+        };
+        let input = ResultsInput {
+            local: &[seen],
+            streamed: std::slice::from_ref(&extension),
+            ..settled("rust")
+        };
+        assert_eq!(whole_answer(&input, &matched(&input, &[])), [extension]);
     }
 
     #[test]

@@ -38,14 +38,6 @@ pub const CHECKS: &[Check] = &[
         );
         assert_eq!(answer(422, example), Err(expected));
     }),
-    ("error_method_running.json", |example| {
-        let expected = refused(
-            "another method is already running beside the arrow",
-            "method_running",
-            json!({"method": "backup"}),
-        );
-        assert_eq!(answer(422, example), Err(expected));
-    }),
     ("error_without_detail.json", |example| {
         let expected = ApiError {
             code: Some("not_found".into()),

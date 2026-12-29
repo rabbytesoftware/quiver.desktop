@@ -29,6 +29,8 @@ use std::collections::BTreeSet;
 use example::{example_names, text, Check};
 
 const COMMIT_LENGTH: usize = 40;
+const HEAD_LENGTH: usize = 8;
+const HEADS: usize = 9;
 
 fn checks() -> Vec<Check> {
     [
@@ -60,10 +62,19 @@ fn every_example_reads_as_expected() {
     }
 }
 
+fn is_commit(
+    name: &str,
+    length: usize,
+) -> bool {
+    name.len() == length && name.chars().all(|c| c.is_ascii_hexdigit())
+}
+
 #[test]
-fn the_source_is_a_commit() {
+fn the_source_is_a_commit_and_the_heads_beside_it() {
     let source = text("source.txt");
-    let commit = source.trim();
-    assert_eq!(commit.len(), COMMIT_LENGTH);
-    assert!(commit.chars().all(|c| c.is_ascii_hexdigit()));
+    let (commit, heads) = source.split_once('\n').unwrap();
+    assert!(is_commit(commit, COMMIT_LENGTH), "{commit}");
+    let heads: Vec<&str> = heads.split_whitespace().skip(1).collect();
+    assert_eq!(heads.len(), HEADS);
+    assert!(heads.iter().all(|head| is_commit(head, HEAD_LENGTH)));
 }

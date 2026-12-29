@@ -29,7 +29,7 @@ fn row_of(arrow: &ArrowDetail) -> ArrowEntry {
     ArrowEntry {
         state: arrow.state,
         active_run: arrow.active_run.clone(),
-        side_run: arrow.side_run.clone(),
+        beside_run: arrow.beside_run.clone(),
         ..plain(GAME)
     }
 }
@@ -122,7 +122,7 @@ fn a_row_and_a_card_offer_the_same_in_every_state() {
     };
     let beside = ArrowDetail {
         active_run: Some(run("_execute")),
-        side_run: Some(run("backup")),
+        beside_run: Some(run("backup")),
         ..game(ArrowState::Running)
     };
     let (leave, uninstall) = ([Removal::RemoveFromLibrary], [Removal::Uninstall]);
@@ -325,7 +325,7 @@ fn an_interface_that_answers_has_its_own_window_also_beside_a_method() {
     };
     let running = ["backup", "announce", "map"];
     let beside = ArrowDetail {
-        side_run: Some(run("backup")),
+        beside_run: Some(run("backup")),
         ..game(ArrowState::Running)
     };
     let with_window = [methods(&running), vec![own_window()]].concat();

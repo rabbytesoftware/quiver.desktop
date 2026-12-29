@@ -17,9 +17,7 @@ pub struct RuntimeUpdateDto {
     #[serde(default)]
     pub last_return: Option<LastReturn>,
     #[serde(default)]
-    pub side_run: Option<ActiveRunDto>,
-    #[serde(default)]
-    pub last_side_return: Option<LastReturn>,
+    pub beside_run: Option<ActiveRunDto>,
 }
 
 pub fn to_runtime_update(dto: RuntimeUpdateDto) -> RuntimeUpdate {
@@ -28,8 +26,8 @@ pub fn to_runtime_update(dto: RuntimeUpdateDto) -> RuntimeUpdate {
         state: dto.state,
         active_run: to_active_run(dto.active_run),
         last_return: dto.last_return,
-        side_run: to_active_run(dto.side_run),
-        last_side_return: dto.last_side_return,
+        beside_run: to_active_run(dto.beside_run),
+        last_beside_return: None,
     }
 }
 

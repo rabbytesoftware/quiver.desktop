@@ -67,7 +67,7 @@ fn not_accepted_line(
     tr: &Translator,
 ) -> String {
     let name_of = |namespace: &str| arrow.name_of(namespace);
-    match refusal.reason(arrow.namespace, parent, name_of) {
+    match refusal.reason(parent, name_of) {
         Some(reason) => reason.text(tr),
         None => sentence(message),
     }

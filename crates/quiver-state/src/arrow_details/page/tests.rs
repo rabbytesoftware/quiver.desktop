@@ -98,15 +98,15 @@ fn a_failed_run_says_which_method_and_why_until_something_runs_again() {
         ),
         (
             ArrowDetail {
-                last_side_return: Some(failed("announce", why)),
+                last_beside_return: Some(failed("announce", why)),
                 ..game(S::Running)
             },
             Some("Couldn't run announce on Game: exit status 1"),
         ),
         (
             ArrowDetail {
-                last_side_return: Some(failed("announce", why)),
-                side_run: Some(run("announce")),
+                last_beside_return: Some(failed("announce", why)),
+                beside_run: Some(run("announce")),
                 ..game(S::Running)
             },
             None,
@@ -204,7 +204,7 @@ fn a_failed_job_says_what_core_says_and_the_step_that_broke_it() {
 fn both_of_two_failures_can_be_closed_one_after_the_other() {
     let detail = ArrowDetail {
         last_return: Some(failed("_execute", None)),
-        last_side_return: Some(failed("backup", None)),
+        last_beside_return: Some(failed("backup", None)),
         ..game(S::Ready)
     };
     let downloads = HostDownloads::default();
@@ -230,7 +230,7 @@ fn both_of_two_failures_can_be_closed_one_after_the_other() {
 fn no_failure_from_before_shows_while_a_job_is_under_way() {
     let detail = ArrowDetail {
         last_return: Some(failed("_install", None)),
-        last_side_return: Some(failed("backup", None)),
+        last_beside_return: Some(failed("backup", None)),
         ..game(S::Ready)
     };
     let mut downloads = job(DownloadVerb::Update, DownloadStage::Failed, None);

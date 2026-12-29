@@ -143,12 +143,15 @@ fn a_host_that_sends_no_methods_is_told_apart_from_an_arrow_without_any() {
 
 #[test]
 fn a_run_beside_the_arrow_reaches_the_domain_with_its_steps() {
-    let running: RuntimeUpdateDto = example!("runtime_side_run.json");
+    let running: RuntimeUpdateDto = example!("runtime_beside_run.json");
     let running = to_runtime_update(running);
-    assert_eq!(running.side_run.unwrap().steps[0].title, "Saving the world");
-    let ended: RuntimeUpdateDto = example!("runtime_last_side_return.json");
     assert_eq!(
-        to_runtime_update(ended).last_side_return,
+        running.beside_run.unwrap().steps[0].title,
+        "Saving the world"
+    );
+    let ended: RuntimeUpdateDto = example!("runtime_beside_ended.json");
+    assert_eq!(
+        to_runtime_update(ended).last_return,
         Some(LastReturn {
             execution_id: Some("b7206fd4-1c8e-4a35-93d9-e8f5a04c7b12".into()),
             job_id: None,
@@ -168,6 +171,5 @@ fn a_search_result_without_stars_does_not_claim_zero() {
         entries.iter().map(|e| e.stars).collect::<Vec<_>>()[..],
         [Some(1240), Some(57), None]
     );
-    assert_eq!(entries[1].extends, extends_crowbar());
     assert_eq!(entries[2].host_confidence, Some(InferenceConfidence::High));
 }

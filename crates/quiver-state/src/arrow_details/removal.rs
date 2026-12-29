@@ -21,7 +21,7 @@ fn is_busy(
     detail: &ArrowDetail,
     job: Option<&DownloadJob>,
 ) -> bool {
-    detail.active_run.is_some() || detail.side_run.is_some() || job.is_some_and(has_started)
+    detail.active_run.is_some() || detail.beside_run.is_some() || job.is_some_and(has_started)
 }
 
 pub fn offered_removals(
@@ -250,7 +250,7 @@ mod tests {
     #[test]
     fn a_run_beside_it_and_quivers_own_arrows_offer_none() {
         let beside = ArrowDetail {
-            side_run: Some(ActiveRun::default()),
+            beside_run: Some(ActiveRun::default()),
             ..detail(S::Ready)
         };
         let own = ArrowDetail {

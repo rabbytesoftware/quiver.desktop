@@ -147,7 +147,7 @@ fn a_running_arrow_stops_and_its_menu_has_restart_then_what_runs_beside_it() {
 fn a_method_beside_a_running_arrow_shows_its_progress_beside_stop() {
     let beside = ArrowDetail {
         active_run: Some(run("_execute")),
-        side_run: Some(run("backup")),
+        beside_run: Some(run("backup")),
         ..game(S::Running)
     };
     assert_eq!(

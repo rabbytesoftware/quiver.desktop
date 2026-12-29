@@ -44,6 +44,14 @@ fn takes_off(exposes: &Exposes) -> Option<MethodStep> {
     has_added.then(|| MethodStep::added_by_core(StepKind::Unexpose, StepTitle::RemovesAdded))
 }
 
+pub fn step_at<'a>(
+    target: &'a ArrowTarget,
+    method: &str,
+    index: usize,
+) -> Option<&'a ArrowStepDefinition> {
+    declared_steps(target, method).get(index)
+}
+
 pub fn steps_of(
     detail: &ArrowDetail,
     platform: &str,

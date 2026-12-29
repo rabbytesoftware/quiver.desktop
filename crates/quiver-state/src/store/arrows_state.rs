@@ -222,7 +222,7 @@ impl ArrowsState {
         let mut resolved = resolve_overlay(existing, update);
         if existing.state == update.state && update.active_run.is_none() {
             resolved.active_run = existing.active_run.clone();
-            resolved.side_run = existing.side_run.clone();
+            resolved.beside_run = existing.beside_run.clone();
         }
         self.lay_over(resolved);
     }

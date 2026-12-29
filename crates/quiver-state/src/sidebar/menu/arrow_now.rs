@@ -163,7 +163,7 @@ mod tests {
             ..plain(GAME)
         };
         let with_a_run_beside = ArrowEntry {
-            side_run: Some(ActiveRun::default()),
+            beside_run: Some(ActiveRun::default()),
             ..row(ArrowState::Ready)
         };
         for (row, expected) in [

@@ -7,6 +7,6 @@ pub struct RuntimeUpdate {
     pub state: ArrowState,
     pub active_run: Option<ActiveRun>,
     pub last_return: Option<LastReturn>,
-    pub side_run: Option<ActiveRun>,
-    pub last_side_return: Option<LastReturn>,
+    pub beside_run: Option<ActiveRun>,
+    pub last_beside_return: Option<LastReturn>,
 }

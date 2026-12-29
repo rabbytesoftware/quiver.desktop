@@ -13,13 +13,14 @@
       }
     ]
   },
-  "side_run": {
+  "last_return": {
+    "execution_id": "b7206fd4-1c8e-4a35-93d9-e8f5a04c7b12",
     "method": "backup",
-    "pid": 4907,
+    "outcome": "success",
     "steps": [
       {
         "index": 0,
-        "status": "running",
+        "status": "completed",
         "title": "Saving the world",
         "type": "run"
       }

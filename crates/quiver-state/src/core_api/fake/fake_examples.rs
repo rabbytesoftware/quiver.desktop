@@ -15,8 +15,8 @@ pub const DOWNLOAD_PROGRESS: &str = example!("download_progress.json");
 pub const DOWNLOAD_PROGRESS_UNKNOWN_SIZE: &str = example!("download_progress_unknown_size.json");
 pub const DOWNLOAD_QUEUE: &str = example!("download_queue.json");
 pub const DOWNLOAD_QUEUE_EMPTY: &str = example!("download_queue_empty.json");
-pub const RUNTIME_LAST_SIDE_RETURN: &str = example!("runtime_last_side_return.json");
-pub const RUNTIME_SIDE_RUN: &str = example!("runtime_side_run.json");
+pub const RUNTIME_BESIDE_ENDED: &str = example!("runtime_beside_ended.json");
+pub const RUNTIME_BESIDE_RUN: &str = example!("runtime_beside_run.json");
 
 const ACCEPTED_JOB: &str = example!("accepted_job.json");
 const DOWNLOAD_LIST: &str = example!("download_list.json");
@@ -172,18 +172,15 @@ mod tests {
     #[tokio::test]
     async fn what_a_method_printed_is_answered() {
         let api = FakeCoreApi::with_examples().unwrap();
-        let path = runtime(
-            "github.com/acme/game@stable",
-            "output?method=install&tail=200",
-        );
+        let path = runtime("github.com/acme/game@stable", "output?method=execute");
         assert_eq!(
             api.get_json(&path).await.unwrap(),
             json!({
-                "method": "install",
-                "execution_id": "41aa6d0e-58c3-4b92-a7f1-0c9e2d84b635",
-                "text": "Unpacking files\nDone\n",
-                "truncated": true,
-                "running": false,
+                "method": "execute",
+                "text": "Listening on 8080\n",
+                "next": 18,
+                "reset": false,
+                "running": true,
             })
         );
     }
@@ -212,7 +209,7 @@ mod tests {
             DOWNLOAD_QUEUE_EMPTY,
         ];
         let arrows = [ARROW_UPSERTED, ARROW_REMOVED];
-        let runs = [RUNTIME_SIDE_RUN, RUNTIME_LAST_SIDE_RETURN];
+        let runs = [RUNTIME_BESIDE_RUN, RUNTIME_BESIDE_ENDED];
         assert_pushes(&api, DOWNLOAD_PATH, &[DOWNLOAD_QUEUE], &downloads).await;
         assert_pushes(&api, "/v0/arrow", &[], &arrows).await;
         assert_pushes(&api, "/v0/runtime", &[], &runs).await;

@@ -1,29 +1,58 @@
 use serde::Deserialize;
 
+use super::place::Place;
 use super::Rule;
+use crate::arrow_details::steps::step_at;
+use crate::domain::ArrowTarget;
 use crate::i18n::en::arrow_page::misfits;
 use crate::i18n::{Params, Translator};
 
-const OWN_METHOD: char = '_';
 const NEXT: &str = ": ";
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Problem {
     pub rule: Rule,
-    pub method: Option<String>,
-    pub text: Option<String>,
+    #[serde(default)]
+    pub field: String,
+    #[serde(default)]
+    pub message: String,
+    #[serde(skip)]
+    pub step: Option<String>,
 }
 
 impl Problem {
+    fn title_of_its_step(
+        &self,
+        targets: &[ArrowTarget],
+    ) -> Option<String> {
+        let place = Place::read(&self.field)?;
+        let target = targets
+            .iter()
+            .find(|target| target.platform == place.platform)?;
+        let step = step_at(target, place.method, place.step?)?;
+        let written = format!("{:?}", step.written()?);
+        let title = step.title();
+        (self.message.contains(&written) && !title.is_empty()).then(|| title.to_owned())
+    }
+
+    pub(super) fn with_step_of(
+        self,
+        targets: &[ArrowTarget],
+    ) -> Self {
+        Self {
+            step: self.title_of_its_step(targets),
+            ..self
+        }
+    }
+
     pub(super) fn words(
         &self,
         tr: &Translator,
     ) -> String {
         let line = tr.t(self.rule.label());
-        let method = self.method.as_deref();
-        let method = method.map(|method| method.trim_start_matches(OWN_METHOD));
-        let place = [method, self.text.as_deref()].into_iter().flatten();
-        let place: Vec<&str> = place.filter(|part| !part.is_empty()).collect();
+        let method = Place::read(&self.field).map(|place| place.method);
+        let place = [method, self.step.as_deref()].into_iter().flatten();
+        let place: Vec<&str> = place.collect();
         if place.is_empty() {
             return line;
         }
@@ -39,10 +68,31 @@ mod tests {
     use serde_json::{json, Value};
 
     use super::*;
+    use crate::domain::ArrowLifecycle;
+
+    const FIELD: &str = "targets[linux/amd64].lifecycle.install[1].command";
+
+    fn read(problem: Value) -> Problem {
+        serde_json::from_value(problem).unwrap()
+    }
 
     fn words(problem: Value) -> String {
-        let problem: Problem = serde_json::from_value(problem).unwrap();
-        problem.words(&Translator::default())
+        read(problem).words(&Translator::default())
+    }
+
+    fn installing(platform: &str) -> ArrowTarget {
+        let steps = json!([
+            {"type": "run", "title": "Look", "command": "ls", "elevated": false, "timeout": ""},
+            {"type": "run", "title": "Copy it", "command": "cp \"a\" b", "elevated": false, "timeout": ""},
+        ]);
+        ArrowTarget {
+            platform: platform.into(),
+            lifecycle: ArrowLifecycle {
+                install: serde_json::from_value(steps).unwrap(),
+                ..ArrowLifecycle::default()
+            },
+            ..ArrowTarget::default()
+        }
     }
 
     #[test]
@@ -60,32 +110,50 @@ mod tests {
             ("elevated_not_allowed", "a step needs administrator rights"),
             ("ui_not_allowed", "it has an interface"),
             ("outside_folder", "a path is outside its folder"),
+            (
+                "release_not_plain",
+                "its version has characters that aren't allowed",
+            ),
         ] {
             assert_eq!(words(json!({"rule": rule})), said);
         }
     }
 
     #[test]
-    fn it_names_the_method_and_the_step_where_core_does() {
-        for (problem, said) in [
+    fn it_names_the_method_where_core_does() {
+        for (field, said) in [
             (
-                json!({"rule": "method_not_allowed", "method": "backup"}),
+                "targets[linux/amd64].methods.backup",
                 "a method isn't allowed (backup)",
             ),
+            ("targets[linux/amd64]", "a method isn't allowed"),
+            ("", "a method isn't allowed"),
+        ] {
+            let problem = json!({"rule": "method_not_allowed", "field": field, "message": "no"});
+            assert_eq!(words(problem), said, "{field}");
+        }
+    }
+
+    #[test]
+    fn a_step_is_named_only_when_it_is_the_one_core_quotes() {
+        let named = "a step isn't allowed (install: Copy it)";
+        let bare = "a step isn't allowed (install)";
+        for (platform, message, said) in [
             (
-                json!({"rule": "step_not_allowed", "method": "_install", "step": 1, "text": "Copy it"}),
-                "a step isn't allowed (install: Copy it)",
+                "linux/amd64",
+                r#""cp \"a\" b" fits none of the texts"#,
+                named,
             ),
+            ("linux/amd64", r#""mv a b" fits none of the texts"#, bare),
             (
-                json!({"rule": "outside_folder", "text": "../maps"}),
-                "a path is outside its folder (../maps)",
-            ),
-            (
-                json!({"rule": "ports_not_allowed", "method": "", "text": ""}),
-                "it has ports",
+                "darwin/arm64",
+                r#""cp \"a\" b" fits none of the texts"#,
+                bare,
             ),
         ] {
-            assert_eq!(words(problem), said);
+            let problem = json!({"rule": "step_not_allowed", "field": FIELD, "message": message});
+            let problem = read(problem).with_step_of(&[installing(platform)]);
+            assert_eq!(problem.words(&Translator::default()), said, "{message}");
         }
     }
 }

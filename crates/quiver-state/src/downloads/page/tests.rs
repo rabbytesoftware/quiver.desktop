@@ -450,10 +450,10 @@ fn a_finished_job_that_an_extension_stopped_names_it_or_its_parent() {
         })
     };
     for (namespace, said) in [
-        (PARENT, "Plain Theme would no longer fit"),
+        (PARENT, "the arrow this extends does not accept it"),
         (
             THEME,
-            "Parent doesn't accept it: a path is outside its folder (../maps)",
+            "Parent doesn't accept it: a step isn't allowed (install)",
         ),
     ] {
         let failed = DownloadJob {
@@ -463,7 +463,7 @@ fn a_finished_job_that_an_extension_stopped_names_it_or_its_parent() {
                 message: "the arrow this extends does not accept it".into(),
                 detail: Some(json!({
                     "namespaces": [THEME],
-                    "problems": [{"rule": "outside_folder", "text": "../maps"}],
+                    "problems": [{"rule": "step_not_allowed", "field": "targets[linux/amd64].lifecycle.install[0].url"}],
                 })),
             }),
             ..job("1", DownloadStage::Failed, None)

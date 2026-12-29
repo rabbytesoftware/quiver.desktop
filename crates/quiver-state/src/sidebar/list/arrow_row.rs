@@ -83,7 +83,7 @@ impl ArrowRow {
     ) -> Option<RowLine> {
         let run = match self.glyph() {
             StatusGlyph::Busy => &self.entry.active_run,
-            _ => &self.entry.side_run,
+            _ => &self.entry.beside_run,
         };
         let step = JobStep::of(run.as_ref()?)?;
         Some(RowLine::Words(step.title.read(tr)))
@@ -277,7 +277,7 @@ mod tests {
     }
 
     fn beside(mut row: ArrowRow) -> ArrowRow {
-        row.entry.side_run = row.entry.active_run.take();
+        row.entry.beside_run = row.entry.active_run.take();
         row
     }
 

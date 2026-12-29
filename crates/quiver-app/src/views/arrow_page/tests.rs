@@ -215,7 +215,7 @@ async fn each_press_closes_the_failure_it_stands_beside(cx: &mut TestAppContext)
             namespace: GAME.into(),
             state: ArrowState::Ready,
             last_return: Some(has_failed("_execute")),
-            last_side_return: Some(has_failed("backup")),
+            last_beside_return: Some(has_failed("backup")),
             ..RuntimeUpdate::default()
         });
     });

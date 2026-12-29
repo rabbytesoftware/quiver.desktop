@@ -21,7 +21,7 @@ fn not_accepted(
 ) -> Option<Reason> {
     let failure = job.failure.as_ref()?;
     let refusal = Refusal::of(&failure.code, failure.detail.as_ref())?;
-    refusal.reason(&job.namespace, parent, name_of)
+    refusal.reason(parent, name_of)
 }
 
 impl JobReason {
@@ -146,7 +146,11 @@ mod tests {
         };
         let both = json!({"namespaces": [JAVA], "problems": [{"rule": "ui_not_allowed"}]});
         for (detail, parent, expected) in [
-            (both.clone(), None, "Java would no longer fit"),
+            (
+                both.clone(),
+                None,
+                "the arrow this extends does not accept it",
+            ),
             (
                 both,
                 Some(JAVA),

@@ -13,7 +13,7 @@ pub fn known_by_row(row: &ArrowEntry) -> ArrowDetail {
         awaits_state: row.awaits_state,
         user_installed: true,
         active_run: row.active_run.clone(),
-        side_run: row.side_run.clone(),
+        beside_run: row.beside_run.clone(),
         methods: Some(vec![start]),
         startable: row.startable,
         ..ArrowDetail::default()
@@ -36,9 +36,12 @@ pub fn with_live(
     ArrowDetail {
         state: entry.state,
         active_run: entry.active_run.clone(),
-        side_run: entry.side_run.clone(),
+        beside_run: entry.beside_run.clone(),
         last_return: entry.last_return.clone().or(detail.last_return),
-        last_side_return: entry.last_side_return.clone().or(detail.last_side_return),
+        last_beside_return: entry
+            .last_beside_return
+            .clone()
+            .or(detail.last_beside_return),
         startable: entry.startable,
         ..detail
     }
@@ -70,14 +73,14 @@ mod tests {
             state: ArrowState::Ready,
             active_run: Some(run("_install")),
             last_return: Some(last("_install")),
-            last_side_return: Some(last("map")),
+            last_beside_return: Some(last("map")),
             ..ArrowDetail::default()
         };
         let live = ArrowEntry {
             state: ArrowState::Running,
             active_run: Some(run("_execute")),
-            side_run: Some(run("backup")),
-            last_side_return: Some(last("announce")),
+            beside_run: Some(run("backup")),
+            last_beside_return: Some(last("announce")),
             startable: Some(false),
             ..ArrowEntry::default()
         };
@@ -87,15 +90,15 @@ mod tests {
                 name: "Game".into(),
                 state: ArrowState::Running,
                 active_run: Some(run("_execute")),
-                side_run: Some(run("backup")),
+                beside_run: Some(run("backup")),
                 last_return: Some(last("_install")),
-                last_side_return: Some(last("announce")),
+                last_beside_return: Some(last("announce")),
                 startable: Some(false),
                 ..ArrowDetail::default()
             }
         );
         let ended = with_live(read.clone(), Some(&ArrowEntry::default()));
-        assert_eq!((ended.active_run, ended.side_run), (None, None));
+        assert_eq!((ended.active_run, ended.beside_run), (None, None));
         assert_eq!(with_live(read.clone(), None), read);
         let untold = ArrowEntry {
             awaits_state: true,

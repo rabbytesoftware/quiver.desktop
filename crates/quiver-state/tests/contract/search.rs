@@ -45,7 +45,7 @@ fn crowbar() -> SearchResultDto {
         origin: Some("declared".into()),
         confidence: None,
         extends: None,
-        accepts: Some(crowbar_types()),
+        accepts: None,
         host_confidence: None,
     }
 }
@@ -66,7 +66,7 @@ fn jira() -> SearchResultDto {
         source: Some("github".into()),
         origin: Some("declared".into()),
         confidence: None,
-        extends: Some(extends_crowbar()),
+        extends: None,
         accepts: None,
         host_confidence: None,
     }
@@ -118,9 +118,6 @@ fn member(namespace: &str) -> CollectionArrowDto {
         }),
         extends: None,
         accepts: None,
-        origin: None,
-        confidence: None,
-        host_confidence: None,
     }
 }
 
@@ -139,7 +136,6 @@ fn collection() -> CollectionDetailDto {
                 name: Some("Crowbar".into()),
                 description: Some("Many coding agents, one window".into()),
                 accepts: Some(crowbar_types()),
-                origin: Some("declared".into()),
                 ..member("github.com/char2cs/crowbar@stable")
             },
             CollectionArrowDto {
@@ -147,16 +143,12 @@ fn collection() -> CollectionDetailDto {
                 name: Some("Jira".into()),
                 description: Some("Jira issues beside every chat".into()),
                 extends: Some(extends_crowbar()),
-                origin: Some("declared".into()),
                 ..member("github.com/acme/crowbar-jira@stable")
             },
             CollectionArrowDto {
                 resolved: true,
                 name: Some("Found".into()),
                 description: Some("Has no manifest of its own".into()),
-                origin: Some("inferred".into()),
-                confidence: Some("medium".into()),
-                host_confidence: Some("high".into()),
                 ..member("github.com/acme/found@stable")
             },
             member("github.com/acme/gone@stable"),

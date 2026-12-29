@@ -47,7 +47,7 @@ pub(super) fn not_accepted(
     };
     let parent = parent_of(detail.parent.as_deref(), detail.extends.as_ref());
     Some(StartAnswer::NotAccepted {
-        refusal: Refusal::in_answer(answer)?,
+        refusal: Refusal::in_answer(answer)?.with_steps_of(&detail.targets),
         parent: parent.map(Into::into),
         message: answer.message.clone(),
     })

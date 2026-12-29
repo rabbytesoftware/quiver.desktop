@@ -15,7 +15,7 @@ fn is_accepted_now(
     detail: &ArrowDetail,
     job: Option<&DownloadJob>,
 ) -> bool {
-    let is_free = job.is_none() && detail.side_run.is_none();
+    let is_free = job.is_none() && detail.beside_run.is_none();
     let situation = Situation::of(detail, job);
     is_free && matches!(situation, Situation::UpdateAvailable | Situation::Running)
 }
@@ -109,7 +109,7 @@ mod tests {
             ] {
                 let detail = ArrowDetail {
                     active_run: active.map(run),
-                    side_run: side.map(run),
+                    beside_run: side.map(run),
                     ..with_update(state)
                 };
                 let status = UpdateStatus::of(&detail, None);

@@ -17,10 +17,4 @@ pub struct CollectionArrowDto {
     pub extends: Option<ExtendsDto>,
     #[serde(default)]
     pub accepts: Option<Vec<AcceptedTypeDto>>,
-    #[serde(default)]
-    pub origin: Option<String>,
-    #[serde(default)]
-    pub confidence: Option<String>,
-    #[serde(default)]
-    pub host_confidence: Option<String>,
 }

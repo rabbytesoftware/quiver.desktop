@@ -5,12 +5,9 @@ use crate::i18n::{Params, Translator};
 const NEXT: &str = ", ";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Reason {
-    ItsExtensions(Vec<String>),
-    ItsParent {
-        parent: String,
-        problems: Vec<Problem>,
-    },
+pub struct Reason {
+    pub parent: String,
+    pub problems: Vec<Problem>,
 }
 
 impl Reason {
@@ -18,20 +15,12 @@ impl Reason {
         &self,
         tr: &Translator,
     ) -> String {
-        match self {
-            Self::ItsExtensions(extensions) => {
-                let named = Params::new().with("extensions", extensions.join(NEXT));
-                tr.t_with(failed_tries::NO_LONGER_FITS, &named)
-            }
-            Self::ItsParent { parent, problems } => {
-                let named = Params::new().with("parent", parent.as_str());
-                let line = tr.t_with(failed_tries::NOT_ACCEPTED, &named);
-                let problems: Vec<String> = problems.iter().map(|it| it.words(tr)).collect();
-                let because = Params::new()
-                    .with("line", line)
-                    .with("reason", problems.join(NEXT));
-                tr.t_with(page::BECAUSE, &because)
-            }
-        }
+        let named = Params::new().with("parent", self.parent.as_str());
+        let line = tr.t_with(failed_tries::NOT_ACCEPTED, &named);
+        let problems: Vec<String> = self.problems.iter().map(|it| it.words(tr)).collect();
+        let because = Params::new()
+            .with("line", line)
+            .with("reason", problems.join(NEXT));
+        tr.t_with(page::BECAUSE, &because)
     }
 }

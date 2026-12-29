@@ -135,15 +135,18 @@ fn a_release_without_a_file_for_another_host_names_that_host() {
 }
 
 #[test]
-fn a_refusal_names_the_extensions_of_a_parent_and_the_parent_of_an_extension() {
+fn a_refusal_names_the_parent_of_an_extension() {
     let detail = json!({"namespaces": [THEME], "problems": [{"rule": "ports_not_allowed"}]});
     let known = Refusal::of("extension_not_accepted", Some(&detail)).unwrap();
     let unknown = Refusal {
-        extensions: Vec::new(),
         problems: Vec::new(),
     };
     for (refusal, parent, reason) in [
-        (known.clone(), None, "Plain Theme would no longer fit."),
+        (
+            known.clone(),
+            None,
+            "The arrow this extends does not accept it.",
+        ),
         (
             known,
             Some(PARENT),

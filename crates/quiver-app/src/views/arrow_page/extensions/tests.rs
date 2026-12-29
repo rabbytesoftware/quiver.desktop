@@ -145,7 +145,7 @@ async fn an_app_without_extensions_has_no_section_until_one_is_there(cx: &mut Te
 const EXTENSION: &str = "github.com/acme/maps@stable";
 const WORDS: &str = "biomes";
 const PLATFORM: &str = "/v0/system/platform";
-const BIOMES: &str = "/v0/search?q=biomes&limit=100&extends=github.com%2Facme%2Fgame";
+const BIOMES: &str = "/v0/search?q=biomes&limit=100";
 
 async fn page_with_extensions(cx: &mut TestAppContext) -> PageRig<'_> {
     let accepts = json!([{"key": "maps", "label": "Map", "plural": "Maps"}]);

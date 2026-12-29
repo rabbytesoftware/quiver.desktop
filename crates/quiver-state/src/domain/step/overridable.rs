@@ -12,6 +12,10 @@ pub enum Overridable<T> {
 }
 
 impl<T> Overridable<T> {
+    pub fn written(&self) -> Option<&T> {
+        self.on(DEFAULT)
+    }
+
     pub fn on(
         &self,
         platform: &str,

@@ -24,6 +24,6 @@ fn a_job_that_an_extension_stops_names_it_on_the_page() {
     });
     assert_eq!(
         page.notice.unwrap().line,
-        "Couldn't update Game: Plain Theme would no longer fit"
+        "Couldn't update Game: the arrow this extends does not accept it"
     );
 }

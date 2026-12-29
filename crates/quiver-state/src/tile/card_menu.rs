@@ -104,11 +104,11 @@ mod tests {
                 surface: Some(surface),
                 ..run("_execute")
             }),
-            side_run: Some(run("backup")),
+            beside_run: Some(run("backup")),
             ..plain(GAME)
         };
         let read = ArrowDetail {
-            side_run: Some(run("backup")),
+            beside_run: Some(run("backup")),
             ..game(ArrowState::Running)
         };
         let now = ArrowNow {

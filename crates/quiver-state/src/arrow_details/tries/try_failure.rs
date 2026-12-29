@@ -209,11 +209,11 @@ mod tests {
             },
             TryFailure::NotAccepted {
                 refusal: Refusal {
-                    extensions: vec![said()],
                     problems: vec![Problem {
                         rule: Rule::StepNotAllowed,
-                        method: Some(said()),
-                        text: Some(said()),
+                        field: said(),
+                        message: said(),
+                        step: Some(said()),
                     }],
                 },
                 parent: Some(said()),

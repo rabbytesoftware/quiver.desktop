@@ -21,19 +21,7 @@
     "installed": true,
     "known": true,
     "stars": 1240,
-    "origin": "declared",
-    "accepts": [
-      {
-        "key": "extension",
-        "label": "Extension",
-        "plural": "Extensions"
-      },
-      {
-        "key": "theme",
-        "label": "Theme",
-        "plural": "Themes"
-      }
-    ]
+    "origin": "declared"
   },
   {
     "namespace": "github.com/acme/crowbar-jira",
@@ -58,9 +46,7 @@
     "known": true,
     "stars": 57,
     "source": "github",
-    "origin": "declared",
-    "extends": "github.com/char2cs/crowbar",
-    "extension_type": "extension"
+    "origin": "declared"
   },
   {
     "namespace": "github.com/acme/blender",

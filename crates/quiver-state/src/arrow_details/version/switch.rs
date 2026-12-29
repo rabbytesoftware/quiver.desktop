@@ -24,7 +24,7 @@ pub fn switch_affordance(
     if !host_can_switch || !has_choice {
         return SwitchAffordance::Hidden;
     }
-    let has_run = detail.active_run.is_some() || detail.side_run.is_some();
+    let has_run = detail.active_run.is_some() || detail.beside_run.is_some();
     let is_busy = !is_at_rest(detail.state) || has_run || job.is_some();
     match is_busy {
         true => SwitchAffordance::Disabled,
@@ -91,7 +91,7 @@ mod tests {
             );
         }
         let beside = ArrowDetail {
-            side_run: Some(ActiveRun::default()),
+            beside_run: Some(ActiveRun::default()),
             ..detail(S::Ready)
         };
         assert_eq!(

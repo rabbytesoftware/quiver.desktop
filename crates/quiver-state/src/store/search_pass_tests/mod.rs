@@ -302,13 +302,16 @@ async fn an_unchanged_query_is_ignored() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn an_apps_page_asks_core_and_the_network_only_about_that_app() {
-    const SCOPED: &str = "/v0/search?q=server&limit=100&extends=github.com%2Fx%2Fapp";
+async fn an_apps_page_keeps_only_what_extends_that_app() {
     let rig = rig();
     let mut found = result("github.com/a/tool");
     found["extends"] = json!("github.com/x/app");
     found["extension_type"] = json!("tool");
-    rig.api.route(Method::Get, SCOPED, json!([found]));
+    let mut of_another = result("github.com/a/other");
+    of_another["extends"] = json!("github.com/x/other");
+    of_another["extension_type"] = json!("tool");
+    let answer = json!([of_another, found, result("github.com/a/plain")]);
+    rig.api.route(Method::Get, LANE_A, answer);
     rig.controller.set_query(
         SearchAsk {
             words: "server".into(),

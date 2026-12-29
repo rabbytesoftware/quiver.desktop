@@ -18,6 +18,7 @@ pub enum Rule {
     ElevatedNotAllowed,
     UiNotAllowed,
     OutsideFolder,
+    ReleaseNotPlain,
 }
 
 impl Rule {
@@ -35,6 +36,7 @@ impl Rule {
             Self::ElevatedNotAllowed => misfits::ELEVATED,
             Self::UiNotAllowed => misfits::INTERFACE,
             Self::OutsideFolder => misfits::OUTSIDE,
+            Self::ReleaseNotPlain => misfits::RELEASE,
         }
     }
 }
