@@ -1,3 +1,4 @@
+use crate::arrow_details::inference::auto_made;
 use crate::domain::{collection_arrow_route, ArrowEntry, ArrowState, CollectionArrow};
 use crate::library::rows::row_named;
 use crate::namespace::{bare_namespace, name_in};
@@ -62,6 +63,7 @@ fn not_held(
         state: Some(ArrowState::Absent),
         marks: Marks {
             extends: member.extends.clone(),
+            auto_made: auto_made(member.origin, member.host_confidence, member.confidence),
             ..Marks::default()
         },
         ..TileInput::arrow(route, name)
@@ -71,7 +73,7 @@ fn not_held(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::Extends;
+    use crate::domain::{ArrowOrigin, AutoMade, Extends, InferenceConfidence};
     use crate::downloads::HostDownloads;
     use crate::library::fixtures::entry;
     use crate::tile::{build_tile, CardButton, TileBadgeKind};
@@ -141,6 +143,33 @@ mod tests {
         for (namespace, version, (acts_on, says, badge, button)) in cases {
             let seen = shown(&member(namespace, version, None), &library);
             assert_eq!(seen, (acts_on.into(), says.into(), badge, button));
+        }
+    }
+
+    #[test]
+    fn a_member_outside_the_library_has_the_mark_its_origin_gives_it() {
+        use InferenceConfidence::{High, Medium};
+        let (inferred, declared) = (Some(ArrowOrigin::Inferred), Some(ArrowOrigin::Declared));
+        let made = |level| Some(AutoMade { level });
+        for (origin, here, overall, expected) in [
+            (inferred, Some(High), Some(Medium), made(Some(High))),
+            (inferred, None, Some(Medium), made(Some(Medium))),
+            (inferred, None, None, made(None)),
+            (declared, None, None, None),
+            (None, None, None, None),
+        ] {
+            let found = CollectionArrow {
+                origin,
+                host_confidence: here,
+                confidence: overall,
+                ..member("github.com/x/found", None, None)
+            };
+            let marks = not_held(&found, "github.com/x/found", "found").marks;
+            let expected = Marks {
+                auto_made: expected,
+                ..Marks::default()
+            };
+            assert_eq!(marks, expected, "{origin:?} {here:?} {overall:?}");
         }
     }
 
