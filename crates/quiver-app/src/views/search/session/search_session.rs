@@ -69,6 +69,14 @@ impl SearchSession {
         self.controller_for_the_host().set_query(ask, true);
     }
 
+    pub fn let_go(&self) {
+        self.controller().set_query(SearchAsk::default(), false);
+    }
+
+    pub fn cancel_pass(&self) {
+        self.controller().cancel_pass();
+    }
+
     pub fn request_submit(
         &self,
         query: &str,

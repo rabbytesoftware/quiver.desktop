@@ -1,3 +1,5 @@
+mod waiting_pass;
+
 use gpui::{point, Modifiers, MouseButton, TestAppContext};
 
 use super::*;
@@ -145,6 +147,12 @@ const WORDS: &str = "biomes";
 const PLATFORM: &str = "/v0/system/platform";
 const BIOMES: &str = "/v0/search?q=biomes&limit=100&extends=github.com%2Facme%2Fgame";
 
+async fn page_with_extensions(cx: &mut TestAppContext) -> PageRig<'_> {
+    let accepts = json!([{"key": "maps", "label": "Map", "plural": "Maps"}]);
+    let rows = [(GAME, None), (EXTENSION, Some(GAME))];
+    page_shown(&rows, json!({ "accepts": accepts }), cx).await
+}
+
 fn finds(
     core: &FakeCoreApi,
     path: &str,
@@ -164,9 +172,7 @@ fn names(section: &Extensions) -> Vec<String> {
 
 #[gpui::test]
 async fn an_open_search_for_extensions_searches_again_on_another_host(cx: &mut TestAppContext) {
-    let accepts = json!([{"key": "maps", "label": "Map", "plural": "Maps"}]);
-    let extra = json!({ "accepts": accepts });
-    let mut rig = page_shown(&[(GAME, None), (EXTENSION, Some(GAME))], extra, cx).await;
+    let mut rig = page_with_extensions(cx).await;
     let core = rig.core.clone();
     finds(&core, BIOMES, "biomes-here");
     let section = section(&rig);

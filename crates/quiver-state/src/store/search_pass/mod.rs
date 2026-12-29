@@ -74,6 +74,10 @@ impl SearchController {
         tokio::spawn(async move { shared.start_pass(generation).await });
     }
 
+    pub fn cancel_pass(&self) {
+        self.shared.ctl().cancel_pass();
+    }
+
     pub fn dispose(&self) {
         {
             let mut c = self.shared.ctl();

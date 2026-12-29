@@ -35,8 +35,9 @@ impl Extensions {
             return;
         }
         self.words = words;
-        if !self.words.is_empty() {
-            self.ask(cx);
+        match self.words.is_empty() {
+            true => self.session.let_go(),
+            false => self.ask(cx),
         }
         self.refresh(cx);
     }
@@ -151,6 +152,7 @@ impl Extensions {
         let Some(path) = self.path(cx) else {
             return;
         };
+        self.session.cancel_pass();
         let page = Route::results(path);
         self.app.update(cx, |app, cx| app.navigate(page, cx));
     }
