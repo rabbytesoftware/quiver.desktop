@@ -1,3 +1,5 @@
+mod kept_pass;
+
 use gpui::{size, Entity, TestAppContext, VisualTestContext};
 use gpui_component::Root;
 use quiver_state::core_api::{ApiResult, FakeCoreApi, Method};

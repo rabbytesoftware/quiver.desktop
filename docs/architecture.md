@@ -94,6 +94,9 @@ What the store keeps, and why:
   That is why `Control` has two generation counters.
 - An ask runs as a task of its own and takes its words only while its counter still holds. Words that were replaced
   before its turn came are never asked, and it never asks for the words that replaced them.
+- A `SearchSession` that is dropped cancels both lanes, because its tasks would outlive it. The search pages share one
+  that stays as long as Quiver runs, so leaving a search page keeps its pass. On another host the session stays and
+  gets a new controller, and the old one is cancelled there.
 - The extensions on an app's page have a session of their own. An empty field there lets go of both lanes, and going on
   to the search page cancels the pass, because that page asks for the same words itself. When the sidebar's field is
   cleared, the page of a general search keeps its pass and goes on showing what was found. An app's search page goes to

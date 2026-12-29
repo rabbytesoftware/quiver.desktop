@@ -1,4 +1,6 @@
 mod search_session;
+#[cfg(test)]
+pub mod testing;
 
 use std::sync::Arc;
 

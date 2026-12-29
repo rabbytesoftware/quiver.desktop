@@ -110,3 +110,9 @@ impl SearchSession {
         fresh.set_query(ask, true);
     }
 }
+
+impl Drop for SearchSession {
+    fn drop(&mut self) {
+        self.controller().dispose();
+    }
+}
