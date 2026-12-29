@@ -117,9 +117,6 @@ impl Shared {
         self.tell_of_the_pass(generation, |store| store.begin_pass(job));
 
         let path = format!("/v0/search/discover/{}", started.job_id);
-        if !self.is_current(generation) {
-            return;
-        }
         self.connect(Opening {
             generation,
             path,
@@ -132,6 +129,9 @@ impl Shared {
         opening: Opening,
     ) {
         let mut control = self.ctl();
+        if !control.is_current(opening.generation) {
+            return;
+        }
         let id = control.next_socket;
         control.next_socket += 1;
         let handle = tokio::spawn(self.clone().run_socket(id, opening));
