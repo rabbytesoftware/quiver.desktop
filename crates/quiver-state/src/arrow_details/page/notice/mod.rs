@@ -56,7 +56,7 @@ pub(in crate::arrow_details) fn notice_of_a_row(
     let last = entry.last_return.as_ref();
     let last = last.filter(|last| matches!(last.method_name(), INSTALL | UPDATE))?;
     let is_busy = downloads.active_job(&entry.namespace).is_some();
-    let is_told = !is_busy && is_told(last, closed);
+    let is_told = !is_busy && is_told(last, closed, downloads);
     is_told.then(|| failure_of(last, &entry.name, downloads, tr))
 }
 

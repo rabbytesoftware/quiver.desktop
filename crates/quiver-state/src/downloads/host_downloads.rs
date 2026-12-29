@@ -1,5 +1,5 @@
 use super::tile::{entry_of, tile_of};
-use super::{OutsideArrows, PendingMove, UnderWay};
+use super::{OutsideArrows, PendingMove, PrintedLines, UnderWay};
 use crate::arrow_details::release_variables::is_self_arrow;
 use crate::domain::{ArrowEntry, DownloadJob, DownloadStage, DownloadVerb, LastReturn};
 
@@ -10,6 +10,7 @@ pub struct HostDownloads {
     pub jobs: Vec<DownloadJob>,
     pub moving: Option<PendingMove>,
     pub outside: OutsideArrows,
+    pub printed: PrintedLines,
     pub under_way: UnderWay,
 }
 
@@ -45,6 +46,19 @@ impl HostDownloads {
         let mut jobs = self.jobs.iter();
         let job = jobs.find(|job| job.last.as_ref().is_some_and(is_it));
         job.map(|job| job.verb)
+    }
+
+    pub fn run_to_read(&self) -> Option<(String, LastReturn)> {
+        let is_unread = |(_, last): &(&String, &LastReturn)| self.printed.is_to_read(last);
+        let (row, last) = self.under_way.returns().find(is_unread)?;
+        Some((row.clone(), last.clone()))
+    }
+
+    pub fn awaits_reason_of(
+        &self,
+        last: &LastReturn,
+    ) -> bool {
+        self.printed.is_to_read(last) && self.under_way.returns().any(|(_, known)| known == last)
     }
 
     pub fn is_installing_quiver(&self) -> bool {

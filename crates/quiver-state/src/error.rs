@@ -32,6 +32,11 @@ pub enum Error {
         namespace: String,
         reason: Option<String>,
     },
+    #[error("{namespace} could not be installed")]
+    NeedNotInstalled {
+        namespace: String,
+        reason: Option<String>,
+    },
     #[error("it is installed or being installed")]
     StillInstalled,
     #[error("Quiver is connected to another host now")]
@@ -64,6 +69,10 @@ impl Error {
             Self::NotStopped { namespace, .. } => format!("{namespace} did not stop"),
             told_by_quiver => told_by_quiver.to_string(),
         }
+    }
+
+    pub fn is_answered(&self) -> bool {
+        matches!(self, Error::Api(answer) if !answer.is_unanswered)
     }
 
     pub fn is_not_found(&self) -> bool {

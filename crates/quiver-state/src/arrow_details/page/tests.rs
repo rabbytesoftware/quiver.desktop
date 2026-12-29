@@ -11,13 +11,14 @@ use crate::arrow_details::banner::Action;
 use crate::arrow_details::tries::ClosedRun;
 use crate::domain::{
     example_step, AcceptedType, ArrowDetail, ArrowEntry, ArrowOrigin, ArrowRequirement, ArrowState,
-    DownloadStage, DownloadVerb, Extends, LastReturn, Outcome, StepStatus,
+    DownloadStage, DownloadVerb, Extends, LastReturn, Outcome, RuntimeUpdate, StepStatus,
 };
-use crate::downloads::HostDownloads;
+use crate::downloads::{DownloadStore, HostDownloads};
 use crate::i18n::en::arrow_page::page;
 use crate::i18n::Translator;
 use ArrowState as S;
 
+const HOST: &str = "local";
 const APP: &str = "github.com/char2cs/crowbar";
 static NONE_CLOSED: BTreeSet<ClosedRun> = BTreeSet::new();
 
@@ -113,6 +114,34 @@ fn a_failed_run_says_which_method_and_why_until_something_runs_again() {
     ] {
         assert_eq!(line_of(&detail).as_deref(), expected, "{detail:?}");
     }
+}
+
+#[test]
+fn a_program_that_failed_is_told_once_what_it_printed_is_read() {
+    let mut last = failed("_install", Some("exit status 1"));
+    last.steps[0].step_type = "run".into();
+    let detail = ArrowDetail {
+        last_return: Some(last.clone()),
+        ..game(S::Absent)
+    };
+    let store = DownloadStore::default();
+    let told = || {
+        let downloads = store.of(HOST);
+        let notice = page_of(&input(&detail, &downloads)).notice;
+        notice.map(|notice| notice.line)
+    };
+    let unread = "Couldn't install Game: exit status 1";
+    assert_eq!(told().as_deref(), Some(unread), "nobody reads it");
+    let update = RuntimeUpdate {
+        namespace: detail.namespace.clone(),
+        last_return: Some(last),
+        ..RuntimeUpdate::default()
+    };
+    store.hear(HOST, &update, 0);
+    assert_eq!(told(), None);
+    store.note_printed(HOST, "run-1", Some("No space left".into()));
+    let read = "Couldn't install Game: No space left";
+    assert_eq!(told().as_deref(), Some(read));
 }
 
 #[test]

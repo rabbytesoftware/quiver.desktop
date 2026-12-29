@@ -16,8 +16,6 @@ pub struct StepProgress {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub output: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub download: Option<StepDownload>,
 }
 
@@ -33,7 +31,6 @@ impl fmt::Debug for StepProgress {
             step_type,
             error,
             note,
-            output,
             download,
         } = self;
         f.debug_struct("StepProgress")
@@ -43,7 +40,6 @@ impl fmt::Debug for StepProgress {
             .field("step_type", step_type)
             .field("error", error)
             .field("note", note)
-            .field("has_output", &output.is_some())
             .field("download", download)
             .finish()
     }

@@ -7,6 +7,16 @@ pub(super) fn may_go_on(refusal: &Error) -> bool {
     matches!(refusal, Error::Api(answer) if answer.is_unanswered)
 }
 
+fn name_after<'a>(
+    refusal: &'a Error,
+    from: &str,
+) -> Option<&'a str> {
+    let Error::Api(answer) = refusal else {
+        return None;
+    };
+    answer.namespace.as_deref().filter(|row| *row != from)
+}
+
 impl Attempt<'_> {
     fn note_switch(
         &self,
@@ -37,10 +47,12 @@ impl Attempt<'_> {
                 Err(err)
             }
             Err(err) => {
-                saved.switch_was_refused(host, from);
-                self.starts
-                    .downloads
-                    .end_switch(host, &with_selector(from, to));
+                match name_after(&err, from) {
+                    Some(row) => saved.switch_goes_to(host, from, row)?,
+                    None => saved.switch_was_refused(host, from),
+                }
+                let downloads = &self.starts.downloads;
+                downloads.end_switch(host, &with_selector(from, to));
                 Err(err)
             }
         }

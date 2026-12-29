@@ -21,7 +21,6 @@ async fn a_reason_that_is_cut_on_its_card_is_whole_in_its_tooltip(cx: &mut TestA
                     step_type: "fetch".into(),
                     error: Some(message.into()),
                     note: None,
-                    output: None,
                     download: None,
                 }],
                 ..LastReturn::default()

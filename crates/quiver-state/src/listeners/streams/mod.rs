@@ -30,12 +30,14 @@ struct Streams {
     _runtime: Subscription,
     _refresh: Option<Subscription>,
     known_starts: JoinHandle<()>,
+    printed_reasons: JoinHandle<()>,
     runtimes: JoinHandle<()>,
 }
 
 impl Drop for Streams {
     fn drop(&mut self) {
         self.known_starts.abort();
+        self.printed_reasons.abort();
         self.runtimes.abort();
     }
 }

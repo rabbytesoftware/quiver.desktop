@@ -4,6 +4,7 @@ use super::{update_rows, ReadRow, Release, RowReads, UpdateFacts, UpdateRows};
 use crate::arrow_details::invoke::{ActionFailure, StartAnswer};
 use crate::arrow_details::tries::ClosedRun;
 use crate::domain::{ArrowDetail, ArrowEntry, ArrowState, LastReturn, Outcome};
+use crate::downloads::HostDownloads;
 use crate::Result;
 
 const UPDATE_RUN: &str = "_update";
@@ -19,6 +20,7 @@ pub struct UpdateCard {
     pub reads: RowReads,
     shown: Option<String>,
     is_run_closed: bool,
+    problem: Option<String>,
     read_for: Option<(ArrowState, String)>,
     seen_version: String,
     is_offer_older: bool,
@@ -99,6 +101,7 @@ impl UpdateCard {
     pub fn hear(
         &mut self,
         closed_runs: &BTreeSet<ClosedRun>,
+        downloads: &HostDownloads,
     ) {
         let run = self
             .entry
@@ -113,6 +116,9 @@ impl UpdateCard {
         self.is_updating = is_updating;
         let last = self.last_run();
         self.is_run_closed = last.is_some_and(|last| closed_runs.contains(&ClosedRun::of(last)));
+        let failed = self.failed_run();
+        let failed = failed.filter(|run| !downloads.awaits_reason_of(run));
+        self.problem = failed.and_then(|run| downloads.printed.reason_of(run));
     }
 
     pub fn read(
@@ -226,7 +232,10 @@ impl UpdateCard {
             is_update_sent: self.is_update_sent,
             is_check_sent: self.is_check_sent,
             has_check_failed: self.has_check_failed,
-            failed_run: self.failed_run(),
+            problem: self
+                .problem
+                .as_deref()
+                .filter(|_| self.failed_run().is_some()),
         }))
     }
 

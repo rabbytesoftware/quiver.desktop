@@ -41,6 +41,7 @@ impl CoreSettings {
     ) -> Self {
         let services = app.read(cx).services.clone();
         follow_store(cx, services.arrows.store(), Self::read_parts);
+        follow_store(cx, services.downloads.store(), Self::read_runs);
         let closed_runs = services.starts.tries().closed_runs();
         follow_store(cx, closed_runs, Self::read_runs);
         let status = services.status.store();

@@ -99,6 +99,7 @@ fn an_update_that_failed_is_told_unless_core_lost_the_arrow() {
             ..failed_run("1")
         };
         card.read_anew(detail("", Some(last)));
+        card.hear(&BTreeSet::new(), &HostDownloads::default());
         let told = card.rows().unwrap().problem.is_some();
         assert_eq!(told, is_told, "{method} {outcome:?} {state:?}");
     }
@@ -215,7 +216,7 @@ fn a_failure_that_was_closed_stays_closed() {
     ] {
         let mut card = shown_card();
         card.read_anew(detail("a1", Some(last.clone())));
-        card.hear(&closed_runs);
+        card.hear(&closed_runs, &HostDownloads::default());
         assert_eq!(problem(&card).is_some(), is_told, "{closed_runs:?}");
     }
 }

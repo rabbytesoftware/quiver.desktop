@@ -41,6 +41,7 @@ pub(super) fn refusal(
     ApiError {
         code: envelope.code.filter(|code| !code.is_empty()),
         detail: envelope.detail.map(Box::new),
+        namespace: envelope.namespace,
         ..ApiError::new(envelope.error.unwrap_or(status_line), status)
     }
 }
@@ -62,17 +63,20 @@ mod tests {
     #[test]
     fn a_failure_keeps_its_code_and_what_it_is_about() {
         let err = error(
-            r#"{"success":false,"error":"needed","code":"dependents_exist","detail":{"namespaces":["a@1"]}}"#,
+            r#"{"success":false,"error":"needed","code":"dependents_exist","detail":{"namespaces":["a@1"]},"namespace":"b@1"}"#,
         );
         assert_eq!((err.status, err.message.as_str()), (422, "needed"));
         assert_eq!(err.code.as_deref(), Some("dependents_exist"));
         assert_eq!(err.detail.as_deref(), Some(&json!({"namespaces": ["a@1"]})));
+        assert_eq!(err.affected_arrow(), Some("a@1"));
+        assert_eq!(err.namespace.as_deref(), Some("b@1"));
     }
 
     #[test]
     fn a_failure_from_an_older_core_has_neither() {
         let err = error(r#"{"success":false,"error":"bad"}"#);
-        assert_eq!((err.code, err.detail), (None, None));
+        assert_eq!(err.affected_arrow(), None);
+        assert_eq!((err.code, err.detail, err.namespace), (None, None, None));
         assert_eq!(err.message, "bad");
     }
 

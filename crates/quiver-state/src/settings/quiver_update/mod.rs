@@ -13,7 +13,6 @@ mod update_rows;
 mod update_step;
 
 use self::update_facts::UpdateFacts;
-use crate::arrow_details::run_failure::reason_of;
 use crate::domain::ArrowState;
 
 pub use about_line::AboutLine;
@@ -29,8 +28,7 @@ pub use update_step::UpdateStep;
 
 fn update_rows(facts: &UpdateFacts<'_>) -> UpdateRows {
     let is_updating = facts.state == ArrowState::Updating || facts.is_update_sent;
-    let failure = facts.failed_run.and_then(reason_of);
-    let problem = failure.filter(|_| !is_updating);
+    let problem = facts.problem.filter(|_| !is_updating).map(str::to_owned);
     let is_unsure = problem.is_some() || facts.has_check_failed;
     UpdateRows {
         installed: Some(facts.installed.name.clone()).filter(|name| !name.is_empty()),

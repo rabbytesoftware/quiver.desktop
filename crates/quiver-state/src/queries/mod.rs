@@ -8,8 +8,10 @@ pub mod host;
 mod host_state;
 pub mod keys;
 pub mod mutations;
+pub mod output;
 pub mod query;
 mod read_moment;
+pub mod runtimes;
 pub mod usage;
 
 pub use client::QueryClient;

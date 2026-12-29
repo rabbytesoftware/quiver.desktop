@@ -4,6 +4,7 @@ use quiver_state::domain::{
     ActiveRun, ArrowState, DownloadState, LastReturn, Outcome, StepDownload, StepProgress,
     StepStatus,
 };
+use quiver_state::dto::output::OutputDto;
 use quiver_state::dto::runtime::RuntimeUpdateDto;
 use serde_json::json;
 
@@ -44,13 +45,11 @@ pub const CHECKS: &[Check] = &[
         assert_reads(example, failed());
     }),
     ("output.json", |example| {
-        let printed = json!({
-            "method": "execute",
-            "text": "Listening on 8080\n",
-            "next": 18,
-            "reset": false,
-            "running": true,
-        });
+        let printed = OutputDto {
+            text: "Listening on 8080
+"
+            .into(),
+        };
         assert_reads(example, printed);
     }),
     ("output_event.json", |example| {
@@ -77,7 +76,6 @@ fn step(
         step_type: "run".into(),
         error: None,
         note: None,
-        output: None,
         download: None,
     }
 }
@@ -194,7 +192,6 @@ fn failed() -> LastReturn {
         StepProgress {
             index: 1,
             error: Some("exit status 1".into()),
-            output: Some("Unpacking files\nNo space left on device\n".into()),
             ..step("Unpacking", StepStatus::Failed)
         },
     ];

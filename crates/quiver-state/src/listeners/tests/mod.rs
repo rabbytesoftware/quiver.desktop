@@ -2,6 +2,7 @@ mod hook;
 mod hosts;
 mod library;
 mod lifecycle;
+mod printed_reasons;
 mod rig;
 mod runtimes;
 mod starts;

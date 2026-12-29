@@ -4,13 +4,11 @@ use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
 use super::now::Now;
-use crate::core_api::{CoreApi, CoreApiExt};
+use crate::core_api::CoreApi;
 use crate::downloads::DownloadStore;
-use crate::dto::runtime::{to_runtime_update, RuntimeUpdateDto};
+use crate::queries::runtimes::fetch_runtimes;
 use crate::transport::backoff::Backoff;
 use crate::{Error, Result};
-
-pub(super) const RUNTIME_ENDPOINT: &str = "/v0/runtime";
 
 pub(super) struct Runtimes {
     pub(super) api: Arc<dyn CoreApi>,
@@ -26,8 +24,7 @@ impl Runtimes {
         if pinned.host != self.host {
             return Err(Error::HostChanged);
         }
-        let runtimes: Vec<RuntimeUpdateDto> = pinned.api.get(RUNTIME_ENDPOINT).await?;
-        let runtimes: Vec<_> = runtimes.into_iter().map(to_runtime_update).collect();
+        let runtimes = fetch_runtimes(pinned.api.as_ref()).await?;
         self.downloads
             .read_ended(&self.host, &runtimes, (self.now)());
         Ok(())

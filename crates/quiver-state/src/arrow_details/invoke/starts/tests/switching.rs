@@ -34,12 +34,17 @@ async fn a_switch_is_noted_before_it_is_sent_and_follows_the_name_core_gives() {
     };
     let lost = ApiError::transport("connection reset");
     let refused = ApiError::new("it runs", 422);
+    let renamed = ApiError {
+        namespace: Some("github.com/acme/game@nightly-latest".into()),
+        ..ApiError::new("a value is missing", 422)
+    };
     let latest = "github.com/acme/game@nightly-latest";
     for (answer, expected) in [
         (Ok(named(NIGHTLY)), NIGHTLY),
         (Ok(named(latest)), latest),
         (Err(lost), NIGHTLY),
         (Err(refused), NIGHTLY),
+        (Err(renamed), latest),
     ] {
         let noted = noted_after("nightly", answer.clone()).await;
         assert_eq!(

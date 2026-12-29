@@ -1,5 +1,8 @@
+use std::collections::BTreeSet;
+
 use gpui::TestAppContext;
 use quiver_state::domain::{ArrowDetail, LastReturn, Outcome, StepProgress, StepStatus};
+use quiver_state::downloads::HostDownloads;
 use quiver_state::settings::{PathStatus, QuiverPart, Release, SettingsTab};
 
 use super::walk::Walk;
@@ -18,7 +21,6 @@ fn failed_detail() -> ArrowDetail {
         step_type: "run".into(),
         error: Some(PROBLEM.into()),
         note: None,
-        output: None,
         download: None,
     };
     ArrowDetail {
@@ -90,6 +92,7 @@ async fn the_reason_of_a_failed_update_ends_before_the_buttons(cx: &mut TestAppC
             let card = core.updates.card_mut(QuiverPart::Core);
             let number = card.reads.begin();
             card.read(number, Some(failed_detail()));
+            card.hear(&BTreeSet::new(), &HostDownloads::default());
             card.available = Some(Release::named("v99"));
             cx.notify();
         });

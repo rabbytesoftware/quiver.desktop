@@ -141,7 +141,10 @@ fn a_run_beside_the_arrow_reaches_the_domain_with_its_steps() {
             method: "backup".into(),
             outcome: Outcome::Success,
             variables: BTreeMap::new(),
-            steps: vec![example_step(0, "Saving the world", StepStatus::Completed)],
+            steps: vec![StepProgress {
+                step_type: "run".into(),
+                ..example_step(0, "Saving the world", StepStatus::Completed)
+            }],
         })
     );
 }

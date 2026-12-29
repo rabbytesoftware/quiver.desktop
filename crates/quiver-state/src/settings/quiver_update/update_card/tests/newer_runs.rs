@@ -1,6 +1,10 @@
 use super::*;
 use crate::core_api::ApiError;
 
+fn hears_nothing_new(card: &mut UpdateCard) {
+    card.hear(&BTreeSet::new(), &HostDownloads::default());
+}
+
 fn updates(card: &mut UpdateCard) {
     let run = ActiveRun {
         method: "_update".into(),
@@ -12,7 +16,7 @@ fn updates(card: &mut UpdateCard) {
     });
     for entry in [updating, entry(ArrowState::Ready, "v1")] {
         card.show(entry);
-        card.hear(&BTreeSet::new());
+        hears_nothing_new(card);
     }
 }
 
@@ -23,6 +27,7 @@ fn a_newer_run_ends_the_failure_of_the_one_before() {
         card.read_anew(detail("a1", Some(failed_run("1"))));
         updates(&mut card);
         card.read_anew(detail("a1", Some(failed_run(last))));
+        hears_nothing_new(&mut card);
         assert_eq!(problem(&card), wanted, "{last}");
     }
 }
@@ -39,6 +44,7 @@ fn a_run_is_over_once_the_row_moved_and_stays_so() {
         for _ in 0..2 {
             card.read_anew(detail(commit, Some(failed_run(last))));
         }
+        hears_nothing_new(&mut card);
         assert_eq!(problem(&card), wanted, "{commit} {last}");
     }
 }
@@ -67,6 +73,7 @@ fn only_a_run_the_row_told_of_before_the_click_is_the_older_one() {
         card.answered(answer);
         card.read(number, Some(detail("a1", run())));
         card.read_anew(detail("a1", run()));
+        hears_nothing_new(&mut card);
         let is_told_now = problem(&card).is_some();
         assert_eq!(is_told_now, is_told, "{is_asked_before} {is_known}");
     }
@@ -89,7 +96,7 @@ fn a_run_that_began_overtakes_a_lost_answer_and_no_refusal() {
 fn a_failed_check_is_over_with_a_newer_run_of_the_row() {
     let mut card = shown_card();
     card.check_failed();
-    card.hear(&BTreeSet::new());
+    hears_nothing_new(&mut card);
     assert!(card.has_check_failed);
     updates(&mut card);
     assert!(!card.has_check_failed);

@@ -4,7 +4,6 @@ use super::failed_work::FailedWork;
 use super::said::Said;
 use super::{NoticeSource, PageInput, PageNotice};
 use crate::arrow_details::banner::{EXECUTE, INSTALL, STOP, UNINSTALL, UPDATE};
-use crate::arrow_details::run_failure::reason_of;
 use crate::arrow_details::tries::ClosedRun;
 use crate::domain::{ArrowDetail, ArrowState, DownloadVerb, LastReturn, Outcome};
 use crate::downloads::HostDownloads;
@@ -43,7 +42,7 @@ pub(super) fn failure_of(
     tr: &Translator,
 ) -> PageNotice {
     let said = Said::of(failed_work(last, downloads), name, tr);
-    let said = said.because(reason_of(last).as_deref(), tr);
+    let said = said.because(downloads.printed.reason_of(last).as_deref(), tr);
     PageNotice {
         line: said.line,
         short: said.short,
@@ -54,8 +53,10 @@ pub(super) fn failure_of(
 pub(super) fn is_told(
     last: &LastReturn,
     closed: &BTreeSet<ClosedRun>,
+    downloads: &HostDownloads,
 ) -> bool {
-    last.outcome == Outcome::Failed && !closed.contains(&ClosedRun::of(last))
+    let is_open = !closed.contains(&ClosedRun::of(last));
+    last.outcome == Outcome::Failed && is_open && !downloads.awaits_reason_of(last)
 }
 
 pub(super) fn of_main_run(
@@ -64,8 +65,9 @@ pub(super) fn of_main_run(
 ) -> Option<PageNotice> {
     let detail = input.detail;
     let last = detail.last_return.as_ref();
-    let last =
-        last.filter(|last| is_about_now(detail, last) && is_told(last, input.closed_runs))?;
+    let last = last.filter(|last| {
+        is_about_now(detail, last) && is_told(last, input.closed_runs, input.downloads)
+    })?;
     Some(failure_of(last, &detail.name, input.downloads, tr))
 }
 
@@ -75,8 +77,9 @@ pub(super) fn of_run(
 ) -> Option<PageNotice> {
     let detail = input.detail;
     let beside = detail.last_beside_return.as_ref();
-    let beside =
-        beside.filter(|last| detail.beside_run.is_none() && is_told(last, input.closed_runs));
+    let beside = beside.filter(|last| {
+        detail.beside_run.is_none() && is_told(last, input.closed_runs, input.downloads)
+    });
     let of_beside = || Some(failure_of(beside?, &detail.name, input.downloads, tr));
     of_main_run(input, tr).or_else(of_beside)
 }

@@ -77,6 +77,26 @@ fn a_refused_start_says_what_failed_and_why_and_what_can_be_done() {
             ),
         ),
         (
+            Action::Install,
+            TryFailure::Failed(Error::NeedNotInstalled {
+                namespace: PARENT.into(),
+                reason: Some("no room left".into()),
+            }),
+            press(
+                "Couldn't install Game",
+                "E2E Parent couldn't be installed: no room left.",
+                None,
+            ),
+        ),
+        (
+            Action::Install,
+            TryFailure::Failed(Error::NeedNotInstalled {
+                namespace: GAME.into(),
+                reason: None,
+            }),
+            press("Couldn't install Game", "game couldn't be installed.", None),
+        ),
+        (
             Action::Start,
             TryFailure::Failed(Error::HostChanged),
             press("Couldn't start Game", "Another host is in use.", None),
@@ -188,4 +208,67 @@ fn one_line_holds_the_title_and_the_reason() {
     assert_eq!(bare.in_one_line(), "Couldn't pin osu!");
     let whole = press("Couldn't install osu!", "No room left.", None);
     assert_eq!(whole.in_one_line(), "Couldn't install osu! No room left.");
+}
+
+fn missing_value(
+    affected: Option<&str>,
+    row: &str,
+) -> TryFailure {
+    TryFailure::Failed(Error::Api(ApiError {
+        code: Some("missing_variable".into()),
+        detail: affected.map(|namespace| Box::new(json!({"namespaces": [namespace]}))),
+        namespace: Some(row.into()),
+        ..ApiError::new("required variable not provided: \"PORT\"", 422)
+    }))
+}
+
+#[test]
+fn a_missing_value_is_filled_in_on_the_arrow_that_misses_it() {
+    const NIGHTLY: &str = "github.com/acme/game@nightly";
+    const MISSING: &str = "Required variable not provided: \"PORT\".";
+    let nightly = Action::Switch {
+        to: "nightly".into(),
+    };
+    let of_service = format!("Couldn't start E2E Parent: {MISSING}");
+    for (action, failure, title, reason, arrow) in [
+        (
+            Action::Start,
+            missing_value(Some(PARENT), GAME),
+            "Couldn't start Game",
+            of_service.as_str(),
+            PARENT,
+        ),
+        (
+            Action::Start,
+            missing_value(None, GAME),
+            "Couldn't start Game",
+            MISSING,
+            GAME,
+        ),
+        (
+            nightly,
+            missing_value(None, NIGHTLY),
+            "Couldn't switch Game",
+            MISSING,
+            NIGHTLY,
+        ),
+    ] {
+        let configure = WayOn::Configure {
+            host: HOST.into(),
+            arrow: arrow.into(),
+        };
+        let wanted = press(title, reason, Some(configure));
+        assert_eq!(press_of(action, &failure, None), wanted);
+    }
+}
+
+#[test]
+fn only_a_start_names_another_arrow_as_what_did_not_start() {
+    let needed = TryFailure::Failed(Error::Api(ApiError {
+        detail: Some(Box::new(json!({"namespaces": [PARENT]}))),
+        ..ApiError::new("other arrows depend on this arrow", 422)
+    }));
+    let reason = "Other arrows depend on this arrow.";
+    let wanted = press("Couldn't update Game", reason, None);
+    assert_eq!(press_of(Action::Update, &needed, None), wanted);
 }

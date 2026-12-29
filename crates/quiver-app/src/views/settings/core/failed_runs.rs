@@ -18,12 +18,13 @@ impl CoreSettings {
         part: QuiverPart,
         cx: &mut Context<Self>,
     ) {
-        let tries = self.app.read(cx).services.starts.tries().clone();
+        let services = &self.app.read(cx).services;
+        let (tries, downloads) = (services.starts.tries(), &services.downloads);
         let card = self.updates.card_mut(part);
         let before = card.clone();
         let namespace = card.entry.as_ref().map(|entry| entry.namespace.as_str());
         let closed = tries.closed_runs_of(&self.host, namespace.unwrap_or_default());
-        card.hear(&closed);
+        downloads.read(&self.host, |all| card.hear(&closed, all));
         if *card != before {
             cx.notify();
         }

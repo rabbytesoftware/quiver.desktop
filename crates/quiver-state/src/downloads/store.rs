@@ -232,6 +232,15 @@ impl DownloadStore {
         });
     }
 
+    pub(crate) fn note_printed(
+        &self,
+        host: &str,
+        run: &str,
+        line: Option<String>,
+    ) {
+        self.change(host, |downloads| downloads.printed.note(run, line));
+    }
+
     pub(super) fn note_outside(
         &self,
         host: &str,

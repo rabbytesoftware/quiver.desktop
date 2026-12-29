@@ -5,10 +5,10 @@ use serde_json::Value;
 use tokio::sync::Notify;
 
 use super::now::Now;
-use super::runtimes::RUNTIME_ENDPOINT;
 use crate::domain::{LastReturn, Outcome, RuntimeUpdate};
 use crate::downloads::DownloadStore;
 use crate::dto::runtime::{to_runtime_update, RuntimeUpdateDto};
+use crate::queries::runtimes::RUNTIME_ENDPOINT;
 use crate::store::ArrowStore;
 use crate::transport::ws_manager::{is_reconnect_sentinel, Subscription, WsManager};
 

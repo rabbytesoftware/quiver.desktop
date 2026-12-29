@@ -174,6 +174,15 @@ impl UnderWay {
         self.ended.clear();
     }
 
+    pub fn returns(&self) -> impl Iterator<Item = (&String, &LastReturn)> {
+        self.returns.iter()
+    }
+
+    pub fn ended_runs(&self) -> BTreeSet<String> {
+        let ended = self.returns.values();
+        ended.filter_map(|last| last.execution_id.clone()).collect()
+    }
+
     pub fn return_of(
         &self,
         row: &str,

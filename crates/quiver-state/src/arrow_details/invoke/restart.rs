@@ -4,7 +4,7 @@ use super::attempt::Attempt;
 use super::run_values::RunValues;
 use super::StartAnswer;
 use crate::arrow_details::banner::STOP;
-use crate::arrow_details::run_failure::reason_of;
+use crate::arrow_details::run_failure::error_of;
 use crate::arrow_details::tries::LaterClick;
 use crate::arrow_details::variable_form::invalid_fields;
 use crate::domain::{ArrowDetail, ArrowState, LastReturn};
@@ -71,7 +71,7 @@ fn why_it_runs_on(
     let last = last_stop(arrows, namespace).filter(|last| Some(last) != before);
     Error::NotStopped {
         namespace: namespace.into(),
-        reason: last.as_ref().and_then(reason_of),
+        reason: last.as_ref().and_then(error_of),
     }
 }
 

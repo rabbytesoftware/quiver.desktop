@@ -23,16 +23,20 @@ pub const CHECKS: &[Check] = &[
             "namespaces": ["github.com/acme/crowbar-linear@stable"],
             "removed": ["github.com/acme/crowbar-jira@stable"],
         });
-        let expected = refused(
-            "an extension could not be removed",
-            "extension_removal_failed",
-            detail,
-        );
+        let expected = ApiError {
+            namespace: Some("github.com/char2cs/crowbar@stable".into()),
+            ..refused(
+                "an extension could not be removed",
+                "extension_removal_failed",
+                detail,
+            )
+        };
         assert_eq!(answer(422, example), Err(expected));
     }),
     ("error_without_detail.json", |example| {
         let expected = ApiError {
             code: Some("not_found".into()),
+            namespace: Some("github.com/acme/site@stable".into()),
             ..ApiError::new("not found", 404)
         };
         assert_eq!(answer(404, example), Err(expected));

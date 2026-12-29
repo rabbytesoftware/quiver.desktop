@@ -9,7 +9,7 @@ use crate::arrow_details::tries::{Tried, TryFailure};
 use crate::arrow_details::variable_form::FieldError;
 use crate::i18n::en::arrow_page::{failed_tries, page};
 use crate::i18n::en::sidebar;
-use crate::i18n::{Params, Translator};
+use crate::i18n::{Key, Params, Translator};
 use crate::namespace::name_in;
 use crate::Error;
 
@@ -59,6 +59,36 @@ fn parent_line(
     )
 }
 
+fn about_another_line(
+    line: Key,
+    namespace: &str,
+    reason: &str,
+    arrow: &TriedArrow<'_>,
+    tr: &Translator,
+) -> String {
+    let name = arrow.name_of(namespace);
+    let name = name.unwrap_or_else(|| name_in(namespace).to_owned());
+    let line = tr.t_with(line, &Params::new().with("name", name));
+    if reason.is_empty() {
+        return line;
+    }
+    let because = Params::new().with("line", line).with("reason", reason);
+    tr.t_with(page::BECAUSE, &because)
+}
+
+fn service_of<'a>(
+    tried: &Tried,
+    failure: &'a TryFailure,
+    arrow: &TriedArrow<'_>,
+) -> Option<&'a str> {
+    let starts = matches!(tried, Tried::Action(Action::Start | Action::Restart));
+    let TryFailure::Failed(Error::Api(answer)) = failure else {
+        return None;
+    };
+    let affected = answer.affected_arrow().filter(|_| starts);
+    affected.filter(|namespace| *namespace != arrow.namespace)
+}
+
 fn not_accepted_line(
     refusal: &Refusal,
     parent: Option<&str>,
@@ -79,6 +109,10 @@ fn reason(
     tr: &Translator,
 ) -> String {
     let said = match failure {
+        TryFailure::Failed(Error::NeedNotInstalled { namespace, reason }) => {
+            let reason = reason.as_deref().unwrap_or_default();
+            about_another_line(failed_tries::DEPENDENCY, namespace, reason, arrow, tr)
+        }
         TryFailure::Failed(error) => reason_of(error, tr),
         TryFailure::Refused(message) => sentence(message),
         TryFailure::NotAccepted {
@@ -103,28 +137,39 @@ fn reason(
     with_its_end(&said)
 }
 
-fn can_be_configured(failure: &TryFailure) -> bool {
-    match failure {
-        TryFailure::FixValues(_) => true,
-        TryFailure::Failed(Error::Api(answer)) => answer.code.as_deref() == Some(MISSING_VALUE),
-        _ => false,
+fn arrow_to_configure(
+    request: &StartRequest,
+    failure: &TryFailure,
+) -> Option<String> {
+    let shown = || Some(request.shown_on.clone());
+    let answer = match failure {
+        TryFailure::FixValues(_) => return shown(),
+        TryFailure::Failed(Error::Api(answer)) => answer,
+        _ => return None,
+    };
+    if answer.code.as_deref() != Some(MISSING_VALUE) {
+        return None;
     }
+    if let Some(service) = answer.affected_arrow() {
+        return Some(service.to_owned());
+    }
+    let is_switch = matches!(request.action, Action::Switch { .. });
+    let new_row = answer.namespace.clone().filter(|_| is_switch);
+    new_row.or_else(shown)
 }
 
 fn way_on(
     request: &StartRequest,
     failure: &TryFailure,
 ) -> Option<WayOn> {
-    match (failure, &request.action) {
-        (TryFailure::OtherPlatform(_), Action::AddToLibrary) => {
-            Some(WayOn::Anyway(request.clone().on_any_platform()))
-        }
-        (failure, _) if can_be_configured(failure) => Some(WayOn::Configure {
-            host: request.host.clone(),
-            arrow: request.shown_on.clone(),
-        }),
-        _ => None,
+    let is_added = request.action == Action::AddToLibrary;
+    if matches!(failure, TryFailure::OtherPlatform(_)) && is_added {
+        return Some(WayOn::Anyway(request.clone().on_any_platform()));
     }
+    Some(WayOn::Configure {
+        host: request.host.clone(),
+        arrow: arrow_to_configure(request, failure)?,
+    })
 }
 
 impl RefusedPress {
@@ -154,7 +199,12 @@ impl RefusedPress {
         tr: &Translator,
     ) -> Self {
         let title = tried.failed_line(arrow.name, tr);
-        Self::saying(title, reason(failure, arrow, tr))
+        let said = reason(failure, arrow, tr);
+        let said = match service_of(tried, failure, arrow) {
+            Some(service) => about_another_line(failed_tries::START, service, &said, arrow, tr),
+            None => said,
+        };
+        Self::saying(title, said)
     }
 
     pub fn of_start(

@@ -1,17 +1,24 @@
-use super::last_line::last_line;
-use crate::domain::{LastReturn, Outcome, StepStatus};
+use crate::domain::{LastReturn, Outcome, StepProgress, StepStatus};
 
-pub fn reason_of(last: &LastReturn) -> Option<String> {
+const PROGRAM: &str = "run";
+
+fn failed_step(last: &LastReturn) -> Option<&StepProgress> {
     if last.outcome != Outcome::Failed {
         return None;
     }
-    let failed = last
-        .steps
-        .iter()
+    let mut steps = last.steps.iter();
+    steps
         .find(|step| step.status == StepStatus::Failed)
-        .or(last.steps.last())?;
-    let printed = failed.output.as_deref().and_then(last_line);
-    printed.or_else(|| failed.error.clone().filter(|error| !error.is_empty()))
+        .or(last.steps.last())
+}
+
+pub fn error_of(last: &LastReturn) -> Option<String> {
+    let error = failed_step(last)?.error.clone();
+    error.filter(|error| !error.is_empty())
+}
+
+pub fn has_failed_program(last: &LastReturn) -> bool {
+    failed_step(last).is_some_and(|step| step.step_type == PROGRAM)
 }
 
 #[cfg(test)]
@@ -46,40 +53,34 @@ mod tests {
                 steps,
                 ..LastReturn::default()
             };
-            assert_eq!(
-                reason_of(&last).as_deref(),
-                expected,
-                "{statuses:?} {place}"
-            );
+            assert_eq!(error_of(&last).as_deref(), expected, "{statuses:?} {place}");
         }
         let without_steps = LastReturn {
             outcome: Outcome::Failed,
             ..LastReturn::default()
         };
-        assert_eq!(reason_of(&without_steps), None);
+        assert_eq!(error_of(&without_steps), None);
     }
 
     #[test]
-    fn the_reason_is_what_the_step_printed_last_or_else_its_error() {
-        const ERROR: &str = "run: process exited with non-zero code: 7";
-        for (output, expected) in [
-            (
-                Some("starting\n\u{1b}[31mport 8080 is taken\u{1b}[0m\n\n"),
-                "port 8080 is taken",
-            ),
-            (Some("10%\rdisk full\n"), "disk full"),
-            (Some("\n \n\u{1b}[0m\n"), ERROR),
-            (None, ERROR),
+    fn only_a_program_has_printed_why_it_failed() {
+        for (step_type, outcome, expected) in [
+            ("run", Outcome::Failed, true),
+            ("fetch", Outcome::Failed, false),
+            ("run", Outcome::Cancelled, false),
         ] {
             let mut steps = example_steps(&[S::Completed, S::Failed]);
-            steps[1].error = Some(ERROR.into());
-            steps[1].output = output.map(Into::into);
+            steps[1].step_type = step_type.into();
             let last = LastReturn {
-                outcome: Outcome::Failed,
+                outcome,
                 steps,
                 ..LastReturn::default()
             };
-            assert_eq!(reason_of(&last).as_deref(), Some(expected), "{output:?}");
+            assert_eq!(
+                has_failed_program(&last),
+                expected,
+                "{step_type} {outcome:?}"
+            );
         }
     }
 }

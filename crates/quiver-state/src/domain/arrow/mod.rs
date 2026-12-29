@@ -90,12 +90,11 @@ mod tests {
             step_type: "run".into(),
             error: None,
             note: None,
-            output: Some("hunter2".into()),
             download: None,
         };
         assert_eq!(
             format!("{step:?}"),
-            r#"StepProgress { index: 0, title: "Unpack", status: Failed, step_type: "run", error: None, note: None, has_output: true, download: None }"#
+            r#"StepProgress { index: 0, title: "Unpack", status: Failed, step_type: "run", error: None, note: None, download: None }"#
         );
     }
 

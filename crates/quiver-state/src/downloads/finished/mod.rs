@@ -27,7 +27,7 @@ impl FinishedDownload {
     ) -> Option<Self> {
         let entry = entry_of(job, &row);
         Some(Self {
-            result: FinishedResult::of(job)?,
+            result: FinishedResult::of(job, downloads)?,
             tile: tile_of(job, entry.as_ref(), &downloads.outside, &row),
             job: job.clone(),
         })

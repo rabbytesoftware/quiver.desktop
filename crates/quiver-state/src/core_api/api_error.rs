@@ -8,6 +8,7 @@ pub struct ApiError {
     pub message: String,
     pub code: Option<String>,
     pub detail: Option<Box<Value>>,
+    pub namespace: Option<String>,
     pub is_unanswered: bool,
 }
 
@@ -21,6 +22,7 @@ impl ApiError {
             status,
             code: None,
             detail: None,
+            namespace: None,
             is_unanswered: false,
         }
     }
@@ -44,6 +46,11 @@ impl ApiError {
             true => self.message.clone(),
             false => quiver_core_client::answered(self.status),
         }
+    }
+
+    pub fn affected_arrow(&self) -> Option<&str> {
+        let detail = self.detail.as_ref()?;
+        detail["namespaces"].get(0)?.as_str()
     }
 
     pub fn is_not_found(&self) -> bool {

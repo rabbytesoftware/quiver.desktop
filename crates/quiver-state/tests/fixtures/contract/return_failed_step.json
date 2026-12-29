@@ -14,8 +14,7 @@
       "status": "failed",
       "title": "Unpacking",
       "type": "run",
-      "error": "exit status 1",
-      "output": "Unpacking files\nNo space left on device\n"
+      "error": "exit status 1"
     }
   ]
 }

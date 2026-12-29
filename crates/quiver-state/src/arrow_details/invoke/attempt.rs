@@ -1,3 +1,4 @@
+mod failed_need;
 mod installing;
 mod switching;
 

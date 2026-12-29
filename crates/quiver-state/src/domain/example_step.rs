@@ -9,10 +9,9 @@ pub(crate) fn example_step(
         index,
         title: title.into(),
         status,
-        step_type: "run".into(),
+        step_type: "fetch".into(),
         error: None,
         note: None,
-        output: None,
         download: None,
     }
 }

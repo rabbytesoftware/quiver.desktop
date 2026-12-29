@@ -11,6 +11,7 @@ use crate::listeners::catalog_stream::open_catalog;
 use crate::listeners::host_link::HostLink;
 use crate::listeners::known_starts::KnownStarts;
 use crate::listeners::library_keeper::LibraryKeeper;
+use crate::listeners::printed_reasons::PrintedReasons;
 use crate::listeners::runtime_stream::RuntimeStream;
 use crate::listeners::runtimes::Runtimes;
 use crate::listeners::tree_follower::TreeFollower;
@@ -184,6 +185,12 @@ impl Listening {
                 host: snapshot.active_id.clone(),
                 now: deps.now.clone(),
                 reconnected,
+            }
+            .open(),
+            printed_reasons: PrintedReasons {
+                api: deps.api.clone(),
+                downloads: deps.downloads.clone(),
+                keeper: keeper.clone(),
             }
             .open(),
             known_starts: KnownStarts {

@@ -51,7 +51,7 @@ fn left_on(line: &str) -> Option<String> {
         .next()
 }
 
-pub(super) fn last_line(output: &str) -> Option<String> {
+pub(crate) fn last_line(output: &str) -> Option<String> {
     output.lines().rev().find_map(left_on)
 }
 

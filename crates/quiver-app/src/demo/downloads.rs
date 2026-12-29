@@ -66,7 +66,6 @@ fn failed_run() -> LastReturn {
             step_type: "fetch".into(),
             error: Some(REASON.into()),
             note: None,
-            output: None,
             download: None,
         }],
         ..LastReturn::default()

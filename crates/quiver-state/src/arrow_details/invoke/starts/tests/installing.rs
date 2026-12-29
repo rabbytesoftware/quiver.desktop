@@ -3,6 +3,7 @@ use tokio::sync::oneshot;
 use super::*;
 use crate::domain::{ActiveRun, DownloadStage};
 use crate::downloads::DownloadStore;
+use crate::dto::runtime::to_runtime_update;
 
 const INSTALL: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/install";
 const JAVA: &str = "github.com/acme/java@21";
@@ -23,17 +24,20 @@ fn jobs(downloads: &DownloadStore) -> Vec<(String, DownloadStage)> {
     jobs.map(|job| (job.namespace, job.stage)).collect()
 }
 
-async fn jobs_after(refusal: Option<ApiError>) -> [Vec<(String, DownloadStage)>; 2] {
+fn rig_that_needs_java() -> Rig {
     let rig = rig();
-    rig.change_detail(|detail| {
-        detail["state"] = json!("absent");
-        detail["active_run"] = Value::Null;
-    });
+    rig.is_not_installed();
     rig.api.route(
         Method::Get,
         &format!("{PATH}/dependencies"),
         json!({"namespace": GAME, "dependencies": [{"namespace": JAVA, "type": "tool"}]}),
     );
+    rig.api.route(Method::Get, "/v0/runtime", json!([]));
+    rig
+}
+
+async fn jobs_after(refusal: Option<ApiError>) -> [Vec<(String, DownloadStage)>; 2] {
+    let rig = rig_that_needs_java();
     let (answer, answered) = oneshot::channel::<()>();
     let answered = Mutex::new(Some(answered));
     rig.api.route_fn(Method::Post, INSTALL, move |_| {
@@ -76,5 +80,49 @@ async fn an_arrow_is_a_job_while_its_dependency_is_installed_also_when_the_answe
     ] {
         let seen = jobs_after(refusal.clone()).await;
         assert_eq!(seen, [both(), afterwards], "{refusal:?}");
+    }
+}
+
+fn failed_java(
+    run: &str,
+    step_type: &str,
+) -> Value {
+    json!({"namespace": JAVA, "state": "absent", "last_return": {
+        "execution_id": run, "method": "_install", "outcome": "failed", "variables": {},
+        "steps": [{
+            "index": 0, "title": "", "status": "failed", "type": step_type, "error": "exit status 1"
+        }]
+    }})
+}
+
+#[tokio::test]
+async fn an_install_that_failed_with_what_it_needs_names_that_and_its_reason() {
+    let output = "/v0/runtime/github.com%2Facme%2Fjava%4021/output";
+    let internal = || ApiError::new("internal error", 500);
+    let need = |reason: &str| Error::NeedNotInstalled {
+        namespace: JAVA.into(),
+        reason: Some(reason.into()),
+    };
+    for (runtimes, expected) in [
+        (json!([failed_java("2", "run")]), need("No space left")),
+        (json!([failed_java("2", "fetch")]), need("exit status 1")),
+        (json!([failed_java("1", "run")]), internal().into()),
+        (json!([]), internal().into()),
+    ] {
+        let rig = rig_that_needs_java();
+        rig.api.route(
+            Method::Get,
+            output,
+            json!({"text": "Unpacking\nNo space left\n"}),
+        );
+        let before = serde_json::from_value(failed_java("1", "run")).unwrap();
+        let before = to_runtime_update(before);
+        rig.downloads.hear(LOCAL_CONNECTION_ID, &before, 0);
+        rig.api.route(Method::Get, "/v0/runtime", runtimes);
+        rig.api.route_fn(Method::Post, INSTALL, move |_| async {
+            Err(ApiError::new("internal error", 500))
+        });
+        let answer = rig.starts.start(&request(Action::Install)).await;
+        assert_eq!(answer, Err(expected));
     }
 }

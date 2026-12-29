@@ -5,6 +5,7 @@ mod discover_request;
 pub mod extension;
 pub mod home;
 pub mod manifest;
+pub mod output;
 pub mod path;
 pub mod platform;
 mod platform_inference;

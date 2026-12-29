@@ -1,5 +1,4 @@
 use super::*;
-use crate::domain::{example_steps, LastReturn, Outcome, StepStatus};
 
 fn installed() -> Release {
     Release::named("stable-26.5")
@@ -14,7 +13,7 @@ fn facts(installed: &Release) -> UpdateFacts<'_> {
         is_update_sent: false,
         is_check_sent: false,
         has_check_failed: false,
-        failed_run: None,
+        problem: None,
     }
 }
 
@@ -90,16 +89,9 @@ fn a_check_locks_only_the_check() {
 
 #[test]
 fn a_run_that_failed_is_told_once_nothing_else_goes_on() {
-    let mut steps = example_steps(&[StepStatus::Failed]);
-    steps[0].error = Some("exit 1".into());
-    let run = LastReturn {
-        outcome: Outcome::Failed,
-        steps,
-        ..LastReturn::default()
-    };
     let installed = installed();
     let failed = UpdateFacts {
-        failed_run: Some(&run),
+        problem: Some("exit 1"),
         ..facts(&installed)
     };
     assert_eq!(update_rows(&failed).problem, Some("exit 1".into()));
@@ -147,19 +139,12 @@ fn a_tag_that_moves_is_ahead_when_its_commit_is_another_one() {
 
 #[test]
 fn up_to_date_never_stands_above_an_old_failure() {
-    let mut steps = example_steps(&[StepStatus::Failed]);
-    steps[0].error = Some("exit 1".into());
-    let run = LastReturn {
-        outcome: Outcome::Failed,
-        steps,
-        ..LastReturn::default()
-    };
-    for (failed_run, wanted) in [
+    for (problem, wanted) in [
         (None, AvailableVersion::UpToDate),
-        (Some(&run), AvailableVersion::Unknown),
+        (Some("exit 1"), AvailableVersion::Unknown),
     ] {
         let rows = update_rows(&UpdateFacts {
-            failed_run,
+            problem,
             is_checked: true,
             ..facts(&installed())
         });
