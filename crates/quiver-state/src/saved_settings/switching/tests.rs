@@ -165,6 +165,21 @@ fn an_old_note_never_replaces_what_the_new_version_got_since() {
 }
 
 #[test]
+fn a_switch_that_never_came_replaces_nothing_later() {
+    let rig = rig();
+    rig.read(&[GAME]);
+    rig.fill(GAME, "one");
+    asked(&rig);
+    rig.saved.switch_goes_on(HOST, GAME);
+    rig.read(&[GAME]);
+    rig.read(&[GAME, NIGHTLY]);
+    rig.fill(NIGHTLY, "two");
+    assert_eq!(leaves(&rig, &[NIGHTLY], &[]), Departure::Unclear);
+    let both = [filled("one"), filled("two")];
+    assert_eq!(held_at(&rig, [GAME, NIGHTLY]), both);
+}
+
+#[test]
 fn a_switch_of_another_client_takes_the_values_to_the_only_version_that_came() {
     let rig = rig();
     rig.read(&[GAME]);

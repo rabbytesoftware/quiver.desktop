@@ -4,6 +4,7 @@ mod switching;
 
 use std::sync::Arc;
 
+use self::switching::may_go_on;
 use super::checks::{adds_to_library, not_accepted, parent_to_open};
 use super::run_values::RunValues;
 use super::{StartAnswer, StartRequest, Starts};
@@ -151,7 +152,8 @@ impl<'a> Attempt<'a> {
             .register_arrow(&self.request.namespace)
             .await?;
         let answer = self.send(detail, values).await;
-        if answer.is_err() && !self.turn.later.is_replaced() {
+        let is_refused = answer.as_ref().is_err_and(|err| !may_go_on(err));
+        if is_refused && !self.turn.later.is_replaced() {
             self.take_out_again().await;
         }
         answer

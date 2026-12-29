@@ -5,7 +5,7 @@ use super::said::Said;
 use super::{NoticeSource, PageInput, PageNotice};
 use crate::arrow_details::banner::{EXECUTE, INSTALL, STOP, UNINSTALL, UPDATE};
 use crate::arrow_details::tries::ClosedRun;
-use crate::domain::{ArrowDetail, ArrowState, DownloadVerb, LastReturn, Outcome};
+use crate::domain::{ArrowDetail, ArrowState, LastReturn, Outcome};
 use crate::downloads::HostDownloads;
 use crate::i18n::Translator;
 
@@ -16,7 +16,7 @@ fn failed_work<'a>(
     match last.method_name() {
         EXECUTE => FailedWork::LastRun,
         INSTALL => FailedWork::Install,
-        UPDATE if downloads.verb_of(last) == Some(DownloadVerb::Switch) => FailedWork::Switch,
+        UPDATE if downloads.under_way.was_a_switch(last) => FailedWork::Switch,
         UPDATE => FailedWork::Update,
         STOP => FailedWork::Stop,
         UNINSTALL => FailedWork::Uninstall,

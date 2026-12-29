@@ -64,7 +64,9 @@ impl KnownStarts {
             }),
             ..now
         });
-        self.arrows.show_rows(&self.cache.arrows_for(host));
+        let mut rows = self.cache.arrows_for(host);
+        rows.retain(|row| self.arrows.entry(&row.namespace).is_some());
+        self.arrows.show_rows(&rows);
     }
 
     async fn read_all(

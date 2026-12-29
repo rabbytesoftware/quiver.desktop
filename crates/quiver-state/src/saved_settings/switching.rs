@@ -93,6 +93,18 @@ impl SavedSettings {
         writing.asked_switches.get(&key(host, from)).copied()
     }
 
+    fn is_no_longer_new(
+        &self,
+        host: &str,
+        from: &str,
+    ) {
+        let mut writing = hold(&self.writing);
+        let key = key(host, from);
+        if writing.asked_switches.get(&key) == Some(&AskedSwitch::GoesOn) {
+            writing.asked_switches.remove(&key);
+        }
+    }
+
     fn end_switch(
         &self,
         host: &str,
@@ -114,7 +126,9 @@ impl SavedSettings {
         let saved = self.read_host(host)?;
         let facts = SwitchFacts {
             noted: saved.switches.get(arrow).map(String::as_str),
-            is_asked_here: self.asked_switch(host, arrow).is_some(),
+            is_asked_here: self
+                .asked_switch(host, arrow)
+                .is_some_and(AskedSwitch::may_replace),
             there,
             came,
         };
@@ -141,11 +155,12 @@ impl SavedSettings {
         for (from, to) in self.switches(host) {
             let asked = self.asked_switch(host, &from);
             if library.contains(&from) && asked != Some(AskedSwitch::Refused) {
+                self.is_no_longer_new(host, &from);
                 continue;
             }
             let has_gone = !library.contains(&from) && library.contains(&to);
             let is_free = !self.holds(&self.read_host(host)?, host, &to);
-            if has_gone && (asked.is_some() || is_free) {
+            if has_gone && (asked.is_some_and(AskedSwitch::may_replace) || is_free) {
                 self.move_to(host, &from, &to)?;
             }
             self.end_switch(host, &from)?;

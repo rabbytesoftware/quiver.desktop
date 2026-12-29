@@ -92,6 +92,18 @@ async fn an_arrow_stays_once_its_start_is_taken_or_when_it_was_only_added() {
     }
 }
 
+#[tokio::test]
+async fn an_arrow_stays_when_the_answer_to_its_install_is_lost() {
+    let rig = rig_where_it_is(false);
+    let lost = ApiError::unanswered("connection reset", 502);
+    let answer = lost.clone();
+    rig.api.route_fn(Method::Post, INSTALL, move |_| {
+        std::future::ready(Err(answer.clone()))
+    });
+    assert_eq!(install(&rig).await, Err(lost.into()));
+    assert_eq!(changes(&rig), [added(), asked_to_install()]);
+}
+
 async fn fill_in(rig: &Rig) {
     let port = variable("GAME_PORT", "number", false);
     rig.save(GAME, &port, "25570").await;

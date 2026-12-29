@@ -4,3 +4,9 @@ pub(in crate::saved_settings) enum AskedSwitch {
     GoesOn,
     Refused,
 }
+
+impl AskedSwitch {
+    pub fn may_replace(self) -> bool {
+        self != Self::Refused
+    }
+}

@@ -21,6 +21,7 @@ pub struct UnderWay {
     pub ended: Vec<EndedRun>,
     starts: BTreeMap<String, StartUnderWay>,
     switched_to: BTreeSet<String>,
+    switch_runs: BTreeSet<String>,
     returns: BTreeMap<String, LastReturn>,
     heard_since: BTreeSet<String>,
 }
@@ -122,6 +123,9 @@ impl UnderWay {
         let Some(ended) = run.and_then(|run| run.end(last, now_ms)) else {
             return;
         };
+        if ended.verb == DownloadVerb::Switch {
+            self.switch_runs.extend(ended.last.execution_id.clone());
+        }
         self.ended.insert(0, ended);
         self.ended.truncate(LONGEST_HISTORY);
     }
@@ -181,6 +185,14 @@ impl UnderWay {
     pub fn ended_runs(&self) -> BTreeSet<String> {
         let ended = self.returns.values();
         ended.filter_map(|last| last.execution_id.clone()).collect()
+    }
+
+    pub fn was_a_switch(
+        &self,
+        run: &LastReturn,
+    ) -> bool {
+        let id = run.execution_id.as_ref();
+        id.is_some_and(|id| self.switch_runs.contains(id))
     }
 
     pub fn return_of(

@@ -1621,7 +1621,7 @@ quiver.core has one line of downloads and a runtime for each arrow, and no jobs.
 - A job was remembered by quiver.core over a restart, a run isn't. So Finished holds what this Quiver saw end, and is
   empty after a start of Quiver.
 - An arrow that needs others was one job with one bar. Now what it needs has a card of its own, and the arrow says
-  "Installing" from the press on.
+  "Installing" meanwhile.
 - A start that is answered after its needs are installed can take longer than Quiver waits for an answer. The install
   goes on in quiver.core, so a missing answer counts as sent.
 - The time that is left and the speed are counted here, from what the stream says.
@@ -1635,8 +1635,8 @@ before the request goes out. Without the note the values of a person would depen
 where another client switched.
 
 An update that fails after the arrow has its new name leaves the new name. The values stay with it, the page shows it with
-the version that is installed, and Update tries again. Switching to the version an arrow follows already is offered too
-while another release is installed.
+the version that is installed, and Update tries again. "Try again" in Downloads asks for the same version once more, which
+quiver.core takes while another release is installed.
 
 ## 2026-12-29 — What a manifest says is read from it
 
@@ -1646,4 +1646,5 @@ which ports a start opens are read from the steps, in `domain` and `consent`.
 - A port is asked for when a step names its variable. The services that start with the arrow are asked about in the same
   question.
 - Whether a row can be started needs its manifest, which the library doesn't have. It is read once for each
-  version and kept with the row. Until then the row and its card have no Start.
+  version and kept with the row. Until then the row and its card offer Start, and quiver.core
+  refuses what can't.

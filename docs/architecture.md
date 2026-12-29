@@ -150,7 +150,7 @@ answer. An answer counts only for the connection it was asked on, and never repl
 since.
 
 `version_switch` has the rules. Known limit: a version that was removed while another was added somewhere else, in one
-absence, looks like a switch.
+absence or while Quiver is connected, looks like a switch. Its values go along and are never deleted.
 
 `LibraryStore` holds the tree of the active host. `edit` changes it and saves it, in one step. `LibraryKeeper` follows
 the messages of a host: it brings the library and what was installed together and gives them to the saved settings and
@@ -492,7 +492,8 @@ move when the old row goes, and they stay with the new one whether the update su
 - **Seen live**: the `removed` message of the old row, with a note and the new row in the library.
 - **After a restart or another absence**: a complete read of the library without the old row and with the new one.
 - **Refused**: the old row is still in a complete read, so the note is dropped and nothing moved.
-- **Without an answer**: the note stays until a complete read shows how it went.
+- **Without an answer**: the note stays while the old row does. Once a complete read still has the old row, the note replaces
+  nothing any more, like one from before a restart.
 
 The values and secrets that move replace those the new version had, when the switch was asked for since Quiver started.
 An older note replaces nothing: when the new version has values, the old ones are held.

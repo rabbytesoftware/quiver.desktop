@@ -196,20 +196,36 @@ fn a_switch_that_failed_is_told_as_one() {
         last_return: Some(last.clone()),
         ..game(S::Ready)
     };
-    for (verb, line, short) in [
+    for (is_switch, line, short) in [
         (
-            DownloadVerb::Update,
+            false,
             "Couldn't update Game: exit status 1",
             "Couldn't update: exit status 1",
         ),
         (
-            DownloadVerb::Switch,
+            true,
             "Couldn't switch Game: exit status 1",
             "Couldn't switch: exit status 1",
         ),
     ] {
-        let mut downloads = job(verb, DownloadStage::Failed, None);
-        downloads.jobs[0].last = Some(last.clone());
+        let store = DownloadStore::default();
+        if is_switch {
+            store.begin_switch(HOST, &detail.namespace);
+        }
+        let running = RuntimeUpdate {
+            namespace: detail.namespace.clone(),
+            active_run: Some(run("_update")),
+            ..RuntimeUpdate::default()
+        };
+        let ended = RuntimeUpdate {
+            active_run: None,
+            last_return: Some(last.clone()),
+            ..running.clone()
+        };
+        store.hear(HOST, &running, 0);
+        store.hear(HOST, &ended, 1);
+        store.clear_finished(HOST);
+        let downloads = store.of(HOST);
         let expected = PageNotice {
             line: line.into(),
             short: short.into(),

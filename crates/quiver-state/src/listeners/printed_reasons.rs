@@ -32,6 +32,23 @@ impl PrintedReasons {
         fetch_last_printed(pinned.api.as_ref(), row, last.method_name()).await
     }
 
+    async fn line_of(
+        &self,
+        row: &str,
+        last: &LastReturn,
+    ) -> Result<Option<String>> {
+        let err = match self.read(row, last).await {
+            Ok(line) => return Ok(line),
+            Err(err) => err,
+        };
+        let reason = err.without_what_core_said();
+        log::warn!("{row}: what its last run printed could not be read: {reason}");
+        match is_final(&err) {
+            true => Ok(None),
+            false => Err(err),
+        }
+    }
+
     async fn read_all(&self) -> Result<()> {
         let host = &self.host;
         let next = || {
@@ -39,17 +56,7 @@ impl PrintedReasons {
                 .read(host, |downloads| downloads.run_to_read())
         };
         while let Some((row, last)) = next() {
-            let line = match self.read(&row, &last).await {
-                Ok(line) => line,
-                Err(err) => {
-                    let reason = err.without_what_core_said();
-                    log::warn!("{row}: what its last run printed could not be read: {reason}");
-                    if !is_final(&err) {
-                        return Err(err);
-                    }
-                    None
-                }
-            };
+            let line = self.line_of(&row, &last).await?;
             let run = last.execution_id.unwrap_or_default();
             self.downloads.note_printed(host, &run, line);
         }

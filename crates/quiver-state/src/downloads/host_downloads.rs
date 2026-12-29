@@ -1,7 +1,7 @@
 use super::tile::{entry_of, tile_of};
 use super::{OutsideArrows, PendingMove, PrintedLines, UnderWay};
 use crate::arrow_details::release_variables::is_self_arrow;
-use crate::domain::{ArrowEntry, DownloadJob, DownloadStage, DownloadVerb, LastReturn};
+use crate::domain::{ArrowEntry, DownloadJob, DownloadStage, LastReturn};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HostDownloads {
@@ -34,18 +34,6 @@ impl HostDownloads {
 
     pub fn active_jobs(&self) -> impl Iterator<Item = &DownloadJob> {
         self.jobs.iter().filter(|job| job.stage.is_active())
-    }
-
-    pub fn verb_of(
-        &self,
-        run: &LastReturn,
-    ) -> Option<DownloadVerb> {
-        let is_it = |last: &LastReturn| {
-            last.execution_id.is_some() && last.execution_id == run.execution_id
-        };
-        let mut jobs = self.jobs.iter();
-        let job = jobs.find(|job| job.last.as_ref().is_some_and(is_it));
-        job.map(|job| job.verb)
     }
 
     pub fn run_to_read(&self) -> Option<(String, LastReturn)> {

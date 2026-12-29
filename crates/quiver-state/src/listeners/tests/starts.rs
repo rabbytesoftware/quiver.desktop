@@ -78,3 +78,34 @@ async fn a_manifest_that_could_not_be_read_is_asked_for_again_on_a_new_connectio
     rig.wait_arrows(|arrows| startable(arrows) == Some(true))
         .await;
 }
+
+#[tokio::test]
+async fn a_row_that_is_hidden_during_its_switch_stays_so_when_its_manifest_is_read() {
+    const NEXT: &str = "a@nightly";
+    let rig = rig_on("plan9/mips");
+    let of_next = "/v0/arrow/a%40nightly/manifest";
+    for path in [MANIFEST, of_next] {
+        rig.api.route(Method::Get, path, manifest(serve()));
+    }
+    let _l = rig.ready().await;
+    rig.saved
+        .begin_switch(LOCAL_CONNECTION_ID, "a@v1", NEXT)
+        .unwrap();
+    let mut shown = rig.arrows.store().subscribe();
+    let arrow = rig.api.wait_stream("/v0/arrow", 0).await;
+    arrow.send_json(json!({
+        "event": "upserted", "namespace": NEXT, "name": "A", "version": "1"
+    }));
+    let is_read = || {
+        let row = rig.cache.arrow(LOCAL_CONNECTION_ID, NEXT);
+        row.is_some_and(|row| row.start.is_some())
+    };
+    while !is_read() {
+        shown.changed().await.unwrap();
+    }
+    arrow.send_json(json!({"event": "upserted", "namespace": "b", "name": "B", "version": "1"}));
+    while rig.arrows.entry("b").is_none() {
+        shown.changed().await.unwrap();
+    }
+    assert!(rig.arrows.entry(NEXT).is_none());
+}
