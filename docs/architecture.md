@@ -95,8 +95,9 @@ What the store keeps, and why:
 - An ask runs as a task of its own and takes its words only while its counter still holds. Words that were replaced
   before its turn came are never asked, and it never asks for the words that replaced them.
 - The extensions on an app's page have a session of their own. An empty field there lets go of both lanes, and going on
-  to the search page cancels the pass, because that page asks for the same words itself. The search page keeps its pass
-  when only the sidebar's field is emptied: it goes on showing what was found for its words.
+  to the search page cancels the pass, because that page asks for the same words itself. When the sidebar's field is
+  cleared, the page of a general search keeps its pass and goes on showing what was found. An app's search page goes to
+  blank words instead, which cancels both lanes.
 - Closing the stream is how a pass is cancelled. quiver.core has no request for it.
 - Neither lane names a platform. `SearchPage` leaves out what isn't made for the host in use (`library/listing.rs`), as
   Discover does, unless the setting lists it. Both get the platform from `AppModel::lists_only_for`. The local lane asks for
