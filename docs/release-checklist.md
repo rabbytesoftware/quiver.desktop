@@ -196,8 +196,10 @@ by `check-release-artifact` plus step 7.
 The icon is declared per platform and none of it is observable from a test:
 
 - **macOS**: the Dock, Finder and Cmd-Tab show the yellow squircle with the arrow, inset with a soft shadow like
-  the neighbouring icons (`installer/icons/icon.icns`, padded to the macOS grid). Install the `.dmg`, not a
-  `cargo run` binary: an unbundled binary has no icon.
+  the neighbouring icons. On macOS 26 the icon comes from `installer/icons/quiver.icon`, which `cargo xtask package
+  macos` compiles into `Assets.car`; with the dark icon style it is a yellow arrow on black, and a grey arrow is
+  wrong. Older systems show `installer/icons/icon.icns`, padded to the macOS grid, in one look only. Look at both
+  styles. Install the `.dmg`, not a `cargo run` binary: an unbundled binary has no icon.
 - **Windows**: Explorer, the taskbar while it runs, and Alt-Tab show it (`crates/quiver-app/windows/quiver.rc`
   embeds `icon.ico` in the exe), not only the Start-menu shortcut and the uninstall entry.
 - **Linux**: the window's app id, `com.rabbytesoftware.quiver`, equals the `.desktop` file name, its `Icon=` and

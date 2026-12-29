@@ -1633,3 +1633,14 @@ Its shadow is gone: it is a part of the page and doesn't float over it.
   what is between them through. So the page isn't painted there while the console covers its corners (`HiddenFoot`). Drawing
   the console a little larger doesn't help: the line of the card can be seen through, and gets lighter.
 - Nothing but the person closes the console. Another host, a dialog or the first launch leave it as it is.
+
+## 2026-12-29 — The icon of macOS 26 is compiled, or nothing is packaged
+
+macOS 26 draws a dark look of its own from a plain `icon.icns`: a grey arrow on black. The right one, a yellow arrow, is
+in `installer/icons/quiver.icon` and has to be compiled by `actool`. That step was lost twice without a word, because an
+app without it looks right everywhere else.
+
+- `package/adaptive_icon.rs` compiles it and fails without a result. No variable goes around it. The `actool` of Xcode
+  26.3 crashes on this file, so 26.4 or newer is needed, and `build-native` picks the newest Xcode 26 of the runner.
+- The finished app is checked for `Assets.car` and for its name in `Info.plist` before the dmg is made. The check is
+  there and not in `check-release-artifact`, which reads files and can't look into a dmg.
