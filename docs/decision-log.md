@@ -201,8 +201,7 @@ rounded down to a tenth:
 A page names its art (`NamedArt` in `quiver-state`), and `ArtCache` answers with a colour:
 
 - **Opened**: an arrow's own page. It is also what a page that names nothing shows, until the next arrow is opened.
-- **Shown**: the featured arrow in Discover, the app a search is inside of, a collection, the head of the download
-  queue.
+- **Shown**: the featured arrow in Discover, the app a search is inside of, a collection, the first of the downloads.
 - **Nothing**, before any arrow was opened: the board's resting green.
 
 A collection has the colour of its banner's edge, or else that of its icon, or the hue of its name when it has neither or
@@ -632,10 +631,11 @@ remote that is removed and added anew has another id, so its arrows start with n
 ## 2026-12-24 — When a download finished
 
 Downloads says "Today 1:24 PM", "Yesterday 9:02 PM", and the date before that. The day is that of this place, so the
-offset comes from `chrono`, which GPUI's component crate already brings, for the moment the job ended and not for now:
-a job from before the clocks changed keeps its hour. Twelve or twenty-four hours is what the system is set to
+offset comes from `chrono`, which GPUI's component crate already brings, for the moment the run ended and not for now:
+a run from before the clocks changed keeps its hour. Twelve or twenty-four hours is what the system is set to
 (`quiver_platform::clock`): the preferred hour format on macOS, the short time format on Windows, `LC_TIME` on Linux.
-The time and the setting are read when the page opens, when a job ends, when the window becomes active (a computer that
+The time is the one at which Quiver heard of the end, for quiver.core sends none.
+The time and the setting are read when the page opens, when a run ends, when the window becomes active (a computer that
 slept may have missed a midnight) and when the day changes, not on each draw. Nothing on the page counts, so it is
 drawn again by itself only at midnight. A system that does not tell its format is logged once and gets twelve hours.
 On Linux the desktop's own setting (`clock-format` of `org.gnome.desktop.interface`) is not read, because nothing in
@@ -646,7 +646,7 @@ The large card leaves out the "on disk" of the board: it would be the first numb
 ## 2026-12-24 — A card whose arrow has a job
 
 While a job of its arrow waits, downloads or runs its steps, a card does not offer the same again: Get, Install and
-Update go, from its button and from its menu, and Start goes too while a switch waits. Stop and Restart stay until the
+Update go, from its button and from its menu. Stop and Restart stay until the
 steps run. The badge of an arrow that does nothing else says the job, in the words of the Downloads page (Waiting,
 Downloading, Paused); once the steps run it has the board's own "Installing…" or "Updating…". An arrow that runs keeps
 "Running". `CardJob` in `quiver-state` decides it for every page.
@@ -659,12 +659,6 @@ refuses a start while anything runs. A method beside a running arrow leaves Open
 A page asks `AppModel` for the window and `arrow_windows` opens it, as after a start. A page that called `arrow_windows`
 itself would close a circle: the windows are built out of the views. So `ArrowWindowsState` keeps what was asked until
 the next look, which follows at once.
-
-## 2026-12-24 — A start refused with `no_app`
-
-Core refuses to start an arrow that placed no app with 422 `no_app`. It is told like every other refusal. The library is
-read again as well, because a card that still had Start was drawn from an older answer, and the new one has
-`startable: false`.
 
 ## 2026-12-24 — How the page of an arrow is cut
 
@@ -683,11 +677,10 @@ Both close when the arrow is gone, because they have nothing to draw.
 A masked field is neither copied nor cut. `gpui-component` copies the text itself, so the kit's `Input` takes both
 actions before the editor gets them.
 
-## 2026-12-24 — A restart stays until the steps of an update run
+## 2026-12-24 — An arrow that came with another
 
-A waiting or loading update does not touch what runs, so Restart stays in the menu of a running arrow until the job
-runs its steps. An arrow that came with another and is not in the library is started and updated like one that is: it
-is installed, so Install is not offered, and Add to library is.
+It is started and updated like one that is in the library: it is installed, so Install is not offered, and Add to
+library is.
 
 ## 2026-12-24 — What an arrow offers
 
@@ -702,8 +695,7 @@ all the same.
 The banner, the large card on Home and the button of a card take their main action from `Offer` as well. A card shows only
 what fits where it is: Get, Start, Stop or Open in a list, and Install or Update on the page of an app. A card in a
 list says Start while an update waits. An arrow that can't be started and has an update has no button there: the update is
-in its menu and on its page. Whether an arrow can start is `ArrowDetail::startable`, which a row fills in when Core's
-detail doesn't say it.
+in its menu and on its page. Whether an arrow can start is `ArrowDetail::startable`.
 
 Before the page is read, a row and a card know what Core's library list says. A newer release is always the state
 `outdated` there: Core sets it when it finds the release and again when a run ends. One thing the list can't say: Core
@@ -1003,23 +995,19 @@ The page of an arrow gives its README the width in pixels when the side card sta
 the step's own error only when it printed nothing. A line that was written over itself counts as it was left. Colours
 and other control codes are taken out.
 
-A job of the download queue only knows that a step failed. `run_that_broke` takes the arrow's last return only when its
-`job_id` is the job's own, for the notice and for Downloads. Core leaves the id out for a run without a job, and keeps
-one last return for each arrow. When it names another job or none, the notice and Downloads say what Core says of the
-job.
+quiver.core keeps what a method prints and gives it on a route of its own, so a step has only its error. `PrintedReasons`
+reads the output of a run whose program failed, once, and `PrintedLines` keeps its last line under the id of the run. The
+failure isn't told before that, so its reason never changes in front of the person. A run that Quiver only knows from
+the page of its arrow isn't read, and says the error of its step.
 
-Core sends a last return only when a run ends, not when the stream opens, and a frame that was missed never comes again.
-What a row has may then be of an older run, and an arrow whose install failed may have no row at all. So the last return
-is read anew for each job that failed at a step (`LastReturns`), and kept under the job, also when another run of the
-arrow ended since. The notice and Downloads take it from there. One that couldn't be read is asked for again when its
-job or the row of its arrow changes, and on a new connection.
+The output belongs to the method and not to the run. A run that ended before its program had a process leaves what the
+run before printed, and nothing tells the two apart.
 
-The steps of a switch run under the version that is left, which keeps its row when they fail. The version that is
-entered is asked only when the other one has no run of the job.
+When an arrow isn't installed because something it needs couldn't be, quiver.core answers "internal error". The need is
+the one whose install failed and wasn't there before the start. `Attempt` names it with its own reason.
 
-With `dependency_failed`, Core names the dependencies in the failure of the job. `JobReason` names them as the library
-does, each with the reason of its own run when its row still has the one with the job's id. Without a name Core's
-sentence stays. The page, Settings and Downloads take their reason from there.
+quiver.core refuses a start with the error of the service that couldn't be started and names the service. The alert says
+"Couldn't start" with its name, and Configure opens that service when it misses a value.
 
 An arrow that has left the library already is no failure of its removal, so a late yes ends without a word.
 
@@ -1034,14 +1022,11 @@ arrow stays as it is, and nothing is offered for the row until the state is ther
 A program can print a secret. What it printed is shown, and never written to the log: the log has the arrow and the kind
 of failure.
 
-The notice and Downloads leave Core's own sentence out when the program gave a reason: "a step of the arrow failed" says
-nothing more, and the reason has one line.
-
 ## 2026-12-24 — An update beside a run
 
 Core takes an update of an arrow that is ready, outdated or running, and stops it itself before the steps. The banner has
 one main button, and for a running arrow that is Stop, so the update is in Settings, at Version. It isn't offered while a
-job or a method of the arrow is under way, nor for an arrow that Core lost track of, which Core refuses.
+method of the arrow is under way, nor for an arrow that Core lost track of, which Core refuses.
 
 An arrow that came with another has the section Version only while it has an update, because it follows what needs it.
 
@@ -1110,43 +1095,30 @@ part in the order of the Tab key and has the focus ring of Quiver's kit.
   for the next texture.
 - A check that found nothing new says so in a toast, once every part that was checked has answered. It names Quiver only
   when both parts were checked, and otherwise the part that was.
-- An update that failed says why: first the answer to the request, then the newest job of the row, then its last run. The
-  job is the one the page of an arrow tells. It says what its own run said, which names the job, or else what Core says
-  of the job. The last run counts only where the queue has no job of the row, for every update of a Core with a queue is
-  a job. A newer job that is waiting, running, done or cancelled ends an older failure. The failure of a switch or an
-  install belongs to the page, so Settings says nothing then, nor of the last run of one.
-- A failure is also over when the row was updated since without a job: its commit is another one than the first that was
-  read after the failure was known, or it was installed after the job ended. That Core offers nothing is no evidence,
+- An update that failed says why: first the answer to the request, then the last run of the row. A newer run ends an older
+  failure. The failure of an install belongs to the page, so Settings says nothing then.
+- A failure is also over when the row moved since: its commit is another one than the first that was read after the
+  failure was known. That Core offers nothing is no evidence,
   for a release that was withdrawn or has no manifest can't be offered either. "Up to date" isn't said above a failure
-  that is still told. The last run is over with its job, and also when the commit changed
-  after it was read, so it doesn't come back when the queue is cleared.
-- A row that was replaced without a job before Quiver first read it after the failure can't be told from one that wasn't:
-  Core stamps the time of installing for an install, not for an update, and a job doesn't name its commit.
+  that is still told.
+- A row that moved before Quiver first read it after the failure can't be told from one that didn't: Core stamps the time
+  of installing for an install, not for an update, and a run doesn't name its commit.
 - Whether an update is there mostly goes by Core's rule, for which two releases are the same only when the name and the
   commit are. So two numbers that differ are two releases, though one commit made both. With the same number, or where
   one of the names has none, the commits decide: `nightly-latest` is the same name for every build. Without the commits
   only the numbers can. That differs from Core in one case: "v26.5" and "stable-26.5", or "nightly" and "stable", are one
   release here when one commit made both, and two for Core. Going from one to the other would install what is there
   already, so Settings offers no update for it.
-- What Core answers of a row is read when the row changes, when one of its jobs fails, after a check that found nothing
+- What Core answers of a row is read when the row changes, after a check that found nothing
   and each time Core is back. A read that failed waits for one of these too. Only the answer of the newest read counts,
   and none of an earlier visit to the same host does. A check that found nothing says so when that answer is there.
   What a check found goes when the version or the commit changes. When another row of the part is shown, only an update
   on its way is kept.
 - A refused update or check is told in the system's alert, once. An answer that was lost, so one without a status, isn't
-  told when the job is there; a refusal is.
-- Which job of a row is the newest is kept with the downloads of the host, and the page of an arrow and Settings both ask
-  there. It is told by the order in which Quiver heard of the jobs, for the clock of Core can be set back; its time
-  counts only among jobs that are heard at once. A job that is still going on when the newest has left or ended is the
-  newest again once it ends. One that had ended before is told no more. A job that had ended before the queue was first
-  read is no newer one.
-- While an update is asked for, what failed before is hidden. The job and the last run are closed, on the page of the arrow
-  too, once Core has taken the update, and are back when nothing began: after a "no" to the question of consent, or a
-  request that didn't arrive. A failure that was closed stays closed when its job has left the queue and the last run
-  still tells of it. A last run that names another job than the newest is over. One that names no job
-  is over when the row told of it before the click, or before a newer job was heard. The first hearing of the queue ends
-  no such run, for the row and the queue are read at the same time. When a read was asked says nothing either. When
-  nothing can tell, the run is shown.
+  told when the run is there; a refusal is.
+- While an update is asked for, what failed before is hidden. The last run is closed, on the page of the arrow too, once
+  Core has taken the update, and is back when nothing began: after a "no" to the question of consent, or a request that
+  didn't arrive. A run that the row told of before the click is over then. When nothing can tell, the run is shown.
 - An update on its way is kept for its row and its host, so it isn't offered again when another row or another host was
   shown in between. That holds too for one that was allowed while another row or host was shown. With
   Core away such a yes sends nothing, and the system's alert says that Core is away.
@@ -1287,14 +1259,6 @@ A host that vanishes closes nothing, so its streams looked alive until the socke
   of the connection works.
 - The ping has the time left until the minute is over: a socket that takes no more would hold it forever.
 
-## 2026-12-24 — A job that waits for an app to close
-
-Core can hold a job until an app is closed, and names that arrow in `waiting_for`. The job stays in its stage, so whether
-it can be moved or cancelled doesn't change. Only the words do: `CardJob::text` says "Waiting for {name} to close" on the
-Downloads page, on the arrow's page and its card, and beside an extension in Settings. Nothing goes on meanwhile, so
-nothing moves: the bar stands where it was, and the badge of a card has no turning glyph. A name can be long, so a badge
-is cut at the edge of its card. A Core that never sends the field changes nothing.
-
 ## 2026-12-24 — A stop that failed on a process Quiver lost
 
 A lost process has a standing line that can't be closed. A stop that Core couldn't carry out goes before it, because it
@@ -1343,8 +1307,12 @@ add a second row beside one the person had.
 ## 2026-12-25 — Which extensions leave the library with their app
 
 When the last version of an app leaves the library, every row that extends it goes along, and the question names them.
-When another version stays, an extension that isn't installed stays too and isn't named. This is Core's own rule. The
-question reads the rows with `extensions_of`, the function the sidebar draws them with.
+When another version stays, an extension that isn't installed stays too and isn't named. quiver.core takes out only the
+row it is asked for, so `Starts` asks for each extension after the app has left. The question and `Starts` read the rows
+with `extensions_of`, the function the sidebar draws them with.
+
+quiver.core names an installed extension among the arrows that need its app. It is none of them here: uninstalling the
+app takes it along, after the question, and it has a section of its own.
 
 ## 2026-12-25 — Pictures inside an SVG
 
@@ -1456,8 +1424,8 @@ Settings have the same edges: the rail stands at the left one and the rows end a
 - **Quiver Desktop** runs the update steps of the version it goes to, which need the address and the checksum of its
   file. So a switch brings a release as an update does: the newest one of a channel, or the version picked. When Quiver
   isn't installed nothing runs, and no release is looked for.
-- One of those steps ends the running Quiver, and Quiver ends the Core it started. That Core runs the very job, which was
-  then over before the new Quiver was installed. So while Core installs Quiver, quitting leaves it running, for an update
+- One of those steps ends the running Quiver, and Quiver ends the Core it started. That Core runs these very steps, which
+  were then over before the new Quiver was installed. So while Core installs Quiver, quitting leaves it running, for an update
   as for a switch. Its `StarterId` is
   kept in `state.json` (`LeftCore`) before Quiver goes. The next start takes it out and goes by the same id, so the Core
   is its own: it uses it, and asks it to stop at its end. A start that finds an id with no Core behind it, or a Core that
@@ -1471,7 +1439,7 @@ Settings have the same edges: the rail stands at the left one and the rows end a
 - **Quiver Core** follows a channel and nothing else, so its section offers no single version.
 - Its channel in Settings is the one of its row, and the setting is read again when the row changes. Only while the
   setting waits for a restart of Core, as it does on a Core that can't switch itself, Settings show the setting.
-- Core doesn't give the job of a switch again when it is asked twice: the old name is gone and the new one exists. So
+- The old name is gone after a switch, so asking a second time for it finds nothing. So
   the library is read again after every request that changes a row, also when its answer was lost, and nothing is asked
   a second time.
 
@@ -1488,8 +1456,8 @@ the row speaks, and only when that wasn't read either the version is unknown.
 
 ## 2026-12-27 — An arrow on Downloads that isn't in the library
 
-Its card needs a name and pictures that only quiver.core has. They are read once for each arrow and host and kept beside
-the queue. One that got no answer is asked for again when the queue is read anew, which is at a new connection.
+Its card needs a name and pictures that only quiver.core has. They are read once for each arrow and host and kept with
+the downloads. One that got no answer is asked for again at a new connection.
 
 ## 2026-12-27 — The mark of an auto-made arrow
 
@@ -1552,7 +1520,7 @@ Two cases stay with Core. A row with a release ahead moves to that release befor
 here knows the targets of that release. An extension moves to the newest release its app accepts. Adding to the library doesn't look at the platform, so "Add to Library anyway"
 is the one question that is left.
 
-The library's list has the platforms of an arrow's first version for all of its versions. `startable` is told for each,
+The library's list has the platforms of an arrow's first version for all of its versions. `startable` is known for each,
 and only a version with a target for the host has it, so such a row is offered whatever the list says.
 
 ## 2026-12-28 — A press that is refused is answered by the system's alert
@@ -1644,3 +1612,38 @@ app without it looks right everywhere else.
   26.3 crashes on this file, so 26.4 or newer is needed, and `build-native` picks the newest Xcode 26 of the runner.
 - The finished app is checked for `Assets.car` and for its name in `Info.plist` before the dmg is made. The check is
   there and not in `check-release-artifact`, which reads files and can't look into a dmg.
+
+## 2026-12-29 — Downloads without a queue of jobs
+
+quiver.core has one line of downloads and a runtime for each arrow, and no jobs. Downloads looks as it did, and
+`UnderWay` makes its cards from the runs.
+
+- A job was remembered by quiver.core over a restart, a run isn't. So Finished holds what this Quiver saw end, and is
+  empty after a start of Quiver.
+- An arrow that needs others was one job with one bar. Now what it needs has a card of its own, and the arrow says
+  "Installing" from the press on.
+- A start that is answered after its needs are installed can take longer than Quiver waits for an answer. The install
+  goes on in quiver.core, so a missing answer counts as sent.
+- The time that is left and the speed are counted here, from what the stream says.
+- What a card can do goes to the row and not to a job: `PATCH` and `DELETE` of `/v0/runtime/<row>/download`.
+
+## 2026-12-29 — A switch is noted before it is sent
+
+quiver.core tells of a switch only with a row that comes and one that goes, which also is what a removal and an install
+look like. The answer names the new row, and is lost when Quiver ends in the middle. So the settings file has the switch
+before the request goes out. Without the note the values of a person would depend on a guess, and the guess is only made
+where another client switched.
+
+An update that fails after the arrow has its new name leaves the new name. The values stay with it, the page shows it with
+the version that is installed, and Update tries again. Switching to the version an arrow follows already is offered too
+while another release is installed.
+
+## 2026-12-29 — What a manifest says is read from it
+
+quiver.core gives a manifest without its own readings of it. Which methods an arrow has, whether it can be started and
+which ports a start opens are read from the steps, in `domain` and `consent`.
+
+- A port is asked for when a step names its variable. The services that start with the arrow are asked about in the same
+  question.
+- Whether a row can be started needs its manifest, which the library doesn't have. It is read once for each
+  version and kept with the row. Until then the row and its card have no Start.

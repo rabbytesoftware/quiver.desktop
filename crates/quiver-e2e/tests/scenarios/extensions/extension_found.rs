@@ -21,13 +21,13 @@ async fn an_extension_is_found_on_the_page_of_its_parent_and_in_the_search() {
     app.gone(&map).await;
     app.shot("on-the-page").await;
 
-    app.enter_text("sidebar.search", "plain-theme").await;
-    app.hover(&format!("search.tile.{THEME}")).await;
-    let badge =
-        json!({"id": format!("search.tile.{THEME}-parent"), "label_contains": "E2E Parent"});
+    app.enter_text("sidebar.search", "small-map").await;
+    app.hover(&format!("search.tile.{MAP}")).await;
+    let parent = format!("search.tile.{MAP}@stable-parent");
+    let badge = json!({"id": parent, "label_contains": "E2E Parent"});
     app.matching(badge).await;
-    app.gone(&format!("search.tile.{MAP}")).await;
+    app.gone(&format!("search.tile.{THEME}")).await;
     app.shot("in-the-search").await;
-    app.click(&format!("search.tile.{THEME}-parent")).await;
+    app.click(&parent).await;
     family.wait_parent_page().await;
 }

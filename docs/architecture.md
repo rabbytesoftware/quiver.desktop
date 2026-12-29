@@ -55,23 +55,25 @@ recommended, remote, search, settings, shell, sidebar, theme.
 ## Answers from quiver.core
 
 `quiver-state::transport::api` reads every answer, `transport/envelope.rs` holds the envelope: `success`, `error`,
-`code`, `detail`, `data`.
+`code`, `detail`, `data`, `namespace`.
 
 - A failure becomes an `ApiError` with the status, `code` and `detail`. `error` is for people and never decides
-  anything. A status of 0 means no answer came. An older quiver.core sends no `code`.
+  anything. `namespace` is the row the answer is about, which is the new one when a switch is refused after the arrow has
+  its new name. A status of 0 means no answer came. An older quiver.core sends no `code`.
 - Only a `GET` is retried, and only on a 502 or 504 that `TransportCoreApi` made itself because no answer came.
 - A body that isn't an envelope reads as no body. A 202 with an envelope keeps its data, such as a job's id.
 
 ### Contract examples
 
 `crates/quiver-state/tests/fixtures/contract/` holds quiver.core's example of every body and live message, byte for
-byte, and `source.txt` names the commit they come from. The examples change in quiver.core first and are then copied
-again.
+byte, and `source.txt` names the commit they come from, with the heads of branches that aren't in it yet. The examples
+change in quiver.core first and are then copied again. For what quiver.core has no example of, such as a runtime that
+loads a file, the example is written from its DTO.
 
 `tests/contract.rs` has one check for each file, in `tests/contract/`. It fails when the files and the checks aren't
 the same set, and runs every check on its file. A check decodes the example and compares it with a whole expected
-value. Fields that Desktop's types don't have are ignored. What an arrow prints has no type in Desktop, so those three
-are compared as JSON. Requests are compared the other way: what Desktop sends must be the example.
+value. Fields that Desktop's types don't have are ignored. The messages of the output channel have no type in Desktop,
+so those two are compared as JSON. Requests are compared the other way: what Desktop sends must be the example.
 
 `FakeCoreApi::with_examples` answers with the same files.
 
@@ -134,26 +136,25 @@ tree. A version that was switched takes the old one's place and fold first. Arro
 
 Desktop doesn't always see a switch happen, so the tree finds it in this order:
 
-- The live message names the version that was replaced.
-- A finished job says from which version to which, and the library shows it. It counts once: the tree keeps the ids of
-  the finished jobs under `finished_switches`, and one that was seen live counts at once.
+- The switch was noted. Desktop writes from which version to which in the settings file (`switches`) before it sends the
+  request, so the note is there after a restart too. It counts once the new version is there and the old one isn't.
 - Exactly one placed version of an arrow is gone, and exactly one new version came: the new one takes its place. A
-  version that an install job names was installed, so it takes nobody's place.
+  version that was seen installing was installed beside the other, so it takes nobody's place.
 
-While the queue is unknown, or a job is still switching the arrow, a missing row stays and a new version of it waits.
-When that job ends halfway, the library is read again before anything is decided.
+While a switch that was sent has no answer, the library has both versions for a moment. The new one isn't shown until the
+old one is gone.
 
-The arrows and the downloads have a stream each, and either can come back first or alone. So when the arrows' stream
-comes back, the library and the queue are both forgotten and both read again. `QueueAsker` reads the queue until there
-is an answer, or a 404 of a Core without downloads. An answer counts only for the connection it was asked on, and never
-replaces what the downloads' stream has said since.
+The arrows and the runtimes have a stream each, and either can come back first or alone. So when the arrows' stream
+comes back, the library and what is under way are both forgotten and both read again. `Runtimes` asks until there is an
+answer. An answer counts only for the connection it was asked on, and never replaces what the stream has said of a row
+since.
 
-`version_switch` has the rules for the last two and for what a running job means. Known limit: a version that was
-removed while another was added somewhere else, in one absence, looks like a switch.
+`version_switch` has the rules. Known limit: a version that was removed while another was added somewhere else, in one
+absence, looks like a switch.
 
 `LibraryStore` holds the tree of the active host. `edit` changes it and saves it, in one step. `LibraryKeeper` follows
-the messages of a host: it brings the library and the queue together and gives them to the saved settings and to the
-tree. When the host changes, the arrows are emptied first and the tree of the new host is loaded after that, so the
+the messages of a host: it brings the library and what was installed together and gives them to the saved settings and
+to the tree. When the host changes, the arrows are emptied first and the tree of the new host is loaded after that, so the
 arrows of one host never reach the tree of another.
 
 The last readable form of `library.json` is kept beside it, in `library.backup.json`. A saved tree that can't be read is
@@ -311,11 +312,10 @@ Every decision behind the arrow page, an app's extensions, downloads and saved s
 | Module | What it decides |
 | --- | --- |
 | `arrow_details/banner` | The main button, the icon buttons, the menu and the progress block, from the state and the job |
-| `arrow_details/page` | Everything on the page of an arrow, from its detail, the library and the queue |
-| `arrow_details/page/notice` | The one line of the banner about a job or a run that failed later, without the arrow's name, the whole line for its tooltip, and what closing it closes |
-| `arrow_details/run_failure` | Why a run failed, and which run broke a job, for the banner and for Downloads |
+| `arrow_details/page` | Everything on the page of an arrow, from its detail, the library and what is under way |
+| `arrow_details/page/notice` | The one line of the banner about a run that failed later, without the arrow's name, the whole line for its tooltip, and what closing it closes |
+| `arrow_details/run_failure` | Which step of a run failed, its error, and whether its program can say more |
 | `arrow_details/settings_dialog` | The sections of an arrow's Settings and their rows |
-| `arrow_details/job_failure` | Why a download job failed, with the dependencies that did |
 | `arrow_details/removal` | Whether an arrow is uninstalled or leaves the library, or neither |
 | `arrow_details/inspect` | The steps of each method, as the manifest declares them for a platform |
 | `arrow_details/steps` | How the steps of a run and of a manifest read, and which one failed |
@@ -328,13 +328,30 @@ Every decision behind the arrow page, an app's extensions, downloads and saved s
 | `arrow_details/variable_form` | The settings form and its limits, filled from what is saved |
 | `consent` | Which permissions to ask for, and which an earlier yes covers |
 | `extensions` | What is installed in an app, and what removing the app takes with it |
-| `downloads` | The queue as the page shows it |
+| `downloads` | What is under way on a host, as Downloads, the cards, the rows and the pages show it |
+| `downloads/under_way` | The jobs, from the runs of quiver.core and the starts that wait for an answer |
+| `downloads/printed_lines` | The last line that each failed program printed |
 | `saved_settings` | An arrow's values and answers on one host |
-| `version_switch` | Which version of an arrow replaced which |
+| `version_switch` | Which version of an arrow replaced which, and what a departure from the library means |
 | `arrow_app/hosting` | When an arrow's window opens, comes forward, loads its page again and closes |
 
 `arrow_details/banner/offer.rs` says what an arrow offers now. The banner, the menus, the rows, the cards and Home all
 take it from there.
+
+### What is under way
+
+quiver.core has no list of jobs. It has a runtime for each arrow, and a download is a step of a run that says how far it
+is and where in the line it stands. `UnderWay` makes the jobs from them:
+
+- A run of `_install` or `_update` is a job. It is loading, paused, waiting or, without a download, installing.
+- An update of the row that a switch went to is a switch, for as long as this Quiver runs.
+- A start that has no answer yet is a job too: quiver.core installs what an arrow needs first and answers after that. It
+  goes on while one of its needs is installed, also when the answer didn't come in time.
+- A run that ended is kept until Quiver ends, at most fifty of them, and a run nobody saw begin isn't told as finished.
+
+`listeners` reads for it: `Runtimes` the whole list at each connection, `RuntimeStream` every change, `KnownStarts`
+whether each version can be started, and `PrintedReasons` what a failed program printed last. The last two ask for one
+thing after the other in the background, and for each version or run once.
 
 ### Starting a method
 
@@ -348,7 +365,7 @@ The same start, uninstall or removal is never sent twice at once. A second start
 does one of a method that the arrow already runs. Stop of an arrow that has stopped answers `UpToDate`.
 
 A start that put its arrow in the library and is refused takes it out again, before it answers. An arrow that was there
-already stays, and so does one whose job began. When it can't be taken out, that is logged and the answer is about the
+already stays, and so does one whose run began. When it can't be taken out, that is logged and the answer is about the
 start.
 
 `Starts::tries` keeps which runs were closed in the banner and what is being sent.
@@ -372,7 +389,7 @@ Its title says what failed, its text is the whole reason.
   that alert has ended, and none while another alert or question is open. The same one isn't told twice in a row.
   A question about a removal waits for an open alert as well (`after_alerts`).
 - `views/refused` shows it over the main window. Where no alert can be shown, a pinned toast says it, with the reason.
-- The banner has only what comes later without a press: a job or a run that failed, an arrow that Quiver lost track of
+- The banner has only what comes later without a press: a run that failed, an arrow that Quiver lost track of
   and one that isn't made for the host.
 - A toast tells what nobody pressed: a host that is lost by itself, a file or tree of Quiver's own that can't be read or
   written. A value of a form that isn't valid is told at its field.
@@ -465,18 +482,27 @@ keyboard and goes, `ToastKeyboard` gives the keyboard back to where it was.
 The clean-up never deletes a secret that a kept copy names, so its account waits on the list until the copy is gone. The
 file, its backup and the kept copies are for the person's own account only.
 
-The file also has the library as Desktop last read it. A complete read from that host, together with its download queue,
-says what happened to an arrow that was in it and is missing now:
+The file also has the library as Desktop last read it, and under `switches` every switch that was asked for and isn't
+over. `begin_switch` writes the note before the request goes out, and no request goes out when it can't be written. When
+quiver.core answers with another name than the one that was expected, also in a refusal, the note gets that name.
 
-- A job is switching it: it stays in the saved library until the job has ended.
-- A finished job switched it, and the version it went to is there: its values move. They replace the values and secrets
-  that version had, as when Desktop sees the switch happen. A finished job counts once. The file lists the finished
-  switches of the last queue under `finished_switches`, and one that was seen live too, so an old job that is still in
-  the queue moves nothing.
-- One version of the arrow is newly missing and one is new, with nothing saved: it was switched, and its values move. A
-  switch doesn't always have a job, for example when the arrow isn't installed.
-- An install job names the new version: it was installed, so it gets nothing, and the values of the missing one stay
-  under `held`.
+A switch gives an arrow a new row: the new one comes, then the old one goes, then the new one runs its update. The values
+move when the old row goes, and they stay with the new one whether the update succeeds or not.
+
+- **Seen live**: the `removed` message of the old row, with a note and the new row in the library.
+- **After a restart or another absence**: a complete read of the library without the old row and with the new one.
+- **Refused**: the old row is still in a complete read, so the note is dropped and nothing moved.
+- **Without an answer**: the note stays until a complete read shows how it went.
+
+The values and secrets that move replace those the new version had, when the switch was asked for since Quiver started.
+An older note replaces nothing: when the new version has values, the old ones are held.
+
+What nobody noted, such as a switch by another client, is known by the library alone. A complete read says what happened
+to an arrow that was in it and is missing now:
+
+- One version of the arrow is newly missing and one is new, with nothing saved: it was switched, and its values move.
+- The new version was seen installing: it was installed, so it gets nothing, and the values of the missing one stay under
+  `held`.
 - Another version of the arrow is still there: its values stay, because it isn't sure what happened. The file lists the
   version under `held`. A held version isn't newly missing at the next read, so it neither stops the switch of another
   version nor gives its values to one that is added later. When it is read again, it is no longer held.
@@ -485,8 +511,7 @@ says what happened to an arrow that was in it and is missing now:
 - No version is left in the library: the arrow was removed, and the values, answers and secrets of all its versions are
   deleted, held ones too.
 
-A `removed` message deletes at once, but not while a job is switching the arrow: the library is read again when the job
-has ended, and that decides. Values of an arrow that was never in the library stay, because they can be filled
+A `removed` message deletes at once when no other version came and no switch is noted. Values of an arrow that was never in the library stay, because they can be filled
 in before it is added.
 
 So they stay as well when Quiver takes back an arrow that it had just added for a start that was refused.
@@ -562,11 +587,6 @@ Locks are taken in this order, and none is held while one before it is taken: `s
 and last the ones inside a store, the file, the keychain, the counted departures, or the list of secrets being read.
 None is held while the keychain is asked. `writing` is held while the file is written, so the window's thread never
 takes it. A `SettingsStore` gives what it has while it writes. `seen` is held until a message was followed, so a removal never overtakes the switch before it.
-
-### Hosts without the new routes
-
-A 404 without a `code` means that the host doesn't have the route. `Host::supports` then says no until the next
-connection, and the part isn't shown. A 404 with a `code` is about the arrow or the job.
 
 ### Connections and the library
 

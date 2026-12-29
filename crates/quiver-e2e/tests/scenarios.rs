@@ -18,8 +18,8 @@ mod bootstrap;
 mod console;
 #[path = "scenarios/core/core_settings.rs"]
 mod core_settings;
-#[path = "scenarios/downloads/dependency_job.rs"]
-mod dependency_job;
+#[path = "scenarios/downloads/dependency_first.rs"]
+mod dependency_first;
 #[path = "scenarios/extensions/extension_found.rs"]
 mod extension_found;
 #[path = "scenarios/extensions/extension_in_library.rs"]
@@ -62,8 +62,8 @@ mod page_links;
 mod parent_removed_from_library;
 #[path = "scenarios/extensions/parent_uninstalled.rs"]
 mod parent_uninstalled;
-#[path = "scenarios/extensions/parent_update_refused.rs"]
-mod parent_update_refused;
+#[path = "scenarios/extensions/parent_updated.rs"]
+mod parent_updated;
 #[path = "scenarios/ports/port_added.rs"]
 mod port_added;
 #[path = "scenarios/downloads/queue.rs"]
@@ -86,18 +86,12 @@ mod self_update_while_running;
 mod server_port;
 #[path = "scenarios/ports/service_beside.rs"]
 mod service_beside;
-#[path = "scenarios/versions/set_aside.rs"]
-mod set_aside;
-#[path = "scenarios/downloads/switch_waits.rs"]
-mod switch_waits;
 #[path = "scenarios/versions/switched_and_removed.rs"]
 mod switched_and_removed;
 #[path = "scenarios/update_button.rs"]
 mod update_button;
 #[path = "scenarios/core/update_core.rs"]
 mod update_core;
-#[path = "scenarios/downloads/update_running.rs"]
-mod update_running;
 #[path = "scenarios/version_picker.rs"]
 mod version_picker;
 #[path = "scenarios/window_place.rs"]

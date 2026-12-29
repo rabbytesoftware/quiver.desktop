@@ -14,7 +14,7 @@ const METHODS: &str = "github.com/rabbytesoftware/e2e-methods";
 const REPORT: &str = "report";
 const REFUSED: u16 = 422;
 
-async fn wait_side_run(
+async fn wait_beside_run(
     core: &Daemon,
     identity: &str,
     what: &str,
@@ -23,7 +23,7 @@ async fn wait_side_run(
     core.until(what, LONG, || async {
         let runtime = runtime_of(core, identity).await;
         assert_eq!(runtime["state"], "running", "{runtime}");
-        holds(&runtime["side_run"]).then_some(())
+        holds(&runtime["beside_run"]).then_some(())
     })
     .await;
 }
@@ -69,7 +69,7 @@ async fn a_method_runs_beside_its_arrow_and_a_second_one_is_refused() {
     app.click("arrow.more").await;
     let items = opened(&mut app, 1).await;
     choose(&mut app, &items, "backup", 1).await;
-    wait_side_run(&core, &arrow, "the method to run", |run| !run.is_null()).await;
+    wait_beside_run(&core, &arrow, "the method to run", |run| !run.is_null()).await;
     app.matching(json!({"id": "arrow.progress", "state_contains": "Wait for the answer"}))
         .await;
     app.node("arrow.action.stop").await;
@@ -81,10 +81,10 @@ async fn a_method_runs_beside_its_arrow_and_a_second_one_is_refused() {
         .await
         .expect("ask for a second method");
     assert_eq!(second.status, REFUSED, "{}", second.body);
-    assert!(second.body.contains("method_running"), "{}", second.body);
+    assert!(second.body.contains("state_violation"), "{}", second.body);
 
     answer(&home, "done").await;
-    wait_side_run(&core, &arrow, "the method to end", Value::is_null).await;
+    wait_beside_run(&core, &arrow, "the method to end", Value::is_null).await;
     app.gone("arrow.progress").await;
     app.click("arrow.action.stop").await;
     wait_arrow(&core, &arrow, "stopped", |arrow| arrow.state == "ready").await;

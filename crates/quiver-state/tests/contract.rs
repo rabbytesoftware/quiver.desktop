@@ -26,7 +26,7 @@ use example::{example_names, text, Check};
 
 const COMMIT_LENGTH: usize = 40;
 const HEAD_LENGTH: usize = 8;
-const HEADS: usize = 9;
+const HEADS: usize = 4;
 
 fn checks() -> Vec<Check> {
     [

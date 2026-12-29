@@ -37,7 +37,7 @@ targets:
           timeout: "30s"
       execute:
         - type: run
-          command: "python3 -u -m http.server ${GAME_PORT}"
+          command: "echo queries on ${QUERY_PORT} && exec python3 -u -m http.server ${GAME_PORT}"
           title: "Serve"
           timeout: "3100s"
       stop:

@@ -6,7 +6,7 @@ use crate::support::events::folder_events::FolderEvents;
 use crate::support::events::wait::{within, SHORT};
 use crate::support::home::Home;
 
-const PARTIAL: &str = "part";
+const PARTIAL: &str = ".fetch-half";
 
 pub async fn wait_kept(
     home: &Home,
@@ -14,20 +14,20 @@ pub async fn wait_kept(
     bytes: u64,
 ) {
     let what = format!("Core to keep {bytes} bytes of {arrow}");
-    let downloads = home.quiver().join("downloads");
-    within(&what, SHORT, kept(&downloads, arrow, bytes)).await;
+    let arrows = home.quiver().join("namespaces");
+    within(&what, SHORT, kept(&arrows, arrow, bytes)).await;
 }
 
 async fn kept(
-    downloads: &Path,
+    arrows: &Path,
     arrow: &str,
     bytes: u64,
 ) {
     loop {
-        let folders = folders_in(downloads);
+        let folders = folders_in(arrows);
         let changes = FolderEvents::of(folders.clone());
         changes.watch_what_is_there();
-        if folders_in(downloads) != folders {
+        if folders_in(arrows) != folders {
             continue;
         }
         if folders.iter().any(|folder| holds(folder, arrow, bytes)) {
@@ -41,7 +41,7 @@ fn if_there<T>(read: Result<T>) -> Option<T> {
     match read {
         Ok(found) => Some(found),
         Err(error) if error.kind() == ErrorKind::NotFound => None,
-        Err(error) => panic!("read Core's downloads: {error}"),
+        Err(error) => panic!("read the folders of the arrows: {error}"),
     }
 }
 
@@ -67,7 +67,7 @@ fn holds(
     bytes: u64,
 ) -> bool {
     let is_of_the_arrow = folder.to_string_lossy().contains(arrow);
-    let is_partial = |file: &DirEntry| file.path().extension().is_some_and(|end| end == PARTIAL);
+    let is_partial = |file: &DirEntry| file.file_name().to_string_lossy().ends_with(PARTIAL);
     let mut partial = entries(folder).into_iter().filter(is_partial);
     let has_the_bytes =
         partial.any(|file| if_there(file.metadata()).is_some_and(|partial| partial.len() == bytes));

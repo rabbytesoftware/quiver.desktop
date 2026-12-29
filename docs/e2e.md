@@ -68,10 +68,8 @@ What the box takes care of:
 - The keyring is written unlocked before the start: to make one, the Secret Service would open a dialog.
 - WebKitGTK can't start its own sandbox under docker's seccomp profile, so the box switches both off.
 
-`queue`, `update_running`, `dependency_job`, `port_added` and `version_picker` need a Core with the
-download queue. A Core without `/v0/download` fails the first three with "this Core has no queue".
-`version_picker`, `switch_waits`, `replaced_while_open` and `switched_and_removed` also need a Core that switches versions, `switch_waits` one
-whose jobs have `waiting_for`, `replaced_while_open` one that keeps the files of an app that is open, and `set_aside` one that sets the names of an older version aside and gives them back.
+The scenarios need a Core whose runs show their downloads, that switches versions, runs a method beside its arrow and keeps
+what a method prints.
 
 The scenarios in `scenarios/extensions` need a Core that knows `extends` and `extensions`. `e2e-parent` takes themes and
 maps, `e2e-plain-theme` and `e2e-small-map` are one of each, and two later manifests of the parent drop the maps or
@@ -79,10 +77,9 @@ install themes another way. The stand-in answers GitHub's search for a topic wit
 `topics/<topic>` of its state, and refuses every other search.
 
 The scenarios in `scenarios/versions` use `e2e-app`, which has a desktop entry and a command and says its release when it
-is opened, and `e2e-needs-app`, whose next release needs `e2e-app` of another channel. A switch gives the folder of an
-arrow to its new name and leaves it where it is, so they look for the folder under the first name.
+is opened. A switch renames the folder of an arrow to its new name.
 `e2e-replaced` brings its app in a folder of its own with a `portable` step, so its update replaces the whole folder while the
-app is open.
+app is open. The app that is open runs on.
 
 `own_desktop_channel` switches the desktop itself, whose release is a script that starts the same program. `own_core_channel`
 needs a Core that switches its own row.
@@ -126,12 +123,11 @@ not copy it):
 | `app` | `App::launch(&env, &home)` starts the app with the bridge env and connects; `wait_ready()`, `signal`, `route`, `node`, `matching(filter)`, `gone`, `until_state(what, holds)`, `find`, `click`, `scroll_to(id, screen)` (one notch at a time until the element, which has to be painted already, is whole in sight), `enter_text`, `with_prefix`, `shot(name)` (PNG into `$QUIVER_E2E_RESULTS/<test>/`). All waits are bridge signals, `wait.node` or `wait.state`. |
 | `daemon` | `Daemon::unix(socket)` / `Daemon::tcp(port)` (+ `with_bearer`): plain HTTP to a quiver.core, not through the app. `until(what, limit, check)` looks once, and again after every message of Core's WebSocket channels (`core_events`). |
 | `arrows` | the arrow API of a daemon: `arrow`, `wait_arrow`, `channels`, `library`, `check_now`, `add`, `runtime`. |
-| `switching` | a switch that finds its app open: `open_during_the_switch`, `wait_until_it_waits`, `wait_told` (what Downloads and the page say), `wait_switched`. |
 | `upstream` | the GitHub stand-in: `Upstream::load()`, `publish_core_release(tag)`, `publish_repo_tag(repo, tag)`, `publish_manifest(repo, tag, file)`, `hits(path)`, `core_tags()`. `hold(repo, tag, asset)` gives a `Gate`: every download of that file stops in its middle, `reached()` waits until one does and `open()` lets them go on. Core gives up on a download after 30 seconds without a byte. |
 | `procs` | `alive`, `pgrep`, `daemon_version`, `kill`. |
 | `screen` | the windows as the X server sees them: `windows_titled(title)`, `window_titled(title)` (fails unless there is exactly one), `until_shown(title, holds)`, which waits for the server's own events (`x_events`). |
 | `arrow_windows` | the windows of arrows: `wait_window(title)` (exactly one, with its page), `wait_no_window(title)`, `wait_at_rest(app, identity)`; and what the app knows of them (`wait_open`, `wait_served`). |
-| `checks` | `partial` (how much of a file Core keeps), `printed` (what an arrow prints, from Core's output channel), `queue` (the jobs of the download queue), `server` (whether an arrow answers on its port), `PlacedApp` (where the desktop entry and the command of `e2e-app` lead, and what opens). |
+| `checks` | `partial` (how much of a file Core keeps), `printed` (what an arrow prints, from Core's output channel), `runs` (what goes on in Core: the download of an arrow, how a run ended and why), `server` (whether an arrow answers on its port), `PlacedApp` (where the desktop entry and the command of `e2e-app` lead, and what opens). |
 | `desktop` | the desktop around Quiver: `browser` (a stand-in for `xdg-open`), `ink` (how wide and high the white on a picture is), `native_menu`, `version_menu` (chooses a channel), `native_alert` (`shown(app, words)` waits for the system's alert with exactly that title, text and buttons; `close` presses its OK and waits until the main window has the keyboard; `agree` goes on in a question), `window_manager`. |
 | `folder_events`, `process_end` | what the file system says (`Home::until(what, limit, check)` is the way in) and the end of a process (`end_of(pid)`). |
 | `wait` | `within(what, limit, wait)`: a time limit that ends a wait which failed. Nothing here sleeps or asks again by the clock. |

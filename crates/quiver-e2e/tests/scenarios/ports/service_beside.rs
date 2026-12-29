@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use crate::support::arrows::wait_arrow;
-use crate::support::checks::server::{assert_answers, is_listening, state_of};
+use crate::support::checks::server::{assert_answers, is_listening};
 
 #[path = "pair.rs"]
 mod pair;
@@ -48,7 +48,7 @@ async fn one_question_starts_an_arrow_with_its_service_and_stop_ends_both() {
 
 #[tokio::test]
 #[ignore = "runs only in the E2E box"]
-async fn a_service_the_person_started_runs_on_when_the_arrow_stops() {
+async fn a_service_that_runs_already_is_used_and_stops_with_the_arrow() {
     let mut pair = Pair::installed("service_first").await;
     pair.app.enter_text("sidebar.search", SERVICE).await;
     let banner = json!({"id": "arrow.hero.banner", "label_contains": SERVICE_NAME});
@@ -68,7 +68,9 @@ async fn a_service_the_person_started_runs_on_when_the_arrow_stops() {
     assert_answers(&pair.core, &pair.client, CLIENT_PORT).await;
 
     pair.stop_client().await;
-    assert_eq!(state_of(&pair.core, &pair.service).await, "running");
-    assert!(is_listening(port).await, "the service stopped too");
-    pair.app.shot("service-runs-on").await;
+    wait_arrow(&pair.core, &pair.service, "stopped with it", |service| {
+        service.state == "ready"
+    })
+    .await;
+    assert!(!is_listening(port).await, "{port} still answers");
 }

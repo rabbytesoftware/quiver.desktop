@@ -47,7 +47,7 @@ async fn closing_the_window_stops_the_arrow() {
 
 #[tokio::test]
 #[ignore = "runs only in the E2E box"]
-async fn nothing_is_left_of_an_arrow_whose_core_was_killed() {
+async fn an_arrow_whose_core_was_killed_is_stopped_and_opens_again() {
     let open = OpenEcho::start("arrow_window_killed").await;
     let cores = pgrep(&CORE);
     assert_eq!(cores.len(), 1, "{cores:?}");
@@ -57,6 +57,13 @@ async fn nothing_is_left_of_an_arrow_whose_core_was_killed() {
 
     let mut app = App::launch(&open.env, &open.home).await;
     app.wait_ready().await;
+    wait_arrow(&open.core, &open.identity, "detached", |arrow| {
+        arrow.state == "detached"
+    })
+    .await;
+    wait_no_window(ECHO).await;
+    app.click(&format!("sidebar.row.{}", open.namespace)).await;
+    app.click("arrow.action.stop").await;
     wait_arrow(&open.core, &open.identity, "at rest", |arrow| {
         arrow.state == "ready"
     })

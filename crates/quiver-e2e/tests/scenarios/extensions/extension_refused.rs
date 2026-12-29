@@ -1,7 +1,5 @@
-use serde_json::Value;
-
 use crate::support::arrows::library;
-use crate::support::checks::queue::jobs;
+use crate::support::checks::runs::run_of;
 use crate::support::desktop::native_alert::{close, shown};
 use crate::support::family::{Family, MAP, MAP_NAME, PARENT};
 
@@ -17,7 +15,7 @@ const REFUSED: [&str; 3] = [
 async fn an_install_core_refuses_is_told_in_the_alert_and_leaves_nothing_behind() {
     let mut family = Family::launch("extension_refused").await;
     family.publish(WITHOUT_MAPS);
-    let parent = family.install(PARENT).await;
+    family.install(PARENT).await;
     family.find_by_address(MAP, MAP_NAME).await;
     family.app.click("arrow.action.install").await;
     shown(&mut family.app, &REFUSED).await;
@@ -30,7 +28,6 @@ async fn an_install_core_refuses_is_told_in_the_alert_and_leaves_nothing_behind(
     family.app.node("arrow.action.install").await;
     let kept = library(&family.core).await.into_iter();
     assert!(!kept.map(|(row, _)| row).any(|row| row == MAP));
-    let asked: Vec<Value> = jobs(&family.core).await;
-    let of_the_map = asked.iter().find(|job| job["namespace"] != parent.as_str());
-    assert_eq!(of_the_map, None, "the install began");
+    let map = run_of(&family.core, MAP).await;
+    assert!(map["last_return"].is_null(), "the install began: {map}");
 }

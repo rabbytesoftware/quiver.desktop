@@ -3,7 +3,7 @@ use serde_json::json;
 use crate::support::app::App;
 use crate::support::arrows::wait_arrow;
 use crate::support::checks::partial::wait_kept;
-use crate::support::checks::queue::{wait_done, wait_job, wait_paused};
+use crate::support::checks::runs::{wait_download, wait_ended};
 use crate::support::daemon::Daemon;
 use crate::support::env::Env;
 use crate::support::events::process_end::end_of;
@@ -51,7 +51,7 @@ async fn restart_core(
 
 #[tokio::test]
 #[ignore = "runs only in the E2E box"]
-async fn a_queue_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
+async fn a_line_of_downloads_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
     let env = Env::load("queue");
     let upstream = Upstream::load();
     let home = Home::fresh(&env, "queue");
@@ -72,13 +72,15 @@ async fn a_queue_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
     app.click(&row(ARROWS[0])).await;
     app.click("arrow.job.pause").await;
     app.node("arrow.job.resume").await;
-    wait_paused(&core).await;
+    wait_download(&core, ARROWS[0], "paused").await;
     has_mark(&mut app, ARROWS[0], "download-at-rest").await;
+    gates[1].reached().await;
+    has_mark(&mut app, ARROWS[1], "downloading").await;
     app.shot("paused").await;
     app.click(&row(ARROWS[2])).await;
     app.click("arrow.job.now").await;
-    let first = wait_job(&core, ARROWS[2], "at the front", |job| job["position"] == 0);
-    first.await;
+    let first = wait_download(&core, ARROWS[2], "loading").await;
+    assert_eq!(first["place"], 0, "{first}");
     gates[2].reached().await;
     let held = "/rabbytesoftware/e2e-download-3/releases/download/v1/payload.bin";
     assert_eq!(upstream.last_range(held), None);
@@ -90,6 +92,12 @@ async fn a_queue_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
 
     wait_kept(&home, "e2e-download-3", HALF).await;
     restart_core(&mut app, &core).await;
+    for arrow in [ARROWS[2], ARROWS[0], ARROWS[1]] {
+        app.click(&row(arrow)).await;
+        app.click("arrow.action.install").await;
+        app.node("arrow.progress").await;
+    }
+    app.click(&row(ARROWS[2])).await;
     gates[2].reached().await;
     let asked = upstream.last_range(held);
     assert_eq!(asked.as_deref(), Some(FROM_THE_HALF));
@@ -98,7 +106,8 @@ async fn a_queue_goes_on_after_a_pause_a_move_and_a_restart_of_core() {
 
     let _through: Vec<_> = gates.iter().map(Gate::open).collect();
     for arrow in ARROWS {
-        wait_done(&core, arrow).await;
+        let ended = wait_ended(&core, arrow, "_install").await;
+        assert_eq!(ended["outcome"], "success", "{ended}");
         wait_arrow(&core, arrow, "installed", |arrow| arrow.state == "ready").await;
     }
     app.gone("arrow.progress").await;

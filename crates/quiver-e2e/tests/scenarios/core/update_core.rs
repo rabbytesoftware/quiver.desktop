@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use crate::support::arrows::wait_arrow;
-use crate::support::checks::queue::wait_job;
+use crate::support::checks::runs::{error_of, wait_ended};
 use crate::support::core_update::*;
 use crate::support::env::required;
 use crate::support::events::process_end::end_of;
@@ -71,19 +71,15 @@ async fn update_from_settings_swaps_the_daemon_and_settings_shows_the_new_versio
 
 #[tokio::test]
 #[ignore = "runs only in the E2E box"]
-async fn an_update_that_went_well_leaves_a_job_that_is_done() {
-    let mut s = Setup::start("update_core_job").await;
+async fn an_update_that_went_well_leaves_a_run_that_succeeded() {
+    let mut s = Setup::start("update_core_run").await;
     let v2 = s.tags[1].clone();
     s.offer(&v2, ReleaseOptions::default()).await;
     s.app.click(&format!("sidebar.row.{NS_CORE}")).await;
     s.app.click("arrow.action.update").await;
     s.run().swapped_to(&v2).await;
-    let job = wait_job(&s.core, NS_CORE, "over", |job| {
-        !job["finished_at"].is_null()
-    })
-    .await;
-    assert_eq!(job["stage"], "done", "{job}");
-    assert_eq!(job["target_ref"], v2, "{job}");
+    let ended = wait_ended(&s.core, NS_CORE, "_update").await;
+    assert_eq!(ended["outcome"], "success", "{ended}");
 }
 
 #[tokio::test]
@@ -114,9 +110,9 @@ async fn a_release_whose_checksum_does_not_match_is_refused_and_nothing_changes(
     s.offer(&v2, options).await;
     s.app.click("settings.core.update").await;
     let (core, identity) = (s.core.clone(), s.identity.clone());
-    let refused = wait_job(&core, NS_CORE, "refused", |job| job["stage"] == "failed").await;
-    assert_eq!(refused["failure"]["code"], "checksum_mismatch", "{refused}");
-    let reason = refused["failure"]["message"].as_str().unwrap_or_default();
+    let refused = wait_ended(&core, NS_CORE, "_update").await;
+    assert_eq!(refused["outcome"], "failed", "{refused}");
+    let reason = error_of(&refused);
     assert!(!reason.is_empty(), "Core gave no reason: {refused}");
     wait_arrow(&core, &identity, "outdated again", |a| {
         a.state == "outdated"
@@ -162,7 +158,6 @@ async fn a_build_that_never_becomes_healthy_is_rolled_back() {
         (daemon_version(&core).await.as_deref() == Some(v1.as_str())).then_some(())
     })
     .await;
-    let job = wait_job(&core, NS_CORE, "over", |job| !job["finished_at"].is_null()).await;
     wait_arrow(&core, &s.identity, "outdated on the old version", |a| {
         a.state == "outdated"
             && a.resolved_ref.as_deref() == Some(v1.as_str())
@@ -193,8 +188,6 @@ async fn a_build_that_never_becomes_healthy_is_rolled_back() {
         .matching(json!({"id": "arrow.action.update", "enabled": true}))
         .await;
     s.app.shot("11-offered-again").await;
-    assert_eq!(job["stage"], "failed", "{job}");
-    assert_eq!(job["failure"]["code"], "interrupted", "{job}");
 }
 
 #[tokio::test]

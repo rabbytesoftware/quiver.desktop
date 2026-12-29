@@ -1,14 +1,17 @@
 use std::path::Path;
 
+use serde_json::json;
+use tokio::process::Command;
+
+use crate::support::arrows::wait_arrow;
+use crate::support::daemon::enc;
 use crate::support::family::Family;
-use crate::support::switching::{
-    open_during_the_switch, wait_switched, wait_told, wait_until_it_waits,
-};
 use crate::support::upstream::Upstream;
 
 const REPO: &str = "rabbytesoftware/e2e-replaced";
 const REPLACED: &str = "github.com/rabbytesoftware/e2e-replaced";
-const NAME: &str = "E2E Replaced";
+const APP: &str = "app";
+const LONGER_THAN_THE_RUN: &str = "3000";
 const PROGRAM: &str = "e2e-replaced";
 const OLDER: &str = "stable-1.0\n";
 const NEWER: &str = "beta-1.0";
@@ -25,37 +28,46 @@ fn release_in(app: &Path) -> String {
     std::fs::read_to_string(app.join("release")).expect("the release of the app")
 }
 
+async fn switch(
+    family: &Family,
+    row: &str,
+) {
+    let path = format!("/v0/arrow/{}/switch", enc(row));
+    let asked = family
+        .core
+        .post(&path, Some(json!({"selector": "beta"})))
+        .await;
+    let asked = asked.expect("ask for the switch");
+    assert_eq!(asked.status, 202, "{}", asked.body);
+}
+
 #[tokio::test]
 #[ignore = "runs only in the E2E box"]
-async fn an_open_app_keeps_its_files_while_the_switch_that_replaced_them_waits() {
+async fn an_app_that_is_open_runs_on_while_a_switch_replaces_it() {
     Upstream::load().publish_repo_tag(REPO, NEWER);
-    let mut family = Family::launch("replaced_while_open").await;
+    let family = Family::launch("replaced_while_open").await;
     let older = family.install(REPLACED).await;
-    let folder = family.home.quiver().join("namespaces").join(&older);
-    let place = folder.join("app");
-    let program = place.join(PROGRAM);
+    let folders = family.home.quiver().join("namespaces");
+    let place = folders.join(&older).join(APP);
     assert_eq!(release_in(&place), OLDER);
+    let mut opened = Command::new(place.join(PROGRAM))
+        .arg(LONGER_THAN_THE_RUN)
+        .kill_on_drop(true)
+        .spawn()
+        .expect("open the app outside Quiver");
 
-    let mut opened = open_during_the_switch(&family.core, &older, &folder, &program).await;
-    wait_until_it_waits(&family.core, REPLACED, &older).await;
-    wait_told(&mut family.app, REPLACED, NAME).await;
-    family.app.shot("waiting").await;
-    assert_eq!(release_in(&place).trim(), NEWER);
-    let aside = set_aside_in(&folder);
-    assert_eq!(aside.len(), 1, "{aside:?}");
-    assert_eq!(release_in(&folder.join(&aside[0])), OLDER);
+    switch(&family, &older).await;
+    let newer = format!("{REPLACED}@beta");
+    wait_arrow(&family.core, &newer, "switched", |arrow| {
+        arrow.state == "ready" && arrow.resolved_ref.as_deref() == Some(NEWER)
+    })
+    .await;
     let ended = opened.try_wait().expect("look at the open app");
     assert_eq!(ended, None, "the open app was ended");
-
+    let folder = folders.join(&newer);
+    assert_eq!(release_in(&folder.join(APP)).trim(), NEWER);
+    let aside = set_aside_in(&folder);
+    assert_eq!(aside, Vec::<String>::new(), "files are left");
+    assert!(!folders.join(&older).exists(), "the old folder is left");
     opened.kill().await.expect("close the app");
-    wait_switched(&family.core, REPLACED).await;
-    family.app.gone("arrow.progress").await;
-    assert!(family.is_installed(&format!("{REPLACED}@beta")).await);
-    assert_eq!(release_in(&place).trim(), NEWER);
-    assert_eq!(
-        set_aside_in(&folder),
-        Vec::<String>::new(),
-        "files are left"
-    );
-    family.app.shot("switched").await;
 }

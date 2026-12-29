@@ -54,7 +54,7 @@ async fn the_last_version_of_a_parent_names_every_extension_and_takes_them_along
     let refused = family.core.delete(&path).await.expect("ask Core");
     assert_eq!(refused.status, REFUSED, "{}", refused.body);
     let answer: Value = serde_json::from_str(&refused.body).expect("an answer");
-    assert_eq!(answer["code"], "arrow_installed", "{answer}");
+    assert_eq!(answer["code"], "dependents_exist", "{answer}");
 
     family.app.click("arrow.settings.uninstall").await;
     family.app.click("removal.confirm").await;

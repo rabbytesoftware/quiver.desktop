@@ -1,16 +1,14 @@
 use futures_util::stream::{select_all, SelectAll};
 use futures_util::StreamExt;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
-use tokio_tungstenite::tungstenite::http::StatusCode;
 use tokio_tungstenite::tungstenite::{Error, Message};
 use tokio_tungstenite::{client_async, WebSocketStream};
 
 use crate::support::daemon::Daemon;
 use crate::support::daemon::Wire;
 
-const CHANNELS: [&str; 4] = [
+const CHANNELS: [&str; 3] = [
     "/v0/runtime",
-    "/v0/download",
     "/v0/arrow?user_installed=true",
     "/v0/arrow?user_installed=false",
 ];
@@ -23,10 +21,7 @@ impl CoreEvents {
     pub async fn of(core: &Daemon) -> Result<Self, Box<Error>> {
         let mut channels = Vec::new();
         for path in CHANNELS {
-            match open(core, path).await {
-                Err(error) if is_unknown(&error) => {}
-                opened => channels.push(opened?),
-            }
+            channels.push(open(core, path).await?);
         }
         Ok(Self {
             channels: select_all(channels),
@@ -42,13 +37,6 @@ impl CoreEvents {
             }
         }
         false
-    }
-}
-
-fn is_unknown(error: &Error) -> bool {
-    match error {
-        Error::Http(refusal) => refusal.status() == StatusCode::NOT_FOUND,
-        _ => false,
     }
 }
 

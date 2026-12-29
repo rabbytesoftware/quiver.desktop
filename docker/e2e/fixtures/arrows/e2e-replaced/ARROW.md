@@ -28,10 +28,6 @@ targets:
           timeout: "30s"
       update:
         - type: run
-          command: 'touch "${INSTALL_PATH}/update.reached"; true < "${INSTALL_PATH}/update.gate" || true'
-          title: "Wait to be let through"
-          timeout: "3m"
-        - type: run
           command: "mkdir packed && cp /usr/bin/sleep packed/e2e-replaced && echo ${REF} > packed/release && tar -czf packed.tgz -C packed . && rm -r packed"
           title: "Pack"
           timeout: "30s"

@@ -104,7 +104,7 @@ publish_channel() {
 
 seed_small_arrows() {
 	local fixture n
-	for fixture in e2e-live e2e-server e2e-desktop e2e-parent e2e-plain-theme e2e-small-map e2e-app e2e-needs-app \
+	for fixture in e2e-live e2e-server e2e-parent e2e-plain-theme e2e-small-map e2e-app \
 		e2e-replaced; do
 		publish_manifest "rabbytesoftware/$fixture" develop "$E2E_DIR/fixtures/arrows/$fixture/ARROW.md"
 		publish_channel "$fixture" stable-1.0 "$E2E_DIR/fixtures/arrows/$fixture/ARROW.md"
@@ -115,7 +115,6 @@ seed_small_arrows() {
 	for fixture in e2e-tool e2e-needs-tool; do
 		publish_release "rabbytesoftware/$fixture" v1 "$PAYLOAD"
 	done
-	publish_release rabbytesoftware/e2e-live stable-1.1 "$PAYLOAD"
 	for n in 1 2 3; do
 		publish_manifest "rabbytesoftware/e2e-download-$n" develop "$UPSTREAM_STATE/fixtures/e2e-download-$n/ARROW.md"
 		publish_release "rabbytesoftware/e2e-download-$n" v1 "$PAYLOAD"

@@ -18,7 +18,6 @@ pub mod procs;
 pub mod refused_stop;
 pub mod sandbox;
 pub mod screen;
-pub mod switching;
 pub mod upstream;
 
 pub const NS_CORE: &str = "github.com/rabbytesoftware/quiver.core";

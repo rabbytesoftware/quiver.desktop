@@ -61,13 +61,13 @@ async fn a_switched_app_runs_and_leaves_nothing_once_it_is_removed() {
     Upstream::load().publish_repo_tag(REPO, OTHER_RELEASE);
     let mut family = Family::launch("switched_and_removed").await;
     let first = family.install(APP).await;
-    let folder = family.home.quiver().join("namespaces").join(&first);
+    let folders = family.home.quiver().join("namespaces");
     let placed = PlacedApp::of(&family.home);
-    placed.wait_in(&folder).await;
+    placed.wait_in(&folders.join(&first)).await;
     placed.assert_opens(FIRST_RELEASE).await;
 
     let switched = switch_in_settings(&mut family).await;
-    placed.wait_in(&folder).await;
+    placed.wait_in(&folders.join(&switched)).await;
     placed.assert_opens(OTHER_RELEASE).await;
     run_and_stop(&mut family, &switched).await;
 

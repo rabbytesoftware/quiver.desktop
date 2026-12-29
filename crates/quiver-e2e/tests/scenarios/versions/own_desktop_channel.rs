@@ -2,7 +2,6 @@ use std::path::{Path, PathBuf};
 
 use crate::support::app::App;
 use crate::support::arrows::{library, wait_arrow};
-use crate::support::checks::queue::wait_job;
 use crate::support::core_update::daemons;
 use crate::support::daemon::Daemon;
 use crate::support::desktop::native_menu::opened;
@@ -84,8 +83,6 @@ async fn quiver_goes_to_another_channel_and_its_next_start_stays_on_it() {
     exit.expect("the end of the old Quiver");
 
     let switched = format!("{DESKTOP}@{OTHER}");
-    let done = wait_job(&core, DESKTOP, "over", |job| !job["finished_at"].is_null()).await;
-    assert_eq!(done["stage"], "done", "{done}");
     wait_arrow(&core, &switched, "installed", |arrow| {
         arrow.state == "ready" && arrow.resolved_ref.as_deref() == Some(OTHER_RELEASE)
     })
