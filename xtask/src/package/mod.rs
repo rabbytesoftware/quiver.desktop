@@ -1,3 +1,4 @@
+mod adaptive_icon;
 mod command;
 mod deb;
 mod inputs;

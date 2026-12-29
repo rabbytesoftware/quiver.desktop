@@ -1,3 +1,4 @@
+use super::adaptive_icon;
 use super::command::{run, run_with_paths};
 use super::inputs::{copy_pieces, Inputs, Piece, IDENTIFIER, PRODUCT};
 use anyhow::{Context, Result};
@@ -30,12 +31,14 @@ pub fn package(
     let resources = app.join("Contents/Resources");
     fs::create_dir_all(&resources)?;
     fs::copy(ICON, resources.join("icon.icns")).with_context(|| format!("copying {ICON}"))?;
+    adaptive_icon::compile(&inputs.out, &resources)?;
     fs::write(app.join("Contents/Info.plist"), info_plist(&inputs.version))?;
 
     let identity = std::env::var("APPLE_SIGNING_IDENTITY")
         .ok()
         .filter(|v| !v.is_empty());
     sign_app(&app, identity.as_deref())?;
+    adaptive_icon::check(&app)?;
 
     link_applications(&stage)?;
     let dmg = inputs.out.join(format!(
