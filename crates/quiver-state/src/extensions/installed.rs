@@ -76,6 +76,19 @@ pub fn extensions_of(
     extensions
 }
 
+pub fn dependents_beside_extensions<'a>(
+    detail: &'a ArrowDetail,
+    entries: &[ArrowEntry],
+) -> Vec<&'a str> {
+    let extensions = extensions_of(entries, &detail.namespace);
+    let is_extension = |dependent: &str| {
+        let mut names = extensions.iter().map(|it| bare_namespace(&it.namespace));
+        names.any(|name| name == bare_namespace(dependent))
+    };
+    let dependents = detail.dependents.iter().map(String::as_str);
+    dependents.filter(|name| !is_extension(name)).collect()
+}
+
 pub fn is_listed_alone(
     entries: &[ArrowEntry],
     entry: &ArrowEntry,

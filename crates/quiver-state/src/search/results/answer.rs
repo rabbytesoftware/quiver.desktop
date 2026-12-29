@@ -4,18 +4,20 @@ use super::super::app_page::installed_in;
 use super::super::relevance::relevant_local;
 use super::ResultsInput;
 use crate::domain::{is_quiver_own_component, ArrowEntry, SearchEntry};
+use crate::library::rows::row_named;
 use crate::namespace::bare_namespace;
 
 fn with_what_it_extends(
     entry: SearchEntry,
-    streamed: &[SearchEntry],
+    input: &ResultsInput<'_>,
 ) -> SearchEntry {
     let bare = bare_namespace(&entry.namespace);
     let is_it = |found: &&SearchEntry| bare_namespace(&found.namespace) == bare;
-    let found = streamed.iter().find(is_it);
+    let found = || input.streamed.iter().find(is_it)?.extends.clone();
+    let kept = || row_named(input.library, bare)?.extends.clone();
     let extends = entry.extends.clone();
     SearchEntry {
-        extends: extends.or_else(|| found?.extends.clone()),
+        extends: extends.or_else(kept).or_else(found),
         ..entry
     }
 }
@@ -28,7 +30,7 @@ pub(super) fn matched(
     kept.extend_from_slice(input.local);
     relevant_local(&kept, input.query)
         .into_iter()
-        .map(|entry| with_what_it_extends(entry, input.streamed))
+        .map(|entry| with_what_it_extends(entry, input))
         .chain(input.streamed.iter().cloned())
         .filter(|entry| input.show_self_components || !is_quiver_own_component(&entry.namespace))
         .collect()
@@ -53,6 +55,7 @@ mod tests {
     use super::super::results_input::fixtures::{held, network, settled};
     use super::*;
     use crate::domain::Extends;
+    use crate::library::fixtures::extension;
 
     #[test]
     fn the_library_is_narrowed_to_the_words_and_the_network_stays_whole() {
@@ -79,6 +82,22 @@ mod tests {
             };
             assert_eq!(whole_answer(&input, &matched(&input, &[])), expected);
         }
+    }
+
+    #[test]
+    fn a_row_of_the_library_says_what_an_arrow_extends() {
+        let found = network("github.com/a/rust-map", "rust map");
+        let row = extension("github.com/a/rust-map@stable", "github.com/a/game", None);
+        let input = ResultsInput {
+            local: std::slice::from_ref(&found),
+            library: std::slice::from_ref(&row),
+            ..settled("rust")
+        };
+        let expected = SearchEntry {
+            extends: row.extends.clone(),
+            ..found.clone()
+        };
+        assert_eq!(whole_answer(&input, &matched(&input, &[])), [expected]);
     }
 
     #[test]

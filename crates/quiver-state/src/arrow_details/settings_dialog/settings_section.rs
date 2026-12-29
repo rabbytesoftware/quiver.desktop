@@ -1,6 +1,6 @@
 use crate::arrow_details::variable_form::settable;
 use crate::domain::{AcceptedType, ArrowDetail, ArrowEntry};
-use crate::extensions::extensions_of;
+use crate::extensions::{dependents_beside_extensions, extensions_of};
 use crate::i18n::en::arrow_page::arrow_settings as keys;
 use crate::i18n::{Key, Translator};
 
@@ -69,7 +69,10 @@ impl SettingsSection {
             Self::Variables => settable(detail).next().is_some(),
             Self::Version => has_a_version_to_choose(detail),
             Self::Extensions => !extensions_of(entries, &detail.namespace).is_empty(),
-            Self::Dependencies => !detail.dependencies.is_empty() || !detail.dependents.is_empty(),
+            Self::Dependencies => {
+                let is_needed = !dependents_beside_extensions(detail, entries).is_empty();
+                is_needed || !detail.dependencies.is_empty()
+            }
         }
     }
 }

@@ -10,7 +10,7 @@ use crate::arrow_details::tries::{Tried, Tries, Turn};
 use crate::core_api::CoreApi;
 use crate::domain::ArrowDetail;
 use crate::downloads::DownloadStore;
-use crate::extensions::{removal_answer, RemovalAnswer};
+use crate::extensions::{leaving_with, removal_answer, RemovalAnswer};
 use crate::queries::keys::arrow_detail_prefix;
 use crate::queries::mutations::{Mutations, Variables};
 use crate::queries::{Host, QueryClient};
@@ -172,8 +172,28 @@ impl Starts {
         namespace: &str,
     ) -> Result<()> {
         let api = self.pinned_to(host).await?;
-        match self.that_can_leave(&api, host, namespace).await? {
-            Some(_) => self.take_out(api, namespace).await,
+        if self.that_can_leave(&api, host, namespace).await?.is_none() {
+            return Ok(());
+        }
+        let extensions = leaving_with(&self.arrows.entries(), namespace);
+        self.take_out(Arc::clone(&api), namespace).await?;
+        for extension in extensions {
+            if let Err(err) = self.leave_with_its_app(&api, host, &extension).await {
+                let reason = err.without_what_core_said();
+                log::warn!("{extension} stays in the library though its app left: {reason}");
+            }
+        }
+        Ok(())
+    }
+
+    async fn leave_with_its_app(
+        &self,
+        api: &Arc<dyn CoreApi>,
+        host: &str,
+        extension: &str,
+    ) -> Result<()> {
+        match self.that_can_leave(api, host, extension).await? {
+            Some(_) => self.take_out(Arc::clone(api), extension).await,
             None => Ok(()),
         }
     }

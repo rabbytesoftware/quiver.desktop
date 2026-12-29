@@ -183,6 +183,21 @@ fn an_arrow_another_installed_one_needs_cannot_be_uninstalled() {
     assert_eq!(Management::all_of(&game(S::Running), None, &[]), []);
 }
 
+#[test]
+fn an_extension_is_nothing_that_needs_its_app() {
+    let library = [entry(GAME, "Game", S::Ready), theme(S::Ready)];
+    let extended = ArrowDetail {
+        dependents: vec![library[1].namespace.clone()],
+        ..game(S::Ready)
+    };
+    let management = Management::all_of(&extended, None, &library);
+    assert_eq!(management.len(), 1);
+    assert!(management[0].is_possible());
+    assert_eq!(DependencyLine::used_by(&extended, &library), []);
+    let sections = settings_sections(&extended, &library);
+    assert!(!sections.contains(&SettingsSection::Dependencies));
+}
+
 fn lines(
     row: ArrowEntry,
     downloads: &HostDownloads,

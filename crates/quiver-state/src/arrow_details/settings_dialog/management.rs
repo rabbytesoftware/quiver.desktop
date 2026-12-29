@@ -1,6 +1,6 @@
 use crate::arrow_details::removal::{offered_removals, Removal};
 use crate::domain::{ArrowDetail, ArrowEntry, DownloadJob};
-use crate::extensions::has_installed_version;
+use crate::extensions::{dependents_beside_extensions, has_installed_version};
 use crate::namespace::bare_namespace;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,9 +16,8 @@ fn used_by(
     if !detail.state.is_installed() {
         return 0;
     }
-    detail
-        .dependents
-        .iter()
+    dependents_beside_extensions(detail, entries)
+        .into_iter()
         .filter(|dependent| has_installed_version(entries, bare_namespace(dependent)))
         .count()
 }

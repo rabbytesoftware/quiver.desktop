@@ -1,4 +1,5 @@
 use crate::domain::{ArrowDetail, ArrowEntry, DependencyType};
+use crate::extensions::dependents_beside_extensions;
 use crate::i18n::en::arrow_page::arrow_settings as keys;
 use crate::i18n::Key;
 use crate::namespace::{bare_namespace, name_in};
@@ -45,9 +46,8 @@ impl DependencyLine {
         detail: &ArrowDetail,
         entries: &[ArrowEntry],
     ) -> Vec<Self> {
-        detail
-            .dependents
-            .iter()
+        dependents_beside_extensions(detail, entries)
+            .into_iter()
             .map(|namespace| Self::new(namespace, None, entries))
             .collect()
     }

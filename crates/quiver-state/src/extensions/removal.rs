@@ -38,6 +38,14 @@ fn going_with(
     extensions
 }
 
+pub fn leaving_with(
+    entries: &[ArrowEntry],
+    namespace: &str,
+) -> Vec<String> {
+    let extensions = going_with(entries, namespace, Removal::RemoveFromLibrary);
+    extensions.into_iter().map(|it| it.namespace).collect()
+}
+
 pub fn removal_question(
     entries: &[ArrowEntry],
     namespace: &str,
