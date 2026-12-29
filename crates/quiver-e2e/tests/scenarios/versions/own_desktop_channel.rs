@@ -84,7 +84,9 @@ async fn quiver_goes_to_another_channel_and_its_next_start_stays_on_it() {
 
     let switched = format!("{DESKTOP}@{OTHER}");
     wait_arrow(&core, &switched, "installed", |arrow| {
-        arrow.state == "ready" && arrow.resolved_ref.as_deref() == Some(OTHER_RELEASE)
+        arrow.user_installed
+            && arrow.state == "ready"
+            && arrow.resolved_ref.as_deref() == Some(OTHER_RELEASE)
     })
     .await;
     assert_eq!(rows_of(&core).await, [OTHER]);

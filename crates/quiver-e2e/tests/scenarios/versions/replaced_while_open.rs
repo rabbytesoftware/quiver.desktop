@@ -59,7 +59,9 @@ async fn an_app_that_is_open_runs_on_while_a_switch_replaces_it() {
     switch(&family, &older).await;
     let newer = format!("{REPLACED}@beta");
     wait_arrow(&family.core, &newer, "switched", |arrow| {
-        arrow.state == "ready" && arrow.resolved_ref.as_deref() == Some(NEWER)
+        arrow.user_installed
+            && arrow.state == "ready"
+            && arrow.resolved_ref.as_deref() == Some(NEWER)
     })
     .await;
     let ended = opened.try_wait().expect("look at the open app");

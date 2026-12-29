@@ -31,7 +31,9 @@ async fn switch_in_settings(family: &mut Family) -> String {
     family.app.gone("arrow.settings").await;
     let switched = format!("{APP}@{OTHER}");
     wait_arrow(&family.core, &switched, "installed", |arrow| {
-        arrow.state == "ready" && arrow.resolved_ref.as_deref() == Some(OTHER_RELEASE)
+        arrow.user_installed
+            && arrow.state == "ready"
+            && arrow.resolved_ref.as_deref() == Some(OTHER_RELEASE)
     })
     .await;
     switched
