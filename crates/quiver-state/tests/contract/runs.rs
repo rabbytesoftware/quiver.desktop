@@ -46,9 +46,8 @@ pub const CHECKS: &[Check] = &[
     }),
     ("output.json", |example| {
         let printed = OutputDto {
-            text: "Listening on 8080
-"
-            .into(),
+            text: "Listening on 8080\n".into(),
+            execution_id: None,
         };
         assert_reads(example, printed);
     }),

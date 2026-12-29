@@ -29,7 +29,7 @@ impl PrintedReasons {
         if pinned.host != self.host {
             return Err(Error::HostChanged);
         }
-        fetch_last_printed(pinned.api.as_ref(), row, last.method_name()).await
+        fetch_last_printed(pinned.api.as_ref(), row, last).await
     }
 
     async fn line_of(

@@ -55,7 +55,7 @@ impl Attempt<'_> {
         if !has_failed_program(last) {
             return error_of(last);
         }
-        let printed = fetch_last_printed(self.api.as_ref(), row, last.method_name()).await;
+        let printed = fetch_last_printed(self.api.as_ref(), row, last).await;
         let printed = printed.unwrap_or_else(|err| {
             let reason = err.without_what_core_said();
             log::warn!("{row}: what its install printed could not be read: {reason}");
