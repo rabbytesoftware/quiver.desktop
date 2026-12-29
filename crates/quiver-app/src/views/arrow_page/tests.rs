@@ -10,8 +10,8 @@ use quiver_state::arrow_details::page::{NoticeSource, PageNotice};
 use quiver_state::arrow_details::tries::ClosedRun;
 use quiver_state::core_api::Method;
 use quiver_state::domain::{
-    ArrowState, ConnectionStatus, DownloadJob, DownloadQueue, DownloadStage, LastReturn, Outcome,
-    RuntimeUpdate,
+    ActiveRun, ArrowState, ConnectionStatus, DownloadJob, DownloadQueue, DownloadStage, LastReturn,
+    Outcome, RuntimeUpdate,
 };
 use quiver_state::extensions::ExtensionsSection;
 use quiver_state::namespace::namespace_segment;
@@ -210,14 +210,25 @@ fn has_failed(method: &str) -> LastReturn {
 #[gpui::test]
 async fn each_press_closes_the_failure_it_stands_beside(cx: &mut TestAppContext) {
     let rig = page_shown(&ALONE, json!({}), cx).await;
+    let beside = ActiveRun {
+        method: "backup".into(),
+        ..ActiveRun::default()
+    };
+    let (running, ready) = (ArrowState::Running, ArrowState::Ready);
     rig.app.update(rig.window, |model, _| {
-        model.services.arrows.apply_runtime_update(RuntimeUpdate {
-            namespace: GAME.into(),
-            state: ArrowState::Ready,
-            last_return: Some(has_failed("_execute")),
-            last_beside_return: Some(has_failed("backup")),
-            ..RuntimeUpdate::default()
-        });
+        for (state, beside_run, last_return) in [
+            (running, Some(beside), None),
+            (running, None, Some(has_failed("backup"))),
+            (ready, None, Some(has_failed("_execute"))),
+        ] {
+            model.services.arrows.apply_runtime_update(RuntimeUpdate {
+                namespace: GAME.into(),
+                state,
+                beside_run,
+                last_return,
+                ..RuntimeUpdate::default()
+            });
+        }
     });
     rig.window.run_until_parked();
     let source = |rig: &PageRig<'_>| rig.shown().notice.map(|notice| notice.source);

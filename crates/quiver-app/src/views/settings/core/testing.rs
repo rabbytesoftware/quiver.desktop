@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use super::CoreSettings;
 use crate::model::AppModel;
 use crate::views::arrow_page::testing::follow;
-use crate::views::starting::testing::{core_app, wait_for};
+use crate::views::starting::testing::{core_app, run_step, targets_with, wait_for};
 
 pub const LONG_AGO: &str = "2026-11-01T10:00:00Z";
 pub const TODAY: &str = "2026-12-24T10:00:00Z";
@@ -50,13 +50,16 @@ pub fn want_consent(
     core: &FakeCoreApi,
     namespace: &str,
 ) {
-    let mut detail = detail_of(namespace);
-    let internet = json!({"type": "internet", "arrow": namespace, "ports": ["PORT"]});
-    detail["methods"] = json!([{
-        "name": "update", "kind": "lifecycle",
-        "consent": {"required": true, "permissions": [internet]},
-    }]);
-    core.route(Method::Get, &detail_path(namespace), detail);
+    let update = json!({"update": [run_step("move ${PORT}")]});
+    let manifest = json!({
+        "namespace": namespace, "name": "Quiver", "tags": null, "variables": [],
+        "targets": targets_with(update, json!({})),
+        "manifest": {"netbridge": [
+            {"name": "PORT", "protocol": "tcp", "default": 1, "required": true}
+        ]}
+    });
+    let path = format!("{}/manifest", detail_path(namespace));
+    core.route(Method::Get, &path, manifest);
 }
 
 pub fn detail_path(namespace: &str) -> String {

@@ -76,7 +76,7 @@ impl<'a> Asking<'a> {
 fn running() -> serde_json::Value {
     json!({
         "namespace": GAME, "name": "Game", "description": "", "state": "running",
-        "user_installed": true, "methods": []
+        "user_installed": true
     })
 }
 
@@ -85,7 +85,10 @@ async fn a_command_runs_on_the_host_and_the_rest_is_handed_on(cx: &mut TestAppCo
     let mut asking = Asking::new(cx).await;
     asking.core.route(Method::Get, DETAIL, running());
     asking.ask().await;
-    assert_eq!(asking.menu.labels(), ["Open", "Stop", "Settings…"]);
+    assert_eq!(
+        asking.menu.labels(),
+        ["Open", "Stop", "Restart", "Settings…", "Inspect…"]
+    );
     asking.menu.pick("Stop", asking.cx);
     asking.core.wait_call(Method::Post, STOP_GAME).await;
     asking.ask().await;
@@ -140,7 +143,7 @@ async fn a_pick_after_the_host_changed_is_told_and_does_nothing(cx: &mut TestApp
 fn resting(state: &str) -> serde_json::Value {
     json!({
         "namespace": GAME, "name": "Game", "description": "", "state": state,
-        "user_installed": true, "methods": []
+        "user_installed": true
     })
 }
 
@@ -153,7 +156,10 @@ async fn uninstall_in_the_menu_does_what_the_settings_do(cx: &mut TestAppContext
     });
     asking.core.route(Method::Get, DETAIL, resting("ready"));
     asking.ask().await;
-    assert_eq!(asking.menu.labels(), ["Open", "Settings…", "Uninstall"]);
+    assert_eq!(
+        asking.menu.labels(),
+        ["Open", "Start", "Settings…", "Inspect…", "Uninstall"]
+    );
     asking.menu.pick("Uninstall", asking.cx);
     asking.core.wait_call(Method::Post, UNINSTALL_GAME).await;
     assert_eq!(asking.closed.take(), [None]);
@@ -215,7 +221,10 @@ async fn a_card_that_spells_the_arrow_differently_removes_the_same_row(cx: &mut 
         let asked = ArrowAsked::new(&app, LOCAL_CONNECTION_ID, GAME);
         asked.look_at(None, |now, _| now.still_offers(Removal::Uninstall), cx)
     });
-    assert_eq!(asking.menu.labels(), ["Open", "Settings…", "Uninstall"]);
+    assert_eq!(
+        asking.menu.labels(),
+        ["Open", "Start", "Settings…", "Inspect…", "Uninstall"]
+    );
     assert!(is_offered);
     app.read_with(asking.cx, |app, _| {
         let arrows = &app.services.arrows;

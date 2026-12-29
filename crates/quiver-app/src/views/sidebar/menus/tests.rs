@@ -122,7 +122,7 @@ async fn an_item_runs_on_the_version_of_its_own_row(cx: &mut TestAppContext) {
         GAME_DETAIL,
         json!({
             "namespace": GAME, "name": "Game", "description": "", "state": "running",
-            "user_installed": true, "methods": []
+            "user_installed": true
         }),
     );
     right_click("sidebar.row.github.com/acme/game@stable", cx);

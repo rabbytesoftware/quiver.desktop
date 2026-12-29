@@ -176,7 +176,7 @@ mod tests {
             "namespace": "github.com/aetherforge/terraria-server", "name": "Terraria Server",
             "tags": null, "variables": [], "manifest": {},
             "targets": { platform: {
-                "requirements": {"cpu_cores": 1, "memory_gb": 1, "disk_gb": 1}, "methods": null,
+                "requirements": {"cpu_cores": 1, "memory_gb": 1, "disk_gb": 1},
                 "lifecycle": {"install": [], "update": [], "execute": [], "stop": [], "uninstall": []}
             }}
         });

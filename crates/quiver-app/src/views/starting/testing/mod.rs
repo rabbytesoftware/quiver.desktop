@@ -17,7 +17,7 @@ use quiver_state::saved_settings::{in_memory_settings, SavedSettings};
 use quiver_state::settings::ConfigQueues;
 use quiver_theme::gradient::Backing;
 use quiver_theme::{Mode, Tokens};
-use serde_json::json;
+use serde_json::{json, Value};
 use tokio::runtime::Builder;
 
 use self::no_release::NoRelease;
@@ -38,14 +38,35 @@ const GAME_MANIFEST: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable/manifes
 const EXTENSION_TYPE: &str = "maps";
 const ACCEPTED: u16 = 202;
 
+pub fn run_step(command: &str) -> Value {
+    json!({
+        "type": "run", "title": "Work", "command": command, "elevated": false, "timeout": ""
+    })
+}
+
+pub fn targets_with(
+    lifecycle: Value,
+    methods: Value,
+) -> Value {
+    let requirements = json!({"cpu_cores": 1, "memory_gb": 1, "disk_gb": 1});
+    let mut every =
+        json!({"install": [], "update": [], "execute": [], "stop": [], "uninstall": []});
+    let declared = lifecycle.as_object().unwrap().clone();
+    every.as_object_mut().unwrap().extend(declared);
+    json!({"linux/amd64": {
+        "requirements": requirements, "lifecycle": every, "methods": methods
+    }})
+}
+
 fn core_with_the_game() -> FakeCoreApi {
     let core = FakeCoreApi::with_examples().unwrap();
+    let start = json!({"execute": [run_step("serve ${GAME_PORT}")]});
     core.route(
         Method::Get,
         GAME_MANIFEST,
         json!({
             "namespace": "github.com/acme/game", "name": "Game", "tags": null,
-            "variables": [], "targets": {},
+            "variables": [], "targets": targets_with(start, json!({})),
             "manifest": {"netbridge": [
                 {"name": "GAME_PORT", "protocol": "udp", "default": 1, "required": true}
             ]}

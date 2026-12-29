@@ -26,7 +26,9 @@ use crate::views::arrow_page::testing::serve;
 use crate::views::consent::CONSENT_MODAL;
 use crate::views::menus::testing::MenuInHand;
 use crate::views::showing::{click, is_shown, point_at, right_click, show, PicksFromTheMenu};
-use crate::views::starting::testing::{core_app, press_key, wait_for, GAME, STOP_GAME};
+use crate::views::starting::testing::{
+    core_app, press_key, run_step, targets_with, wait_for, GAME, STOP_GAME,
+};
 
 const WIDTH: f32 = 300.0;
 const CARD: &str = "page.tile.github.com/acme/game@stable";
@@ -195,7 +197,7 @@ async fn a_pick_in_the_menu_of_a_card_is_carried_out(cx: &mut TestAppContext) {
     let (app, core) = core_app(cx).await;
     let detail = json!({
         "namespace": GAME, "name": "Game", "description": "", "state": "running",
-        "user_installed": true, "methods": []
+        "user_installed": true
     });
     core.route(Method::Get, GAME_DETAIL, detail);
     let (shown, card) = (app.clone(), game(ArrowState::Running));
@@ -264,13 +266,17 @@ async fn a_method_of_the_arrow_runs_from_the_menu_of_its_card(cx: &mut TestAppCo
     let (app, core) = core_app(cx).await;
     let detail = json!({
         "namespace": GAME, "name": "Game", "description": "", "state": "ready",
-        "user_installed": true,
-        "methods": [{
-            "name": "backup", "kind": "custom", "available_in": ["ready"],
-            "consent": {"required": false, "permissions": []}
-        }]
+        "user_installed": true
+    });
+    let methods = json!({
+        "backup": {"available_in": ["ready"], "steps": [run_step("save")]}
+    });
+    let manifest = json!({
+        "namespace": "github.com/acme/game", "name": "Game", "tags": null, "variables": [],
+        "targets": targets_with(json!({}), methods), "manifest": {}
     });
     core.route(Method::Get, GAME_DETAIL, detail);
+    core.route(Method::Get, &format!("{GAME_DETAIL}/manifest"), manifest);
     core.route_status(Method::Post, BACKUP, 202, None);
     cx.update(|cx| install_menu(cx, PicksFromTheMenu("backup")));
     let card = game(ArrowState::Ready);
