@@ -171,5 +171,6 @@ fn a_start_that_ended_leaves_no_job() {
     under_way.begin_start(GAME, start);
     under_way.hear(&runs(JAVA, "_install", vec![]), 0);
     under_way.end_start(GAME);
-    assert_eq!(under_way.jobs().len(), 1);
+    let jobs = under_way.jobs().into_iter().map(|job| job.namespace);
+    assert_eq!(jobs.collect::<Vec<_>>(), [JAVA]);
 }

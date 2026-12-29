@@ -93,7 +93,7 @@ impl SavedSettings {
         writing.asked_switches.get(&key(host, from)).copied()
     }
 
-    fn is_no_longer_new(
+    fn stop_replacing(
         &self,
         host: &str,
         from: &str,
@@ -155,7 +155,7 @@ impl SavedSettings {
         for (from, to) in self.switches(host) {
             let asked = self.asked_switch(host, &from);
             if library.contains(&from) && asked != Some(AskedSwitch::Refused) {
-                self.is_no_longer_new(host, &from);
+                self.stop_replacing(host, &from);
                 continue;
             }
             let has_gone = !library.contains(&from) && library.contains(&to);

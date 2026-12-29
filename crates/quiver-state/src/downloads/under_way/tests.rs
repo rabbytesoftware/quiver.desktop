@@ -158,13 +158,22 @@ fn an_end_is_told_when_it_is_the_runs_own_and_went_well_or_failed() {
     }
 }
 
+fn ends(under_way: &UnderWay) -> Vec<(&str, i64)> {
+    let ended = under_way.ended.iter();
+    ended.map(|end| (end.row.as_str(), end.ended_at)).collect()
+}
+
+fn rows(under_way: &UnderWay) -> Vec<&str> {
+    under_way.runs.keys().map(String::as_str).collect()
+}
+
 #[test]
 fn a_run_that_began_again_before_its_end_was_heard_is_another_one() {
     let mut again = running("_install", json!([]));
     again.last_return = ended("_install", "failed", "2").last_return;
     let under_way = heard(vec![(0, running("_install", json!([]))), (5, again)]);
-    assert_eq!(under_way.ended.len(), 1);
-    assert!(under_way.runs.contains_key(GAME));
+    assert_eq!(ends(&under_way), [(GAME, 5)]);
+    assert_eq!(rows(&under_way), [GAME]);
 }
 
 #[test]
@@ -190,11 +199,11 @@ fn a_whole_read_ends_what_is_no_longer_there_and_leaves_what_was_heard_since() {
     under_way.hear(&other(running("_install", json!([]))), 1);
     let old = other(ended("_install", "failed", "0"));
     under_way.read(&[ended("_install", "success", "1"), old], 7);
-    assert_eq!(under_way.runs.keys().collect::<Vec<_>>(), ["b@1"]);
-    assert_eq!((under_way.ended.len(), under_way.ended[0].ended_at), (1, 7));
+    assert_eq!(rows(&under_way), ["b@1"]);
+    assert_eq!(ends(&under_way), [(GAME, 7)]);
 
     under_way.begin_read();
     under_way.read(&[], 8);
     assert_eq!(under_way.runs, BTreeMap::new());
-    assert_eq!(under_way.ended.len(), 1);
+    assert_eq!(ends(&under_way), [(GAME, 7)]);
 }

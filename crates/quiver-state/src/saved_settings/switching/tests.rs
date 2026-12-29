@@ -165,6 +165,19 @@ fn an_old_note_never_replaces_what_the_new_version_got_since() {
 }
 
 #[test]
+fn a_refused_switch_replaces_nothing() {
+    let rig = rig();
+    rig.read(&[GAME, NIGHTLY]);
+    rig.fill(GAME, "one");
+    rig.fill(NIGHTLY, "two");
+    asked(&rig);
+    rig.saved.switch_was_refused(HOST, GAME);
+    assert_eq!(leaves(&rig, &[NIGHTLY], &[]), Departure::Unclear);
+    let both = [filled("one"), filled("two")];
+    assert_eq!(held_at(&rig, [GAME, NIGHTLY]), both);
+}
+
+#[test]
 fn a_switch_that_never_came_replaces_nothing_later() {
     let rig = rig();
     rig.read(&[GAME]);

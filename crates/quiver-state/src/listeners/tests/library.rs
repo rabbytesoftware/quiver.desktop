@@ -7,6 +7,7 @@ use crate::core_api::ApiResult;
 use crate::domain::LOCAL_CONNECTION_ID;
 use crate::library::tree::fixtures::{folder, tree};
 use crate::library::tree::{LibraryTree, TreeNode};
+use crate::saved_settings::SavedArrow;
 use crate::store::CatalogStatus;
 
 const LONGEST_WAIT: Duration = Duration::from_secs(10);
@@ -296,5 +297,6 @@ async fn a_removal_asked_for_here_is_never_taken_for_a_switch() {
     }
     rig.wait_arrows(|arrows| arrows.entry("a@v1").is_none())
         .await;
-    assert_eq!(rig.saved.of("local", "a@nightly").values.len(), 0);
+    let next = rig.saved.of("local", "a@nightly");
+    assert_eq!(next, SavedArrow::default());
 }

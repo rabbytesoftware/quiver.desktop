@@ -191,8 +191,11 @@ fn an_extension_is_nothing_that_needs_its_app() {
         ..game(S::Ready)
     };
     let management = Management::all_of(&extended, None, &library);
-    assert_eq!(management.len(), 1);
-    assert!(management[0].is_possible());
+    let uninstall = Management {
+        removal: Removal::Uninstall,
+        used_by: 0,
+    };
+    assert_eq!(management, [uninstall]);
     assert_eq!(DependencyLine::used_by(&extended, &library), []);
     let sections = settings_sections(&extended, &library);
     assert!(!sections.contains(&SettingsSection::Dependencies));
