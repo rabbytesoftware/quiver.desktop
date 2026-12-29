@@ -16,6 +16,8 @@ use crate::saved_settings::SavedSettings;
 use crate::store::{ArrowStore, StatusStore};
 use crate::transport::ws_manager::WsManager;
 
+pub(super) const NOW: i64 = 1_772_721_300_000;
+
 pub(super) struct Rig {
     pub(super) api: FakeCoreApi,
     pub(super) backend: Arc<FakeBackend>,
@@ -57,6 +59,7 @@ impl Rig {
                 park,
             }),
             announced_rows: self.announced_rows.clone(),
+            now: Arc::new(|| NOW),
         })
         .await
     }

@@ -2,7 +2,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use super::StepStatus;
+use super::{StepDownload, StepStatus};
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StepProgress {
@@ -17,6 +17,8 @@ pub struct StepProgress {
     pub note: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub download: Option<StepDownload>,
 }
 
 impl fmt::Debug for StepProgress {
@@ -32,6 +34,7 @@ impl fmt::Debug for StepProgress {
             error,
             note,
             output,
+            download,
         } = self;
         f.debug_struct("StepProgress")
             .field("index", index)
@@ -41,6 +44,7 @@ impl fmt::Debug for StepProgress {
             .field("error", error)
             .field("note", note)
             .field("has_output", &output.is_some())
+            .field("download", download)
             .finish()
     }
 }

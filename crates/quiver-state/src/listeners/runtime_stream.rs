@@ -1,12 +1,17 @@
+use std::sync::Arc;
+
 use quiver_core_client::malformed;
 use serde_json::Value;
+use tokio::sync::Notify;
 
+use super::now::Now;
+use super::runtimes::RUNTIME_ENDPOINT;
 use crate::domain::{LastReturn, Outcome, RuntimeUpdate};
+use crate::downloads::DownloadStore;
 use crate::dto::runtime::{to_runtime_update, RuntimeUpdateDto};
 use crate::store::ArrowStore;
 use crate::transport::ws_manager::{is_reconnect_sentinel, Subscription, WsManager};
 
-const RUNTIME_ENDPOINT: &str = "/v0/runtime";
 const UPDATE: &str = "update";
 
 fn is_successful_update(last_return: Option<&LastReturn>) -> bool {
@@ -23,35 +28,50 @@ fn read_update(data: &Value) -> Option<RuntimeUpdate> {
         .map(to_runtime_update)
 }
 
-fn on_runtime_frame(
-    arrows: &ArrowStore,
-    data: &Value,
-) {
-    if is_reconnect_sentinel(data) {
-        return;
-    }
-    let Some(update) = read_update(data) else {
-        return;
-    };
-    let was_running = arrows
-        .entry(&update.namespace)
-        .is_some_and(|entry| entry.active_run.is_some());
-    let ended = was_running && update.active_run.is_none();
-    let finished_update = ended && is_successful_update(update.last_return.as_ref());
-    arrows.apply_runtime_update(update);
-    if finished_update {
-        arrows.refresh_catalog();
-    }
+pub(super) struct RuntimeStream {
+    pub(super) arrows: ArrowStore,
+    pub(super) downloads: DownloadStore,
+    pub(super) host: String,
+    pub(super) now: Now,
+    pub(super) reconnected: Arc<Notify>,
 }
 
-pub(super) fn open_runtime(
-    ws: &WsManager,
-    arrows: &ArrowStore,
-) -> Subscription {
-    let arrows = arrows.clone();
-    ws.subscribe(RUNTIME_ENDPOINT, move |data| {
-        on_runtime_frame(&arrows, data)
-    })
+impl RuntimeStream {
+    fn on_frame(
+        &self,
+        data: &Value,
+    ) {
+        if is_reconnect_sentinel(data) {
+            self.reconnected.notify_one();
+            return;
+        }
+        let Some(update) = read_update(data) else {
+            return;
+        };
+        self.downloads.hear(&self.host, &update, (self.now)());
+        self.show(update);
+    }
+
+    fn show(
+        &self,
+        update: RuntimeUpdate,
+    ) {
+        let entry = self.arrows.entry(&update.namespace);
+        let was_running = entry.is_some_and(|entry| entry.active_run.is_some());
+        let ended = was_running && update.active_run.is_none();
+        let finished_update = ended && is_successful_update(update.last_return.as_ref());
+        self.arrows.apply_runtime_update(update);
+        if finished_update {
+            self.arrows.refresh_catalog();
+        }
+    }
+
+    pub(super) fn open(
+        self,
+        ws: &WsManager,
+    ) -> Subscription {
+        ws.subscribe(RUNTIME_ENDPOINT, move |data| self.on_frame(data))
+    }
 }
 
 #[cfg(test)]

@@ -45,6 +45,7 @@ pub async fn follow(
                 services.key_value.clone(),
                 LOCAL_CONNECTION_ID,
             )),
+            now: Arc::new(|| 0),
         };
         (setup_listeners(deps), model.handle().clone())
     });

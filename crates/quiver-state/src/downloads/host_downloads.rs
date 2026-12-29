@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::tile::{entry_of, tile_of};
-use super::{HeardJobs, OutsideArrows, PendingMove};
+use super::{HeardJobs, OutsideArrows, PendingMove, UnderWay};
 use crate::arrow_details::release_variables::is_self_arrow;
 use crate::console::frames::parse_rfc3339_ms;
 use crate::domain::{
@@ -19,6 +19,7 @@ pub struct HostDownloads {
     pub closed_failures: HashSet<String>,
     pub last_returns: HashMap<String, BTreeMap<String, LastReturn>>,
     pub outside: OutsideArrows,
+    pub under_way: UnderWay,
 }
 
 fn moment(at: Option<&str>) -> Option<i64> {

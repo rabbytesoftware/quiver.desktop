@@ -303,6 +303,7 @@ fn progress(
                 error: None,
                 note: None,
                 output: None,
+                download: None,
             }
         })
         .collect()

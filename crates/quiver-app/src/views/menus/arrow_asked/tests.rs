@@ -231,7 +231,10 @@ async fn a_card_that_spells_the_arrow_differently_removes_the_same_row(cx: &mut 
         assert!(arrows.begin_removal(ROW, Removal::Uninstall).is_some());
     });
     asking.ask().await;
-    assert_eq!(asking.menu.labels(), ["Open", "Settings…"]);
+    assert_eq!(
+        asking.menu.labels(),
+        ["Open", "Start", "Settings…", "Inspect…"]
+    );
 }
 
 #[gpui::test]

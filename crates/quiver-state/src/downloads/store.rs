@@ -5,7 +5,9 @@ use tokio::sync::futures::Notified;
 use tokio::sync::Notify;
 
 use super::{HostDownloads, OutsideRead, PendingMove};
-use crate::domain::{DownloadJob, DownloadProgress, DownloadQueue, DownloadStage, LastReturn};
+use crate::domain::{
+    DownloadJob, DownloadProgress, DownloadQueue, DownloadStage, LastReturn, RuntimeUpdate,
+};
 use crate::observable::Store;
 
 #[derive(Clone, Default)]
@@ -94,6 +96,33 @@ impl DownloadStore {
             downloads.queue = queue;
             downloads.is_known = true;
             downloads.has_failed = false;
+        });
+    }
+
+    pub fn hear(
+        &self,
+        host: &str,
+        update: &RuntimeUpdate,
+        now_ms: i64,
+    ) {
+        self.change(host, |downloads| downloads.under_way.hear(update, now_ms));
+    }
+
+    pub fn begin_runtimes(
+        &self,
+        host: &str,
+    ) {
+        self.change(host, |downloads| downloads.under_way.begin_read());
+    }
+
+    pub fn read_runtimes(
+        &self,
+        host: &str,
+        runtimes: &[RuntimeUpdate],
+        now_ms: i64,
+    ) {
+        self.change(host, |downloads| {
+            downloads.under_way.read(runtimes, now_ms);
         });
     }
 

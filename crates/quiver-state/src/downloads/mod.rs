@@ -16,6 +16,7 @@ mod page;
 mod reorder;
 mod store;
 mod tile;
+mod under_way;
 mod words;
 
 pub use actions::DownloadActions;
@@ -34,4 +35,5 @@ pub use outside::{outside_to_read, OutsideArrow, OutsideArrows, OutsideRead, Rea
 pub use page::{current_share, downloads_page, DownloadsPage};
 pub use reorder::{drop_card, DropTarget, PendingMove};
 pub use store::DownloadStore;
+pub use under_way::{EndedRun, RunUnderWay, UnderWay};
 pub use words::CardFacts;

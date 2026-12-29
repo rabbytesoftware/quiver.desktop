@@ -13,6 +13,7 @@ pub(crate) fn example_step(
         error: None,
         note: None,
         output: None,
+        download: None,
     }
 }
 

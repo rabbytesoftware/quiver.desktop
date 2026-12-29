@@ -5,7 +5,7 @@ use crate::core_api::CoreApi;
 use crate::downloads::DownloadStore;
 use crate::library::LibraryStore;
 use crate::listeners::announce::SelfAnnounceHook;
-use crate::listeners::AnnouncedRows;
+use crate::listeners::{AnnouncedRows, Now};
 use crate::persistence::{EntityCache, KeyValueStore};
 use crate::queries::{Host, QueryClient};
 use crate::saved_settings::SavedSettings;
@@ -27,4 +27,5 @@ pub struct ListenerDeps {
     pub queries: Option<QueryClient>,
     pub announce: Arc<dyn SelfAnnounceHook>,
     pub announced_rows: Arc<AnnouncedRows>,
+    pub now: Now,
 }

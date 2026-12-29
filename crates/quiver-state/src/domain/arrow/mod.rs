@@ -3,10 +3,12 @@ mod arrow_entry;
 mod arrow_origin;
 mod arrow_surface;
 mod auto_made;
+mod download_state;
 mod inference_confidence;
 mod last_return;
 mod outcome;
 mod runtime_update;
+mod step_download;
 mod step_progress;
 mod step_status;
 mod surface_mode;
@@ -16,10 +18,12 @@ pub use arrow_entry::ArrowEntry;
 pub use arrow_origin::ArrowOrigin;
 pub use arrow_surface::ArrowSurface;
 pub use auto_made::AutoMade;
+pub use download_state::DownloadState;
 pub use inference_confidence::InferenceConfidence;
 pub use last_return::LastReturn;
 pub use outcome::Outcome;
 pub use runtime_update::RuntimeUpdate;
+pub use step_download::StepDownload;
 pub use step_progress::StepProgress;
 pub use step_status::StepStatus;
 pub use surface_mode::SurfaceMode;
@@ -87,10 +91,11 @@ mod tests {
             error: None,
             note: None,
             output: Some("hunter2".into()),
+            download: None,
         };
         assert_eq!(
             format!("{step:?}"),
-            r#"StepProgress { index: 0, title: "Unpack", status: Failed, step_type: "run", error: None, note: None, has_output: true }"#
+            r#"StepProgress { index: 0, title: "Unpack", status: Failed, step_type: "run", error: None, note: None, has_output: true, download: None }"#
         );
     }
 

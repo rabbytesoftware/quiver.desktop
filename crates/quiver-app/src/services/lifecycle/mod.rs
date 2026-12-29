@@ -40,7 +40,7 @@ use crate::services::own_release::ReleaseOfThisApp;
 use crate::services::release_vars::ReleaseSource;
 use crate::services::saved_files::{ArrowSettingsFile, LibraryFile};
 use crate::services::settings::{FileKeyValue, FileSettings};
-use crate::services::{Error, Result};
+use crate::services::{system_time, Error, Result};
 
 use self::no_pages::NoPages;
 pub use self::services_config::ServicesConfig;
@@ -185,6 +185,7 @@ impl AppServices {
             queries: Some(queries.clone()),
             announce: Arc::new(NoAnnounce),
             announced_rows,
+            now: Arc::new(system_time),
         })
         .await;
         if config.start_local {

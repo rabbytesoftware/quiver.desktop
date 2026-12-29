@@ -9,7 +9,6 @@ mod pressed;
 mod prompt;
 mod row;
 mod selecting;
-mod system_time;
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -31,13 +30,13 @@ use quiver_ui::{
 
 use crate::bridge::follow_store;
 use crate::model::AppModel;
+use crate::services::system_time;
 use crate::shell;
 use crate::views::screen_probe;
 
 use drag::Drag;
 use effects::exec_id;
 use log_list::LogList;
-use system_time::system_time;
 
 pub struct ConsoleDock {
     app: Entity<AppModel>,

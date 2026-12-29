@@ -19,6 +19,7 @@ pub(crate) mod saved_files;
 mod secrets;
 mod settings;
 pub mod system_menu;
+mod system_time;
 pub(crate) mod termination;
 mod tone;
 #[cfg(target_os = "linux")]
@@ -38,6 +39,7 @@ pub use lifecycle::{AppServices, ServicesConfig};
 pub use release_vars::{BuildInfo, NativeReleaseSource, ReleaseSource};
 pub use secrets::KeyringSecrets;
 pub use settings::{FileKeyValue, FileSettings};
+pub use system_time::system_time;
 pub use tone::tone_of;
 #[cfg(target_os = "linux")]
 pub(crate) use x11_windows::X11Windows;

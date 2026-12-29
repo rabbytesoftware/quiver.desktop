@@ -1,6 +1,8 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use tokio::sync::Notify;
+
 use super::{open_refreshed, Lifecycle, ListenerDeps, PendingGuard, Streams};
 use crate::connection::ConnectionsSnapshot;
 use crate::domain::ConnectionStatus;
@@ -11,7 +13,8 @@ use crate::listeners::host_link::HostLink;
 use crate::listeners::known_starts::KnownStarts;
 use crate::listeners::last_returns::LastReturns;
 use crate::listeners::library_keeper::LibraryKeeper;
-use crate::listeners::runtime_stream::open_runtime;
+use crate::listeners::runtime_stream::RuntimeStream;
+use crate::listeners::runtimes::Runtimes;
 use crate::listeners::tree_follower::TreeFollower;
 
 pub(super) struct Listening {
@@ -162,13 +165,29 @@ impl Listening {
         let keeper = LibraryKeeper::new(deps.saved.clone(), deps.downloads.clone(), tree);
         let listed = snapshot.connections.iter().map(|host| host.id.clone());
         keeper.connected(&listed.collect());
+        let reconnected = Arc::new(Notify::new());
         let streams = Streams {
             _arrow: open_catalog(deps, &self.generation, link, keeper.clone()),
             _refresh: deps
                 .queries
                 .as_ref()
                 .map(|queries| open_refreshed(&deps.ws, queries)),
-            _runtime: open_runtime(&deps.ws, &deps.arrows),
+            _runtime: RuntimeStream {
+                arrows: deps.arrows.clone(),
+                downloads: deps.downloads.clone(),
+                host: snapshot.active_id.clone(),
+                now: deps.now.clone(),
+                reconnected: reconnected.clone(),
+            }
+            .open(&deps.ws),
+            runtimes: Runtimes {
+                api: deps.api.clone(),
+                downloads: deps.downloads.clone(),
+                host: snapshot.active_id.clone(),
+                now: deps.now.clone(),
+                reconnected,
+            }
+            .open(),
             _downloads: open_downloads(
                 deps.api.clone(),
                 deps.ws.clone(),
