@@ -67,18 +67,17 @@ async fn a_program_without_output_leaves_the_error_of_its_step() {
     wait_reason(&rig, "exit status 1").await;
 }
 
-#[tokio::test]
-async fn an_answer_that_did_not_come_is_asked_for_again_on_a_new_connection() {
+#[tokio::test(start_paused = true)]
+async fn an_answer_that_did_not_come_is_asked_for_again() {
     let rig = rig();
     rig.api.route(Method::Get, RUNTIMES, json!([failed("1")]));
     rig.api.route_fn(Method::Get, OUTPUT, |_| async {
         Err(ApiError::transport("connection reset"))
     });
     let _l = rig.ready().await;
-    rig.api.wait_call(Method::Get, OUTPUT).await;
+    let asked = format!("{OUTPUT}?method=install");
+    rig.api.wait_call(Method::Get, &asked).await;
     assert_eq!(reason(&rig), None);
     prints(&rig, "No space left\n");
-    let arrow = rig.api.wait_stream("/v0/arrow", 0).await;
-    arrow.send_json(json!({"reconnected": true}));
     wait_reason(&rig, "No space left").await;
 }

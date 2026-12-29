@@ -2,7 +2,6 @@ use std::sync::Arc;
 
 use tokio::task::JoinHandle;
 
-use super::library_keeper::LibraryKeeper;
 use crate::core_api::CoreApi;
 use crate::domain::LastReturn;
 use crate::downloads::DownloadStore;
@@ -13,7 +12,7 @@ use crate::{Error, Result};
 pub(super) struct PrintedReasons {
     pub(super) api: Arc<dyn CoreApi>,
     pub(super) downloads: DownloadStore,
-    pub(super) keeper: LibraryKeeper,
+    pub(super) host: String,
 }
 
 fn is_final(err: &Error) -> bool {
@@ -27,14 +26,14 @@ impl PrintedReasons {
         last: &LastReturn,
     ) -> Result<Option<String>> {
         let pinned = self.api.pin().await;
-        if pinned.host != self.keeper.host() {
+        if pinned.host != self.host {
             return Err(Error::HostChanged);
         }
         fetch_last_printed(pinned.api.as_ref(), row, last.method_name()).await
     }
 
     async fn read_all(&self) -> Result<()> {
-        let host = self.keeper.host();
+        let host = &self.host;
         let next = || {
             self.downloads
                 .read(host, |downloads| downloads.run_to_read())
@@ -61,7 +60,6 @@ impl PrintedReasons {
         let mut runs = self.downloads.store().subscribe();
         let mut backoff = Backoff::default();
         loop {
-            let connection = self.keeper.connection();
             let is_unanswered = self.read_all().await.is_err();
             if !is_unanswered {
                 backoff.reset();
@@ -69,7 +67,6 @@ impl PrintedReasons {
             let changed = tokio::select! {
                 () = backoff.wait(), if is_unanswered => Ok(()),
                 changed = runs.changed() => changed,
-                () = self.keeper.wait_for_a_connection_after(connection) => Ok(()),
             };
             if changed.is_err() {
                 return;

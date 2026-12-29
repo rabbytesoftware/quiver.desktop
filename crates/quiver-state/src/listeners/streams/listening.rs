@@ -190,7 +190,7 @@ impl Listening {
             printed_reasons: PrintedReasons {
                 api: deps.api.clone(),
                 downloads: deps.downloads.clone(),
-                keeper: keeper.clone(),
+                host: keeper.host().into(),
             }
             .open(),
             known_starts: KnownStarts {
