@@ -20,8 +20,22 @@ impl Shared {
         self.control.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(super) fn ask(&self) -> SearchAsk {
-        self.ctl().ask.clone()
+    pub(super) fn ask_of_the_query(
+        &self,
+        generation: u64,
+    ) -> Option<SearchAsk> {
+        let control = self.ctl();
+        let is_asked = control.is_asked(generation);
+        is_asked.then(|| control.ask.clone())
+    }
+
+    pub(super) fn ask_of_the_pass(
+        &self,
+        generation: u64,
+    ) -> Option<SearchAsk> {
+        let control = self.ctl();
+        let is_current = control.is_current(generation);
+        is_current.then(|| control.ask.clone())
     }
 
     pub(super) fn take_ask(
@@ -50,7 +64,7 @@ impl Shared {
         change: impl FnOnce(&SearchStore),
     ) {
         let control = self.ctl();
-        if !control.disposed && control.query_generation == generation {
+        if control.is_asked(generation) {
             change(&self.store);
         }
     }
@@ -84,19 +98,16 @@ impl Shared {
         generation: u64,
     ) {
         tokio::time::sleep(IDLE_BEFORE_PASS).await;
-        if self.is_current(generation) {
-            self.start_pass(generation).await;
-        }
+        self.start_pass(generation).await;
     }
 
     pub(super) async fn start_pass(
         self: Arc<Self>,
         generation: u64,
     ) {
-        let ask = self.ask();
-        if is_blank(&ask.words) {
+        let Some(ask) = self.ask_of_the_pass(generation) else {
             return;
-        }
+        };
         let started = self.ask_the_network(ask).await;
         let Some(started) = started else { return };
         let job = SearchJob {

@@ -45,6 +45,13 @@ impl Control {
         self.cancel_pass();
     }
 
+    pub(super) fn is_asked(
+        &self,
+        generation: u64,
+    ) -> bool {
+        !self.disposed && self.query_generation == generation
+    }
+
     pub(super) fn is_current(
         &self,
         generation: u64,

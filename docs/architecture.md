@@ -92,6 +92,8 @@ What the store keeps, and why:
 - Restoring a page isn't a new search. The local lane runs again, and the network isn't asked.
 - New words cancel both lanes. Enter cancels only the network pass, so the local answer that is on its way still counts.
   That is why `Control` has two generation counters.
+- An ask runs as a task of its own and takes its words only while its counter still holds. Words that were replaced
+  before its turn came are never asked, and it never asks for the words that replaced them.
 - Closing the stream is how a pass is cancelled. quiver.core has no request for it.
 - Neither lane names a platform. `SearchPage` leaves out what isn't made for the host in use (`library/listing.rs`), as
   Discover does, unless the setting lists it. Both get the platform from `AppModel::lists_only_for`. The local lane asks for
