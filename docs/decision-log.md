@@ -1649,3 +1649,10 @@ which ports a start opens are read from the steps, in `domain` and `consent`.
 - Whether a row can be started needs its manifest, which the library doesn't have. It is read once for each
   version and kept with the row. Until then the row and its card offer Start, and quiver.core
   refuses what can't.
+
+## 2026-12-29 — An app that was opened by hand
+
+quiver.core shows an app that nobody started through it as `running`: an `_execute` with a `pid` and without steps. It
+allows for it what it allows at rest, because an app that asks for its own update is always open. So Switch, Uninstall
+and Update stay as they are at rest, and Stop is there too. With an update, Update is the main button of the banner and
+Stop the icon beside it. A run that Quiver started has steps, so a Core that doesn't show such apps changes nothing.

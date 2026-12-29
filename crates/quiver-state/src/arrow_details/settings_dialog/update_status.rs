@@ -17,7 +17,11 @@ fn is_accepted_now(
 ) -> bool {
     let is_free = job.is_none() && detail.beside_run.is_none();
     let situation = Situation::of(detail, job);
-    is_free && matches!(situation, Situation::UpdateAvailable | Situation::Running)
+    let takes_updates = matches!(
+        situation,
+        Situation::UpdateAvailable | Situation::OpenWithUpdate | Situation::Running
+    );
+    is_free && takes_updates
 }
 
 impl UpdateStatus {

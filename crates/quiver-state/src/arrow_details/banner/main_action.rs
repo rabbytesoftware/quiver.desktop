@@ -6,7 +6,7 @@ fn usual(situation: Situation) -> Option<Action> {
         Situation::NotInstalled => Some(Action::Install),
         Situation::Uninstalled => Some(Action::Reinstall),
         Situation::Installed => Some(Action::Start),
-        Situation::UpdateAvailable => Some(Action::Update),
+        Situation::UpdateAvailable | Situation::OpenWithUpdate => Some(Action::Update),
         Situation::Running | Situation::MethodBeside | Situation::NeedsAttention => {
             Some(Action::Stop)
         }

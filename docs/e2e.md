@@ -79,7 +79,7 @@ install themes another way. The stand-in answers GitHub's search for a topic wit
 The scenarios in `scenarios/versions` use `e2e-app`, which has a desktop entry and a command and says its release when it
 is opened. A switch renames the folder of an arrow to its new name.
 `e2e-replaced` brings its app in a folder of its own with a `portable` step, so its update replaces the whole folder while the
-app is open. The app that is open runs on.
+app is open. The app that is open runs on. It needs a Core that shows an app somebody opened by hand.
 
 `own_desktop_channel` switches the desktop itself, whose release is a script that starts the same program. `own_core_channel`
 needs a Core that switches its own row.

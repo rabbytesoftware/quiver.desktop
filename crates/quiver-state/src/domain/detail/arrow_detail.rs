@@ -58,6 +58,12 @@ pub struct ArrowDetail {
 }
 
 impl ArrowDetail {
+    pub fn is_only_open(&self) -> bool {
+        let run = self.active_run.as_ref();
+        let is_open = run.is_some_and(ActiveRun::was_opened_by_hand);
+        is_open && self.state == ArrowState::Running && self.beside_run.is_none()
+    }
+
     pub fn has_update(&self) -> bool {
         self.state == ArrowState::Outdated || self.available.is_some()
     }

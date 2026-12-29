@@ -78,7 +78,13 @@ fn icons(
     let can_start = is_installed && main != Some(&Action::Start);
     let is_at_rest = is_installed || situation == Situation::NotInstalled;
     let can_add = is_at_rest && !is_kept;
-    [(can_start, Action::Start), (can_add, Action::AddToLibrary)]
+    let can_stop = situation == Situation::OpenWithUpdate;
+    let offered = [
+        (can_start, Action::Start),
+        (can_stop, Action::Stop),
+        (can_add, Action::AddToLibrary),
+    ];
+    offered
         .into_iter()
         .filter_map(|(is_offered, action)| is_offered.then_some(action))
         .collect()
@@ -96,14 +102,16 @@ fn menu(
     };
     match situation {
         Situation::Installed | Situation::UpdateAvailable => methods().collect(),
-        Situation::Running => [Action::Restart].into_iter().chain(methods()).collect(),
+        Situation::Running | Situation::OpenWithUpdate => {
+            [Action::Restart].into_iter().chain(methods()).collect()
+        }
         _ => Vec::new(),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::example_game::{game, run, with_update, PLATFORM};
+    use super::super::example_game::{game, opened_by_hand, run, with_update, PLATFORM};
     use super::*;
     use crate::domain::ArrowState;
 
@@ -155,6 +163,22 @@ mod tests {
             without_execute.targets[0].lifecycle.execute = vec![];
             assert_eq!(offered(&without_execute), expected);
         }
+    }
+
+    #[test]
+    fn an_app_opened_by_hand_takes_its_update_first_and_can_be_stopped() {
+        let opened = |detail| ArrowDetail {
+            active_run: Some(opened_by_hand()),
+            ..detail
+        };
+        let beside = ["announce", "backup", "map"].map(method);
+        let mut running = vec![Action::Stop, Action::Restart];
+        running.extend(beside.clone());
+        assert_eq!(offered(&opened(game(ArrowState::Running))), running);
+        let mut updating = vec![Action::Update, Action::Stop, Action::Restart];
+        updating.extend(beside);
+        let behind = opened(with_update(ArrowState::Running));
+        assert_eq!(offered(&behind), updating);
     }
 
     #[test]

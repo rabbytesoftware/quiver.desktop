@@ -8,6 +8,7 @@ pub enum Situation {
     Installed,
     UpdateAvailable,
     Running,
+    OpenWithUpdate,
     MethodBeside,
     NeedsAttention,
     Working,
@@ -31,6 +32,16 @@ fn at_rest(
     }
 }
 
+fn while_it_runs(
+    detail: &ArrowDetail,
+    job: Option<&DownloadJob>,
+) -> Situation {
+    match detail.is_only_open() && job.is_none() && detail.has_update() {
+        true => Situation::OpenWithUpdate,
+        false => Situation::Running,
+    }
+}
+
 impl Situation {
     pub fn of(
         detail: &ArrowDetail,
@@ -44,7 +55,7 @@ impl Situation {
             ArrowState::Removed => Self::Uninstalled,
             ArrowState::Ready | ArrowState::Outdated => at_rest(detail, job),
             ArrowState::Running if detail.beside_run.is_some() => Self::MethodBeside,
-            ArrowState::Running => Self::Running,
+            ArrowState::Running => while_it_runs(detail, job),
             ArrowState::Detached => Self::NeedsAttention,
             ArrowState::Installing
             | ArrowState::Updating

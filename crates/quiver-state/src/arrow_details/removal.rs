@@ -21,9 +21,8 @@ fn is_busy(
     detail: &ArrowDetail,
     job: Option<&DownloadJob>,
 ) -> bool {
-    detail.active_run.is_some()
-        || detail.beside_run.is_some()
-        || job.is_some_and(|job| job.stage.has_started())
+    let has_run = detail.active_run.is_some() || detail.beside_run.is_some();
+    (has_run && !detail.is_only_open()) || job.is_some_and(|job| job.stage.has_started())
 }
 
 pub fn offered_removals(
@@ -38,7 +37,11 @@ pub fn offered_removals(
     }
     let can_leave = detail.user_installed && job.is_none();
     let leaves = can_leave.then_some(Removal::RemoveFromLibrary);
-    match detail.state {
+    let state = match detail.is_only_open() {
+        true => ArrowState::Ready,
+        false => detail.state,
+    };
+    match state {
         ArrowState::Ready | ArrowState::Outdated => {
             let leaves = leaves.filter(|_| uninstall_went_wrong(detail));
             [Some(Removal::Uninstall), leaves]
@@ -94,6 +97,7 @@ pub fn can_still_go(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arrow_details::banner::example_game::opened_by_hand;
     use crate::domain::{ActiveRun, DownloadStage, LastReturn};
     use ArrowState as S;
 
@@ -261,6 +265,27 @@ mod tests {
         };
         for shown in [beside, own] {
             assert_eq!(offered_removals(&shown, None), NONE);
+        }
+    }
+
+    #[test]
+    fn an_app_opened_by_hand_is_uninstalled_as_at_rest() {
+        let opened = |detail| ArrowDetail {
+            active_run: Some(opened_by_hand()),
+            ..detail
+        };
+        let beside = ArrowDetail {
+            beside_run: Some(ActiveRun::default()),
+            ..opened(detail(S::Running))
+        };
+        let failed = after(S::Running, "_uninstall", Outcome::Failed);
+        for (shown, offered) in [
+            (opened(detail(S::Running)), UNINSTALLED),
+            (opened(failed), BOTH),
+            (opened(detail(S::Updating)), NONE),
+            (beside, NONE),
+        ] {
+            assert_eq!(offered_removals(&shown, None), offered, "{:?}", shown.state);
         }
     }
 

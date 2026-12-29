@@ -1,10 +1,15 @@
 use super::{ActiveRun, ArrowState, LastReturn};
 
 const OWN_METHOD: char = '_';
+const EXECUTE: &str = "_execute";
 
 impl ActiveRun {
     pub fn method_name(&self) -> &str {
         self.method.trim_start_matches(OWN_METHOD)
+    }
+
+    pub fn was_opened_by_hand(&self) -> bool {
+        self.method == EXECUTE && self.pid.is_some() && self.steps.is_empty()
     }
 }
 
@@ -39,6 +44,7 @@ impl ArrowState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::{example_steps, StepStatus};
 
     #[test]
     fn a_run_is_called_by_its_methods_name_whatever_core_puts_before_it() {
@@ -57,6 +63,30 @@ mod tests {
             };
             assert_eq!([run.method_name(), last.method_name()], [expected; 2]);
         }
+    }
+
+    #[test]
+    fn only_a_program_without_steps_was_opened_by_hand() {
+        let opened = ActiveRun {
+            method: "_execute".into(),
+            pid: Some(7),
+            ..ActiveRun::default()
+        };
+        let started = ActiveRun {
+            steps: example_steps(&[StepStatus::Running]),
+            ..opened.clone()
+        };
+        let begun = ActiveRun {
+            pid: None,
+            ..opened.clone()
+        };
+        let stop = ActiveRun {
+            method: "_stop".into(),
+            ..opened.clone()
+        };
+        let runs = [opened, started, begun, stop];
+        let found = runs.map(|run| run.was_opened_by_hand());
+        assert_eq!(found, [true, false, false, false]);
     }
 
     #[test]

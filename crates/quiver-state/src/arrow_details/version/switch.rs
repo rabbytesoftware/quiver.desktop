@@ -18,10 +18,10 @@ pub fn switch_affordance(
         return SwitchAffordance::Hidden;
     }
     let has_run = detail.active_run.is_some() || detail.beside_run.is_some();
-    let is_busy = !is_at_rest(detail.state) || has_run || job.is_some();
-    match is_busy {
-        true => SwitchAffordance::Disabled,
-        false => SwitchAffordance::Enabled,
+    let is_free = detail.is_only_open() || (is_at_rest(detail.state) && !has_run);
+    match is_free && job.is_none() {
+        true => SwitchAffordance::Enabled,
+        false => SwitchAffordance::Disabled,
     }
 }
 
@@ -42,6 +42,7 @@ pub fn is_older(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arrow_details::banner::example_game::opened_by_hand;
     use crate::arrow_details::channel::ChannelKind;
     use crate::domain::{ActiveRun, ArrowChannel, ChannelKind as WireKind};
 
@@ -85,6 +86,24 @@ mod tests {
             switch_affordance(&detail(S::Ready), Some(&DownloadJob::default())),
             SwitchAffordance::Disabled
         );
+    }
+
+    #[test]
+    fn an_app_opened_by_hand_can_be_switched_as_at_rest() {
+        use ArrowState as S;
+        use SwitchAffordance::{Disabled, Enabled};
+        for (state, job, expected) in [
+            (S::Running, None, Enabled),
+            (S::Running, Some(DownloadJob::default()), Disabled),
+            (S::Stopping, None, Disabled),
+        ] {
+            let opened = ArrowDetail {
+                active_run: Some(opened_by_hand()),
+                ..detail(state)
+            };
+            let found = switch_affordance(&opened, job.as_ref());
+            assert_eq!(found, expected, "{state:?}");
+        }
     }
 
     #[test]

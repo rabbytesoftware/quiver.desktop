@@ -85,6 +85,14 @@ pub(crate) fn run(method: &str) -> ActiveRun {
     }
 }
 
+pub(crate) fn opened_by_hand() -> ActiveRun {
+    ActiveRun {
+        method: "_execute".into(),
+        pid: Some(7),
+        ..ActiveRun::default()
+    }
+}
+
 pub(crate) fn job(
     verb: DownloadVerb,
     stage: DownloadStage,
