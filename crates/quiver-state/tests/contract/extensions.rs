@@ -6,7 +6,7 @@ pub const CHECKS: &[Check] = &[("accepted_types.json", |example| {
     assert_reads(example, crowbar_types());
 })];
 
-fn accepted_type(
+pub fn accepted_type(
     key: &str,
     label: &str,
     plural: &str,

@@ -1,6 +1,5 @@
 mod action;
 mod action_row;
-mod custom_method;
 #[cfg(test)]
 #[path = "example_game_tests.rs"]
 pub(crate) mod example_game;
@@ -15,7 +14,6 @@ mod step_preview;
 
 pub use action::{Action, EXECUTE, INSTALL, STOP, UNINSTALL, UPDATE};
 pub use action_row::{action_row, ActionRow};
-pub use custom_method::{available_methods, custom_methods, CustomMethod};
 pub use job_progress::{has_started, job_block};
 pub use main_action::main_action;
 pub use offer::Offer;

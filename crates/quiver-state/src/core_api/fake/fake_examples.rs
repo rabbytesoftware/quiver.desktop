@@ -104,7 +104,7 @@ impl FakeCoreApi {
             fake.route_status(*method, path, *status, Some(data));
         }
         fake.answer_downloads(&serde_json::from_str(DOWNLOAD_LIST)?);
-        fake.answer_update_with_new_port(
+        fake.answer_update(
             &serde_json::from_str(GAME_DETAIL)?,
             serde_json::from_str(ACCEPTED_JOB)?,
         );

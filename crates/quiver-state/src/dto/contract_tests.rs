@@ -64,11 +64,10 @@ fn a_library_row_keeps_everything_the_list_says() {
             extends: extends_crowbar(),
             parent: Some("github.com/char2cs/crowbar@stable".into()),
             compatible_os: vec!["darwin/arm64".into(), "linux/amd64".into()],
-            startable: Some(false),
             ..ArrowCatalogRecord::default()
         }
     );
-    assert_eq!(records[0].accepts, accepted_types());
+    assert_eq!(records[0].accepts, accepted_types()[..1]);
     assert_eq!(
         (
             records[2].confidence,
@@ -84,18 +83,8 @@ fn a_library_row_keeps_everything_the_list_says() {
 }
 
 #[test]
-fn an_arrow_keeps_its_methods_size_and_platform_warnings() {
+fn an_arrow_keeps_its_size_and_platform_warnings() {
     let game = detail(example!("arrow_detail.json"));
-    let methods = game.methods.unwrap();
-    assert_eq!(
-        methods[2],
-        OfferedMethod {
-            name: "backup".into(),
-            kind: MethodKind::Custom,
-            available_in: vec![ArrowState::Running],
-            consent: Consent::default(),
-        }
-    );
     assert_eq!(
         game.usage,
         Some(Usage {
@@ -127,18 +116,13 @@ fn an_arrow_keeps_its_methods_size_and_platform_warnings() {
 }
 
 #[test]
-fn a_host_that_sends_no_methods_is_told_apart_from_an_arrow_without_any() {
+fn a_parent_accepts_what_an_extension_says_it_is() {
     let parent = detail(example!("arrow_detail_parent.json"));
+    let extension = detail(example!("arrow_detail_extension.json"));
     assert_eq!(
-        (parent.methods, parent.accepts),
-        (Some(vec![]), accepted_types())
+        (parent.accepts, extension.extends),
+        (accepted_types(), extends_crowbar())
     );
-    let extension: ArrowDetailDto = example!("arrow_detail_extension.json");
-    let older = detail(ArrowDetailDto {
-        methods: None,
-        ..extension
-    });
-    assert_eq!((older.methods, older.extends), (None, extends_crowbar()));
 }
 
 #[test]

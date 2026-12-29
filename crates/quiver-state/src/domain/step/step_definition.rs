@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{Overridable, SignalKind, StepBase};
+use super::{Overridable, SignalKind, StepBase, StepInterface};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
@@ -11,6 +11,8 @@ pub enum ArrowStepDefinition {
         command: Overridable<String>,
         elevated: Overridable<bool>,
         timeout: Overridable<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ui: Option<StepInterface>,
     },
     Fetch {
         #[serde(flatten)]
@@ -33,10 +35,14 @@ pub enum ArrowStepDefinition {
     Extract {
         #[serde(flatten)]
         base: StepBase,
+        from: Overridable<String>,
+        to: Overridable<String>,
     },
     Portable {
         #[serde(flatten)]
         base: StepBase,
+        from: Overridable<String>,
+        to: Overridable<String>,
     },
     Expose {
         #[serde(flatten)]
@@ -60,8 +66,8 @@ impl ArrowStepDefinition {
             | Self::Fetch { base, .. }
             | Self::Signal { base, .. }
             | Self::Dependencies { base }
-            | Self::Extract { base }
-            | Self::Portable { base }
+            | Self::Extract { base, .. }
+            | Self::Portable { base, .. }
             | Self::Expose { base }
             | Self::Unexpose { base }
             | Self::Other { base } => &base.title,
@@ -77,6 +83,38 @@ impl ArrowStepDefinition {
             _ => return None,
         };
         text.written().map(String::as_str)
+    }
+
+    pub fn has_interface(&self) -> bool {
+        matches!(self, Self::Run { ui: Some(_), .. })
+    }
+
+    fn texts(&self) -> Vec<&String> {
+        match self {
+            Self::Run { command, ui, .. } => {
+                let folder = ui.as_ref().and_then(|ui| ui.folder.as_ref());
+                command.on_every_platform().chain(folder).collect()
+            }
+            Self::Fetch {
+                url, to, checksum, ..
+            } => [url, to, checksum]
+                .into_iter()
+                .flat_map(Overridable::on_every_platform)
+                .collect(),
+            Self::Extract { from, to, .. } | Self::Portable { from, to, .. } => [from, to]
+                .into_iter()
+                .flat_map(Overridable::on_every_platform)
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    pub fn names(
+        &self,
+        variable: &str,
+    ) -> bool {
+        let reference = format!("${{{variable}}}");
+        self.texts().iter().any(|text| text.contains(&reference))
     }
 }
 
@@ -106,6 +144,39 @@ mod tests {
                 if commands.len() == 2
         ));
         assert_eq!(serde_json::to_value(&step).unwrap(), sent);
+    }
+
+    #[test]
+    fn a_step_names_what_any_platforms_text_of_it_says() {
+        let port = "${PORT}";
+        for (sent, expected) in [
+            (
+                json!({"type": "run", "command": {"default": "a", "windows/amd64": port}}),
+                true,
+            ),
+            (
+                json!({"type": "run", "command": "a", "ui": {"static": port}}),
+                true,
+            ),
+            (json!({"type": "run", "command": "$PORT ${PORTS}"}), false),
+            (
+                json!({"type": "run", "command": "a", "timeout": port}),
+                false,
+            ),
+            (json!({"type": "fetch", "checksum": port}), true),
+            (json!({"type": "extract", "from": port}), true),
+            (json!({"type": "portable", "to": port}), true),
+            (json!({"type": "signal", "signal": "kill"}), false),
+        ] {
+            let mut whole = json!({
+                "title": "", "elevated": false, "timeout": "", "url": "", "to": "",
+                "from": "", "checksum": "", "command": ""
+            });
+            let fields = whole.as_object_mut().unwrap();
+            fields.extend(sent.as_object().unwrap().clone());
+            let step: ArrowStepDefinition = serde_json::from_value(whole).unwrap();
+            assert_eq!(step.names("PORT"), expected, "{sent}");
+        }
     }
 
     #[test]

@@ -3,7 +3,7 @@ use quiver_state::dto::arrow::{ArrowListResponseItemDto, InstalledVersionDto};
 use quiver_state::dto::search::MediaDto;
 
 use super::example::{assert_reads, strings, Check};
-use super::extensions::{crowbar_types, extends_crowbar};
+use super::extensions::{accepted_type, extends_crowbar};
 
 pub const CHECKS: &[Check] = &[("arrow_list.json", |example| {
     assert_reads(example, vec![crowbar(), jira(), blender()]);
@@ -29,16 +29,14 @@ fn crowbar() -> ArrowListResponseItemDto {
             state: ArrowState::Running,
             installed_at: Some("2026-12-20T10:00:00Z".into()),
             last_used_at: Some("2026-12-23T08:00:00Z".into()),
-            startable: Some(true),
         }],
         origin: Some("declared".into()),
         confidence: None,
         extends: None,
-        accepts: Some(crowbar_types()),
+        accepts: Some(vec![accepted_type("extension", "Extension", "Extensions")]),
         parent: None,
         compatible_os: strings(["darwin/arm64", "linux/amd64"]),
         stars: Some(1240),
-        startable: Some(true),
         host_confidence: None,
     }
 }
@@ -56,7 +54,6 @@ fn jira() -> ArrowListResponseItemDto {
             state: ArrowState::Ready,
             installed_at: Some("2026-12-21T09:30:00Z".into()),
             last_used_at: None,
-            startable: Some(false),
         }],
         origin: Some("declared".into()),
         confidence: None,
@@ -65,7 +62,6 @@ fn jira() -> ArrowListResponseItemDto {
         parent: Some("github.com/char2cs/crowbar@stable".into()),
         compatible_os: strings(["darwin/arm64", "linux/amd64"]),
         stars: None,
-        startable: Some(false),
         host_confidence: None,
     }
 }
@@ -83,7 +79,6 @@ fn blender() -> ArrowListResponseItemDto {
             state: ArrowState::Absent,
             installed_at: None,
             last_used_at: None,
-            startable: Some(true),
         }],
         origin: Some("inferred".into()),
         confidence: Some("medium".into()),
@@ -92,7 +87,6 @@ fn blender() -> ArrowListResponseItemDto {
         parent: None,
         compatible_os: strings(["darwin/arm64", "windows/arm64"]),
         stars: Some(0),
-        startable: Some(true),
         host_confidence: Some("high".into()),
     }
 }

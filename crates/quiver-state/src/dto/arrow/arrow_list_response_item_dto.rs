@@ -31,7 +31,5 @@ pub struct ArrowListResponseItemDto {
     #[serde(default)]
     pub stars: Option<u64>,
     #[serde(default)]
-    pub startable: Option<bool>,
-    #[serde(default)]
     pub host_confidence: Option<String>,
 }

@@ -1,6 +1,6 @@
 use super::StepRow;
-use crate::arrow_details::banner::{custom_methods, EXECUTE, INSTALL, STOP, UNINSTALL, UPDATE};
-use crate::arrow_details::steps::{method_names, steps_of};
+use crate::arrow_details::banner::{EXECUTE, INSTALL, STOP, UNINSTALL, UPDATE};
+use crate::arrow_details::steps::{custom_methods, method_names, steps_of};
 use crate::domain::{ArrowDetail, MethodKind};
 use crate::i18n::en::arrow_page::inspect as keys;
 use crate::i18n::{Params, Translator};
@@ -43,7 +43,7 @@ fn available(
     }
     let states: Vec<String> = method
         .available_in
-        .into_iter()
+        .iter()
         .map(|state| state.name().to_string())
         .collect();
     let states = states.join(&tr.t(keys::OR));

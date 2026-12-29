@@ -3,6 +3,7 @@ mod hosts;
 mod library;
 mod lifecycle;
 mod rig;
+mod starts;
 
 use std::sync::Arc;
 

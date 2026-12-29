@@ -8,6 +8,7 @@ use crate::listeners::announce::announce_if_local;
 use crate::listeners::catalog_stream::open_catalog;
 use crate::listeners::download_stream::open_downloads;
 use crate::listeners::host_link::HostLink;
+use crate::listeners::known_starts::KnownStarts;
 use crate::listeners::last_returns::LastReturns;
 use crate::listeners::library_keeper::LibraryKeeper;
 use crate::listeners::runtime_stream::open_runtime;
@@ -179,6 +180,14 @@ impl Listening {
                 api: deps.api.clone(),
                 arrows: deps.arrows.clone(),
                 downloads: deps.downloads.clone(),
+                keeper: keeper.clone(),
+            }
+            .open(),
+            known_starts: KnownStarts {
+                api: deps.api.clone(),
+                arrows: deps.arrows.clone(),
+                cache: deps.cache.clone(),
+                host: deps.host.clone(),
                 keeper,
             }
             .open(),

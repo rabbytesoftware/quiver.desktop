@@ -5,7 +5,6 @@ mod installed_version_dto;
 
 use super::extension::{to_accepted_types, to_extends};
 use super::manifest::{to_arrow_dependencies, to_targets, ArrowDependencyDto, ArrowManifestDto};
-use super::methods::to_offered_methods;
 pub use super::platform_inference::PlatformInferenceDto;
 use super::runtime::to_active_run;
 use super::usage::to_usage;
@@ -49,7 +48,7 @@ fn to_arrow_catalog_record(
         parent: arrow.parent.clone(),
         compatible_os: arrow.compatible_os.clone().unwrap_or_default(),
         stars: arrow.stars,
-        startable: version.startable.or(arrow.startable),
+        start: None,
     }
 }
 
@@ -146,7 +145,6 @@ pub fn to_arrow_detail(
             .map(|(platform, read)| (platform, to_platform_inference(read)))
             .collect(),
         general_warnings: inference.general_warnings.unwrap_or_default(),
-        methods: detail.methods.map(to_offered_methods),
         last_used_at: detail.last_used_at,
         beside_run: None,
         last_beside_return: None,

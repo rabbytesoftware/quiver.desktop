@@ -5,7 +5,6 @@ use quiver_state::dto::usage::UsageDto;
 
 use super::example::{assert_reads, strings, Check};
 use super::extensions::{crowbar_types, extends_crowbar};
-use super::methods::{game_methods, without_consent};
 
 pub const CHECKS: &[Check] = &[
     ("arrow_detail.json", |example| {
@@ -102,7 +101,6 @@ fn game() -> ArrowDetailDto {
         accepts: None,
         parent: None,
         stars: Some(1240),
-        methods: Some(game_methods()),
         usage: Some(usage()),
     }
 }
@@ -131,7 +129,6 @@ fn crowbar() -> ArrowDetailDto {
         accepts: Some(crowbar_types()),
         parent: None,
         stars: None,
-        methods: Some(vec![]),
         usage: None,
     }
 }
@@ -160,10 +157,6 @@ fn jira() -> ArrowDetailDto {
         accepts: None,
         parent: Some("github.com/char2cs/crowbar@stable".into()),
         stars: None,
-        methods: Some(vec![
-            without_consent("install"),
-            without_consent("uninstall"),
-        ]),
         usage: None,
     }
 }

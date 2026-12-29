@@ -10,19 +10,20 @@ pub use consent_port::ConsentPort;
 pub use consent_question::ConsentQuestion;
 pub use covered::uncovered;
 
-use crate::domain::{ArrowDetail, ConsentPermission};
+use crate::arrow_details::steps::ports_of;
+use crate::domain::{ArrowDetail, ConsentPermission, INTERNET};
 
 pub fn asked_by(
     detail: &ArrowDetail,
+    platform: &str,
     method: &str,
-) -> Vec<ConsentPermission> {
-    detail
-        .methods
-        .iter()
-        .flatten()
-        .filter(|offered| offered.name == method && offered.consent.required)
-        .flat_map(|offered| offered.consent.permissions.clone())
-        .collect()
+) -> Option<ConsentPermission> {
+    let ports = ports_of(detail, platform, method);
+    (!ports.is_empty()).then(|| ConsentPermission {
+        kind: INTERNET.into(),
+        arrow: detail.namespace.clone(),
+        ports,
+    })
 }
 
 #[cfg(test)]

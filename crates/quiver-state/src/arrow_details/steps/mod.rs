@@ -5,7 +5,7 @@ mod step_kind;
 mod step_line;
 mod step_title;
 
-pub use declared::{method_names, step_at, steps_of};
+pub use declared::{custom_methods, method_names, ports_of, step_at, steps_of};
 pub use method_step::MethodStep;
 pub use step_fact::StepFact;
 pub use step_kind::StepKind;

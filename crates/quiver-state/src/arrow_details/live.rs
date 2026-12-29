@@ -1,11 +1,6 @@
-use super::banner::EXECUTE;
-use crate::domain::{ArrowDetail, ArrowEntry, OfferedMethod};
+use crate::domain::{ArrowDetail, ArrowEntry};
 
 pub fn known_by_row(row: &ArrowEntry) -> ArrowDetail {
-    let start = OfferedMethod {
-        name: EXECUTE.into(),
-        ..OfferedMethod::default()
-    };
     ArrowDetail {
         namespace: row.namespace.clone(),
         name: row.name.clone(),
@@ -14,8 +9,7 @@ pub fn known_by_row(row: &ArrowEntry) -> ArrowDetail {
         user_installed: true,
         active_run: row.active_run.clone(),
         beside_run: row.beside_run.clone(),
-        methods: Some(vec![start]),
-        startable: row.startable,
+        startable: Some(row.can_start()),
         ..ArrowDetail::default()
     }
 }

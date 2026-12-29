@@ -7,7 +7,6 @@ use super::{
 use crate::domain::arrow::{ActiveRun, ArrowOrigin, InferenceConfidence, LastReturn};
 use crate::domain::arrow_state::ArrowState;
 use crate::domain::extension::{AcceptedType, Extends};
-use crate::domain::method::OfferedMethod;
 use crate::domain::platform_inference::PlatformInference;
 use crate::domain::step::ArrowTarget;
 use crate::domain::usage::Usage;
@@ -31,7 +30,6 @@ pub struct ArrowDetail {
     pub netbridge: Vec<ArrowPort>,
     pub variables: Vec<ArrowVariable>,
     pub targets: Vec<ArrowTarget>,
-    pub methods: Option<Vec<OfferedMethod>>,
     pub state: ArrowState,
     pub awaits_state: bool,
     pub user_installed: bool,

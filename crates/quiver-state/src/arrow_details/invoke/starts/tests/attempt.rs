@@ -1,5 +1,3 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
-
 use super::*;
 use crate::arrow_details::not_accepted::Refusal;
 
@@ -26,35 +24,6 @@ async fn a_saved_value_the_new_version_refuses_is_shown_and_never_holds_a_stop()
         StartAnswer::FixValues(vec![("GAME_PORT".into(), FieldError::AboveMax(65535.0))])
     );
     assert_eq!(rig.ask(Action::Stop).await, StartAnswer::Sent);
-}
-
-#[tokio::test]
-async fn a_start_without_an_app_reads_the_library_again() {
-    const MESSAGE: &str = "this arrow has no app to start";
-    let request = StartRequest {
-        allowed: internet(&["GAME_PORT"]),
-        ..StartRequest::new(LOCAL_CONNECTION_ID, GAME, Action::Start)
-    };
-    for (code, reads) in [("no_app", 1), ("service_failed", 0)] {
-        let rig = rig();
-        let read = Arc::new(AtomicUsize::new(0));
-        let counter = read.clone();
-        rig.arrows.set_catalog_refresh(move || {
-            counter.fetch_add(1, Ordering::SeqCst);
-        });
-        rig.api.route_fn(
-            Method::Post,
-            &format!("{RUN}/execute"),
-            move |_| async move {
-                Err(ApiError {
-                    code: Some(code.into()),
-                    ..ApiError::new(MESSAGE, 422)
-                })
-            },
-        );
-        assert!(rig.starts.start(&request).await.is_err());
-        assert_eq!(read.load(Ordering::SeqCst), reads, "{code}");
-    }
 }
 
 #[tokio::test]

@@ -13,6 +13,4 @@ pub struct InstalledVersionDto {
     pub installed_at: Option<String>,
     #[serde(default)]
     pub last_used_at: Option<String>,
-    #[serde(default)]
-    pub startable: Option<bool>,
 }

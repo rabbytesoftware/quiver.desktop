@@ -102,6 +102,15 @@ impl Rig {
         self.api.route(Method::Get, PATH, detail);
     }
 
+    pub(super) fn starts_with(
+        &self,
+        command: &str,
+    ) {
+        let manifest = manifest_starting_with(command);
+        self.api
+            .route(Method::Get, &format!("{PATH}/manifest"), manifest);
+    }
+
     pub(super) fn is_not_installed(&self) {
         self.change_detail(|detail| {
             detail["state"] = json!("absent");

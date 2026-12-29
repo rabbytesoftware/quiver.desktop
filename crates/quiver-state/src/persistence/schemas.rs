@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use super::known_start::KnownStart;
 use crate::domain::{AcceptedType, ArrowOrigin, Extends, InferenceConfidence};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -32,5 +33,12 @@ pub struct ArrowCatalogRecord {
     #[serde(default)]
     pub stars: Option<u64>,
     #[serde(default)]
-    pub startable: Option<bool>,
+    pub start: Option<KnownStart>,
+}
+
+impl ArrowCatalogRecord {
+    pub fn startable(&self) -> Option<bool> {
+        let start = self.start.as_ref()?;
+        (start.version == self.version).then_some(start.can_start)
+    }
 }

@@ -6,7 +6,6 @@ pub mod download;
 pub mod extension;
 pub mod home;
 pub mod manifest;
-pub mod methods;
 pub mod path;
 pub mod platform;
 mod platform_inference;

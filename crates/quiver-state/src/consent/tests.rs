@@ -1,9 +1,12 @@
 use super::*;
 use crate::arrow_details::banner::Action;
-use crate::domain::{ArrowPort, Consent, MethodKind, OfferedMethod, PortProtocol, INTERNET};
+use crate::domain::{
+    ArrowLifecycle, ArrowMethod, ArrowPort, ArrowStepDefinition, ArrowTarget, PortProtocol,
+};
 use crate::i18n::Translator;
 
 const GAME: &str = "github.com/acme/game@stable";
+const LINUX: &str = "linux/amd64";
 const DATABASE: &str = "github.com/acme/database@stable";
 const CACHE: &str = "github.com/acme/cache@stable";
 
@@ -30,45 +33,75 @@ fn port(
     }
 }
 
-fn game(consent: Consent) -> ArrowDetail {
+fn runs(command: &str) -> Vec<ArrowStepDefinition> {
+    serde_json::from_value(serde_json::json!([{
+        "type": "run", "title": "", "command": command, "elevated": false, "timeout": ""
+    }]))
+    .unwrap()
+}
+
+fn game() -> ArrowDetail {
+    let lifecycle = ArrowLifecycle {
+        install: runs("write ${QUERY_PORT}"),
+        execute: runs("serve ${GAME_PORT} ${OTHER}"),
+        stop: runs("ask"),
+        ..ArrowLifecycle::default()
+    };
     ArrowDetail {
         namespace: GAME.into(),
         name: "Game".into(),
-        netbridge: vec![port("GAME_PORT", PortProtocol::Udp)],
-        methods: Some(vec![OfferedMethod {
-            name: "execute".into(),
-            kind: MethodKind::Lifecycle,
-            available_in: vec![],
-            consent,
-        }]),
+        netbridge: vec![
+            port("GAME_PORT", PortProtocol::Udp),
+            port("QUERY_PORT", PortProtocol::Tcp),
+            port("UNUSED", PortProtocol::Tcp),
+        ],
+        targets: vec![ArrowTarget {
+            platform: LINUX.into(),
+            lifecycle,
+            methods: vec![ArrowMethod {
+                name: "map".into(),
+                description: String::new(),
+                available_in: vec![],
+                steps: runs("map ${GAME_PORT} ${QUERY_PORT}"),
+            }],
+            ..ArrowTarget::default()
+        }],
         ..ArrowDetail::default()
     }
 }
 
 #[test]
-fn only_a_method_that_requires_consent_asks() {
-    let permissions = vec![internet(GAME, "GAME_PORT")];
-    let asking = game(Consent {
-        required: true,
-        permissions: permissions.clone(),
-    });
-    assert_eq!(asked_by(&asking, "execute"), permissions);
-    assert_eq!(asked_by(&asking, "install"), []);
-    let quiet = game(Consent {
-        required: false,
-        permissions,
-    });
-    assert_eq!(asked_by(&quiet, "execute"), []);
-    let older = ArrowDetail {
-        methods: None,
-        ..asking
-    };
-    assert_eq!(asked_by(&older, "execute"), []);
+fn a_method_asks_for_the_ports_its_steps_use() {
+    let both = ["GAME_PORT", "QUERY_PORT"].map(String::from).to_vec();
+    for (method, asked) in [
+        ("install", Some(internet(GAME, "QUERY_PORT"))),
+        ("update", Some(internet(GAME, "QUERY_PORT"))),
+        ("execute", Some(internet(GAME, "GAME_PORT"))),
+        ("stop", None),
+        ("uninstall", None),
+        (
+            "map",
+            Some(ConsentPermission {
+                ports: both,
+                ..internet(GAME, "")
+            }),
+        ),
+        ("unknown", None),
+    ] {
+        assert_eq!(asked_by(&game(), LINUX, method), asked, "{method}");
+    }
+}
+
+#[test]
+fn an_update_with_steps_of_its_own_asks_only_for_their_ports() {
+    let mut detail = game();
+    detail.targets[0].lifecycle.update = runs("swap");
+    assert_eq!(asked_by(&detail, LINUX, "update"), None);
 }
 
 #[test]
 fn the_question_names_each_port_under_the_service_it_belongs_to() {
-    let detail = game(Consent::default());
+    let detail = game();
     let camera = ConsentPermission {
         kind: "camera".into(),
         arrow: GAME.into(),

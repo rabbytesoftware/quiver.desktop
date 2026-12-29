@@ -32,11 +32,13 @@ struct Streams {
     _downloads: DownloadStream,
     _refresh: Option<Subscription>,
     last_returns: JoinHandle<()>,
+    known_starts: JoinHandle<()>,
 }
 
 impl Drop for Streams {
     fn drop(&mut self) {
         self.last_returns.abort();
+        self.known_starts.abort();
     }
 }
 

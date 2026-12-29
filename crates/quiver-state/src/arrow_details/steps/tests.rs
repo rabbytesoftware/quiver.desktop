@@ -65,42 +65,16 @@ fn a_step_uses_the_variables_its_texts_name() {
 }
 
 #[test]
-fn methods_come_in_cores_order_or_from_the_manifest_on_an_older_host() {
-    let named = |detail: &ArrowDetail| {
-        method_names(detail, PLATFORM)
-            .into_iter()
-            .map(|(name, _)| name)
-            .collect::<Vec<_>>()
-    };
+fn methods_come_as_they_run_and_then_the_arrows_own_by_name() {
     let mut detail = exposing_game();
-    assert_eq!(
-        named(&detail),
-        [
-            "install",
-            "update",
-            "execute",
-            "stop",
-            "uninstall",
-            "wipe",
-            "backup",
-            "restore",
-            "announce",
-            "map"
-        ]
-    );
-    detail.methods = None;
-    detail.targets[0].methods = vec![serde_json::from_value(serde_json::json!({
-        "name": "wipe", "description": "", "available_in": [], "steps": []
-    }))
-    .unwrap()];
-    assert_eq!(
-        named(&detail),
-        ["install", "update", "execute", "uninstall", "wipe"]
-    );
-    assert_eq!(
-        method_names(&detail, PLATFORM).last(),
-        Some(&("wipe".to_string(), MethodKind::Custom))
-    );
+    let named = |detail: &ArrowDetail| method_names(detail, PLATFORM);
+    let own = |name: &str| (name.to_string(), MethodKind::Lifecycle);
+    let custom = |name: &str| (name.to_string(), MethodKind::Custom);
+    let lifecycle = ["install", "update", "execute", "uninstall"].map(own);
+    let customs = ["announce", "backup", "map", "restore", "wipe"].map(custom);
+    assert_eq!(named(&detail), [&lifecycle[..], &customs].concat());
+    detail.targets[0].methods[0].steps = vec![];
+    assert_eq!(named(&detail), [&lifecycle[..], &customs[..4]].concat());
 }
 
 #[test]
@@ -109,7 +83,7 @@ fn a_step_without_a_title_has_no_empty_line_before_a_start() {
         |title: &str| json!({"type": "signal", "title": title, "signal": "kill", "timeout": ""});
     let sends = "Sends a signal to the running process.";
     let unpacks = "Unpacks the downloaded archive.";
-    let extract = |title: &str| json!({"type": "extract", "title": title});
+    let extract = |title: &str| json!({"type": "extract", "title": title, "from": "", "to": ""});
     for (sent, title, line) in [
         (signal("End it"), "End it", Some(sends)),
         (signal(" \t"), "Asks it to stop (kill)", Some(sends)),
@@ -135,7 +109,7 @@ fn a_kind_of_step_is_known_by_the_name_core_gives_it() {
         "unexpose",
         "mount",
     ] {
-        let sent = json!({"type": name, "title": ""});
+        let sent = json!({"type": name, "title": "", "from": "", "to": ""});
         let step: ArrowStepDefinition = serde_json::from_value(sent).unwrap();
         assert_eq!(StepKind::named(name), StepKind::of(&step), "{name}");
     }

@@ -3,7 +3,6 @@ use serde::Deserialize;
 use super::InferenceDto;
 use crate::domain::{ArrowState, AvailableVersion, LastReturn};
 use crate::dto::extension::{AcceptedTypeDto, ExtendsDto};
-use crate::dto::methods::MethodDto;
 use crate::dto::runtime::ActiveRunDto;
 use crate::dto::usage::UsageDto;
 
@@ -50,8 +49,6 @@ pub struct ArrowDetailDto {
     pub parent: Option<String>,
     #[serde(default)]
     pub stars: Option<u64>,
-    #[serde(default)]
-    pub methods: Option<Vec<MethodDto>>,
     #[serde(default)]
     pub usage: Option<UsageDto>,
 }

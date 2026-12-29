@@ -115,7 +115,7 @@ fn removing(removals: &[Removal]) -> Vec<MenuLine> {
 #[test]
 fn a_row_and_a_card_offer_the_same_in_every_state() {
     let library = tree(vec![TreeNode::arrow(GAME)]);
-    let at_rest = ["wipe", "restore", "map"];
+    let at_rest = ["map", "restore", "wipe"];
     let wiping = ArrowDetail {
         active_run: Some(run("wipe")),
         ..game(ArrowState::Ready)
@@ -154,7 +154,7 @@ fn a_row_and_a_card_offer_the_same_in_every_state() {
         (
             game(ArrowState::Running),
             vec![Action::Stop, Action::Restart],
-            &["backup", "announce", "map"],
+            &["announce", "backup", "map"],
             &[],
         ),
         (game(ArrowState::Detached), vec![Action::Stop], &[], &[]),
@@ -205,7 +205,7 @@ fn a_menu_offers_the_removals_the_settings_offer() {
         MenuLine::separated([
             ArrowMenu::only_open(),
             acting(&[Action::Start]),
-            methods(&["wipe", "restore", "map"]),
+            methods(&["map", "restore", "wipe"]),
             dialogs(),
             removing(&[Removal::Uninstall, Removal::RemoveFromLibrary]),
         ])
@@ -234,7 +234,7 @@ fn what_another_arrow_needs_or_is_leaving_already_cannot_be_uninstalled() {
             MenuLine::separated([
                 ArrowMenu::only_open(),
                 acting(&[Action::Start]),
-                methods(&["wipe", "restore", "map"]),
+                methods(&["map", "restore", "wipe"]),
                 dialogs(),
                 removals,
             ])
@@ -265,7 +265,7 @@ fn a_card_of_what_is_not_in_the_library_has_nothing_to_remove() {
 fn a_job_leaves_out_what_it_already_does() {
     use DownloadStage::{Downloading, Installing, Queued};
     use DownloadVerb::{Install, Switch, Update};
-    let at_rest = ["wipe", "restore", "map"].map(|name| Action::Run(name.into()));
+    let at_rest = ["map", "restore", "wipe"].map(|name| Action::Run(name.into()));
     let mut starts = vec![Action::Start];
     starts.extend(at_rest);
     for (arrow, verb, stage, expected) in [
@@ -323,7 +323,7 @@ fn an_interface_that_answers_has_its_own_window_also_beside_a_method() {
         }),
         ..plain(GAME)
     };
-    let running = ["backup", "announce", "map"];
+    let running = ["announce", "backup", "map"];
     let beside = ArrowDetail {
         beside_run: Some(run("backup")),
         ..game(ArrowState::Running)

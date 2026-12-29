@@ -98,13 +98,13 @@ fn an_arrow_that_came_with_another_is_not_offered_for_install() {
 }
 
 #[test]
-fn an_installed_arrow_starts_and_lists_its_methods_in_the_manifests_order() {
+fn an_installed_arrow_starts_and_lists_its_methods_by_name() {
     assert_eq!(
         row(&game(S::Ready)),
         ActionRow {
             main: Some(Action::Start),
             info: preview(&["Serve"], &["GAME_PORT"]),
-            menu: runs(&["wipe", "restore", "map"]),
+            menu: runs(&["map", "restore", "wipe"]),
             ..ActionRow::default()
         }
     );
@@ -119,7 +119,7 @@ fn an_update_takes_the_main_button_and_start_becomes_an_icon() {
                 main: Some(Action::Update),
                 info: preview(&["Unpack"], &[]),
                 icons: vec![Action::Start],
-                menu: runs(&["wipe", "restore", "map"]),
+                menu: runs(&["map", "restore", "wipe"]),
                 ..ActionRow::default()
             }
         );
@@ -129,7 +129,7 @@ fn an_update_takes_the_main_button_and_start_becomes_an_icon() {
 #[test]
 fn a_running_arrow_stops_and_its_menu_has_restart_then_what_runs_beside_it() {
     let mut menu = vec![Action::Restart];
-    menu.extend(runs(&["backup", "announce", "map"]));
+    menu.extend(runs(&["announce", "backup", "map"]));
     let running = ActionRow {
         main: Some(Action::Stop),
         menu,
@@ -234,7 +234,7 @@ fn an_update_that_downloads_leaves_start_and_stop_where_they_were() {
     let ready = row_with(&with_update(S::Ready), &downloading);
     assert_eq!(ready.main, Some(Action::Start));
     assert_eq!(ready.icons, []);
-    assert_eq!(ready.menu, runs(&["wipe", "restore", "map"]));
+    assert_eq!(ready.menu, runs(&["map", "restore", "wipe"]));
     assert_eq!(
         job_buttons_of(&ready),
         [JobButton::Pause, JobButton::Cancel]
@@ -315,19 +315,12 @@ fn after_a_failed_job_the_main_button_asks_for_the_same_again() {
 
 #[test]
 fn an_arrow_without_execute_has_only_its_menu() {
-    let tool = ArrowDetail {
-        methods: Some(
-            methods()
-                .into_iter()
-                .filter(|method| method.name != "execute")
-                .collect(),
-        ),
-        ..game(S::Ready)
-    };
+    let mut tool = game(S::Ready);
+    tool.targets[0].lifecycle.execute = vec![];
     assert_eq!(
         row(&tool),
         ActionRow {
-            menu: runs(&["wipe", "restore", "map"]),
+            menu: runs(&["map", "restore", "wipe"]),
             ..ActionRow::default()
         }
     );
@@ -389,23 +382,4 @@ fn a_switch_of_quivers_own_arrows_that_failed_is_offered_again() {
             }
         );
     }
-}
-
-#[test]
-fn an_older_host_offers_the_manifests_methods_by_name() {
-    let mut older = ArrowDetail {
-        methods: None,
-        ..game(S::Ready)
-    };
-    older.targets[0].methods = ["wipe", "map", "restore"]
-        .map(|name| crate::domain::ArrowMethod {
-            name: name.into(),
-            description: String::new(),
-            available_in: vec![S::Ready],
-            steps: vec![],
-        })
-        .to_vec();
-    let shown = row(&older);
-    assert_eq!(shown.main, Some(Action::Start));
-    assert_eq!(shown.menu, runs(&["map", "restore", "wipe"]));
 }

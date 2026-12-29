@@ -107,6 +107,18 @@ pub async fn fetch_last_return(
     Ok(detail.last_return)
 }
 
+pub async fn fetch_can_start(
+    api: &dyn CoreApi,
+    namespace: &str,
+    platform: &str,
+) -> Result<bool> {
+    let path = format!("/v0/arrow/{}/manifest", namespace_segment(namespace));
+    let manifest = api.get::<ArrowManifestDto>(&path).await?;
+    let targets = manifest.targets.unwrap_or_default();
+    let target = targets.get(platform);
+    Ok(target.is_some_and(|target| !target.lifecycle.execute.is_empty()))
+}
+
 pub async fn fetch_arrow_detail(
     api: &dyn CoreApi,
     namespace: &str,

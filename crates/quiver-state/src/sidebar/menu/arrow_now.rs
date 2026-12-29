@@ -152,7 +152,7 @@ mod tests {
             startable: Some(false),
             ..plain(GAME)
         };
-        let methods = ["wipe", "restore", "map"].map(|name| Action::Run(name.into()));
+        let methods = ["map", "restore", "wipe"].map(|name| Action::Run(name.into()));
         assert_eq!(offered(Some(&read), &row), methods);
     }
 

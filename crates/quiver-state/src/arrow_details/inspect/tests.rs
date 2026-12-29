@@ -78,11 +78,11 @@ fn each_method_says_what_it_does_and_its_own_ones_when_they_are_there() {
         [
             ("When you install it", None),
             ("When you start it", None),
-            ("wipe", Some("Available when ready")),
-            ("backup", Some("Available when running")),
-            ("restore", Some("Available when ready")),
             ("announce", Some("Available when running")),
+            ("backup", Some("Available when running")),
             ("map", Some("Available when ready or running")),
+            ("restore", Some("Available when ready")),
+            ("wipe", Some("Available when ready")),
         ]
     );
 }
@@ -92,7 +92,6 @@ fn ports_have_their_own_place_when_nothing_starts() {
     let mut detail = game(ArrowState::Ready);
     detail.netbridge = vec![port(false)];
     detail.targets[0].lifecycle.execute = vec![];
-    detail.methods = None;
     let groups = inspected(&detail, None).groups;
     let last = groups.last().unwrap();
     assert_eq!(last.title, "While it runs");
@@ -182,7 +181,7 @@ fn a_step_without_a_title_says_what_it_does_in_its_place() {
         needs_admin: false,
     };
     let signal = || json!({"type": "signal", "signal": "graceful", "timeout": ""});
-    let extract = || json!({"type": "extract"});
+    let extract = || json!({"type": "extract", "from": "", "to": ""});
     let fetch = || json!({"type": "fetch", "url": "https://example.com/", "to": "", "checksum": "", "timeout": ""});
     let downloads = "Downloads a file.";
     let asks = "Asks it to stop (graceful)";

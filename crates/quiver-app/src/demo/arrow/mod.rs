@@ -46,6 +46,7 @@ fn run(
         command: Overridable::Plain(command.into()),
         elevated: Overridable::Plain(false),
         timeout: Overridable::Plain(timeout.into()),
+        ui: None,
     }
 }
 
@@ -288,20 +289,15 @@ fn progress(
         .zip(steps)
         .enumerate()
         .map(|(i, (status, def))| {
-            let (title, step_type) = match def {
-                ArrowStepDefinition::Run { base, .. } => (&base.title, "run"),
-                ArrowStepDefinition::Fetch { base, .. } => (&base.title, "fetch"),
-                ArrowStepDefinition::Signal { base, .. } => (&base.title, "signal"),
-                ArrowStepDefinition::Dependencies { base }
-                | ArrowStepDefinition::Extract { base }
-                | ArrowStepDefinition::Portable { base }
-                | ArrowStepDefinition::Expose { base }
-                | ArrowStepDefinition::Unexpose { base }
-                | ArrowStepDefinition::Other { base } => (&base.title, "exec"),
+            let step_type = match def {
+                ArrowStepDefinition::Run { .. } => "run",
+                ArrowStepDefinition::Fetch { .. } => "fetch",
+                ArrowStepDefinition::Signal { .. } => "signal",
+                _ => "exec",
             };
             StepProgress {
                 index: i as u32,
-                title: title.clone(),
+                title: def.title().into(),
                 status: *status,
                 step_type: step_type.into(),
                 error: None,

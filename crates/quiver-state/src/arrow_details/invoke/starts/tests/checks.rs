@@ -20,7 +20,7 @@ async fn a_yes_is_remembered_and_only_a_new_port_asks_again() {
     let agreed = rig.agree(Action::Start, internet(&["GAME_PORT"])).await;
     assert_eq!(agreed, StartAnswer::Sent);
     assert_eq!(rig.ask(Action::Start).await, StartAnswer::Sent);
-    assert_eq!(rig.ask(Action::Update).await, StartAnswer::Sent);
+    rig.starts_with("serve ${GAME_PORT} ${QUERY_PORT}");
     assert_eq!(
         rig.ask(Action::Start).await,
         question(
@@ -35,7 +35,7 @@ async fn a_yes_is_remembered_and_only_a_new_port_asks_again() {
 #[tokio::test]
 async fn an_answer_about_one_port_does_not_cover_another_that_came_since() {
     let rig = rig();
-    assert_eq!(rig.ask(Action::Update).await, StartAnswer::Sent);
+    rig.starts_with("serve ${GAME_PORT} ${QUERY_PORT}");
     assert_eq!(
         rig.agree(Action::Start, internet(&["GAME_PORT"])).await,
         question(
@@ -48,16 +48,52 @@ async fn an_answer_about_one_port_does_not_cover_another_that_came_since() {
 }
 
 #[tokio::test]
-async fn a_method_without_consent_and_an_older_host_ask_nothing() {
+async fn a_method_that_uses_no_port_asks_nothing() {
     let rig = rig();
     assert_eq!(
         rig.ask(Action::Run("backup".into())).await,
         StartAnswer::Sent
     );
-    rig.change_detail(|detail| {
-        detail.as_object_mut().unwrap().remove("methods");
-    });
+    rig.starts_with("serve");
     assert_eq!(rig.ask(Action::Start).await, StartAnswer::Sent);
+}
+
+#[tokio::test]
+async fn a_start_asks_for_the_services_too_and_an_install_does_not() {
+    const DATABASE: &str = "github.com/acme/database@stable";
+    const SERVICE: &str = "/v0/arrow/github.com%2Facme%2Fdatabase%40stable";
+    const TOOL: &str = "github.com/acme/tool@stable";
+    let rig = rig();
+    let needed = json!({"namespace": GAME, "dependencies": [
+        {"namespace": TOOL, "type": "tool"},
+        {"namespace": DATABASE, "type": "service"},
+        {"namespace": "github.com/acme/gone", "type": "service"}
+    ]});
+    rig.api
+        .route(Method::Get, &format!("{PATH}/dependencies"), needed);
+    let mut database: Value = serde_json::from_str(ARROW_DETAIL).unwrap();
+    database["namespace"] = json!(DATABASE);
+    database["name"] = json!("Database");
+    rig.api.route(Method::Get, SERVICE, database);
+    let own = manifest_starting_with("listen ${QUERY_PORT}");
+    rig.api
+        .route(Method::Get, &format!("{SERVICE}/manifest"), own);
+
+    let StartAnswer::AskConsent(asked) = rig.ask(Action::Start).await else {
+        panic!("nothing was asked");
+    };
+    let query = ConsentPermission {
+        arrow: DATABASE.into(),
+        ..internet(&["QUERY_PORT"]).remove(0)
+    };
+    let game = internet(&["GAME_PORT"]).remove(0);
+    assert_eq!(asked.permissions, [game, query]);
+    let services: Vec<_> = asked.groups.iter().map(|it| it.service.clone()).collect();
+    assert_eq!(services, [None, Some("Database".into())]);
+
+    rig.is_not_installed();
+    assert_eq!(rig.ask(Action::Install).await, StartAnswer::Sent);
+    assert_eq!(rig.api.calls_to(Method::Get, SERVICE), 1);
 }
 
 fn made_for_windows(rig: &Rig) {

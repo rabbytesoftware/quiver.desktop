@@ -232,7 +232,11 @@ impl StreamInner {
             }
         }
         for item in items.iter().cloned() {
-            self.cache.upsert(item);
+            let known = self.cache.arrow(connection_id, &item.namespace);
+            self.cache.upsert(ArrowCatalogRecord {
+                start: known.and_then(|known| known.start),
+                ..item
+            });
         }
         Ok(Seeded::Applied)
     }

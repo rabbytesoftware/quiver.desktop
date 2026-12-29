@@ -110,7 +110,10 @@ mod tests {
                 json!({"type": "signal", "title": "", "signal": "graceful", "timeout": ""}),
                 Some("Asks it to stop (graceful)"),
             ),
-            (json!({"type": "extract", "title": ""}), None),
+            (
+                json!({"type": "extract", "title": "", "from": "", "to": ""}),
+                None,
+            ),
             (
                 json!({"type": "run", "title": "", "elevated": false, "timeout": "", "command": " "}),
                 None,

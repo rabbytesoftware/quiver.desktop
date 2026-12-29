@@ -1,7 +1,7 @@
 use crate::domain::{
-    example_step, ActiveRun, ArrowDetail, ArrowLifecycle, ArrowState, ArrowStepDefinition,
-    ArrowTarget, AvailableVersion, DownloadFailure, DownloadJob, DownloadQueue, DownloadStage,
-    DownloadVerb, MethodKind, OfferedMethod, StepStatus,
+    example_step, ActiveRun, ArrowDetail, ArrowLifecycle, ArrowMethod, ArrowState,
+    ArrowStepDefinition, ArrowTarget, AvailableVersion, DownloadFailure, DownloadJob,
+    DownloadQueue, DownloadStage, DownloadVerb, StepStatus,
 };
 use crate::downloads::HostDownloads;
 use ArrowState as S;
@@ -9,31 +9,21 @@ use ArrowState as S;
 pub(crate) const GAME: &str = "github.com/acme/game@stable";
 pub(crate) const PLATFORM: &str = "linux/amd64";
 
-pub(crate) fn offered(
-    name: &str,
-    kind: MethodKind,
-    available_in: &[ArrowState],
-) -> OfferedMethod {
-    OfferedMethod {
-        name: name.into(),
-        kind,
-        available_in: available_in.to_vec(),
-        ..OfferedMethod::default()
-    }
-}
-
-pub(crate) fn methods() -> Vec<OfferedMethod> {
-    let lifecycle = ["install", "update", "execute", "stop", "uninstall"]
-        .map(|name| offered(name, MethodKind::Lifecycle, &[]));
-    let custom = [
+pub(crate) fn methods() -> Vec<ArrowMethod> {
+    [
         ("wipe", &[S::Ready][..]),
         ("backup", &[S::Running]),
         ("restore", &[S::Ready]),
         ("announce", &[S::Running]),
         ("map", &[S::Ready, S::Running]),
     ]
-    .map(|(name, states)| offered(name, MethodKind::Custom, states));
-    lifecycle.into_iter().chain(custom).collect()
+    .map(|(name, states)| ArrowMethod {
+        name: name.into(),
+        description: String::new(),
+        available_in: states.to_vec(),
+        steps: vec![step(name, name)],
+    })
+    .into()
 }
 
 pub(crate) fn step(
@@ -66,11 +56,11 @@ pub(crate) fn game(state: ArrowState) -> ArrowDetail {
         name: "Game".into(),
         user_installed: true,
         state,
-        methods: Some(methods()),
         variables: vec![variable("GAME_PORT"), variable("TOKEN")],
         targets: vec![ArrowTarget {
             platform: PLATFORM.into(),
             lifecycle,
+            methods: methods(),
             ..ArrowTarget::default()
         }],
         ..ArrowDetail::default()

@@ -8,6 +8,7 @@ mod overridable;
 mod signal_kind;
 mod step_base;
 mod step_definition;
+mod step_interface;
 
 pub use arrow_lifecycle::ArrowLifecycle;
 pub use arrow_method::ArrowMethod;
@@ -19,3 +20,4 @@ pub use overridable::Overridable;
 pub use signal_kind::SignalKind;
 pub use step_base::StepBase;
 pub use step_definition::ArrowStepDefinition;
+pub use step_interface::StepInterface;

@@ -1,6 +1,5 @@
-use super::custom_method::available_methods;
 use super::main_action::main_action;
-use super::methods::has_execute;
+use super::methods::{available_methods, has_execute};
 use super::{Action, Situation};
 use crate::domain::{is_quiver_own_component, ArrowDetail};
 use crate::downloads::HostDownloads;
@@ -105,7 +104,7 @@ fn menu(
 
 #[cfg(test)]
 mod tests {
-    use super::super::example_game::{game, methods, run, with_update, PLATFORM};
+    use super::super::example_game::{game, run, with_update, PLATFORM};
     use super::*;
     use crate::domain::ArrowState;
 
@@ -119,8 +118,8 @@ mod tests {
 
     #[test]
     fn the_actions_stand_in_the_order_of_the_banner() {
-        let ready = ["wipe", "restore", "map"].map(method);
-        let beside = ["backup", "announce", "map"].map(method);
+        let ready = ["map", "restore", "wipe"].map(method);
+        let beside = ["announce", "backup", "map"].map(method);
         let mut updating = vec![Action::Update, Action::Start];
         updating.extend(ready);
         let mut running = vec![Action::Stop, Action::Restart];
@@ -136,32 +135,25 @@ mod tests {
                 with_update(ArrowState::Ready),
                 vec![
                     Action::Update,
-                    method("wipe"),
-                    method("restore"),
                     method("map"),
+                    method("restore"),
+                    method("wipe"),
                 ],
             ),
             (
                 game(ArrowState::Running),
                 vec![
                     Action::Stop,
-                    method("backup"),
                     method("announce"),
+                    method("backup"),
                     method("map"),
                 ],
             ),
         ] {
             let offer = Offer::of(&detail, &HostDownloads::default(), PLATFORM);
             assert_eq!(offer.without_start().into_actions(), expected);
-            let without_execute = ArrowDetail {
-                methods: Some(
-                    methods()
-                        .into_iter()
-                        .filter(|method| method.name != "execute")
-                        .collect(),
-                ),
-                ..detail
-            };
+            let mut without_execute = detail;
+            without_execute.targets[0].lifecycle.execute = vec![];
             assert_eq!(offered(&without_execute), expected);
         }
     }

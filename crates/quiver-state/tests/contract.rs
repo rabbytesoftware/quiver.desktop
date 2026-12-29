@@ -15,8 +15,6 @@ mod example;
 mod extensions;
 #[path = "contract/library.rs"]
 mod library;
-#[path = "contract/methods.rs"]
-mod methods;
 #[path = "contract/requests.rs"]
 mod requests;
 #[path = "contract/runs.rs"]
@@ -39,7 +37,6 @@ fn checks() -> Vec<Check> {
         downloads::CHECKS,
         extensions::CHECKS,
         library::CHECKS,
-        methods::CHECKS,
         answers::CHECKS,
         requests::CHECKS,
         runs::CHECKS,

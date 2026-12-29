@@ -16,6 +16,16 @@ impl<T> Overridable<T> {
         self.on(DEFAULT)
     }
 
+    pub fn on_every_platform(&self) -> impl Iterator<Item = &T> {
+        let (plain, by_platform) = match self {
+            Self::Plain(value) => (Some(value), None),
+            Self::PerPlatform(values) => (None, Some(values)),
+        };
+        plain
+            .into_iter()
+            .chain(by_platform.into_iter().flat_map(BTreeMap::values))
+    }
+
     pub fn on(
         &self,
         platform: &str,

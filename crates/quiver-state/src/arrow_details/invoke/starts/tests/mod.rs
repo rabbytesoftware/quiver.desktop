@@ -41,14 +41,34 @@ const GAME: &str = "github.com/acme/game@stable";
 const PATH: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable";
 const RUN: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable";
 
+fn step(command: &str) -> Value {
+    json!({
+        "type": "run", "title": "", "command": command, "elevated": false, "timeout": ""
+    })
+}
+
 fn manifest() -> Value {
+    manifest_starting_with("serve ${GAME_PORT}")
+}
+
+fn manifest_starting_with(command: &str) -> Value {
     json!({
         "namespace": "github.com/acme/game", "name": "Game", "tags": null,
         "variables": [
             {"name": "GAME_PORT", "description": "", "type": "number", "max": 65535},
             {"name": "TOKEN", "description": "", "type": "string", "sensitive": true}
         ],
-        "targets": {},
+        "targets": {"linux/amd64": {
+            "requirements": {"cpu_cores": 1, "memory_gb": 1, "disk_gb": 1},
+            "lifecycle": {
+                "install": [], "update": [step("swap")],
+                "execute": [step(command)], "stop": [], "uninstall": []
+            },
+            "methods": {"backup": {
+                "name": "backup", "description": "", "available_in": ["running"],
+                "steps": [step("copy")]
+            }}
+        }},
         "manifest": {"netbridge": [
             {"name": "GAME_PORT", "protocol": "udp", "default": 1, "required": true},
             {"name": "QUERY_PORT", "protocol": "tcp", "default": 2, "required": true}
