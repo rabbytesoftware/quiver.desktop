@@ -59,7 +59,6 @@ impl Rig {
             on_seed_error: None,
             on_unversioned_upsert: None,
             on_reconnect: None,
-            on_replaced: None,
             on_removed: None,
         }
     }
@@ -445,34 +444,33 @@ async fn a_reseed_requested_from_a_thread_outside_the_runtime_still_runs() {
 }
 
 #[tokio::test]
-async fn a_row_that_replaces_another_takes_its_place_and_says_so() {
-    let mut rig = rig();
-    let (told_tx, mut told) = mpsc::unbounded_channel();
-    let removed_tx = told_tx.clone();
-    let mut opts = rig.opts(seed_of(vec![rec("local", "a@stable")]));
-    opts.on_replaced = Some(Arc::new(move |old, new| {
-        drop(told_tx.send(format!("{old} -> {new}")));
-    }));
-    opts.on_removed = Some(Arc::new(move |ns| drop(removed_tx.send(ns.to_string()))));
-    let _s = subscribe_arrow_stream(&rig.ws, rig.cache.clone(), opts);
-    rig.changed.recv().await.unwrap();
-    let h = rig.api.wait_stream("/v0/arrow", 0).await;
-    h.send_json(json!({
-        "event": "upserted", "namespace": "a@nightly", "name": "A", "replaces": "a@stable"
-    }));
-    rig.changed.recv().await.unwrap();
-    assert_eq!(
-        rig.cache.arrows_for("local"),
-        vec![ArrowCatalogRecord {
-            namespace: "a@nightly".into(),
-            name: "A".into(),
-            version: String::new(),
-            origin: Some(ArrowOrigin::Declared),
+async fn a_row_that_took_the_name_of_another_has_what_was_known_of_it() {
+    for (version, expected) in [(None, "1"), (Some("2"), "2")] {
+        let mut rig = rig();
+        let before = ArrowCatalogRecord {
+            stars: Some(7),
             ..rec("local", "a@stable")
-        }]
-    );
-    h.send_json(json!({"event": "removed", "namespace": "a@stable"}));
-    rig.changed.recv().await.unwrap();
-    assert_eq!(told.recv().await.unwrap(), "a@stable -> a@nightly");
-    assert_eq!(told.recv().await.unwrap(), "a@stable");
+        };
+        let mut opts = rig.opts(seed_of(vec![before.clone()]));
+        opts.on_removed = Some(Arc::new(|gone| {
+            assert_eq!(gone, "a@stable");
+            Some("a@nightly".into())
+        }));
+        let _s = subscribe_arrow_stream(&rig.ws, rig.cache.clone(), opts);
+        rig.changed.recv().await.unwrap();
+        let h = rig.api.wait_stream("/v0/arrow", 0).await;
+        h.send_json(json!({
+            "event": "upserted", "namespace": "a@nightly", "name": "A", "version": version
+        }));
+        rig.changed.recv().await.unwrap();
+        h.send_json(json!({"event": "removed", "namespace": "a@stable"}));
+        rig.changed.recv().await.unwrap();
+        let rows = rig.cache.arrows_for("local");
+        let shown: Vec<_> = rows
+            .iter()
+            .map(|row| (row.namespace.as_str(), row.version.as_str(), row.stars))
+            .collect();
+        let stars = version.is_none().then_some(7);
+        assert_eq!(shown, [("a@nightly", expected, stars)]);
+    }
 }

@@ -1,15 +1,15 @@
+mod seen;
+
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tokio::sync::watch;
 
-use super::seen::Seen;
+use self::seen::Seen;
 use super::tree_follower::TreeFollower;
-use crate::domain::{DownloadJob, DownloadQueue};
 use crate::downloads::DownloadStore;
-use crate::library::merging::LibraryRead;
 use crate::saved_settings::SavedSettings;
-use crate::version_switch::switching;
+use crate::version_switch::Departure;
 
 #[derive(Clone)]
 pub(super) struct LibraryKeeper {
@@ -67,33 +67,58 @@ impl LibraryKeeper {
         drop(self.saved.clean_up(&self.host));
     }
 
-    pub(super) fn replaced(
+    fn departure_of(
         &self,
-        old: &str,
-        new: &str,
-    ) {
-        let mut seen = self.seen();
-        if let Some(library) = &mut seen.library {
-            library.remove(old);
-            library.insert(new.into());
-        }
-        self.tree.replaced(old, new);
-        self.finish(self.saved.move_to(&self.host, old, new));
+        arrow: &str,
+        seen: &Seen,
+    ) -> crate::Result<Departure> {
+        let host = &self.host;
+        let came = self.downloads.read(host, |downloads| {
+            let is_installed = |row: &str| downloads.under_way.was_installed_beside(row, arrow);
+            let came = seen.came().iter().filter(|row| !is_installed(row));
+            came.cloned().collect()
+        });
+        self.saved
+            .follow_departure(host, arrow, &seen.rows(), &came)
     }
 
-    pub(super) fn removed(
+    pub(super) fn removed_here(
         &self,
         arrow: &str,
     ) {
-        let mut seen = self.seen();
-        if let Some(library) = &mut seen.library {
-            library.remove(arrow);
-        }
-        if switching(&self.jobs()).contains(arrow) {
-            seen.half_done.insert(arrow.into());
-            return;
-        }
+        self.seen().without(arrow);
         self.finish(self.saved.forget(&self.host, arrow));
+        self.downloads.forget_runs_of(&self.host, arrow);
+    }
+
+    pub(super) fn departed(
+        &self,
+        arrow: &str,
+    ) -> Option<String> {
+        let mut seen = self.seen();
+        seen.without(arrow);
+        let departure = self.departure_of(arrow, &seen);
+        self.downloads.forget_runs_of(&self.host, arrow);
+        let next = match departure {
+            Ok(Departure::SwitchedTo(next)) => Some(next),
+            Ok(Departure::Left | Departure::Unclear) => None,
+            Err(err) => {
+                report(Err(err));
+                None
+            }
+        };
+        if let Some(next) = &next {
+            self.tree.replaced(arrow, next);
+        }
+        drop(self.saved.clean_up(&self.host));
+        next
+    }
+
+    pub(super) fn switched_from(
+        &self,
+        row: &str,
+    ) -> Option<String> {
+        self.saved.switched_from(&self.host, row)
     }
 
     pub(super) fn library_is_unknown(&self) {
@@ -114,28 +139,12 @@ impl LibraryKeeper {
         changes.wait_for(|now| *now != connection).await.ok();
     }
 
-    pub(super) fn queue_is_unknown(&self) {
-        self.seen().has_queue = false;
-    }
-
-    fn jobs(&self) -> Vec<DownloadJob> {
-        self.downloads.of(&self.host).queue.jobs
-    }
-
-    fn follow(
+    pub(super) fn library_changed(
         &self,
-        seen: &Seen,
+        rows: BTreeSet<String>,
     ) {
-        if !seen.is_decided {
-            return self.tree.follow(LibraryRead::WithoutQueue);
-        }
-        let jobs = self.jobs();
-        self.tree.follow(LibraryRead::Live(&jobs));
-        report(self.saved.count_switches(&self.host, &jobs));
-    }
-
-    pub(super) fn library_changed(&self) {
-        self.follow(&self.seen());
+        self.seen().see(rows);
+        self.tree.follow(&self.saved.switches(&self.host));
     }
 
     pub(super) fn library_was_read(
@@ -143,59 +152,9 @@ impl LibraryKeeper {
         library: BTreeSet<String>,
     ) {
         let mut seen = self.seen();
-        seen.library = Some(library);
-        seen.is_decided = false;
-        self.catch_up(&mut seen);
-    }
-
-    pub(super) fn queue_was_read(
-        &self,
-        queue: DownloadQueue,
-    ) {
-        self.know_queue(self.seen(), queue);
-    }
-
-    pub(super) fn queue_was_answered(
-        &self,
-        connection: u64,
-        queue: DownloadQueue,
-    ) {
-        let seen = self.seen();
-        if !seen.has_queue && connection == self.connection() {
-            self.know_queue(seen, queue);
-        }
-    }
-
-    fn know_queue(
-        &self,
-        mut seen: MutexGuard<'_, Seen>,
-        queue: DownloadQueue,
-    ) {
-        let going_on = switching(&queue.jobs);
-        self.downloads.set_queue(&self.host, queue);
-        seen.has_queue = true;
-        if seen.library.is_some() || seen.half_done.is_subset(&going_on) {
-            return self.catch_up(&mut seen);
-        }
-        seen.half_done.clear();
-        seen.is_decided = false;
-        drop(seen);
-        self.tree.read_again();
-    }
-
-    fn catch_up(
-        &self,
-        seen: &mut Seen,
-    ) {
-        let has_queue = seen.has_queue;
-        let Some(library) = seen.library.take_if(|_| has_queue) else {
-            return self.follow(seen);
-        };
-        let jobs = self.jobs();
-        self.tree.follow(LibraryRead::Complete(&jobs));
-        self.finish(self.saved.keep_library(&self.host, &library, &jobs));
-        seen.is_decided = true;
-        seen.half_done = &switching(&jobs) - &library;
+        self.tree.follow(&self.saved.switches(&self.host));
+        self.finish(self.saved.keep_library(&self.host, &library));
+        seen.see(library);
     }
 }
 
@@ -204,7 +163,7 @@ mod tests {
     use std::sync::mpsc;
 
     use super::*;
-    use crate::domain::{ArrowVariable, VariableType};
+    use crate::domain::{ArrowVariable, LastReturn, RuntimeUpdate, VariableType};
     use crate::library::LibraryStore;
     use crate::persistence::InMemoryKeyValueStore;
     use crate::saved_settings::{
@@ -221,30 +180,35 @@ mod tests {
         LibraryKeeper::new(saved, DownloadStore::default(), tree)
     }
 
-    fn queue(id: &str) -> DownloadQueue {
-        DownloadQueue {
-            jobs: vec![DownloadJob {
-                id: id.into(),
-                ..DownloadJob::default()
-            }],
-            ..DownloadQueue::default()
-        }
+    fn rows(names: &[&str]) -> BTreeSet<String> {
+        names.iter().map(ToString::to_string).collect()
     }
 
-    #[test]
-    fn an_answer_counts_only_for_its_connection_and_until_the_stream_speaks() {
-        let keeper = keeper(in_memory_settings());
-        let lost = keeper.connection();
-        keeper.library_is_unknown();
-        let now = keeper.connection();
-        let shown = || keeper.downloads.of(HOST).queue;
-        keeper.queue_was_answered(lost, queue("lost"));
-        assert_eq!(shown(), DownloadQueue::default());
-        keeper.queue_was_answered(now, queue("answer"));
-        assert_eq!(shown(), queue("answer"));
-        keeper.queue_was_read(queue("stream"));
-        keeper.queue_was_answered(now, queue("late"));
-        assert_eq!(shown(), queue("stream"));
+    #[tokio::test]
+    async fn a_version_that_was_installed_gets_nothing_of_the_one_that_left() {
+        let run = |row: &str, id: &str, method: &str| RuntimeUpdate {
+            namespace: row.into(),
+            last_return: Some(LastReturn {
+                execution_id: Some(id.into()),
+                method: method.into(),
+                ..LastReturn::default()
+            }),
+            ..RuntimeUpdate::default()
+        };
+        for (of_new, expected) in [
+            (run("a@v1", "2", "_install"), None),
+            (run("a@v1", "1", "_install"), Some("a@v1")),
+            (run("a@v1", "2", "_update"), Some("a@v1")),
+        ] {
+            let keeper = keeper(in_memory_settings());
+            for update in [run("a@v0", "1", "_install"), of_new.clone()] {
+                keeper.downloads.hear(HOST, &update, 0);
+            }
+            keeper.library_changed(rows(&["a@v0"]));
+            keeper.library_changed(rows(&["a@v0", "a@v1"]));
+            let next = keeper.departed("a@v0");
+            assert_eq!(next.as_deref(), expected, "{of_new:?}");
+        }
     }
 
     fn token() -> ArrowVariable {
@@ -274,9 +238,12 @@ mod tests {
         let (go, wait_go) = mpsc::channel::<()>();
         secrets.before_next_use(move || wait_go.recv().unwrap());
         let follow = async {
-            keeper.replaced("a@v0", "a@v1");
+            for rows in [rows(&["a@v0"]), rows(&["a@v0", "a@v1"])] {
+                keeper.library_changed(rows);
+            }
+            assert_eq!(keeper.departed("a@v0").as_deref(), Some("a@v1"));
             assert!(!saved.of(HOST, "a@v1").accounts.is_empty());
-            keeper.removed("a@v1");
+            keeper.removed_here("a@v1");
             for arrow in ["a@v0", "a@v1"] {
                 assert_eq!(saved.of(HOST, arrow), SavedArrow::default());
             }
@@ -291,14 +258,13 @@ mod tests {
     #[tokio::test]
     async fn an_arrow_that_another_client_removes_takes_nothing_more() {
         let leave: [fn(&LibraryKeeper); 2] = [
-            |keeper| keeper.removed("a@v0"),
+            |keeper| drop(keeper.departed("a@v0")),
             |keeper| keeper.library_was_read(BTreeSet::new()),
         ];
         for leave in leave {
             let saved = in_memory_settings();
             let keeper = keeper(saved.clone());
-            keeper.queue_was_read(DownloadQueue::default());
-            keeper.library_was_read(["a@v0".to_string()].into());
+            keeper.library_was_read(rows(&["a@v0"]));
             let saving = saved.start_saving(HOST, "a@v0");
             let first = saving.save(&token(), "one").await;
             assert_eq!(first, Ok(SaveOutcome::Saved));

@@ -163,56 +163,56 @@ impl StreamInner {
         }
     }
 
-    fn take_replaced(
-        &self,
-        frame: &Value,
-        namespace: &str,
-    ) -> Option<ArrowCatalogRecord> {
-        let replaced = text(frame, "replaces")?;
-        let record = self.cache.arrow(&self.opts.connection_id, &replaced);
-        self.cache.remove(&self.opts.connection_id, &replaced);
-        if let Some(cb) = &self.opts.on_replaced {
-            cb(&replaced, namespace);
-        }
-        record.map(|record| ArrowCatalogRecord {
-            version: String::new(),
-            ..record
-        })
-    }
-
     fn apply_frame(
         &self,
         frame: &Value,
     ) {
-        let connection_id = &self.opts.connection_id;
         let Some(namespace) = text(frame, "namespace") else {
             return;
         };
         if text(frame, "event").as_deref() == Some(REMOVED) {
-            self.cache.remove(connection_id, &namespace);
-            self.removed(&namespace);
-            return;
+            return self.remove(&namespace);
         }
-        let replaced = self.take_replaced(frame, &namespace);
-        let known = self
-            .cache
-            .arrow(connection_id, &namespace)
-            .or(replaced)
-            .unwrap_or_else(|| ArrowCatalogRecord {
-                connection_id: connection_id.clone(),
-                ..ArrowCatalogRecord::default()
-            });
+        let connection_id = &self.opts.connection_id;
+        let known = self.cache.arrow(connection_id, &namespace);
+        let known = known.unwrap_or_else(|| ArrowCatalogRecord {
+            connection_id: connection_id.clone(),
+            ..ArrowCatalogRecord::default()
+        });
         self.ask_for_version(frame, &namespace);
         self.cache.upsert(live_record(frame, &namespace, known));
     }
 
-    fn removed(
+    fn remove(
         &self,
         namespace: &str,
     ) {
-        if let Some(cb) = &self.opts.on_removed {
-            cb(namespace);
+        let connection_id = &self.opts.connection_id;
+        let before = self.cache.arrow(connection_id, namespace);
+        self.cache.remove(connection_id, namespace);
+        let next = self
+            .opts
+            .on_removed
+            .as_ref()
+            .and_then(|left| left(namespace));
+        if let (Some(before), Some(next)) = (before, next) {
+            self.take_over(before, next);
         }
+    }
+
+    fn take_over(
+        &self,
+        before: ArrowCatalogRecord,
+        next: String,
+    ) {
+        let known = self.cache.arrow(&self.opts.connection_id, &next);
+        if known.is_some_and(|known| !known.version.is_empty()) {
+            return;
+        }
+        self.cache.upsert(ArrowCatalogRecord {
+            namespace: next,
+            ..before
+        });
     }
 
     async fn apply_seed(

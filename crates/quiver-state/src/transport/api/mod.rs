@@ -50,7 +50,7 @@ fn read_answer(answer: RawResponse) -> Result<ApiResult<Option<Value>>, ApiError
         let status_line = format!("{status} {}", answer.status_text);
         return Err(refusal(envelope, status, status_line));
     }
-    let data = envelope.and_then(|e| e.data);
+    let data = envelope.and_then(Envelope::into_answer);
     Ok(ApiResult { status, data })
 }
 
@@ -169,6 +169,14 @@ mod tests {
         ))]);
         let out = get(&s, &config(3).0).await.unwrap();
         assert_eq!(out.data, Some(serde_json::json!({"a":1})));
+    }
+
+    #[tokio::test]
+    async fn an_accepted_change_says_which_row_it_is_about() {
+        let named = r#"{"success":true,"namespace":"a@nightly"}"#;
+        let raw = Script::new(vec![Ok(res(202, named))]);
+        let data = get(&raw, &config(1).0).await.unwrap().data;
+        assert_eq!(data, Some(serde_json::json!({"namespace": "a@nightly"})));
     }
 
     #[tokio::test]

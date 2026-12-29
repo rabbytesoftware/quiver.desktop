@@ -80,6 +80,15 @@ async fn wait_dropped(handle: &FakeStreamHandle) {
     }
 }
 
+fn send_switch(
+    stream: &FakeStreamHandle,
+    from: &str,
+    to: &str,
+) {
+    stream.send_json(json!({"event": "upserted", "namespace": to, "name": "A"}));
+    stream.send_json(json!({"event": "removed", "namespace": from}));
+}
+
 fn runtime_frame(
     state: &str,
     active_run: serde_json::Value,

@@ -3,7 +3,7 @@ use std::time::Duration;
 use gpui::{px, size, Entity, TestAppContext, VisualTestContext};
 use quiver_state::console::CoreVersions;
 use quiver_state::domain::{ConnectionStatus, LOCAL_CONNECTION_ID, QUIVER_DESKTOP_NAMESPACE};
-use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
+use quiver_state::library::merging::CatalogUpdate;
 use quiver_state::library::placement::{Dragged, Landing};
 use quiver_state::settings::RemoteControl;
 use quiver_state::shell::SidebarSide;
@@ -47,7 +47,7 @@ fn place(
             status,
             arrows: &arrows,
             replaced: &[],
-            read: LibraryRead::Complete(&[]),
+            switches: CatalogUpdate::NO_SWITCHES,
         });
         services.library.edit(|tree| {
             tree.add_folder(FOLDER, "Weekend servers");

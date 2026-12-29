@@ -10,6 +10,7 @@ mod rig;
 mod run_values;
 mod silent_keychain;
 mod starts;
+mod switching;
 
 use std::sync::Mutex;
 

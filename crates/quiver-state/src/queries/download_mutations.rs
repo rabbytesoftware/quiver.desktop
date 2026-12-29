@@ -5,16 +5,14 @@ use serde::Serialize;
 
 use super::host::Host;
 use super::mutations::Variables;
-use super::switch_outcome::SwitchOutcome;
 use crate::core_api::{ApiResult, CoreApi, Method};
 use crate::dto::download::DownloadMoveRequestDto;
 use crate::dto::switch_request::SwitchRequestDto;
-use crate::namespace::{encode_uri_component, namespace_segment};
+use crate::namespace::{encode_uri_component, namespace_segment, with_selector};
 use crate::{Error, Result};
 
 pub const DOWNLOADS_PATH: &str = "/v0/download";
 pub const FRONT: u32 = 0;
-const ACCEPTED: u16 = 202;
 
 #[derive(Clone)]
 pub struct DownloadMutations {
@@ -112,7 +110,7 @@ impl DownloadMutations {
         namespace: &str,
         selector: &str,
         variables: &Variables,
-    ) -> Result<SwitchOutcome> {
+    ) -> Result<String> {
         let path = format!("/v0/arrow/{}/switch", namespace_segment(namespace));
         let body = body(&SwitchRequestDto {
             selector: selector.to_string(),
@@ -121,10 +119,11 @@ impl DownloadMutations {
         let answer = self
             .send(NewRoute::Switch, Method::Post, &path, body)
             .await?;
-        match answer.status {
-            ACCEPTED => Ok(SwitchOutcome::Queued),
-            _ => Ok(SwitchOutcome::Moved),
-        }
+        let row = answer
+            .data
+            .as_ref()
+            .and_then(|data| data["namespace"].as_str());
+        Ok(row.map_or_else(|| with_selector(namespace, selector), Into::into))
     }
 }
 
@@ -195,12 +194,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_switch_is_one_request_and_says_whether_it_waits_in_the_queue() {
+    async fn a_switch_is_one_request_and_says_which_row_the_arrow_has_now() {
         let api = FakeCoreApi::with_examples().unwrap();
         let downloads = setup(&api);
         let variables = Variables::from([("PORT".to_string(), "80".to_string())]);
-        let queued = downloads.switch(CROWBAR, "nightly", &variables).await;
-        assert_eq!(queued.unwrap(), SwitchOutcome::Queued);
+        let switched = downloads.switch(CROWBAR, "nightly", &variables).await;
+        let nightly = "github.com/char2cs/crowbar@nightly";
+        assert_eq!(switched.as_deref(), Ok(nightly));
         let path = "/v0/arrow/github.com%2Fchar2cs%2Fcrowbar%40stable/switch";
         assert_eq!(
             api.calls(),
@@ -210,9 +210,11 @@ mod tests {
                 Some(json!({"selector": "nightly", "variables": {"PORT": "80"}}))
             )]
         );
-        api.route_status(Method::Post, path, 200, None);
-        let moved = downloads.switch(CROWBAR, "nightly", &variables).await;
-        assert_eq!(moved.unwrap(), SwitchOutcome::Moved);
+        let named = json!({"namespace": "github.com/char2cs/crowbar@nightly-latest"});
+        api.route_status(Method::Post, path, 200, Some(named));
+        let switched = downloads.switch(CROWBAR, "nightly", &variables).await;
+        let latest = "github.com/char2cs/crowbar@nightly-latest";
+        assert_eq!(switched.as_deref(), Ok(latest));
     }
 
     #[tokio::test]

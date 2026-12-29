@@ -15,11 +15,12 @@ fn on_message(
     data: &Value,
 ) {
     if is_reconnect_sentinel(data) {
-        keeper.queue_is_unknown();
         return;
     }
     match serde_json::from_value(data.clone()) {
-        Ok(DownloadMessageDto::Queue(queue)) => keeper.queue_was_read(to_download_queue(queue)),
+        Ok(DownloadMessageDto::Queue(queue)) => {
+            downloads.set_queue(keeper.host(), to_download_queue(queue));
+        }
         Ok(DownloadMessageDto::Progress(progress)) => {
             downloads.set_progress(keeper.host(), to_download_progress(progress));
         }
@@ -56,7 +57,9 @@ impl FollowedDownloads {
             (Some(_), Some(_)) => {}
         }
         let queue = queue.unwrap_or_default();
-        self.keeper.queue_was_answered(connection, queue);
+        if connection == self.keeper.connection() {
+            self.downloads.set_queue(self.keeper.host(), queue);
+        }
     }
 
     pub(super) async fn follow(

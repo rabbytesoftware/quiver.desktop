@@ -77,11 +77,11 @@ fn a_secret_cleared_or_removed_while_it_is_written_does_not_come_back() {
     let changes: [Change; 3] = [
         |saved| saved.put(&hold(&saved.writing), &secret(GAME, "TOKEN"), NOTHING),
         |saved| saved.forget(HOST, GAME),
-        |saved| saved.keep_library(HOST, &library(&[OTHER]), &[]),
+        |saved| saved.keep_library(HOST, &library(&[OTHER])),
     ];
     for change in changes {
         let rig = rig();
-        rig.read(&[GAME, OTHER], &[]);
+        rig.read(&[GAME, OTHER]);
         rig.save_token(GAME, "one");
         let saved = rig.saved.clone();
         rig.secrets.before_next_use(move || change(&saved).unwrap());

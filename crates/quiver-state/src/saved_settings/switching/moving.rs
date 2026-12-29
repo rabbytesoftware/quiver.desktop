@@ -1,9 +1,9 @@
 use std::collections::HashSet;
 use std::sync::MutexGuard;
 
-use super::writing::Writing;
-use super::{hold, SavedArrow, SavedHost, SavedSettings};
 use crate::domain::ArrowVariable;
+use crate::saved_settings::writing::Writing;
+use crate::saved_settings::{hold, SavedArrow, SavedHost, SavedSettings};
 
 fn split_missing(
     saved: &mut SavedArrow,
@@ -27,6 +27,7 @@ fn rename_version(
     from: &str,
     to: &str,
 ) {
+    saved.switches.remove(from);
     saved.held.remove(from);
     saved.held.remove(to);
     if saved.library.remove(from) {
@@ -109,6 +110,7 @@ impl SavedSettings {
         self.departures.count(host, arrow);
         self.change_if_listed(&writing, host, |saved, unsaved| {
             unsaved.forget(|name| name.belongs_to(host, arrow));
+            saved.switches.remove(arrow);
             saved.library.remove(arrow);
             saved.held.remove(arrow);
             let Some(removed) = saved.arrows.remove(arrow) else {
@@ -118,7 +120,7 @@ impl SavedSettings {
         })
     }
 
-    pub(super) fn leave_library(
+    pub(in crate::saved_settings) fn leave_library(
         &self,
         writing: &MutexGuard<'_, Writing>,
         host: &str,
@@ -129,7 +131,7 @@ impl SavedSettings {
         })
     }
 
-    pub(super) fn fit(
+    pub(in crate::saved_settings) fn fit(
         &self,
         host: &str,
         arrow: &str,

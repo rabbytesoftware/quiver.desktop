@@ -78,8 +78,8 @@ mod tests {
     const DEPARTURES: [Departure; 4] = [
         |saved| saved.forget(HOST, GAME),
         |saved| saved.move_to(HOST, GAME, NIGHTLY),
-        |saved| saved.keep_library(HOST, &library(&[OTHER]), &[]),
-        |saved| saved.keep_library(HOST, &library(&[BETA, OTHER]), &[]),
+        |saved| saved.keep_library(HOST, &library(&[OTHER])),
+        |saved| saved.keep_library(HOST, &library(&[BETA, OTHER])),
     ];
 
     #[test]
@@ -87,7 +87,7 @@ mod tests {
         for leave in DEPARTURES {
             for (variable, value) in [(port(), "1"), (port(), ""), (token(), "new")] {
                 let rig = rig();
-                rig.read(&[GAME, OTHER], &[]);
+                rig.read(&[GAME, OTHER]);
                 let saving = rig.saved.start_saving(HOST, GAME);
                 leave(&rig.saved).unwrap();
                 let answer = rig.wait(saving.save(&variable, value));
@@ -101,7 +101,7 @@ mod tests {
     #[test]
     fn a_save_begins_while_something_else_is_written() {
         let rig = rig();
-        rig.read(&[GAME, OTHER], &[]);
+        rig.read(&[GAME, OTHER]);
         let writing = hold(&rig.saved.writing);
         let saving = rig.saved.start_saving(HOST, GAME);
         drop(writing);
@@ -113,9 +113,9 @@ mod tests {
     fn an_arrow_that_came_back_is_saved_anew() {
         for leave in DEPARTURES {
             let rig = rig();
-            rig.read(&[GAME, OTHER], &[]);
+            rig.read(&[GAME, OTHER]);
             leave(&rig.saved).unwrap();
-            rig.read(&[GAME, OTHER], &[]);
+            rig.read(&[GAME, OTHER]);
             rig.fill(GAME, "one");
             assert_eq!(rig.held(GAME), filled("one"));
         }
@@ -124,11 +124,11 @@ mod tests {
     #[test]
     fn another_arrow_that_leaves_does_not_stop_a_save() {
         let rig = rig();
-        rig.read(&[GAME, OTHER], &[]);
+        rig.read(&[GAME, OTHER]);
         let saving = rig.saved.start_saving(HOST, GAME);
         rig.saved.forget(HOST, OTHER).unwrap();
         rig.saved.forget("remote", GAME).unwrap();
-        rig.read(&[GAME], &[]);
+        rig.read(&[GAME]);
         let answer = rig.wait(saving.save(&port(), "1"));
         assert_eq!(answer, Ok(SaveOutcome::Saved));
         assert_eq!(rig.held(GAME), values(&[("PORT", "1")]));

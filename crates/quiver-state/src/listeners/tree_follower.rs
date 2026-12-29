@@ -1,6 +1,7 @@
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use crate::library::merging::{CatalogUpdate, LibraryRead, ReplacedRow};
+use crate::library::merging::{CatalogUpdate, ReplacedRow};
 use crate::library::LibraryStore;
 use crate::store::ArrowStore;
 
@@ -50,7 +51,7 @@ impl TreeFollower {
 
     pub(super) fn follow(
         &self,
-        read: LibraryRead<'_>,
+        switches: &BTreeMap<String, String>,
     ) {
         let (status, arrows) = self.arrows.with_status();
         self.library.follow(&CatalogUpdate {
@@ -58,11 +59,7 @@ impl TreeFollower {
             status,
             arrows: &arrows,
             replaced: &self.take_replaced(),
-            read,
+            switches,
         });
-    }
-
-    pub(super) fn read_again(&self) {
-        self.arrows.refresh_catalog();
     }
 }

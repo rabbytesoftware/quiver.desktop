@@ -19,7 +19,7 @@ pub(super) struct Attempt<'a> {
     pub(super) api: Arc<dyn CoreApi>,
     pub(super) mutations: Mutations,
     pub(super) turn: &'a Turn,
-    downloads: DownloadMutations,
+    pub(super) downloads: DownloadMutations,
 }
 
 fn run_that_reads(action: &Action) -> Option<Action> {
@@ -84,11 +84,7 @@ impl<'a> Attempt<'a> {
         let sent = match &self.request.action {
             Action::Update => return self.update(variables).await,
             Action::AddToLibrary => Ok(()),
-            Action::Switch { to } => self
-                .downloads
-                .switch(namespace, to, variables)
-                .await
-                .map(drop),
+            Action::Switch { to } => self.switch(to, variables).await,
             Action::Restart => return self.restart(detail, values).await,
             Action::Install | Action::Reinstall => mutations.install(namespace, variables).await,
             Action::Start => mutations.execute_arrow(namespace, variables).await,

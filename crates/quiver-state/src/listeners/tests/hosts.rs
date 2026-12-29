@@ -58,9 +58,7 @@ async fn a_row_that_replaces_another_keeps_its_state_and_leads_from_the_old_name
             {"ref": "nightly", "resolved_ref": "2", "state": "ready"}
         ]}]),
     );
-    arrow.send_json(json!({
-        "event": "upserted", "namespace": "a@nightly", "name": "A", "replaces": "a@v1"
-    }));
+    send_switch(&arrow, "a@v1", "a@nightly");
     rig.wait_arrows(|a| a.entry("a@nightly").is_some_and(|e| e.version == "2"))
         .await;
     assert_eq!(
@@ -83,9 +81,8 @@ async fn a_row_of_quiver_that_was_switched_is_no_longer_one_quiver_announced() {
     }
     let _l = rig.ready().await;
     let arrow = rig.api.wait_stream("/v0/arrow", 0).await;
-    arrow.send_json(json!({
-        "event": "upserted", "namespace": nightly, "name": "Quiver", "replaces": stable
-    }));
+    arrow.send_json(json!({"event": "upserted", "namespace": stable, "name": "Quiver"}));
+    send_switch(&arrow, &stable, &nightly);
     rig.wait_arrows(|arrows| arrows.successor(&stable).is_some())
         .await;
     assert_eq!(rig.announced_rows.list(), Vec::<String>::new());
@@ -110,13 +107,8 @@ async fn an_arrow_that_leaves_the_library_takes_its_settings_with_it() {
 async fn a_switch_that_ended_while_desktop_was_away_moves_the_settings() {
     let rig = rig();
     remember(&rig, "local", &["a@v0"]).await;
+    rig.saved.begin_switch("local", "a@v0", "a@v1").unwrap();
     let mut changes = rig.saved.store().subscribe();
-    let job = json!({
-        "id": "j", "namespace": "a@v0", "verb": "switch", "stage": "done",
-        "switch_to": "a@v1", "target_ref": "1", "position": null
-    });
-    rig.api
-        .answer_downloads(&json!({"paused": false, "jobs": [job]}));
     let _l = rig.ready().await;
     while port_of(&rig, "a@v1").is_none() {
         changes.changed().await.unwrap();
@@ -138,7 +130,7 @@ async fn remember(
     arrows: &[&str],
 ) {
     let known: BTreeSet<String> = arrows.iter().map(ToString::to_string).collect();
-    rig.saved.keep_library(host, &known, &[]).unwrap();
+    rig.saved.keep_library(host, &known).unwrap();
     for arrow in arrows {
         rig.saved
             .start_saving(host, arrow)

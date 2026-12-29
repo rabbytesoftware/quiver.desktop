@@ -126,6 +126,14 @@ impl DownloadStore {
         });
     }
 
+    pub fn forget_runs_of(
+        &self,
+        host: &str,
+        row: &str,
+    ) {
+        self.change(host, |downloads| downloads.under_way.forget(row));
+    }
+
     pub fn read_began(
         &self,
         host: &str,

@@ -111,9 +111,7 @@ mod tests {
         rig.saved
             .allow(REMOTE, GAME, "_execute", &port_permission())
             .unwrap();
-        rig.saved
-            .keep_library(REMOTE, &library(&[GAME]), &[])
-            .unwrap();
+        rig.saved.keep_library(REMOTE, &library(&[GAME])).unwrap();
     }
 
     fn everything(rig: &Rig) -> (BTreeMap<String, Value>, BTreeMap<SecretName, String>) {

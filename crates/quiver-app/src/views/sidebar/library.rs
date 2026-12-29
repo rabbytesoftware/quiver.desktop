@@ -111,7 +111,7 @@ mod tests {
     use gpui::{Entity, TestAppContext, VisualTestContext};
     use quiver_state::domain::{DownloadJob, DownloadQueue, DownloadStage, LOCAL_CONNECTION_ID};
     use quiver_state::downloads::CardStage;
-    use quiver_state::library::merging::{CatalogUpdate, LibraryRead, ReplacedRow};
+    use quiver_state::library::merging::{CatalogUpdate, ReplacedRow};
     use quiver_state::library::placement::{Dragged, Landing};
     use quiver_state::sidebar::SidebarRow;
 
@@ -140,7 +140,7 @@ mod tests {
             status,
             arrows: &arrows,
             replaced,
-            read: LibraryRead::Complete(&[]),
+            switches: CatalogUpdate::NO_SWITCHES,
         });
     }
 

@@ -10,7 +10,6 @@ pub mod keys;
 pub mod mutations;
 pub mod query;
 mod read_moment;
-mod switch_outcome;
 pub mod usage;
 
 pub use client::QueryClient;
@@ -18,4 +17,3 @@ pub use download_mutations::DownloadMutations;
 pub use host::Host;
 pub use host_state::HostState;
 pub use query::{Query, QueryState};
-pub use switch_outcome::SwitchOutcome;

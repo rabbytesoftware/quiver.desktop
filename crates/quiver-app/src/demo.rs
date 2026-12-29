@@ -24,7 +24,7 @@ use quiver_core_client::LocalConfig;
 use quiver_state::arrow_details::reading::ReadFailure;
 use quiver_state::domain::{ArrowDetail, ArrowState, RuntimeUpdate, LOCAL_CONNECTION_ID};
 use quiver_state::first_launch::DataFolder;
-use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
+use quiver_state::library::merging::CatalogUpdate;
 use quiver_state::library::placement::{Dragged, Landing};
 use quiver_state::library::tree::TreeNode;
 
@@ -68,7 +68,7 @@ fn follow_library(model: &AppModel) {
         status,
         arrows: &arrows,
         replaced: &[],
-        read: LibraryRead::Complete(&[]),
+        switches: CatalogUpdate::NO_SWITCHES,
     });
 }
 

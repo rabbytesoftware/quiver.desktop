@@ -66,7 +66,8 @@ impl ArrowsState {
         let Some(overlay) = self.runtime.shift_remove(replaced) else {
             return;
         };
-        if self.pending_runtime.contains_key(namespace) {
+        let is_known = self.runtime.contains_key(namespace);
+        if is_known || self.pending_runtime.contains_key(namespace) {
             return;
         }
         self.runtime.insert(

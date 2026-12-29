@@ -1,5 +1,5 @@
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::core_api::ApiError;
 
@@ -14,12 +14,19 @@ pub(super) struct Envelope {
     #[serde(default)]
     detail: Option<Value>,
     #[serde(default)]
-    pub(super) data: Option<Value>,
+    data: Option<Value>,
+    #[serde(default)]
+    namespace: Option<String>,
 }
 
 impl Envelope {
     pub(super) fn parse(body: &str) -> Option<Self> {
         serde_json::from_str::<Option<Self>>(body).ok().flatten()
+    }
+
+    pub(super) fn into_answer(self) -> Option<Value> {
+        let named = self.namespace.map(|row| json!({ "namespace": row }));
+        self.data.or(named)
     }
 }
 

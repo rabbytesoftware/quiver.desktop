@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use tokio::runtime::{Builder, Runtime};
 
-use crate::domain::{ArrowVariable, ConsentPermission, DownloadJob, VariableType, INTERNET};
+use crate::domain::{ArrowVariable, ConsentPermission, VariableType, INTERNET};
 use crate::saved_settings::{
     MemorySecrets, MemorySettingsFile, SaveOutcome, SavedArrow, SavedSettings, SecretName,
     UnsavedValues,
@@ -226,11 +226,8 @@ impl Rig {
     pub(crate) fn read(
         &self,
         arrows: &[&str],
-        jobs: &[DownloadJob],
     ) {
-        self.saved
-            .keep_library(HOST, &library(arrows), jobs)
-            .unwrap();
+        self.saved.keep_library(HOST, &library(arrows)).unwrap();
     }
 
     pub(crate) fn held(

@@ -1,5 +1,4 @@
 mod catalog_update;
-mod library_read;
 mod replaced_row;
 mod switched;
 
@@ -7,11 +6,9 @@ use std::collections::BTreeSet;
 
 use super::tree::{LibraryTree, TreeNode};
 use crate::extensions::is_listed_alone;
-use crate::namespace::bare_namespace;
 use crate::store::CatalogStatus;
 
 pub use catalog_update::CatalogUpdate;
-pub use library_read::LibraryRead;
 pub use replaced_row::ReplacedRow;
 
 impl LibraryTree {
@@ -41,11 +38,10 @@ impl LibraryTree {
             .map(|arrow| arrow.namespace.as_str())
             .collect();
         let library = rows.iter().map(ToString::to_string).collect();
-        let undecided = self.follow_switches(&library, arrows, update.read);
-        let waits = |arrow: &str| undecided.contains(bare_namespace(arrow));
-        self.keep_arrows(|arrow| library.contains(arrow) || waits(arrow));
+        self.follow_switches(&library, arrows, update.switches);
+        self.keep_arrows(|arrow| library.contains(arrow));
         self.forget_folds();
-        for row in rows.into_iter().filter(|row| !waits(row)) {
+        for row in rows {
             self.add_at_end(row);
         }
     }

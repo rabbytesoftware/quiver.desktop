@@ -9,7 +9,7 @@ fn ready(arrows: &[ArrowEntry]) -> CatalogUpdate<'_> {
         status: CatalogStatus::Ready,
         arrows,
         replaced: &[],
-        read: LibraryRead::Complete(&[]),
+        switches: CatalogUpdate::NO_SWITCHES,
     }
 }
 

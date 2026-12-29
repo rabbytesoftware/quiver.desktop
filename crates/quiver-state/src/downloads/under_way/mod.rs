@@ -7,8 +7,9 @@ use std::collections::{BTreeMap, BTreeSet};
 pub use ended_run::EndedRun;
 pub use run_under_way::RunUnderWay;
 
-use crate::domain::{LastReturn, RuntimeUpdate};
+use crate::domain::{DownloadVerb, LastReturn, RuntimeUpdate};
 
+const INSTALL_RUN: &str = "_install";
 const LONGEST_HISTORY: usize = 50;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -85,6 +86,31 @@ impl UnderWay {
         for runtime in unheard {
             self.follow(runtime, now_ms);
         }
+    }
+
+    pub fn was_installed_beside(
+        &self,
+        row: &str,
+        other: &str,
+    ) -> bool {
+        let is_installing = self
+            .runs
+            .get(row)
+            .is_some_and(|run| run.verb == DownloadVerb::Install);
+        let id_of = |last: &LastReturn| last.execution_id.clone();
+        let of_other = self.return_of(other).and_then(id_of);
+        let has_own_install = self
+            .return_of(row)
+            .is_some_and(|last| last.method == INSTALL_RUN && last.execution_id != of_other);
+        is_installing || has_own_install
+    }
+
+    pub fn forget(
+        &mut self,
+        row: &str,
+    ) {
+        self.runs.remove(row);
+        self.returns.remove(row);
     }
 
     pub fn clear_ended(&mut self) {

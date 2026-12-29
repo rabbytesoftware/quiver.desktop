@@ -1,7 +1,7 @@
 use gpui::{AppContext, Entity, TestAppContext, VisualTestContext};
 use quiver_state::core_api::{FakeCoreApi, Method};
 use quiver_state::domain::{ArrowState, RuntimeUpdate, LOCAL_CONNECTION_ID};
-use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
+use quiver_state::library::merging::CatalogUpdate;
 use quiver_state::library::tree::TreeNode;
 use quiver_ui::{ArrowIcon, ToastKind};
 use serde_json::json;
@@ -37,7 +37,7 @@ pub fn catalog(
         status,
         arrows: &arrows,
         replaced: &[],
-        read: LibraryRead::Complete(&[]),
+        switches: CatalogUpdate::NO_SWITCHES,
     });
 }
 
@@ -102,7 +102,7 @@ impl<'a> Rig<'a> {
                 status,
                 arrows: &arrows,
                 replaced: &[],
-                read: LibraryRead::Complete(&[]),
+                switches: CatalogUpdate::NO_SWITCHES,
             });
         });
         self.cx.run_until_parked();

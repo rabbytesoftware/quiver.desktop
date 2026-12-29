@@ -76,29 +76,44 @@ impl Catalog {
             .take()
     }
 
+    fn is_shown(
+        &self,
+        row: &str,
+    ) -> bool {
+        let is_in_library = |from: &String| self.cache.arrow(&self.connection_id, from).is_some();
+        let from = self.keeper.switched_from(row).filter(is_in_library);
+        from.is_none() || self.arrows.entry(row).is_some()
+    }
+
+    fn rows_to_show(&self) -> Vec<ArrowCatalogRecord> {
+        let mut rows = self.cache.arrows_for(&self.connection_id);
+        rows.retain(|row| self.is_shown(&row.namespace));
+        rows
+    }
+
     fn row_changed(&self) {
         if !self.is_current() {
             return;
         }
-        self.arrows
-            .show_rows(&self.cache.arrows_for(&self.connection_id));
-        self.keeper.library_changed();
+        self.arrows.show_rows(&self.rows_to_show());
+        let rows = self.cache.arrows_for(&self.connection_id);
+        self.keeper
+            .library_changed(rows.into_iter().map(|row| row.namespace).collect());
     }
 
     fn was_read(&self) {
         if !self.is_current() {
             return;
         }
-        let records = self.cache.arrows_for(&self.connection_id);
+        let records = self.rows_to_show();
         self.arrows.set_catalog(&records);
         let visible: HashSet<&str> = records.iter().map(|r| r.namespace.as_str()).collect();
         self.take_seeded()
             .into_iter()
             .filter(|update| visible.contains(update.namespace.as_str()))
             .for_each(|update| self.arrows.seed_initial_state(update));
-        match self.take_listed() {
-            Some(library) => self.keeper.library_was_read(library),
-            None => self.keeper.library_changed(),
+        if let Some(library) = self.take_listed() {
+            self.keeper.library_was_read(library);
         }
         let read = self.read.load(Ordering::SeqCst);
         self.arrows.answer_read(&self.connection_id, read);
@@ -131,13 +146,23 @@ impl Catalog {
     fn removed(
         &self,
         arrow: &str,
-    ) {
-        if self.is_current() {
-            self.arrows
-                .show_rows(&self.cache.arrows_for(&self.connection_id));
-        }
-        self.keeper.removed(arrow);
+    ) -> Option<String> {
+        let next = self.follow_removed(arrow);
         self.details_are_old();
+        next
+    }
+
+    fn follow_removed(
+        &self,
+        arrow: &str,
+    ) -> Option<String> {
+        if self.is_current() && self.arrows.is_being_removed(arrow) {
+            self.keeper.removed_here(arrow);
+            return None;
+        }
+        let next = self.keeper.departed(arrow)?;
+        self.replaced(arrow, &next);
+        Some(next)
     }
 
     fn reconnected(&self) {
@@ -157,7 +182,6 @@ impl Catalog {
         if self.is_current() {
             self.arrows.follow_replacement(replaced, namespace);
         }
-        self.keeper.replaced(replaced, namespace);
         if self.connection_id == LOCAL_CONNECTION_ID && is_self_arrow(namespace) {
             self.announced_rows.drop_identity(replaced);
             self.announced_rows.drop_identity(namespace);
@@ -167,7 +191,7 @@ impl Catalog {
     fn options(self: &Arc<Self>) -> SubscribeArrowStreamOptions {
         let (seed, read, changed, failed) =
             (self.clone(), self.clone(), self.clone(), self.clone());
-        let (unversioned, reconnected, replaced) = (self.clone(), self.clone(), self.clone());
+        let (unversioned, reconnected) = (self.clone(), self.clone());
         let removed = self.clone();
         SubscribeArrowStreamOptions {
             connection_id: self.connection_id.clone(),
@@ -180,7 +204,6 @@ impl Catalog {
             on_seed_error: Some(Arc::new(move |_| failed.seed_failed())),
             on_unversioned_upsert: Some(Arc::new(move |_| unversioned.unversioned())),
             on_reconnect: Some(Arc::new(move || reconnected.reconnected())),
-            on_replaced: Some(Arc::new(move |old, new| replaced.replaced(old, new))),
             on_removed: Some(Arc::new(move |arrow| removed.removed(arrow))),
         }
     }

@@ -10,7 +10,8 @@ pub struct SavedHost {
     pub to_delete: BTreeSet<SecretName>,
     pub library: BTreeSet<String>,
     pub held: BTreeSet<String>,
-    pub finished_switches: BTreeSet<String>,
+    #[serde(default)]
+    pub switches: BTreeMap<String, String>,
     pub being_removed: bool,
 }
 
@@ -91,7 +92,7 @@ mod tests {
             to_delete: [SecretName::new(HOST, &unused, "TOKEN")].into(),
             library: [GAME.into()].into(),
             held: ["github.com/acme/game@beta".into()].into(),
-            finished_switches: ["job-1".into()].into(),
+            switches: BTreeMap::new(),
             being_removed: false,
         }
     }

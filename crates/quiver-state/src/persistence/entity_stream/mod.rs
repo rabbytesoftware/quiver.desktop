@@ -18,7 +18,7 @@ use seeded::Seeded;
 use stream_inner::StreamInner;
 
 pub use super::stream_options::{
-    ChangeFn, ReplacedFn, SeedErrorFn, SeedFn, SubscribeArrowStreamOptions, UpsertFn,
+    ChangeFn, RemovedFn, SeedErrorFn, SeedFn, SubscribeArrowStreamOptions, UpsertFn,
 };
 pub use arrow_stream::ArrowStream;
 pub use reseeder::Reseeder;

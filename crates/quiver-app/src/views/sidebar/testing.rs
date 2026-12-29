@@ -3,7 +3,7 @@ use std::time::Duration;
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
 use quiver_state::core_api::FakeCoreApi;
 use quiver_state::domain::{ArrowState, Extends, RuntimeUpdate, LOCAL_CONNECTION_ID};
-use quiver_state::library::merging::{CatalogUpdate, LibraryRead};
+use quiver_state::library::merging::CatalogUpdate;
 use quiver_state::library::placement::{Dragged, Landing};
 use quiver_state::library::tree::LibraryTree;
 use quiver_state::persistence::ArrowCatalogRecord;
@@ -59,7 +59,7 @@ fn fill(
             status,
             arrows: &arrows,
             replaced: &[],
-            read: LibraryRead::Complete(&[]),
+            switches: CatalogUpdate::NO_SWITCHES,
         });
         services.library.edit(|tree| {
             tree.add_folder(FOLDER, OLD_FOLDER);
