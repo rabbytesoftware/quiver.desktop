@@ -9,7 +9,6 @@ use std::sync::{Arc, Mutex};
 
 use tokio::task::JoinHandle;
 
-use super::download_stream::DownloadStream;
 use crate::persistence::entity_stream::ArrowStream;
 use crate::persistence::version::maybe_wipe_on_version_change;
 use crate::queries::keys::{
@@ -29,16 +28,13 @@ const REFRESHED_ENDPOINT: &str = "/v0/arrow?user_installed=false";
 struct Streams {
     _arrow: ArrowStream,
     _runtime: Subscription,
-    _downloads: DownloadStream,
     _refresh: Option<Subscription>,
-    last_returns: JoinHandle<()>,
     known_starts: JoinHandle<()>,
     runtimes: JoinHandle<()>,
 }
 
 impl Drop for Streams {
     fn drop(&mut self) {
-        self.last_returns.abort();
         self.known_starts.abort();
         self.runtimes.abort();
     }

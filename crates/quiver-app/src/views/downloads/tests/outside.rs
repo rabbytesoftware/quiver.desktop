@@ -13,14 +13,11 @@ fn two_jobs(app: &AppModel) {
         stage: DownloadStage::Done,
         ..DownloadJob::default()
     };
-    let queue = DownloadQueue {
-        paused: false,
-        jobs: vec![job("1"), job("2")],
-    };
+    let jobs = vec![job("1"), job("2")];
     let services = &app.services;
     services.status.set_status(ConnectionStatus::Ready);
     services.arrows.set_catalog(&[]);
-    services.downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+    services.downloads.show(LOCAL_CONNECTION_ID, jobs);
 }
 
 async fn left_the_library(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {

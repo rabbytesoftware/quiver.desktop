@@ -1,4 +1,4 @@
-use crate::arrow_details::banner::{has_started, UNINSTALL};
+use crate::arrow_details::banner::UNINSTALL;
 use crate::arrow_details::live::with_live;
 use crate::domain::{
     is_quiver_own_component, ArrowDetail, ArrowEntry, ArrowState, DownloadJob, Outcome,
@@ -21,7 +21,9 @@ fn is_busy(
     detail: &ArrowDetail,
     job: Option<&DownloadJob>,
 ) -> bool {
-    detail.active_run.is_some() || detail.beside_run.is_some() || job.is_some_and(has_started)
+    detail.active_run.is_some()
+        || detail.beside_run.is_some()
+        || job.is_some_and(|job| job.stage.has_started())
 }
 
 pub fn offered_removals(
@@ -234,7 +236,7 @@ mod tests {
     fn what_a_job_is_about_stays_in_the_library_and_is_uninstalled_only_before_its_steps() {
         for (state, offered) in [(S::Ready, UNINSTALLED), (S::Absent, NONE)] {
             for (stage, offered) in [
-                (DownloadStage::Queued, offered),
+                (DownloadStage::Waiting, offered),
                 (DownloadStage::Downloading, offered),
                 (DownloadStage::Installing, NONE),
             ] {

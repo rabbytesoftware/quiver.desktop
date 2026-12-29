@@ -6,17 +6,21 @@ pub use pending_move::PendingMove;
 
 use crate::domain::DownloadJob;
 
-fn in_order(jobs: &[DownloadJob]) -> Vec<&DownloadJob> {
-    let mut placed: Vec<&DownloadJob> = jobs.iter().filter(|j| j.position.is_some()).collect();
-    placed.sort_by_key(|job| job.position);
-    placed
+fn place_of(
+    jobs: &[DownloadJob],
+    id: &str,
+) -> Option<u32> {
+    jobs.iter().find(|job| job.id == id)?.position
 }
 
-fn index_of(
-    jobs: &[&DownloadJob],
-    id: &str,
-) -> Option<usize> {
-    jobs.iter().position(|job| job.id == id)
+fn place_without(
+    left: u32,
+    place: u32,
+) -> u32 {
+    match left < place {
+        true => place - 1,
+        false => place,
+    }
 }
 
 pub fn drop_card(
@@ -24,20 +28,16 @@ pub fn drop_card(
     dragged: &str,
     target: &DropTarget,
 ) -> Option<PendingMove> {
-    let mut placed = in_order(jobs);
-    let from = index_of(&placed, dragged)?;
-    placed.remove(from);
+    let from = place_of(jobs, dragged)?;
     let to = match target {
         DropTarget::Now => 0,
-        DropTarget::Before(id) => index_of(&placed, id)?,
-        DropTarget::After(id) => index_of(&placed, id)? + 1,
+        DropTarget::Before(id) => place_without(from, place_of(jobs, id)?),
+        DropTarget::After(id) => place_without(from, place_of(jobs, id)?) + 1,
     };
-    if to == from {
-        return None;
-    }
-    Some(PendingMove {
+    (to != from).then(|| PendingMove {
         job_id: dragged.to_string(),
-        position: u32::try_from(to).ok()?,
+        position: to,
+        is_accepted: false,
     })
 }
 
@@ -45,17 +45,18 @@ pub fn arrange<'a>(
     jobs: &'a [DownloadJob],
     moving: Option<&PendingMove>,
 ) -> Vec<&'a DownloadJob> {
-    let mut placed = in_order(jobs);
-    let Some(moving) = moving else {
-        return placed;
+    let placed = jobs.iter().filter_map(|job| Some((job.position?, job)));
+    let mut placed: Vec<(u32, &DownloadJob)> = placed.collect();
+    placed.sort_by_key(|(place, _)| *place);
+    let from = moving.and_then(|moving| place_of(jobs, &moving.job_id));
+    let Some((moving, from)) = moving.zip(from) else {
+        return placed.into_iter().map(|(_, job)| job).collect();
     };
-    let Some(from) = index_of(&placed, &moving.job_id) else {
-        return placed;
-    };
-    let job = placed.remove(from);
-    let to = usize::try_from(moving.position).unwrap_or(usize::MAX);
-    placed.insert(to.min(placed.len()), job);
-    placed
+    let (moved, others): (Vec<_>, Vec<_>) = placed.into_iter().partition(|(at, _)| *at == from);
+    let is_before = |(at, _): &(u32, &DownloadJob)| place_without(from, *at) < moving.position;
+    let (before, after): (Vec<_>, Vec<_>) = others.into_iter().partition(is_before);
+    let in_order = before.into_iter().chain(moved).chain(after);
+    in_order.map(|(_, job)| job).collect()
 }
 
 #[cfg(test)]
@@ -98,6 +99,19 @@ mod tests {
     }
 
     #[test]
+    fn a_card_goes_to_the_real_place_of_its_neighbour_in_a_line_with_others() {
+        let jobs = [job("a", Some(0)), job("b", Some(3)), job("c", Some(5))];
+        let position = |dragged, target| drop_card(&jobs, dragged, &target).unwrap().position;
+        assert_eq!(position("c", DropTarget::Before("b".into())), 3);
+        assert_eq!(position("a", DropTarget::Before("c".into())), 4);
+        assert_eq!(position("a", DropTarget::After("b".into())), 3);
+        let moving = drop_card(&jobs, "a", &DropTarget::After("b".into()));
+        let shown = arrange(&jobs, moving.as_ref());
+        let shown: Vec<&str> = shown.iter().map(|job| job.id.as_str()).collect();
+        assert_eq!(shown, ["b", "a", "c"]);
+    }
+
+    #[test]
     fn a_drop_that_changes_nothing_asks_for_nothing() {
         assert_eq!(position("b", DropTarget::After("a".into())), None);
         assert_eq!(position("b", DropTarget::Before("c".into())), None);
@@ -112,6 +126,7 @@ mod tests {
         let to = |position| PendingMove {
             job_id: "c".into(),
             position,
+            is_accepted: false,
         };
         let names = |moving: Option<PendingMove>| -> Vec<&str> {
             arrange(&jobs, moving.as_ref())

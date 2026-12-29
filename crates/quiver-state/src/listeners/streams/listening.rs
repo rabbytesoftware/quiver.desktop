@@ -8,10 +8,8 @@ use crate::connection::ConnectionsSnapshot;
 use crate::domain::ConnectionStatus;
 use crate::listeners::announce::announce_if_local;
 use crate::listeners::catalog_stream::open_catalog;
-use crate::listeners::download_stream::open_downloads;
 use crate::listeners::host_link::HostLink;
 use crate::listeners::known_starts::KnownStarts;
-use crate::listeners::last_returns::LastReturns;
 use crate::listeners::library_keeper::LibraryKeeper;
 use crate::listeners::runtime_stream::RuntimeStream;
 use crate::listeners::runtimes::Runtimes;
@@ -186,20 +184,6 @@ impl Listening {
                 host: snapshot.active_id.clone(),
                 now: deps.now.clone(),
                 reconnected,
-            }
-            .open(),
-            _downloads: open_downloads(
-                deps.api.clone(),
-                deps.ws.clone(),
-                deps.host.clone(),
-                deps.downloads.clone(),
-                keeper.clone(),
-            ),
-            last_returns: LastReturns {
-                api: deps.api.clone(),
-                arrows: deps.arrows.clone(),
-                downloads: deps.downloads.clone(),
-                keeper: keeper.clone(),
             }
             .open(),
             known_starts: KnownStarts {

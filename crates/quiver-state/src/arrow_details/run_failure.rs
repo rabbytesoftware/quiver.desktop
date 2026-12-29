@@ -1,12 +1,5 @@
 use super::last_line::last_line;
-use crate::domain::{DownloadJob, LastReturn, Outcome, StepStatus};
-
-pub fn run_that_broke<'a>(
-    job: &DownloadJob,
-    last: Option<&'a LastReturn>,
-) -> Option<&'a LastReturn> {
-    last.filter(|last| job.has_failed_step() && last.is_of(&job.id))
-}
+use crate::domain::{LastReturn, Outcome, StepStatus};
 
 pub fn reason_of(last: &LastReturn) -> Option<String> {
     if last.outcome != Outcome::Failed {
@@ -24,7 +17,7 @@ pub fn reason_of(last: &LastReturn) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{example_steps, DownloadFailure, StepStatus as S};
+    use crate::domain::{example_steps, StepStatus as S};
 
     #[test]
     fn a_failed_run_gives_the_error_of_the_step_that_failed() {
@@ -87,32 +80,6 @@ mod tests {
                 ..LastReturn::default()
             };
             assert_eq!(reason_of(&last).as_deref(), Some(expected), "{output:?}");
-        }
-    }
-
-    #[test]
-    fn a_job_was_broken_only_by_the_run_that_names_it() {
-        for (code, job_id, is_its_run) in [
-            ("step_failed", Some("1"), true),
-            ("step_failed", Some("2"), false),
-            ("step_failed", None, false),
-            ("checksum_mismatch", Some("1"), false),
-        ] {
-            let job = DownloadJob {
-                id: "1".into(),
-                failure: Some(DownloadFailure {
-                    code: code.into(),
-                    ..DownloadFailure::default()
-                }),
-                ..DownloadJob::default()
-            };
-            let last = LastReturn {
-                job_id: job_id.map(Into::into),
-                ..LastReturn::default()
-            };
-            let expected = is_its_run.then_some(&last);
-            let found = run_that_broke(&job, Some(&last));
-            assert_eq!(found, expected, "{code} {job_id:?}");
         }
     }
 }

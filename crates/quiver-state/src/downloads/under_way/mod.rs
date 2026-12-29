@@ -1,11 +1,14 @@
 mod ended_run;
+mod jobs;
 mod pace;
 mod run_under_way;
+mod start_under_way;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 pub use ended_run::EndedRun;
 pub use run_under_way::RunUnderWay;
+pub use start_under_way::StartUnderWay;
 
 use crate::domain::{DownloadVerb, LastReturn, RuntimeUpdate};
 
@@ -16,6 +19,8 @@ const LONGEST_HISTORY: usize = 50;
 pub struct UnderWay {
     pub runs: BTreeMap<String, RunUnderWay>,
     pub ended: Vec<EndedRun>,
+    starts: BTreeMap<String, StartUnderWay>,
+    switched_to: BTreeSet<String>,
     returns: BTreeMap<String, LastReturn>,
     heard_since: BTreeSet<String>,
 }
@@ -48,12 +53,64 @@ impl UnderWay {
                 let last = update.last_return.clone();
                 let last = last.or_else(|| self.returns.get(row).cloned());
                 let begun = RunUnderWay::begin(update, last, now_ms);
-                self.runs.extend(begun.map(|run| (row.clone(), run)));
+                self.runs
+                    .extend(begun.map(|run| (row.clone(), self.told_apart(run))));
+                self.forget_start_of(row);
             }
         }
         if let Some(last) = &update.last_return {
             self.returns.insert(row.clone(), last.clone());
         }
+    }
+
+    fn told_apart(
+        &self,
+        run: RunUnderWay,
+    ) -> RunUnderWay {
+        let is_switch = run.verb == DownloadVerb::Update && self.switched_to.contains(&run.row);
+        match is_switch {
+            true => run.of_a_switch(),
+            false => run,
+        }
+    }
+
+    fn forget_start_of(
+        &mut self,
+        row: &str,
+    ) {
+        if self.runs.contains_key(row) {
+            self.starts.remove(row);
+            self.switched_to.remove(row);
+        }
+    }
+
+    pub fn begin_start(
+        &mut self,
+        row: &str,
+        start: StartUnderWay,
+    ) {
+        self.starts.insert(row.into(), start);
+    }
+
+    pub fn end_start(
+        &mut self,
+        row: &str,
+    ) {
+        self.starts.remove(row);
+    }
+
+    pub fn begin_switch(
+        &mut self,
+        to: &str,
+    ) {
+        self.switched_to.insert(to.into());
+    }
+
+    pub fn end_switch(
+        &mut self,
+        to: &str,
+    ) {
+        self.switched_to.remove(to);
     }
 
     fn end(

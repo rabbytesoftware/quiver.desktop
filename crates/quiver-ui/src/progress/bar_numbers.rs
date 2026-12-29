@@ -4,7 +4,6 @@ use gpui::SharedString;
 pub struct BarNumbers {
     pub percent: Option<SharedString>,
     pub stage: SharedString,
-    pub kept_end: Option<SharedString>,
     pub step: Option<SharedString>,
     pub speed: Option<SharedString>,
     pub time_left: Option<SharedString>,
@@ -60,7 +59,6 @@ mod tests {
         let BarNumbers {
             percent,
             stage: _,
-            kept_end: _,
             step,
             speed,
             time_left,
@@ -76,7 +74,6 @@ mod tests {
         let all = BarNumbers {
             percent: Some("27%".into()),
             stage: "Downloading".into(),
-            kept_end: None,
             step: Some("2/4 - Unpacking".into()),
             speed: Some("3.4 MB/s".into()),
             time_left: Some("39 s left".into()),

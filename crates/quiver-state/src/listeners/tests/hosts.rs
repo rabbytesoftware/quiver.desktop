@@ -13,7 +13,6 @@ fn port_of(
 }
 
 const PLATFORM: &str = "/v0/system/platform";
-const DOWNLOADS: &str = "/v0/download";
 
 async fn wait_platform(
     host: &Host,
@@ -26,19 +25,12 @@ async fn wait_platform(
 }
 
 #[tokio::test]
-async fn a_ready_core_is_asked_for_its_platform_and_its_queue() {
+async fn a_ready_core_is_asked_for_its_platform() {
     let rig = rig();
     rig.api
         .route(Method::Get, PLATFORM, json!({"platform": "linux/amd64"}));
-    rig.api
-        .answer_downloads(&json!({"paused": true, "jobs": []}));
     let _l = rig.ready().await;
     wait_platform(&rig.host, "linux/amd64").await;
-    let mut changes = rig.downloads.store().subscribe();
-    while !rig.downloads.of("local").queue.paused {
-        changes.changed().await.unwrap();
-    }
-    assert_eq!(rig.api.open_count(DOWNLOADS), 1);
 }
 
 #[tokio::test]
@@ -154,16 +146,10 @@ async fn wait_forgotten(
 async fn only_a_complete_read_makes_the_library_ready_or_forgets_anything() {
     let rig = rig();
     remember(&rig, "local", &["a@v1", "a@v2", "b@gone"]).await;
-    rig.api
-        .answer_downloads(&json!({"paused": true, "jobs": []}));
     rig.api.route_error(Method::Get, LIST, 500, "boom");
     let _l = rig.setup(None, true).await;
     rig.wait_arrows(|a| a.catalog() == CatalogStatus::Error)
         .await;
-    let mut queue = rig.downloads.store().subscribe();
-    while !rig.downloads.of("local").queue.paused {
-        queue.changed().await.unwrap();
-    }
     let arrow = rig.api.wait_stream("/v0/arrow", 0).await;
     for name in ["a@v1", "a@v3"] {
         arrow.send_json(
@@ -196,8 +182,6 @@ async fn an_arrow_removed_while_desktop_was_away_is_forgotten_on_that_host_only(
         .save(&port(), "1")
         .await
         .unwrap();
-    rig.api
-        .answer_downloads(&json!({"paused": false, "jobs": []}));
     let _l = rig.ready().await;
     wait_forgotten(&rig, "b@gone").await;
     assert_eq!(port_of(&rig, "a@v1").as_deref(), Some("1"));

@@ -24,7 +24,6 @@ impl Featured {
     pub fn of(
         listed: &ListedArrow,
         downloads: &HostDownloads,
-        name_of: impl Fn(&str) -> String,
         platform: &str,
         translator: &Translator,
     ) -> Self {
@@ -32,7 +31,7 @@ impl Featured {
             Some(row) => is_unfit_row(row, platform),
             None => is_unfit(&listed.found.compatible_os, platform),
         };
-        let known = Self::known(listed, downloads, name_of, translator);
+        let known = Self::known(listed, downloads, translator);
         let would_install = known.main.as_ref().is_some_and(Action::installs);
         let found = &listed.found.name;
         Self {
@@ -52,7 +51,6 @@ impl Featured {
     fn known(
         listed: &ListedArrow,
         downloads: &HostDownloads,
-        name_of: impl Fn(&str) -> String,
         translator: &Translator,
     ) -> Self {
         let Some(row) = &listed.row else {
@@ -63,19 +61,18 @@ impl Featured {
             };
             return Self {
                 namespace: at_version(&listed.found.namespace, version),
-                ..Self::from_detail(&absent, downloads, name_of, translator)
+                ..Self::from_detail(&absent, downloads, translator)
             };
         };
-        Self::from_detail(&known_by_row(row), downloads, name_of, translator)
+        Self::from_detail(&known_by_row(row), downloads, translator)
     }
 
     fn from_detail(
         detail: &ArrowDetail,
         downloads: &HostDownloads,
-        name_of: impl Fn(&str) -> String,
         translator: &Translator,
     ) -> Self {
-        let row = action_row(detail, downloads, NO_PLATFORM, name_of, translator);
+        let row = action_row(detail, downloads, NO_PLATFORM, translator);
         Self {
             namespace: detail.namespace.clone(),
             name: detail.name.clone(),
@@ -91,8 +88,7 @@ impl Featured {
 mod tests {
     use super::*;
     use crate::domain::{
-        ArrowEntry, ArrowState, DownloadJob, DownloadQueue, DownloadStage, DownloadVerb,
-        SearchEntry,
+        ArrowEntry, ArrowState, DownloadJob, DownloadStage, DownloadVerb, SearchEntry,
     };
     use crate::library::fixtures::plain;
     use crate::search::relevance::fixtures::entry as found;
@@ -121,13 +117,7 @@ mod tests {
         listed: &ListedArrow,
         downloads: &HostDownloads,
     ) -> Featured {
-        Featured::of(
-            listed,
-            downloads,
-            str::to_owned,
-            HOST,
-            &Translator::default(),
-        )
+        Featured::of(listed, downloads, HOST, &Translator::default())
     }
 
     #[test]
@@ -190,15 +180,12 @@ mod tests {
             id: "job".into(),
             namespace: APP.into(),
             verb: DownloadVerb::Install,
-            stage: DownloadStage::Queued,
+            stage: DownloadStage::Waiting,
             position: Some(0),
             ..DownloadJob::default()
         };
         let downloads = HostDownloads {
-            queue: DownloadQueue {
-                jobs: vec![job],
-                ..DownloadQueue::default()
-            },
+            jobs: vec![job],
             ..HostDownloads::default()
         };
         let asked = shown(&listed(APP, None), &downloads);

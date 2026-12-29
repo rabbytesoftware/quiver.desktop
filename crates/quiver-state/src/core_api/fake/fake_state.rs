@@ -18,7 +18,6 @@ pub(super) struct FakeState {
     pub(super) calls: Vec<Call>,
     pub(super) streams: Vec<(String, FakeStreamHandle)>,
     pub(super) failing_opens: HashMap<String, u32>,
-    pub(super) first_messages: HashMap<String, String>,
     pub(super) reachable: bool,
     pub(super) active_host: String,
     pub(super) served_by: Vec<String>,
@@ -69,9 +68,6 @@ impl FakeState {
         path: &str,
         handle: FakeStreamHandle,
     ) {
-        if let Some(text) = self.first_messages.get(path) {
-            handle.send_text(text.clone());
-        }
         self.streams.push((path.to_string(), handle));
     }
 }

@@ -82,11 +82,10 @@ fn bar(
     let numbers = BarNumbers {
         percent: reached.map(|share| format_percent(f64::from(share)).into()),
         stage: facts.stage.into(),
-        kept_end: facts.kept_end.map(Into::into),
         step: facts.step.map(Into::into),
         speed: facts.speed.map(Into::into),
         time_left: facts.time_left.map(Into::into),
-        size: Some(facts.size.into()),
+        size: facts.size.map(Into::into),
     };
     let bar = DotBar::new(PROGRESS, view.width(window, cx), numbers)
         .reached(card.reach())

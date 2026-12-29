@@ -21,9 +21,8 @@ impl Offer {
         if detail.awaits_state && job.is_none() {
             return Self::default();
         }
-        let failed = downloads.failed_job(&detail.namespace);
         let situation = Situation::of(detail, job);
-        let main = main_action(situation, job.or(failed));
+        let main = main_action(situation, job);
         let is_kept = detail.user_installed || job.is_some();
         let offer = Self {
             icons: icons(situation, main.as_ref(), is_kept),

@@ -1,7 +1,7 @@
 use crate::domain::{
     example_step, ActiveRun, ArrowDetail, ArrowLifecycle, ArrowMethod, ArrowState,
-    ArrowStepDefinition, ArrowTarget, AvailableVersion, DownloadFailure, DownloadJob,
-    DownloadQueue, DownloadStage, DownloadVerb, StepStatus,
+    ArrowStepDefinition, ArrowTarget, AvailableVersion, DownloadJob, DownloadStage, DownloadVerb,
+    StepStatus,
 };
 use crate::downloads::HostDownloads;
 use ArrowState as S;
@@ -90,26 +90,15 @@ pub(crate) fn job(
     stage: DownloadStage,
     position: Option<u32>,
 ) -> HostDownloads {
-    let failed = stage == DownloadStage::Failed;
-    let is_switch = verb == DownloadVerb::Switch;
     HostDownloads {
-        queue: DownloadQueue {
-            paused: false,
-            jobs: vec![DownloadJob {
-                id: "j".into(),
-                namespace: GAME.into(),
-                verb,
-                stage,
-                position,
-                switch_to: is_switch.then(|| "github.com/acme/game@nightly".into()),
-                failure: failed.then(|| DownloadFailure {
-                    code: "step_failed".into(),
-                    message: "a step of the arrow failed".into(),
-                    detail: None,
-                }),
-                ..DownloadJob::default()
-            }],
-        },
+        jobs: vec![DownloadJob {
+            id: "j".into(),
+            namespace: GAME.into(),
+            verb,
+            stage,
+            position,
+            ..DownloadJob::default()
+        }],
         ..HostDownloads::default()
     }
 }

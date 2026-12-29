@@ -11,10 +11,7 @@ pub mod types;
 pub use error::{answered, malformed, Error, Result};
 pub use local::{LocalConfig, LocalConnection, LocalHost};
 pub use manager::{ActiveConnection, Announcing, ConnectionManager, ManagerDeps, Sight};
-pub use remote::{
-    probe_health, redeem_pairing_code, AddressBook, HttpsOnly, MissingRoutes, NewRoute,
-    RemoteConnection,
-};
+pub use remote::{probe_health, redeem_pairing_code, AddressBook, HttpsOnly, RemoteConnection};
 pub use self_announce::{AnnouncedRows, SelfAnnounce, SelfAnnounceConfig};
 pub use transport::Transport;
 pub use types::{

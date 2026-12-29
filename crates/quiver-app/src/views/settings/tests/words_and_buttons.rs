@@ -1,7 +1,6 @@
 use gpui::TestAppContext;
-use quiver_state::settings::{
-    FailedUpdate, NewestJob, PathStatus, QuiverPart, Release, SettingsTab,
-};
+use quiver_state::domain::{ArrowDetail, LastReturn, Outcome, StepProgress, StepStatus};
+use quiver_state::settings::{PathStatus, QuiverPart, Release, SettingsTab};
 
 use super::walk::Walk;
 
@@ -10,6 +9,28 @@ const LINE: f32 = 17.4;
 const FOLDER: &str = "/home/somebody/a-folder/with-a-long-name/and-another-one/.quiver/bin";
 const PROBLEM: &str = "a file is not the one the manifest names, so nothing was installed and the \
      release that was there before is still in its place";
+
+fn failed_detail() -> ArrowDetail {
+    let step = StepProgress {
+        index: 0,
+        title: String::new(),
+        status: StepStatus::Failed,
+        step_type: "run".into(),
+        error: Some(PROBLEM.into()),
+        note: None,
+        output: None,
+        download: None,
+    };
+    ArrowDetail {
+        last_return: Some(LastReturn {
+            method: "_update".into(),
+            outcome: Outcome::Failed,
+            steps: vec![step],
+            ..LastReturn::default()
+        }),
+        ..ArrowDetail::default()
+    }
+}
 
 fn words_end_before(
     walk: &mut Walk<'_>,
@@ -67,14 +88,9 @@ async fn the_reason_of_a_failed_update_ends_before_the_buttons(cx: &mut TestAppC
         let mut walk = Walk::on(tab, cx).await;
         walk.with_core(|core, cx| {
             let card = core.updates.card_mut(QuiverPart::Core);
-            card.available = Some(Release::named("v99"));
-            card.newest_job = NewestJob::UpdateFailed(FailedUpdate {
-                job: "1".into(),
-                finished_at: None,
-                reason: PROBLEM.into(),
-            });
             let number = card.reads.begin();
-            card.read(number, None);
+            card.read(number, Some(failed_detail()));
+            card.available = Some(Release::named("v99"));
             cx.notify();
         });
         words_end_before(&mut walk, words, buttons);

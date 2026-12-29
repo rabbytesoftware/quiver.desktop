@@ -11,7 +11,7 @@ use crate::arrow_details::removal::Removal;
 use crate::arrow_details::version::SwitchAffordance;
 use crate::domain::{
     AcceptedType, ArrowDependency, ArrowDetail, ArrowEntry, ArrowState, DependencyType,
-    DownloadJob, DownloadQueue, DownloadStage, DownloadVerb, Extends, LastReturn, Outcome, Usage,
+    DownloadJob, DownloadStage, DownloadVerb, Extends, LastReturn, Outcome, Usage,
 };
 use crate::downloads::HostDownloads;
 use crate::i18n::en::arrow_page::{arrow, arrow_settings as keys, downloads};
@@ -198,6 +198,7 @@ fn lines(
         fresh_usage: None,
         entries: &entries,
         downloads,
+        closed_runs: &BTreeMap::new(),
         dependents: &dependents,
         has_allowed: false,
         is_leaving: false,
@@ -208,22 +209,12 @@ fn lines(
 
 #[test]
 fn an_extension_offers_what_its_state_allows() {
-    let left = LastReturn {
-        method: "install".into(),
-        outcome: Outcome::Failed,
-        ..LastReturn::default()
-    };
-    let half_installed = ArrowEntry {
-        last_return: Some(left),
-        ..theme(S::Absent)
-    };
     let free = Some(Management {
         removal: Removal::Uninstall,
         used_by: 0,
     });
     for (row, button, uninstall, state) in [
         (theme(S::Absent), Some(Action::Install), None, None),
-        (half_installed, Some(Action::Install), None, None),
         (theme(S::Outdated), Some(Action::Update), free, None),
         (theme(S::Ready), None, free, None),
         (
@@ -263,7 +254,7 @@ fn an_extension_another_installed_arrow_needs_cannot_be_uninstalled() {
 #[test]
 fn an_extension_with_a_job_says_where_it_is_and_offers_nothing() {
     for (stage, state) in [
-        (DownloadStage::Queued, downloads::STAGE_WAITING),
+        (DownloadStage::Waiting, downloads::STAGE_WAITING),
         (DownloadStage::Downloading, downloads::STAGE_DOWNLOADING),
         (DownloadStage::Installing, downloads::STAGE_UPDATING),
     ] {
@@ -281,40 +272,32 @@ fn an_extension_with_a_job_says_where_it_is_and_offers_nothing() {
     }
 }
 
-#[test]
-fn an_extension_whose_job_waits_for_its_app_says_so() {
-    let mut queue = with_job(theme(S::Outdated), DownloadStage::Installing);
-    queue.queue.jobs[0].waiting_for = Some(theme(S::Outdated).namespace);
-    let read = lines(theme(S::Outdated), &queue, &[]);
-    let name = theme(S::Outdated).name;
-    assert_eq!(read[0].state, Some(format!("Waiting for {name} to close")));
-}
-
 fn with_job(
     row: ArrowEntry,
     stage: DownloadStage,
 ) -> HostDownloads {
-    let job = DownloadJob {
-        namespace: row.namespace,
-        verb: DownloadVerb::Update,
-        stage,
-        position: Some(0),
-        ..DownloadJob::default()
-    };
     HostDownloads {
-        queue: DownloadQueue {
-            jobs: vec![job],
-            ..DownloadQueue::default()
-        },
+        jobs: vec![DownloadJob {
+            namespace: row.namespace,
+            verb: DownloadVerb::Update,
+            stage,
+            ..DownloadJob::default()
+        }],
         ..HostDownloads::default()
     }
 }
 
 #[test]
-fn an_extension_says_in_its_row_that_its_job_failed() {
-    let row = theme(S::Outdated);
-    let failed = with_job(row.clone(), DownloadStage::Failed);
-    let read = lines(row, &failed, &[]);
+fn an_extension_says_in_its_row_that_its_update_failed() {
+    let row = ArrowEntry {
+        last_return: Some(LastReturn {
+            method: "_update".into(),
+            outcome: Outcome::Failed,
+            ..LastReturn::default()
+        }),
+        ..theme(S::Outdated)
+    };
+    let read = lines(row, &HostDownloads::default(), &[]);
     let line = read[0].notice.as_ref().map(|notice| notice.line.as_str());
     assert_eq!(line, Some("Couldn't update Dusk"));
     assert_eq!(read[0].button, Some(Action::Update));
@@ -339,6 +322,7 @@ fn the_stored_size_shows_until_the_fresh_one_is_read() {
             fresh_usage: read,
             entries: &[],
             downloads: &HostDownloads::default(),
+            closed_runs: &BTreeMap::new(),
             dependents: &BTreeMap::new(),
             has_allowed: false,
             is_leaving: false,
@@ -436,6 +420,7 @@ fn nothing_that_is_being_removed_offers_its_removal() {
             fresh_usage: None,
             entries: &entries,
             downloads: &HostDownloads::default(),
+            closed_runs: &BTreeMap::new(),
             dependents: &BTreeMap::new(),
             has_allowed: false,
             is_leaving: true,

@@ -1,4 +1,4 @@
-use quiver_state::domain::{ConnectionStatus, DownloadQueue, Home, LOCAL_CONNECTION_ID};
+use quiver_state::domain::{ConnectionStatus, Home, LOCAL_CONNECTION_ID};
 use quiver_state::queries::Query;
 
 use crate::model::AppModel;
@@ -49,9 +49,8 @@ impl Condition {
         let services = &model.services;
         match self {
             Self::Empty => {
-                let nothing = DownloadQueue::default();
                 services.arrows.set_catalog(&[]);
-                services.downloads.set_queue(LOCAL_CONNECTION_ID, nothing);
+                services.downloads.show(LOCAL_CONNECTION_ID, Vec::new());
             }
             Self::Loading => {}
             Self::Failed => {

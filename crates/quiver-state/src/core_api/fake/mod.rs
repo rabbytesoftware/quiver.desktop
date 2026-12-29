@@ -1,9 +1,6 @@
 mod call;
-mod fake_change;
 mod fake_core_api;
-mod fake_downloads;
 pub mod fake_examples;
-mod fake_queue;
 mod fake_raw_fetch;
 mod fake_state;
 mod fake_stream;

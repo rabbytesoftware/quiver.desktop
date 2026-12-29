@@ -11,7 +11,7 @@ mod run_values;
 mod start_answer;
 mod start_request;
 mod starts;
-mod switching;
+mod starts_deps;
 
 pub use action_failure::ActionFailure;
 pub use keychain_limits::KeychainLimits;
@@ -20,3 +20,4 @@ pub use platform_check::PlatformCheck;
 pub use start_answer::StartAnswer;
 pub use start_request::StartRequest;
 pub use starts::Starts;
+pub use starts_deps::StartsDeps;

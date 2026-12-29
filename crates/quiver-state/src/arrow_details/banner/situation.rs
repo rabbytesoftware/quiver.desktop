@@ -1,6 +1,5 @@
 use super::action::EXECUTE;
-use super::job_progress::has_started;
-use crate::domain::{ArrowDetail, ArrowState, DownloadJob, DownloadVerb};
+use crate::domain::{ArrowDetail, ArrowState, DownloadJob};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Situation {
@@ -8,7 +7,6 @@ pub enum Situation {
     Uninstalled,
     Installed,
     UpdateAvailable,
-    SwitchWaits,
     Running,
     MethodBeside,
     NeedsAttention,
@@ -27,11 +25,9 @@ fn at_rest(
     detail: &ArrowDetail,
     job: Option<&DownloadJob>,
 ) -> Situation {
-    match job.map(|job| job.verb) {
-        Some(DownloadVerb::Switch) => Situation::SwitchWaits,
-        Some(_) => Situation::Installed,
-        None if detail.has_update() => Situation::UpdateAvailable,
-        None => Situation::Installed,
+    match job.is_none() && detail.has_update() {
+        true => Situation::UpdateAvailable,
+        false => Situation::Installed,
     }
 }
 
@@ -40,7 +36,7 @@ impl Situation {
         detail: &ArrowDetail,
         job: Option<&DownloadJob>,
     ) -> Self {
-        if job.is_some_and(has_started) || runs_another_method(detail) {
+        if job.is_some_and(|job| job.stage.has_started()) || runs_another_method(detail) {
             return Self::Working;
         }
         match detail.state {

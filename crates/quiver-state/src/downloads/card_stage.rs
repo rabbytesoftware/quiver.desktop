@@ -12,15 +12,14 @@ pub enum CardStage {
 }
 
 impl CardStage {
-    pub fn of(
-        job: &DownloadJob,
-        paused: bool,
-    ) -> Self {
-        match (job.stage, paused) {
-            (DownloadStage::Installing, _) => Self::Installing,
-            (_, true) => Self::Paused,
-            (DownloadStage::Downloading, false) => Self::Downloading,
-            (_, false) => Self::Waiting,
+    pub fn of(job: &DownloadJob) -> Self {
+        match job.stage {
+            DownloadStage::Waiting => Self::Waiting,
+            DownloadStage::Downloading => Self::Downloading,
+            DownloadStage::Paused => Self::Paused,
+            DownloadStage::Installing | DownloadStage::Done | DownloadStage::Failed => {
+                Self::Installing
+            }
         }
     }
 
@@ -56,29 +55,5 @@ pub fn verb_label(verb: DownloadVerb) -> Key {
         DownloadVerb::Install => downloads::VERB_INSTALL,
         DownloadVerb::Update => downloads::VERB_UPDATE,
         DownloadVerb::Switch => downloads::VERB_SWITCH,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_card_says_where_its_job_is() {
-        let of = |stage, paused| {
-            let job = DownloadJob {
-                stage,
-                ..DownloadJob::default()
-            };
-            CardStage::of(&job, paused)
-        };
-        assert_eq!(of(DownloadStage::Queued, false), CardStage::Waiting);
-        assert_eq!(of(DownloadStage::Queued, true), CardStage::Paused);
-        assert_eq!(
-            of(DownloadStage::Downloading, false),
-            CardStage::Downloading
-        );
-        assert_eq!(of(DownloadStage::Downloading, true), CardStage::Paused);
-        assert_eq!(of(DownloadStage::Installing, false), CardStage::Installing);
     }
 }

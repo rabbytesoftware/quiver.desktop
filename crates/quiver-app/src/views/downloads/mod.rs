@@ -8,7 +8,6 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{div, px, App, Context, Div, Entity, Subscription, Task, Window};
-use quiver_core_client::NewRoute;
 use quiver_state::downloads::{
     downloads_page, outside_to_read, Clock, DownloadsPage, DropTarget, ReadingOutside,
 };
@@ -17,7 +16,7 @@ use quiver_state::page_state::PageState;
 use quiver_state::store::CatalogStatus;
 use quiver_ui::PageHeader;
 
-pub use self::asking::{close_failed_job, press_job};
+pub use self::asking::press_job;
 use self::system_clock::system_clock;
 use crate::bridge::follow_store;
 use crate::model::{AppModel, Route};
@@ -100,9 +99,6 @@ impl DownloadsView {
         cx: &mut Context<Self>,
     ) {
         let services = self.app.read(cx).services.clone();
-        if !services.host.supports(NewRoute::Downloads) {
-            return self.leave(cx);
-        }
         let downloads = services.downloads.of(&services.host.id());
         let arrows = &services.arrows;
         let row = |namespace: &str| {
@@ -178,23 +174,6 @@ impl DownloadsView {
             .children(current)
             .children(parts::queue(self, cx))
             .children(parts::finished(self, cx))
-    }
-
-    fn leave(
-        &self,
-        cx: &mut Context<Self>,
-    ) {
-        let app = self.app.clone();
-        cx.defer(move |cx| app.update(cx, show_discover_instead));
-    }
-}
-
-fn show_discover_instead(
-    app: &mut AppModel,
-    cx: &mut Context<AppModel>,
-) {
-    if *app.route() == Route::Downloads {
-        app.replace(Route::Home, cx);
     }
 }
 

@@ -2,7 +2,6 @@ pub mod arrow;
 pub mod collection;
 pub mod config;
 mod discover_request;
-pub mod download;
 pub mod extension;
 pub mod home;
 pub mod manifest;

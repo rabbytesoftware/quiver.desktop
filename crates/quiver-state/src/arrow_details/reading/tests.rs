@@ -69,7 +69,7 @@ impl Rig {
             serve(&api, namespace, name);
         }
         let core: Arc<dyn CoreApi> = Arc::new(api.clone());
-        let host = Host::new(core.clone(), Arc::default());
+        let host = Host::new(core.clone());
         host.enter(LOCAL_CONNECTION_ID);
         let reader = ArrowReader {
             api: core,

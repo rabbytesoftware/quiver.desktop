@@ -1,7 +1,7 @@
 use super::RowLine;
 use crate::arrow_details::StatusGlyph;
 use crate::domain::DownloadJob;
-use crate::downloads::{amounts, CardJob, CardStage, DownloadFacts, HostDownloads};
+use crate::downloads::{amounts, CardJob, CardStage, DownloadFacts};
 use crate::i18n::Translator;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -11,14 +11,10 @@ pub struct RowJob {
 }
 
 impl RowJob {
-    pub(super) fn of(
-        job: &DownloadJob,
-        downloads: &HostDownloads,
-    ) -> Self {
-        let paused = downloads.is_paused(job);
+    pub(super) fn of(job: &DownloadJob) -> Self {
         Self {
-            card: CardJob::of(job, paused, str::to_owned),
-            facts: DownloadFacts::of(job, downloads.progress.as_ref(), paused),
+            card: CardJob::of(job),
+            facts: DownloadFacts::of(job),
         }
     }
 
@@ -30,13 +26,10 @@ impl RowJob {
         &self,
         tr: &Translator,
     ) -> Option<RowLine> {
-        let is_at_a_step = self.card.has_started() && self.card.waits_for.is_none();
         match self.card.stage {
             CardStage::Downloading | CardStage::Paused => Some(self.received(tr)),
-            CardStage::Installing if is_at_a_step => None,
-            CardStage::Waiting | CardStage::Installing => {
-                Some(RowLine::Words(self.card.short_text(tr)))
-            }
+            CardStage::Installing => None,
+            CardStage::Waiting => Some(RowLine::Words(self.card.text(tr))),
         }
     }
 

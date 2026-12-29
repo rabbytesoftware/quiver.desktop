@@ -9,13 +9,7 @@ fn row_with(
     detail: &ArrowDetail,
     downloads: &HostDownloads,
 ) -> ActionRow {
-    action_row(
-        detail,
-        downloads,
-        PLATFORM,
-        str::to_owned,
-        &Translator::default(),
-    )
+    action_row(detail, downloads, PLATFORM, &Translator::default())
 }
 
 fn row(detail: &ArrowDetail) -> ActionRow {
@@ -213,7 +207,7 @@ fn job_buttons_of(row: &ActionRow) -> Vec<JobButton> {
 
 #[test]
 fn an_arrow_that_is_not_installed_has_only_the_block_of_its_job() {
-    let waiting = job(DownloadVerb::Install, DownloadStage::Queued, Some(1));
+    let waiting = job(DownloadVerb::Install, DownloadStage::Waiting, Some(1));
     let shown = row_with(&game(S::Absent), &waiting);
     assert_eq!(
         job_buttons_of(&shown),
@@ -229,36 +223,22 @@ fn an_arrow_that_is_not_installed_has_only_the_block_of_its_job() {
 }
 
 #[test]
-fn an_update_that_downloads_leaves_start_and_stop_where_they_were() {
+fn an_update_that_downloads_has_only_the_block_of_its_job() {
     let downloading = job(DownloadVerb::Update, DownloadStage::Downloading, Some(0));
-    let ready = row_with(&with_update(S::Ready), &downloading);
-    assert_eq!(ready.main, Some(Action::Start));
-    assert_eq!(ready.icons, []);
-    assert_eq!(ready.menu, runs(&["map", "restore", "wipe"]));
-    assert_eq!(
-        job_buttons_of(&ready),
-        [JobButton::Pause, JobButton::Cancel]
-    );
-    let running = row_with(&with_update(S::Running), &downloading);
-    assert_eq!(running.main, Some(Action::Stop));
-    assert_eq!(running.block, ready.block);
-}
-
-#[test]
-fn nothing_starts_while_a_switch_waits() {
-    let waiting = job(DownloadVerb::Switch, DownloadStage::Queued, Some(1));
-    let shown = row_with(&with_update(S::Ready), &waiting);
+    let detail = ArrowDetail {
+        active_run: Some(run("_update")),
+        ..with_update(S::Updating)
+    };
+    let shown = row_with(&detail, &downloading);
     assert_eq!(
         job_buttons_of(&shown),
-        [JobButton::DownloadNow, JobButton::Cancel]
+        [JobButton::Pause, JobButton::Cancel]
     );
-    assert_eq!(
-        ActionRow {
-            block: None,
-            ..shown
-        },
-        ActionRow::default()
-    );
+    let without_its_block = ActionRow {
+        block: None,
+        ..shown
+    };
+    assert_eq!(without_its_block, ActionRow::default());
 }
 
 #[test]
@@ -278,39 +258,6 @@ fn once_the_steps_start_the_job_takes_the_place_of_every_button() {
             ..ActionRow::default()
         }
     );
-}
-
-#[test]
-fn after_a_failed_job_the_main_button_asks_for_the_same_again() {
-    let switch = Action::Switch {
-        to: "nightly".into(),
-    };
-    for (detail, verb, main, icons) in [
-        (
-            game(S::Absent),
-            DownloadVerb::Install,
-            Action::Install,
-            vec![],
-        ),
-        (
-            with_update(S::Ready),
-            DownloadVerb::Update,
-            Action::Update,
-            vec![Action::Start],
-        ),
-        (
-            game(S::Ready),
-            DownloadVerb::Switch,
-            switch,
-            vec![Action::Start],
-        ),
-    ] {
-        let mut downloads = job(verb, DownloadStage::Failed, None);
-        let shown = row_with(&detail, &downloads);
-        assert_eq!((shown.main, shown.icons), (Some(main), icons));
-        downloads.closed_failures.insert("j".into());
-        assert_eq!(row_with(&detail, &downloads), row(&detail));
-    }
 }
 
 #[test]
@@ -363,23 +310,15 @@ fn quivers_own_arrows_only_install_and_update() {
 }
 
 #[test]
-fn a_switch_of_quivers_own_arrows_that_failed_is_offered_again() {
-    for name in ["quiver.desktop", "quiver.core"] {
-        let own = ArrowDetail {
-            namespace: format!("github.com/rabbytesoftware/{name}@stable"),
-            ..game(S::Ready)
-        };
-        let mut downloads = job(DownloadVerb::Switch, DownloadStage::Failed, None);
-        downloads.queue.jobs[0].namespace = own.namespace.clone();
-        let again = Action::Switch {
-            to: "nightly".into(),
-        };
-        assert_eq!(
-            row_with(&own, &downloads),
-            ActionRow {
-                main: Some(again),
-                ..ActionRow::default()
-            }
-        );
+fn after_a_failed_job_the_main_button_offers_what_is_left_to_do() {
+    for (detail, verb, main) in [
+        (game(S::Absent), DownloadVerb::Install, Action::Install),
+        (with_update(S::Ready), DownloadVerb::Update, Action::Update),
+        (with_update(S::Ready), DownloadVerb::Switch, Action::Update),
+    ] {
+        let failed = job(verb, DownloadStage::Failed, None);
+        let shown = row_with(&detail, &failed);
+        assert_eq!(shown.main, Some(main), "{verb:?}");
+        assert_eq!(shown, row(&detail), "{verb:?}");
     }
 }

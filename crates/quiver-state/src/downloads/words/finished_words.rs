@@ -1,7 +1,8 @@
 use super::line;
-use crate::console::frames::parse_rfc3339_ms;
 use crate::downloads::{size_text, Clock, FinishedDownload, FinishedResult};
 use crate::i18n::Translator;
+
+const SEPARATOR: &str = " · ";
 
 impl FinishedDownload {
     pub fn line(
@@ -17,14 +18,12 @@ impl FinishedDownload {
         translator: &Translator,
     ) -> String {
         if let FinishedResult::Failed(reason) = &self.result {
-            return on_one_line(&reason.text(translator));
+            return on_one_line(reason.as_deref().unwrap_or_default());
         }
-        let size = size_text(self.job.total.unwrap_or(self.job.received));
-        let finished_at = self.job.finished_at.as_deref().and_then(parse_rfc3339_ms);
-        match finished_at {
-            Some(at) => format!("{size} · {}", clock.when(at, translator)),
-            None => size,
-        }
+        let size = Some(self.job.received).filter(|size| *size > 0);
+        let when = self.job.finished_at.map(|at| clock.when(at, translator));
+        let known = [size.map(size_text), when].into_iter().flatten();
+        known.collect::<Vec<_>>().join(SEPARATOR)
     }
 }
 
@@ -36,7 +35,9 @@ fn on_one_line(message: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{DownloadFailure, DownloadJob, DownloadStage};
+    use crate::domain::{
+        example_step, DownloadJob, DownloadStage, LastReturn, Outcome, StepProgress, StepStatus,
+    };
     use crate::downloads::HostDownloads;
 
     const FIVE_MINUTES_LATER: Clock = Clock {
@@ -47,15 +48,21 @@ mod tests {
 
     fn finished(
         stage: DownloadStage,
-        finished_at: Option<&str>,
+        received: u64,
+        finished_at: Option<i64>,
     ) -> FinishedDownload {
+        let step = StepProgress {
+            error: Some("The checksum\n  does not match.".into()),
+            ..example_step(0, "Downloading", StepStatus::Failed)
+        };
         let job = DownloadJob {
             stage,
-            total: Some(98_100_000),
-            finished_at: finished_at.map(Into::into),
-            failure: (stage == DownloadStage::Failed).then(|| DownloadFailure {
-                message: "The checksum\n  does not match.".into(),
-                ..DownloadFailure::default()
+            received,
+            finished_at,
+            last: (stage == DownloadStage::Failed).then(|| LastReturn {
+                outcome: Outcome::Failed,
+                steps: vec![step],
+                ..LastReturn::default()
             }),
             ..DownloadJob::default()
         };
@@ -64,15 +71,22 @@ mod tests {
     }
 
     #[test]
-    fn it_says_its_size_and_when_or_why_it_failed() {
-        let at = Some("2026-03-05T14:30:00Z");
-        for (stage, at, said) in [
-            (DownloadStage::Done, at, "98.1 MB · Today 2:30 PM"),
-            (DownloadStage::Done, None, "98.1 MB"),
-            (DownloadStage::Failed, at, "The checksum does not match."),
+    fn it_says_what_is_known_of_its_size_and_when_or_why_it_failed() {
+        const LOADED: u64 = 98_100_000;
+        let at = Some(1_772_721_000_000);
+        for (stage, received, at, said) in [
+            (DownloadStage::Done, LOADED, at, "98.1 MB · Today 2:30 PM"),
+            (DownloadStage::Done, LOADED, None, "98.1 MB"),
+            (DownloadStage::Done, 0, at, "Today 2:30 PM"),
+            (
+                DownloadStage::Failed,
+                LOADED,
+                at,
+                "The checksum does not match.",
+            ),
         ] {
-            let text =
-                finished(stage, at).outcome_text(&FIVE_MINUTES_LATER, &Translator::default());
+            let finished = finished(stage, received, at);
+            let text = finished.outcome_text(&FIVE_MINUTES_LATER, &Translator::default());
             assert_eq!(text, said);
         }
     }

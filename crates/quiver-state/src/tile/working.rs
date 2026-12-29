@@ -22,14 +22,19 @@ impl TileInput {
         &self,
         downloaded: Option<f32>,
     ) -> Option<f32> {
-        downloaded.or(self.steps_done)
+        let loads = self.job.as_ref().is_some_and(|job| !job.has_started());
+        match loads {
+            true => downloaded,
+            false => downloaded.or(self.steps_done),
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{example_step, ActiveRun, StepStatus};
+    use crate::domain::{example_step, ActiveRun, DownloadVerb, StepStatus};
+    use crate::downloads::{CardJob, CardStage};
     use crate::library::fixtures::entry;
 
     #[test]
@@ -80,6 +85,26 @@ mod tests {
             };
             let card = TileInput::from_arrow_entry(&row);
             assert_eq!(card.runs_a_method, is_working, "{state:?}");
+        }
+    }
+
+    #[test]
+    fn a_card_that_waits_or_loads_shows_no_share_of_its_steps() {
+        let of = |stage| TileInput {
+            steps_done: Some(0.5),
+            job: Some(CardJob {
+                stage,
+                verb: DownloadVerb::Install,
+            }),
+            ..TileInput::arrow("github.com/a/b@stable", "B")
+        };
+        for (stage, downloaded, share) in [
+            (CardStage::Waiting, None, None),
+            (CardStage::Downloading, None, None),
+            (CardStage::Downloading, Some(0.2), Some(0.2)),
+            (CardStage::Installing, None, Some(0.5)),
+        ] {
+            assert_eq!(of(stage).progress(downloaded), share, "{stage:?}");
         }
     }
 }

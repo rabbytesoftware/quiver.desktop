@@ -20,16 +20,14 @@ impl FakeCoreApi {
     pub fn answer_update(
         &self,
         detail: &Value,
-        accepted: Value,
     ) {
         let (fake, updated) = (self.clone(), updated(detail));
         self.route_fn(Method::Post, UPDATE, move |_| {
             fake.route_status(Method::Get, GAME, OK, Some(updated.clone()));
-            let accepted = accepted.clone();
-            async move {
+            async {
                 Ok(ApiResult {
                     status: ACCEPTED,
-                    data: Some(accepted),
+                    data: None,
                 })
             }
         });

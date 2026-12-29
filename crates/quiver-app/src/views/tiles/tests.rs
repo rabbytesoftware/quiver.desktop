@@ -11,8 +11,8 @@ use gpui::{
 };
 use quiver_state::core_api::Method;
 use quiver_state::domain::{
-    ActiveRun, ArrowEntry, ArrowState, ArrowSurface, ConnectionStatus, DownloadJob, DownloadQueue,
-    Extends, RuntimeUpdate, SurfaceMode, LOCAL_CONNECTION_ID,
+    ActiveRun, ArrowEntry, ArrowState, ArrowSurface, ConnectionStatus, DownloadJob, Extends,
+    RuntimeUpdate, SurfaceMode, LOCAL_CONNECTION_ID,
 };
 use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::tile::{BadgePolicy, Marks};
@@ -298,26 +298,23 @@ async fn a_card_whose_arrow_is_in_the_queue_does_not_offer_it_again(cx: &mut Tes
         policy: BadgePolicy::WithLibraryState,
         ..TileInput::arrow("github.com/acme/game", "Game")
     };
-    let queue = DownloadQueue {
-        paused: false,
-        jobs: vec![DownloadJob {
-            namespace: GAME.into(),
-            ..DownloadJob::default()
-        }],
-    };
-    let set_queue = |cx: &TestAppContext, queue| {
+    let jobs = vec![DownloadJob {
+        namespace: GAME.into(),
+        ..DownloadJob::default()
+    }];
+    let set_jobs = |cx: &TestAppContext, jobs| {
         app.read_with(cx, |app, _| {
-            app.services.downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+            app.services.downloads.show(LOCAL_CONNECTION_ID, jobs);
         });
     };
-    set_queue(cx, queue);
+    set_jobs(cx, jobs);
     let shown = app.clone();
     let (view, window) = show(cx, |_| OneCard { app: shown, card });
     point_at(window, FOUND);
     assert!(!is_shown(window, GET));
     right_click(window, FOUND);
     assert_eq!(*lines.borrow(), [MenuLine::item("Open")]);
-    set_queue(window, DownloadQueue::default());
+    set_jobs(window, Vec::new());
     right_click(window, FOUND);
     assert!(lines.borrow().contains(&MenuLine::item("Install")));
     view.update(window, |_, cx| cx.notify());

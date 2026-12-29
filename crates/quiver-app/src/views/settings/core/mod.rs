@@ -1,5 +1,5 @@
 mod calls;
-mod failed_jobs;
+mod failed_runs;
 mod pressing;
 mod sending;
 #[cfg(test)]
@@ -41,9 +41,8 @@ impl CoreSettings {
     ) -> Self {
         let services = app.read(cx).services.clone();
         follow_store(cx, services.arrows.store(), Self::read_parts);
-        follow_store(cx, services.downloads.store(), Self::read_jobs);
         let closed_runs = services.starts.tries().closed_runs();
-        follow_store(cx, closed_runs, Self::read_jobs);
+        follow_store(cx, closed_runs, Self::read_runs);
         let status = services.status.store();
         follow_store(cx, status, Self::read_again_once_core_is_back);
         follow_store(cx, services.host.store(), Self::follow_host);

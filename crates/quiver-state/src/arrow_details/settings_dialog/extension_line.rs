@@ -6,7 +6,6 @@ use crate::arrow_details::removal::Removal;
 use crate::arrow_details::state_label;
 use crate::arrow_details::unfit::is_unfit_row;
 use crate::domain::{ArrowDetail, ArrowEntry, ArrowState};
-use crate::downloads::named_among;
 use crate::extensions::extensions_of;
 use crate::i18n::Translator;
 
@@ -74,9 +73,10 @@ impl ExtensionLine {
         input: &SettingsInput<'_>,
         tr: &Translator,
     ) -> Self {
-        let notice = notice_of_a_row(&entry, input.downloads, input.entries, tr);
-        let name_of = named_among(input.entries);
-        if let Some(job) = input.downloads.card_job(&entry.namespace, name_of) {
+        let closed = input.closed_runs.get(&entry.namespace);
+        let closed = closed.cloned().unwrap_or_default();
+        let notice = notice_of_a_row(&entry, &closed, input.downloads, tr);
+        if let Some(job) = input.downloads.card_job(&entry.namespace) {
             return Self {
                 entry,
                 button: None,

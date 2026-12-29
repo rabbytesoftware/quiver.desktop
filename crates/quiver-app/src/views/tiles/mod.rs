@@ -57,10 +57,9 @@ pub fn as_it_stands(
         host_platform: services.host.platform(),
         ..card
     };
-    let name_of = |namespace: &str| services.arrows.name_of(namespace);
     services
         .downloads
-        .read(&host, |downloads| card.with_downloads(downloads, name_of))
+        .read(&host, |downloads| card.with_downloads(downloads))
 }
 
 pub fn opened(

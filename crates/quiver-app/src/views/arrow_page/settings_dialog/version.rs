@@ -92,7 +92,7 @@ impl VersionSection {
             return VersionPanel::default();
         };
         let job = arrow.job(cx);
-        let affordance = switch_affordance(detail, &model.services.host, job.as_ref());
+        let affordance = switch_affordance(detail, job.as_ref());
         VersionPanel::of(detail, affordance, &self.picked, &model.translator)
     }
 
@@ -239,13 +239,11 @@ mod tests {
 
     use super::*;
     use crate::views::alert_in_hand::AlertInHand;
-    use crate::views::arrow_page::settings_dialog::testing::{dialog_of, turn_to, ALONE, APPLY};
+    use crate::views::arrow_page::settings_dialog::testing::{dialog_of, turn_to, APPLY};
     use crate::views::arrow_page::settings_dialog::SettingsSection;
-    use crate::views::arrow_page::testing::{shown, shown_pinned, Rig};
+    use crate::views::arrow_page::testing::{shown_pinned, Rig};
     use crate::views::refused::testing::is_told_alone;
     use crate::views::starting::testing::{press, PicksTheLast};
-
-    const SWITCH_GAME: &str = "/v0/arrow/github.com%2Facme%2Fgame%40stable/switch";
 
     fn panel_of(rig: &Rig<'_>) -> VersionPanel {
         let dialog = dialog_of(rig);
@@ -282,30 +280,6 @@ mod tests {
         }
         let status = version.read_with(rig.window, |section, _| section.status.clone());
         assert!(!status.unwrap().can_update);
-    }
-
-    #[gpui::test]
-    async fn a_host_that_cannot_switch_says_so_and_offers_it_no_more(cx: &mut TestAppContext) {
-        let mut rig = shown(&ALONE, json!({}), cx).await;
-        rig.core
-            .route_error(Method::Post, SWITCH_GAME, 404, "404 page not found");
-        rig.window.update(|_, cx| install_menu(cx, PicksTheLast));
-        turn_to(&mut rig, SettingsSection::Version).await;
-        assert!(panel_of(&rig).can_pick);
-        press(rig.window, "arrow.settings.version.channel");
-        let alert = rig.window.update(|_, cx| AlertInHand::install(cx));
-        press(rig.window, APPLY);
-        let (title, reason) = (
-            "Couldn't switch game",
-            "Quiver Core on this host is too old.",
-        );
-        is_told_alone(&rig.app, &alert, title, reason, rig.window).await;
-        turn_to(&mut rig, SettingsSection::Version).await;
-        let only_told = VersionPanel {
-            following: "v2 · stable".into(),
-            ..VersionPanel::default()
-        };
-        assert_eq!(panel_of(&rig), only_told);
     }
 
     fn own(name: &str) -> (String, String) {

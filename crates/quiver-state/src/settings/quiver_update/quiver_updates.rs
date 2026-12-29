@@ -241,7 +241,7 @@ mod tests {
                 commit: "a1".into(),
                 ..ReadRow::default()
             };
-            card.reads.answered(Some(row), None);
+            card.reads.answered(Some(row));
             updates.begin_check(Core);
             updates.card_mut(Core).checked(found.clone());
             assert_eq!(updates.nothing_new(), wanted, "{found:?}");

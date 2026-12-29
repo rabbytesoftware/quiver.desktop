@@ -8,14 +8,6 @@ use super::example::Check;
 type Answer = Result<ApiResult<Option<Value>>, ApiError>;
 
 pub const CHECKS: &[Check] = &[
-    ("accepted_job.json", |example| {
-        let accepted = ApiResult {
-            status: 202,
-            data: Some(json!({"job_id": "0d6b8a54-3f1e-4c7d-9b60-2ae5d7f4c913"})),
-        };
-        let body = format!(r#"{{"success": true, "data": {example}}}"#);
-        assert_eq!(answer(202, &body), Ok(accepted));
-    }),
     ("error.json", |example| {
         let detail = json!({"namespaces": ["github.com/acme/site@stable"]});
         let expected = refused(

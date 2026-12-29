@@ -11,7 +11,6 @@ mod version;
 
 use gpui::prelude::*;
 use gpui::{div, px, App, Context, Div, Entity, IntoElement, Render, Subscription, Window};
-use quiver_core_client::NewRoute;
 use quiver_platform::clock::offset_ms;
 use quiver_state::arrow_details::settings_dialog::{SettingsInput, SettingsModel, SettingsSection};
 use quiver_state::domain::{ArrowDetail, Usage};
@@ -161,6 +160,7 @@ impl SettingsDialog {
             fresh_usage: self.usage.as_ref(),
             entries: &services.arrows.entries(),
             downloads: &services.downloads.of(&self.host),
+            closed_runs: &services.starts.tries().closed_runs_on(&self.host),
             dependents: self.dependents.read(),
             is_leaving: removals.contains_key(listed),
             removals: &removals,
@@ -242,13 +242,10 @@ impl SettingsDialog {
         let Some(detail) = detail.filter(|detail| detail.state.is_installed()) else {
             return;
         };
-        if !services.host.supports(NewRoute::Usage) {
-            return;
-        }
-        let (api, host) = (services.api.clone(), services.host.clone());
+        let api = services.api.clone();
         let namespace = detail.namespace.clone();
         let handle = model.handle().clone();
-        let work = async move { fetch_usage(api.as_ref(), &host, &namespace).await };
+        let work = async move { fetch_usage(api.as_ref(), &namespace).await };
         spawn_action(cx, &handle, work, |dialog, read, cx| match read {
             Ok(usage) => {
                 dialog.usage = usage;

@@ -77,7 +77,7 @@ mod tests {
         };
         assert_eq!(
             format!("{last:?}"),
-            r#"LastReturn { execution_id: None, job_id: None, method: "execute", outcome: Unknown, variables: ["TOKEN"], steps: [] }"#
+            r#"LastReturn { execution_id: None, method: "execute", outcome: Unknown, variables: ["TOKEN"], steps: [] }"#
         );
     }
 

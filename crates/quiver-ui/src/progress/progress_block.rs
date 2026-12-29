@@ -1,7 +1,6 @@
 use gpui::prelude::*;
 use gpui::{
-    div, px, relative, white, AnyElement, App, ElementId, FontWeight, Hsla, Pixels, SharedString,
-    TextStyle, Window,
+    div, px, relative, white, AnyElement, App, ElementId, FontWeight, Hsla, SharedString, Window,
 };
 use quiver_theme::Radius;
 
@@ -24,7 +23,6 @@ const STEP_OPACITY: f32 = 0.6;
 #[derive(IntoElement)]
 pub struct ProgressBlock {
     verb: SharedString,
-    kept_end: Option<SharedString>,
     step: SharedString,
     fraction: f32,
     ink: Hsla,
@@ -40,7 +38,6 @@ impl ProgressBlock {
     ) -> Self {
         Self {
             verb: verb.into(),
-            kept_end: None,
             step: step.into(),
             fraction,
             ink: white(),
@@ -65,14 +62,6 @@ impl ProgressBlock {
         self.tooltip = Some((id.into(), tip));
         self
     }
-
-    pub fn keeping_end(
-        mut self,
-        end: Option<String>,
-    ) -> Self {
-        self.kept_end = end.map(Into::into);
-        self
-    }
 }
 
 impl ParentElement for ProgressBlock {
@@ -84,23 +73,10 @@ impl ParentElement for ProgressBlock {
     }
 }
 
-fn width_of(
-    sentence: &CutText,
-    window: &Window,
-) -> Pixels {
-    let look = TextStyle {
-        font_size: px(TEXT).into(),
-        font_weight: FontWeight::SEMIBOLD,
-        ..window.text_style()
-    };
-    let around = px(2.0 * PADDING);
-    px(WIDTH).max(sentence.whole_width(&look, window) + around)
-}
-
 impl RenderOnce for ProgressBlock {
     fn render(
         self,
-        window: &mut Window,
+        _: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
         let tone = ButtonTone::Banner(BannerRole::Main, self.ink);
@@ -113,17 +89,11 @@ impl RenderOnce for ProgressBlock {
                 .opacity(STEP_OPACITY)
                 .child(CutText::new(self.step))
         });
-        let is_a_sentence = self.kept_end.is_some();
-        let sentence = CutText::new(self.verb).keeping_end(self.kept_end);
-        let width = match is_a_sentence {
-            true => width_of(&sentence, window),
-            false => px(WIDTH),
-        };
         let verb = div()
             .debug_selector(|| "progress-verb".into())
             .max_w_full()
             .font_weight(FontWeight::SEMIBOLD)
-            .child(sentence);
+            .child(CutText::new(self.verb));
         let bar = div()
             .absolute()
             .left_0()
@@ -142,7 +112,7 @@ impl RenderOnce for ProgressBlock {
             .justify_center()
             .when(is_one_line, |block| block.items_center())
             .overflow_hidden()
-            .w(width)
+            .w(px(WIDTH))
             .h(px(HEIGHT))
             .px(px(PADDING))
             .rounded(px(Radius::CONTROL))

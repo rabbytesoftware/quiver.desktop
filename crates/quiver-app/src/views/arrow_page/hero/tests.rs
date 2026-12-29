@@ -1,6 +1,6 @@
 use gpui::{px, size, TestAppContext};
 use quiver_state::core_api::Method;
-use quiver_state::domain::{DownloadJob, DownloadQueue, DownloadStage};
+use quiver_state::domain::{DownloadJob, DownloadStage};
 use quiver_state::shell::SIDEBAR_DEFAULT;
 use quiver_ui::LargeCardFit;
 use serde_json::json;
@@ -87,17 +87,14 @@ async fn every_button_of_the_banner_is_as_high_as_the_block_of_a_job(cx: &mut Te
         let waiting = DownloadJob {
             id: "job-1".into(),
             namespace: GAME.into(),
-            stage: DownloadStage::Queued,
+            stage: DownloadStage::Waiting,
             position: Some(0),
             total,
             ..DownloadJob::default()
         };
-        let queue = DownloadQueue {
-            jobs: vec![waiting],
-            ..DownloadQueue::default()
-        };
+        let jobs = vec![waiting];
         rig.app.read_with(rig.window, |app, _| {
-            app.services.downloads.set_queue("local", queue);
+            app.services.downloads.show("local", jobs);
         });
         rig.in_a_window_of(card + AROUND_THE_PAGE + SIDEBAR_DEFAULT as f32);
         let hero = rig.window.debug_bounds("arrow.hero").unwrap();

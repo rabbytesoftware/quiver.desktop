@@ -26,20 +26,38 @@ impl Runtimes {
         if pinned.host != self.host {
             return Err(Error::HostChanged);
         }
-        self.downloads.begin_runtimes(&self.host);
         let runtimes: Vec<RuntimeUpdateDto> = pinned.api.get(RUNTIME_ENDPOINT).await?;
         let runtimes: Vec<_> = runtimes.into_iter().map(to_runtime_update).collect();
         self.downloads
-            .read_runtimes(&self.host, &runtimes, (self.now)());
+            .read_ended(&self.host, &runtimes, (self.now)());
         Ok(())
+    }
+
+    fn failed(
+        &self,
+        err: &Error,
+    ) {
+        let reason = err.without_what_core_said();
+        log::debug!("what is under way could not be read: {reason}");
+        if !matches!(err, Error::HostChanged) {
+            self.downloads.read_failed(&self.host);
+        }
     }
 
     async fn read_until_answered(&self) {
         let mut backoff = Backoff::default();
-        while let Err(err) = self.read().await {
-            let reason = err.without_what_core_said();
-            log::debug!("what is under way could not be read: {reason}");
-            backoff.wait().await;
+        self.downloads.read_began(&self.host);
+        loop {
+            let asked_again = self.downloads.asked_again();
+            self.downloads.begin_runtimes(&self.host);
+            match self.read().await {
+                Ok(()) => return,
+                Err(err) => self.failed(&err),
+            }
+            tokio::select! {
+                () = backoff.wait() => {}
+                () = asked_again => backoff.reset(),
+            }
         }
     }
 

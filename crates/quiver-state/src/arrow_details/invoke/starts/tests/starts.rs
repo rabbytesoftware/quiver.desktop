@@ -97,6 +97,34 @@ async fn a_change_whose_answer_was_lost_reads_the_library_and_is_not_sent_again(
 }
 
 #[tokio::test]
+async fn what_goes_on_without_an_answer_counts_as_sent() {
+    let to = "beta".to_owned();
+    for (action, path, is_sent) in [
+        (Action::Install, format!("{RUN}/install"), true),
+        (Action::Switch { to }, format!("{PATH}/switch"), true),
+        (Action::Start, format!("{RUN}/execute"), false),
+    ] {
+        for (error, goes_on) in [
+            (ApiError::unanswered("no answer", 504), is_sent),
+            (ApiError::new("a gateway says so", 504), false),
+            (ApiError::transport("connection refused"), false),
+        ] {
+            let rig = rig();
+            let refusal = error.clone();
+            rig.api.route_fn(Method::Post, &path, move |_| {
+                std::future::ready(Err(refusal.clone()))
+            });
+            let answer = rig.starts.start(&request(action.clone())).await;
+            let expected = match goes_on {
+                true => Ok(StartAnswer::Sent),
+                false => Err(error.into()),
+            };
+            assert_eq!(answer, expected, "{action:?}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn two_quick_clicks_send_one_request() {
     let rig = rig();
     let path = format!("{RUN}/backup");

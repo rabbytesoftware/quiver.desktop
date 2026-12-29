@@ -72,7 +72,7 @@ mod tests {
     fn a_card_of_something_found_is_installed_or_added_once() {
         const OWN: &str = "github.com/rabbytesoftware/quiver.core";
         let idle = HostDownloads::default();
-        let waiting = job(DownloadVerb::Install, DownloadStage::Queued, Some(1));
+        let waiting = job(DownloadVerb::Install, DownloadStage::Waiting, Some(1));
         let install_or_add = vec![Action::Install, Action::AddToLibrary];
         for (namespace, downloads, expected) in [
             (GAME, &idle, install_or_add),

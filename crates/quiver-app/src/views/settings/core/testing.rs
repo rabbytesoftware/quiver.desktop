@@ -2,16 +2,14 @@ use gpui::{AppContext, Entity, TestAppContext};
 use quiver_state::arrow_details::invoke::ActionFailure;
 use quiver_state::core_api::{FakeCoreApi, Method};
 use quiver_state::domain::{ArrowState, RuntimeUpdate, QUIVER_CORE_NAMESPACE};
-use quiver_state::listeners::Listeners;
-use quiver_state::namespace::{bare_namespace, encode_uri_component, namespace_segment};
+use quiver_state::namespace::{encode_uri_component, namespace_segment};
 use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::settings::QuiverPart;
 use serde_json::{json, Value};
 
 use super::CoreSettings;
 use crate::model::AppModel;
-use crate::views::arrow_page::testing::follow;
-use crate::views::starting::testing::{core_app, run_step, targets_with, wait_for};
+use crate::views::starting::testing::{core_app, run_step, targets_with};
 
 pub const LONG_AGO: &str = "2026-11-01T10:00:00Z";
 pub const TODAY: &str = "2026-12-24T10:00:00Z";
@@ -79,12 +77,12 @@ pub fn install_a_build(
 pub fn fail_a_step(
     core: &FakeCoreApi,
     namespace: &str,
-    job: &str,
+    execution: &str,
     error: &str,
 ) {
     let mut detail = detail_of(namespace);
     detail["last_return"] = json!({
-        "job_id": job, "method": "_update", "outcome": "failed",
+        "execution_id": execution, "method": "_update", "outcome": "failed",
         "steps": [{"index": 0, "title": "Swapping", "type": "run", "status": "failed", "error": error}],
     });
     core.route(Method::Get, &detail_path(namespace), detail);
@@ -110,28 +108,6 @@ pub async fn with_two_versions(cx: &mut TestAppContext) -> (Entity<AppModel>, Fa
     }
     list_two_versions(&app, cx);
     (app, core)
-}
-
-pub async fn with_two_versions_followed(
-    cx: &mut TestAppContext
-) -> (Entity<AppModel>, FakeCoreApi, Listeners) {
-    let (app, core) = with_two_versions(cx).await;
-    let listed = [QUIVER_CORE_NAMESPACE, QuiverPart::Desktop.namespace()].map(|namespace| {
-        json!({
-            "namespace": bare_namespace(namespace), "name": "Quiver",
-            "versions": [{"ref": "stable", "resolved_ref": "v1", "state": "ready"}],
-        })
-    });
-    core.route(Method::Get, "/v0/arrow?user_installed=true", json!(listed));
-    let listeners = follow(&app, &core, cx).await;
-    wait_for(&app, cx, |model| {
-        let services = &model.services;
-        let queue = services.downloads.of(&services.host.id()).queue;
-        let is_listed = services.arrows.live_state(&stable()) == Some(ArrowState::Ready);
-        is_listed && !queue.jobs.is_empty()
-    })
-    .await;
-    (app, core, listeners)
 }
 
 pub fn list_two_versions(

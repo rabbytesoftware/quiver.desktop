@@ -1,4 +1,4 @@
-use super::{share_of, CardStage, DownloadFacts, HostDownloads};
+use super::{share_of, CardStage, HostDownloads};
 
 impl HostDownloads {
     pub fn arrow_share(
@@ -6,10 +6,8 @@ impl HostDownloads {
         namespace: &str,
     ) -> Option<f32> {
         let job = self.active_job(namespace)?;
-        let paused = self.is_paused(job);
-        let facts = DownloadFacts::of(job, self.progress.as_ref(), paused);
-        match CardStage::of(job, paused) {
-            CardStage::Downloading | CardStage::Paused => share_of(facts.received, facts.total),
+        match CardStage::of(job) {
+            CardStage::Downloading | CardStage::Paused => share_of(job.received, job.total),
             CardStage::Waiting | CardStage::Installing => None,
         }
     }
@@ -18,34 +16,24 @@ impl HostDownloads {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{DownloadJob, DownloadProgress, DownloadQueue, DownloadStage};
+    use crate::domain::{DownloadJob, DownloadStage};
 
     #[test]
-    fn the_newest_progress_counts_until_the_steps_begin() {
+    fn a_share_is_told_until_the_steps_begin() {
         for (stage, share) in [
-            (DownloadStage::Queued, None),
+            (DownloadStage::Waiting, None),
             (DownloadStage::Downloading, Some(0.5)),
+            (DownloadStage::Paused, Some(0.5)),
             (DownloadStage::Installing, None),
         ] {
-            let job = DownloadJob {
-                id: "1".into(),
-                namespace: "github.com/a/b@v2".into(),
-                stage,
-                position: Some(0),
-                total: Some(200),
-                ..DownloadJob::default()
-            };
             let downloads = HostDownloads {
-                queue: DownloadQueue {
-                    paused: false,
-                    jobs: vec![job],
-                },
-                progress: Some(DownloadProgress {
-                    job_id: "1".into(),
-                    received: 100,
-                    total: Some(200),
-                    ..DownloadProgress::default()
-                }),
+                jobs: vec![DownloadJob {
+                    namespace: "github.com/a/b@v1".into(),
+                    stage,
+                    received: 50,
+                    total: Some(100),
+                    ..DownloadJob::default()
+                }],
                 ..HostDownloads::default()
             };
             assert_eq!(downloads.arrow_share("github.com/a/b"), share, "{stage:?}");

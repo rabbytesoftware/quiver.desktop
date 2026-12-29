@@ -263,20 +263,19 @@ fn a_card_of_what_is_not_in_the_library_has_nothing_to_remove() {
 
 #[test]
 fn a_job_leaves_out_what_it_already_does() {
-    use DownloadStage::{Downloading, Installing, Queued};
+    use DownloadStage::{Downloading, Installing, Waiting};
     use DownloadVerb::{Install, Switch, Update};
     let at_rest = ["map", "restore", "wipe"].map(|name| Action::Run(name.into()));
     let mut starts = vec![Action::Start];
     starts.extend(at_rest);
     for (arrow, verb, stage, expected) in [
-        (game(ArrowState::Absent), Install, Queued, vec![]),
+        (game(ArrowState::Absent), Install, Waiting, vec![]),
         (with_update(ArrowState::Ready), Update, Downloading, starts),
         (with_update(ArrowState::Ready), Update, Installing, vec![]),
-        (game(ArrowState::Ready), Switch, Queued, vec![]),
         (
             game(ArrowState::Detached),
             Switch,
-            Queued,
+            Waiting,
             vec![Action::Stop],
         ),
     ] {

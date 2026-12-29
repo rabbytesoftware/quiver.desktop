@@ -65,6 +65,13 @@ impl RunUnderWay {
         Some(begun)
     }
 
+    pub(super) fn of_a_switch(self) -> Self {
+        Self {
+            verb: DownloadVerb::Switch,
+            ..self
+        }
+    }
+
     fn is_ended_by(
         &self,
         last: &LastReturn,

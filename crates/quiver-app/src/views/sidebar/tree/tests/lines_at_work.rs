@@ -1,5 +1,5 @@
 use gpui::{px, Bounds, Pixels, TestAppContext, VisualTestContext};
-use quiver_state::domain::{DownloadJob, DownloadQueue, DownloadStage, LOCAL_CONNECTION_ID};
+use quiver_state::domain::{DownloadJob, DownloadStage, LOCAL_CONNECTION_ID};
 
 use super::super::super::testing::{open, OTHER};
 
@@ -12,22 +12,18 @@ const PARTS: [&str; 3] = [
     "sidebar.row.github.com/acme/other.name",
 ];
 
-fn queue(
+fn job(
     stage: DownloadStage,
     received: u64,
-    paused: bool,
-) -> DownloadQueue {
-    DownloadQueue {
-        jobs: vec![DownloadJob {
-            id: "job".into(),
-            namespace: OTHER.into(),
-            stage,
-            position: Some(0),
-            received,
-            total: Some(TOTAL),
-            ..DownloadJob::default()
-        }],
-        paused,
+) -> DownloadJob {
+    DownloadJob {
+        id: "job".into(),
+        namespace: OTHER.into(),
+        stage,
+        position: Some(0),
+        received,
+        total: Some(TOTAL),
+        ..DownloadJob::default()
     }
 }
 
@@ -37,21 +33,21 @@ fn places(cx: &mut VisualTestContext) -> [Bounds<Pixels>; 3] {
 
 #[gpui::test]
 async fn nothing_moves_while_the_line_of_a_job_goes_on(cx: &mut TestAppContext) {
-    use DownloadStage::{Downloading, Installing, Queued};
+    use DownloadStage::{Downloading, Installing, Paused, Waiting};
     let (app, _, cx) = open(cx).await;
     let [row, picture, name] = places(cx);
     assert_eq!(name.size.height, px(NAME));
     let mut at_work = None;
     for now in [
-        queue(Queued, 0, false),
-        queue(Downloading, 5, false),
-        queue(Downloading, 5, true),
-        queue(Downloading, TOTAL, false),
-        queue(Installing, TOTAL, false),
+        job(Waiting, 0),
+        job(Downloading, 5),
+        job(Paused, 5),
+        job(Downloading, TOTAL),
+        job(Installing, TOTAL),
     ] {
         let told = format!("{now:?}");
         app.read_with(cx, |app, _| {
-            app.services.downloads.set_queue(LOCAL_CONNECTION_ID, now);
+            app.services.downloads.show(LOCAL_CONNECTION_ID, vec![now]);
         });
         cx.run_until_parked();
         let places = places(cx);

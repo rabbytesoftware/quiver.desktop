@@ -13,7 +13,7 @@ impl DownloadsPage {
             .iter()
             .map(|card| {
                 if card.job.has_started() {
-                    return card.job.short_text(translator);
+                    return card.job.text(translator);
                 }
                 place += 1;
                 match place {

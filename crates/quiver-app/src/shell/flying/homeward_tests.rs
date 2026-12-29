@@ -4,7 +4,7 @@ use std::time::Duration;
 use gpui::{px, size, Context, TestAppContext, VisualTestContext};
 use quiver_state::core_api::{ApiResult, Method};
 use quiver_state::domain::{
-    ArrowState, DownloadJob, DownloadQueue, DownloadStage, RuntimeUpdate, LOCAL_CONNECTION_ID,
+    ArrowState, DownloadJob, DownloadStage, RuntimeUpdate, LOCAL_CONNECTION_ID,
 };
 use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::queries::QueryState;
@@ -267,7 +267,7 @@ fn job(
     slug: &str,
     stage: DownloadStage,
 ) -> DownloadJob {
-    let finished_at = (stage == DownloadStage::Done).then(|| "2026-12-24T09:30:00Z".into());
+    let finished_at = (stage == DownloadStage::Done).then_some(1_798_104_600_000);
     DownloadJob {
         id: slug.into(),
         namespace: format!("github.com/rabbyte/{slug}"),
@@ -298,11 +298,8 @@ async fn a_download_that_moved_on_its_page_gets_its_picture_back(cx: &mut TestAp
         let (app, window) = open(cx).await;
         opened_from(Route::Downloads, pressed, &app, window);
         app.read_with(window, |app, _| {
-            let queue = DownloadQueue {
-                paused: false,
-                jobs: vec![job(slug, stage)],
-            };
-            app.services.downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+            let jobs = vec![job(slug, stage)];
+            app.services.downloads.show(LOCAL_CONNECTION_ID, jobs);
         });
         window.run_until_parked();
         go_back(&app, window);

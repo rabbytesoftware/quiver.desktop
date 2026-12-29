@@ -1,29 +1,8 @@
-use quiver_core_client::NewRoute;
-
 use crate::arrow_details::removal::{offered_removals, Removal};
-use crate::core_api::{CoreApi, CoreApiExt};
-use crate::domain::{ArrowDetail, DownloadJob};
-use crate::dto::download::{to_download_queue, DownloadQueueDto};
+use crate::core_api::CoreApi;
+use crate::domain::ArrowDetail;
 use crate::queries::arrow::fetch_arrow_detail;
-use crate::queries::download_mutations::DOWNLOADS_PATH;
-use crate::queries::Host;
 use crate::{Error, Result};
-
-async fn job_of(
-    api: &dyn CoreApi,
-    host: &Host,
-    namespace: &str,
-) -> Result<Option<DownloadJob>> {
-    let read = api.get::<DownloadQueueDto>(DOWNLOADS_PATH);
-    match host.ask(NewRoute::Downloads, read).await {
-        Ok(queue) => Ok(to_download_queue(queue)
-            .jobs
-            .into_iter()
-            .find(|job| job.stage.is_active() && job.concerns(namespace))),
-        Err(_) if !host.supports(NewRoute::Downloads) => Ok(None),
-        Err(err) => Err(err),
-    }
-}
 
 fn has_left(detail: &ArrowDetail) -> bool {
     detail.state.is_nowhere() && !detail.user_installed
@@ -40,13 +19,8 @@ pub(super) async fn still_there(
     }
 }
 
-pub(super) async fn check_it_can_leave(
-    api: &dyn CoreApi,
-    host: &Host,
-    detail: &ArrowDetail,
-) -> Result<()> {
-    let job = job_of(api, host, &detail.namespace).await?;
-    match offered_removals(detail, job.as_ref()).contains(&Removal::RemoveFromLibrary) {
+pub(super) fn check_it_can_leave(detail: &ArrowDetail) -> Result<()> {
+    match offered_removals(detail, None).contains(&Removal::RemoveFromLibrary) {
         true => Ok(()),
         false => Err(Error::StillInstalled),
     }
@@ -54,8 +28,6 @@ pub(super) async fn check_it_can_leave(
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
     use serde_json::json;
 
     use super::*;
@@ -81,42 +53,26 @@ mod tests {
     }
 
     async fn asked(core: &FakeCoreApi) -> Result<()> {
-        let host = Host::new(Arc::new(core.clone()), Arc::default());
         let detail = still_there(core, GAME).await?.unwrap();
-        check_it_can_leave(core, &host, &detail).await
+        check_it_can_leave(&detail)
     }
 
     #[tokio::test]
-    async fn only_what_is_not_installed_and_waits_for_nothing_can_leave() {
-        for (state, stage, answer) in [
-            ("absent", "done", Ok(())),
-            ("absent", "queued", Err(Error::StillInstalled)),
-            ("absent", "downloading", Err(Error::StillInstalled)),
-            ("ready", "done", Err(Error::StillInstalled)),
-            ("installing", "done", Err(Error::StillInstalled)),
+    async fn only_what_is_not_installed_can_leave() {
+        for (state, answer) in [
+            ("absent", Ok(())),
+            ("ready", Err(Error::StillInstalled)),
+            ("installing", Err(Error::StillInstalled)),
         ] {
-            let core = core_with(state);
-            let job = json!({
-                "id": "j", "namespace": GAME, "verb": "install", "stage": stage, "position": null
-            });
-            core.answer_downloads(&json!({"paused": false, "jobs": [job]}));
-            assert_eq!(asked(&core).await, answer, "{state}, {stage}");
+            assert_eq!(asked(&core_with(state)).await, answer, "{state}");
         }
     }
 
     #[tokio::test]
-    async fn a_core_without_a_queue_has_no_job_for_it() {
-        assert_eq!(asked(&core_with("absent")).await, Ok(()));
-    }
-
-    #[tokio::test]
-    async fn nothing_leaves_while_its_state_or_the_queue_cannot_be_read() {
-        for path in [PATH, DOWNLOADS_PATH] {
-            let core = core_with("absent");
-            core.answer_downloads(&json!({"paused": false, "jobs": []}));
-            core.route_error(Method::Get, path, BROKEN, "no");
-            assert!(matches!(asked(&core).await, Err(Error::Api(_))), "{path}");
-        }
+    async fn nothing_leaves_while_its_state_cannot_be_read() {
+        let core = core_with("absent");
+        core.route_error(Method::Get, PATH, BROKEN, "no");
+        assert!(matches!(asked(&core).await, Err(Error::Api(_))));
     }
 
     #[tokio::test]

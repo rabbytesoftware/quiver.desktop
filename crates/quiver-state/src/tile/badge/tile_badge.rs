@@ -24,7 +24,7 @@ impl TileBadge {
             TileBadgeKind::Update => design::TILE_UPDATE,
             TileBadgeKind::Installed => design::TILE_INSTALLED,
             TileBadgeKind::NotInstalled => design::TILE_NOT_INSTALLED,
-            TileBadgeKind::Job(job) => return job.short_text(tr),
+            TileBadgeKind::Job(job) => return job.text(tr),
             TileBadgeKind::Custom(text) => return text.clone(),
         };
         tr.t(label)

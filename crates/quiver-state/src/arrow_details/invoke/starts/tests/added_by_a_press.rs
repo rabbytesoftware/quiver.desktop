@@ -1,5 +1,4 @@
 use super::*;
-use crate::queries::download_mutations::DOWNLOADS_PATH;
 
 const INSTALL: &str = "/v0/runtime/github.com%2Facme%2Fgame%40stable/install";
 
@@ -16,8 +15,6 @@ fn seen(is_in_the_library: bool) -> Value {
 fn rig_where_it_is(in_the_library: bool) -> Rig {
     let rig = rig();
     rig.api.route(Method::Get, PATH, seen(in_the_library));
-    rig.api
-        .answer_downloads(&json!({"paused": false, "jobs": []}));
     let api = rig.api.clone();
     rig.api.route_fn(Method::Post, PATH, move |_| {
         api.route(Method::Get, PATH, seen(true));
@@ -75,12 +72,11 @@ async fn only_what_a_refused_press_added_leaves_the_library_again() {
 
 #[tokio::test]
 async fn a_refused_install_is_the_answer_though_the_arrow_cannot_be_taken_out() {
-    for (method, path) in [(Method::Delete, PATH), (Method::Get, DOWNLOADS_PATH)] {
-        let rig = rig_where_it_is(false);
-        refuse(&rig, Method::Post, INSTALL);
-        rig.api.route_error(method, path, 500, "no room left");
-        assert_eq!(install(&rig).await, refusal(), "{path}");
-    }
+    let rig = rig_where_it_is(false);
+    refuse(&rig, Method::Post, INSTALL);
+    rig.api
+        .route_error(Method::Delete, PATH, 500, "no room left");
+    assert_eq!(install(&rig).await, refusal());
 }
 
 #[tokio::test]

@@ -1,22 +1,21 @@
-mod about;
 mod because;
 mod failed_work;
 mod notice_source;
-mod of_job;
 mod of_run;
 mod page_notice;
 mod said;
 
+use std::collections::BTreeSet;
+
 pub use notice_source::NoticeSource;
 pub use page_notice::PageNotice;
 
-use self::about::About;
-use self::of_job::of_job;
-use self::of_run::{of_main_run, of_run};
+use self::of_run::{failure_of, is_told, of_main_run, of_run};
 use super::PageInput;
-use crate::arrow_details::banner::EXECUTE;
+use crate::arrow_details::banner::{EXECUTE, INSTALL, UPDATE};
 use crate::arrow_details::platform::platform_name;
-use crate::domain::{ActiveRun, ArrowDetail, ArrowEntry, ArrowState, DownloadJob};
+use crate::arrow_details::tries::ClosedRun;
+use crate::domain::{ActiveRun, ArrowDetail, ArrowEntry, ArrowState};
 use crate::downloads::HostDownloads;
 use crate::i18n::en::arrow_page::page;
 use crate::i18n::{Params, Translator};
@@ -48,22 +47,17 @@ fn standing(
     }
 }
 
-pub fn failed_job<'a>(
-    downloads: &'a HostDownloads,
-    namespace: &str,
-) -> Option<&'a DownloadJob> {
-    let has_job = downloads.active_job(namespace).is_some();
-    downloads.failed_job(namespace).filter(|_| !has_job)
-}
-
 pub(in crate::arrow_details) fn notice_of_a_row(
     entry: &ArrowEntry,
+    closed: &BTreeSet<ClosedRun>,
     downloads: &HostDownloads,
-    entries: &[ArrowEntry],
     tr: &Translator,
 ) -> Option<PageNotice> {
-    let job = failed_job(downloads, &entry.namespace)?;
-    Some(of_job(job, &About::row(entry, entries), downloads, tr))
+    let last = entry.last_return.as_ref();
+    let last = last.filter(|last| matches!(last.method_name(), INSTALL | UPDATE))?;
+    let is_busy = downloads.active_job(&entry.namespace).is_some();
+    let is_told = !is_busy && is_told(last, closed);
+    is_told.then(|| failure_of(last, &entry.name, downloads, tr))
 }
 
 pub(super) fn notice(
@@ -71,16 +65,12 @@ pub(super) fn notice(
     tr: &Translator,
 ) -> Option<PageNotice> {
     let (detail, downloads) = (input.detail, input.downloads);
-    let about = About::page(detail, input.entries);
-    if let Some(job) = failed_job(downloads, &detail.namespace) {
-        return Some(of_job(job, &about, downloads, tr));
-    }
     if has_lost_track(detail) {
         let lost = || standing(tr.t(page::LOST_TRACK), NoticeSource::LostTrack);
-        return of_main_run(detail, input.closed_runs, tr).or_else(|| Some(lost()));
+        return of_main_run(input, tr).or_else(|| Some(lost()));
     }
     if downloads.active_job(&detail.namespace).is_some() {
         return None;
     }
-    of_run(detail, input.closed_runs, tr)
+    of_run(input, tr)
 }

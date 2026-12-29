@@ -1,15 +1,15 @@
 mod failed_jobs;
 mod outside;
 mod refused_requests;
-mod waiting_jobs;
 
 use std::cell::Cell;
 use std::time::Duration;
 
 use gpui::{point, px, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext};
-use quiver_state::core_api::{ApiError, FakeCoreApi, Method};
+use quiver_state::core_api::{FakeCoreApi, Method};
 use quiver_state::domain::{
-    DownloadFailure, DownloadJob, DownloadQueue, DownloadStage, DownloadVerb, LOCAL_CONNECTION_ID,
+    ActiveRun, DownloadJob, DownloadStage, DownloadVerb, LastReturn, Outcome, RuntimeUpdate,
+    StepProgress, StepStatus, LOCAL_CONNECTION_ID,
 };
 use quiver_state::persistence::ArrowCatalogRecord;
 use quiver_state::theme::NamedArt;
@@ -18,16 +18,15 @@ use serde_json::json;
 
 use super::*;
 use crate::demo::downloads::seed;
-use crate::shell::AppShell;
-use crate::views::home::HomeView;
 use crate::views::showing::{
     click, is_shown, point_at, right_click, show_in_window, PicksFromTheMenu,
 };
 use crate::views::starting::testing::{core_app, press_key, wait_for, GAME};
-use crate::window::testing::rooted;
 
 const ACCEPTED: u16 = 202;
-const MOVE_POSTGRES: &str = "/v0/download/postgres/move";
+const CADDY: &str = "/v0/runtime/caddy/download";
+const MINECRAFT: &str = "/v0/runtime/minecraft/download";
+const POSTGRES: &str = "/v0/runtime/postgres/download";
 const MINUTE_MS: i64 = 60_000;
 const DAY_MS: i64 = 24 * 60 * MINUTE_MS;
 const MIDNIGHT: i64 = 20_000 * DAY_MS;
@@ -108,11 +107,8 @@ async fn a_version_that_is_gone_is_drawn_as_the_one_that_is_there(cx: &mut TestA
     };
     app.read_with(window, |app, _| {
         let services = &app.services;
-        let queue = DownloadQueue {
-            paused: false,
-            jobs: vec![job],
-        };
-        services.downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+        let jobs = vec![job];
+        services.downloads.show(LOCAL_CONNECTION_ID, jobs);
         services.arrows.set_catalog(&[ArrowCatalogRecord {
             namespace: GAME.into(),
             name: "The Game".into(),
@@ -132,31 +128,20 @@ async fn each_button_asks_core_and_the_card_waits_for_the_answer(cx: &mut TestAp
     let (app, core) = with_downloads(cx).await;
     let (view, window) = open(cx, app);
     for (tile, button, method, path) in [
-        (
-            None,
-            "downloads.pause",
-            Method::Post,
-            "/v0/download/caddy/pause",
-        ),
-        (
-            None,
-            "downloads.cancel",
-            Method::Delete,
-            "/v0/download/caddy",
-        ),
+        (None, "downloads.pause", Method::Patch, CADDY),
+        (None, "downloads.cancel", Method::Delete, CADDY),
         (
             Some("downloads.tile.minecraft"),
             "downloads.now.github.com/rabbyte/minecraft",
-            Method::Post,
-            "/v0/download/minecraft/move",
+            Method::Patch,
+            MINECRAFT,
         ),
         (
             Some("downloads.tile.minecraft"),
             "downloads.cancel.github.com/rabbyte/minecraft",
             Method::Delete,
-            "/v0/download/minecraft",
+            MINECRAFT,
         ),
-        (None, "downloads.clear", Method::Delete, "/v0/download"),
     ] {
         core.route_status(method, path, ACCEPTED, None);
         if let Some(tile) = tile {
@@ -173,32 +158,60 @@ async fn each_button_asks_core_and_the_card_waits_for_the_answer(cx: &mut TestAp
 }
 
 #[gpui::test]
-async fn a_paused_download_is_resumed(cx: &mut TestAppContext) {
-    const RESUME: &str = "/v0/download/caddy/resume";
+async fn clear_empties_what_has_finished_and_leaves_the_rest(cx: &mut TestAppContext) {
     let (app, core) = with_downloads(cx).await;
-    core.route_status(Method::Post, RESUME, ACCEPTED, None);
+    app.read_with(cx, |app, _| {
+        let ended = |execution: Option<&str>| RuntimeUpdate {
+            namespace: GAME.into(),
+            active_run: execution.is_none().then(|| ActiveRun {
+                method: "_install".into(),
+                ..ActiveRun::default()
+            }),
+            last_return: execution.map(|id| LastReturn {
+                execution_id: Some(id.into()),
+                method: "_install".into(),
+                outcome: Outcome::Success,
+                ..LastReturn::default()
+            }),
+            ..RuntimeUpdate::default()
+        };
+        for update in [ended(None), ended(Some("1"))] {
+            app.services.downloads.hear(LOCAL_CONNECTION_ID, &update, 0);
+        }
+    });
+    let (view, window) = open(cx, app);
+    let finished =
+        |window: &VisualTestContext| view.read_with(window, |view, _| view.page.finished.len());
+    assert_eq!(finished(window), 1);
+    click(window, "downloads.clear");
+    window.run_until_parked();
+    assert_eq!(finished(window), 0);
+    assert_eq!(core.calls(), []);
+}
+
+#[gpui::test]
+async fn a_paused_download_is_resumed(cx: &mut TestAppContext) {
+    let (app, core) = with_downloads(cx).await;
+    core.route_status(Method::Patch, CADDY, ACCEPTED, None);
     app.read_with(cx, |app, _| {
         let downloads = &app.services.downloads;
-        let queue = downloads.of(LOCAL_CONNECTION_ID).queue;
-        let paused = DownloadQueue {
-            paused: true,
-            ..queue
-        };
-        downloads.set_queue(LOCAL_CONNECTION_ID, paused);
+        let mut jobs = downloads.of(LOCAL_CONNECTION_ID).jobs;
+        jobs[0].stage = DownloadStage::Paused;
+        downloads.show(LOCAL_CONNECTION_ID, jobs);
     });
     let (_, window) = open(cx, app);
     click(window, "downloads.resume");
-    core.wait_call(Method::Post, RESUME).await;
+    core.wait_call(Method::Patch, CADDY).await;
+    let sent = core.calls().pop().unwrap();
+    assert_eq!(sent.body, Some(json!({"paused": false})));
 }
 
 #[gpui::test]
 async fn the_keyboard_on_cancel_is_not_on_the_cancel_of_the_next_job(cx: &mut TestAppContext) {
     const PLACE_OF_CANCEL: usize = 2;
-    const CANCEL: &str = "/v0/download/caddy";
-    const START_THE_NEXT: &str = "/v0/download/minecraft/move";
     let (app, core) = with_downloads(cx).await;
-    core.route_status(Method::Delete, CANCEL, ACCEPTED, None);
-    core.route_status(Method::Post, START_THE_NEXT, ACCEPTED, None);
+    core.route_status(Method::Delete, CADDY, ACCEPTED, None);
+    core.route_status(Method::Patch, MINECRAFT, ACCEPTED, None);
     let shown = app.clone();
     let (_, window) = open(cx, shown);
     window.update(|window, _| window.activate_window());
@@ -206,13 +219,13 @@ async fn the_keyboard_on_cancel_is_not_on_the_cancel_of_the_next_job(cx: &mut Te
     window.run_until_parked();
     let on_cancel = window.update(|window, cx| window.focused(cx));
     press_key(window, "enter");
-    core.wait_call(Method::Delete, CANCEL).await;
+    core.wait_call(Method::Delete, CADDY).await;
     app.read_with(window, |app, _| {
         let downloads = &app.services.downloads;
-        let mut queue = downloads.of(LOCAL_CONNECTION_ID).queue;
-        queue.jobs.retain(|job| job.id == "minecraft");
-        queue.jobs[0].stage = DownloadStage::Downloading;
-        downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+        let mut jobs = downloads.of(LOCAL_CONNECTION_ID).jobs;
+        jobs.retain(|job| job.id == "minecraft");
+        jobs[0].stage = DownloadStage::Downloading;
+        downloads.show(LOCAL_CONNECTION_ID, jobs);
     });
     window.run_until_parked();
     let left_on = window.update(|window, cx| window.focused(cx));
@@ -220,7 +233,7 @@ async fn the_keyboard_on_cancel_is_not_on_the_cancel_of_the_next_job(cx: &mut Te
     window.update(|window, _| window.focus_next());
     window.run_until_parked();
     press_key(window, "enter");
-    core.wait_call(Method::Post, START_THE_NEXT).await;
+    core.wait_call(Method::Patch, MINECRAFT).await;
 }
 
 async fn with_a_failed_update(cx: &mut TestAppContext) -> (Entity<AppModel>, FakeCoreApi) {
@@ -230,15 +243,11 @@ async fn with_a_failed_update(cx: &mut TestAppContext) -> (Entity<AppModel>, Fak
         namespace: GAME.into(),
         verb: DownloadVerb::Update,
         stage: DownloadStage::Failed,
-        failure: Some(DownloadFailure::default()),
         ..DownloadJob::default()
     };
     app.read_with(cx, |app, _| {
-        let queue = DownloadQueue {
-            paused: false,
-            jobs: vec![failed],
-        };
-        app.services.downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+        let jobs = vec![failed];
+        app.services.downloads.show(LOCAL_CONNECTION_ID, jobs);
     });
     (app, core)
 }
@@ -341,7 +350,7 @@ async fn the_time_is_asked_again_when_the_window_becomes_active(cx: &mut TestApp
 #[gpui::test]
 async fn a_card_dropped_beside_another_takes_its_place_in_the_queue(cx: &mut TestAppContext) {
     let (app, core) = with_downloads(cx).await;
-    core.route_status(Method::Post, MOVE_POSTGRES, ACCEPTED, None);
+    core.route_status(Method::Patch, POSTGRES, ACCEPTED, None);
     let (view, window) = open(cx, app);
     let other = window.debug_bounds("downloads.tile.minecraft").unwrap();
     let left_half = point(other.left() + px(PAST_THE_DRAG_THRESHOLD), other.center().y);
@@ -349,12 +358,9 @@ async fn a_card_dropped_beside_another_takes_its_place_in_the_queue(cx: &mut Tes
     let over = view.read_with(window, |view, _| view.over.clone());
     assert_eq!(over, Some(DropTarget::Before("minecraft".into())));
     window.simulate_mouse_up(left_half, MouseButton::Left, Modifiers::none());
-    core.wait_call(Method::Post, MOVE_POSTGRES).await;
-    let sent = core
-        .calls()
-        .into_iter()
-        .find(|call| call.path == MOVE_POSTGRES);
-    assert_eq!(sent.unwrap().body, Some(json!({"position": 1})));
+    core.wait_call(Method::Patch, POSTGRES).await;
+    let sent = core.calls().into_iter().find(|call| call.path == POSTGRES);
+    assert_eq!(sent.unwrap().body, Some(json!({"place": 1})));
 }
 
 #[gpui::test]
@@ -404,31 +410,13 @@ async fn the_page_takes_the_colours_of_the_download_at_the_front(cx: &mut TestAp
 async fn a_queue_with_nothing_in_it_says_so(cx: &mut TestAppContext) {
     let (app, _) = with_downloads(cx).await;
     app.read_with(cx, |app, _| {
-        let nothing = DownloadQueue::default();
-        app.services
-            .downloads
-            .set_queue(LOCAL_CONNECTION_ID, nothing);
+        app.services.downloads.show(LOCAL_CONNECTION_ID, Vec::new());
     });
     let (view, window) = open(cx, app);
     let state = view.read_with(window, |view, _| view.page.state);
     assert_eq!(state, PageState::Empty);
     assert!(!is_shown(window, "downloads.current"));
     assert!(!is_shown(window, "downloads.clear"));
-}
-
-#[gpui::test]
-async fn a_host_without_downloads_leads_to_discover(cx: &mut TestAppContext) {
-    let (app, _) = core_app(cx).await;
-    let host = app.read_with(cx, |app, _| app.services.host.clone());
-    let unknown = async { Err::<(), _>(ApiError::new("404 page not found", 404).into()) };
-    host.ask(NewRoute::Downloads, unknown).await.unwrap_err();
-    let model = app.clone();
-    let (shell, window) = rooted(cx, |window, cx| AppShell::new(model, window, cx));
-    app.update(window, |app, cx| app.navigate(Route::Downloads, cx));
-    window.run_until_parked();
-    assert_eq!(route(&app, window), Route::Home);
-    let discover = shell.read_with(window, |shell, _| shell.shown::<HomeView>());
-    assert!(discover.is_some());
 }
 
 #[gpui::test]
@@ -448,7 +436,7 @@ async fn a_queue_on_its_way_has_placeholders_and_a_failed_read_can_be_tried_agai
     click(window, "downloads.error.retry");
     assert_eq!(state(window), PageState::Loading);
     assert!(!is_shown(window, "downloads.empty"));
-    store.set_queue(LOCAL_CONNECTION_ID, DownloadQueue::default());
+    store.show(LOCAL_CONNECTION_ID, Vec::new());
     window.run_until_parked();
     assert_eq!(state(window), PageState::Empty);
     assert!(is_shown(window, "downloads.empty"));

@@ -86,7 +86,7 @@ mod tests {
     use crate::tile::{build_tile, CardButton, TileBadgeKind};
 
     fn button_of(card: TileInput) -> Option<CardButton> {
-        build_tile(&card.with_downloads(&HostDownloads::default(), str::to_owned)).button
+        build_tile(&card.with_downloads(&HostDownloads::default())).button
     }
 
     fn search(installed: bool) -> SearchEntry {

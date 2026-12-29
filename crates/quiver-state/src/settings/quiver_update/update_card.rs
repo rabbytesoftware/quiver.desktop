@@ -1,11 +1,9 @@
 use std::collections::BTreeSet;
 
-use super::{update_rows, NewestJob, ReadRow, Release, RowReads, UpdateFacts, UpdateRows};
+use super::{update_rows, ReadRow, Release, RowReads, UpdateFacts, UpdateRows};
 use crate::arrow_details::invoke::{ActionFailure, StartAnswer};
 use crate::arrow_details::tries::ClosedRun;
 use crate::domain::{ArrowDetail, ArrowEntry, ArrowState, LastReturn, Outcome};
-use crate::downloads::HostDownloads;
-use crate::i18n::Translator;
 use crate::Result;
 
 const UPDATE_RUN: &str = "_update";
@@ -18,17 +16,15 @@ pub struct UpdateCard {
     pub is_update_sent: bool,
     pub is_check_sent: bool,
     pub has_check_failed: bool,
-    pub newest_job: NewestJob,
     pub reads: RowReads,
     shown: Option<String>,
-    last_begun: u64,
     is_run_closed: bool,
     read_for: Option<(ArrowState, String)>,
     seen_version: String,
     is_offer_older: bool,
     has_found_nothing: bool,
-    was_queue_read: bool,
-    has_job_since_click: bool,
+    is_updating: bool,
+    has_run_since_click: bool,
     run_at_click: Option<LastReturn>,
 }
 
@@ -102,51 +98,21 @@ impl UpdateCard {
 
     pub fn hear(
         &mut self,
-        read: Option<&HostDownloads>,
         closed_runs: &BTreeSet<ClosedRun>,
-        name_of: impl Fn(&str) -> Option<String>,
-        tr: &Translator,
     ) {
-        let Some(entry) = &self.entry else {
-            self.newest_job = NewestJob::NoneOfTheRow;
-            return;
-        };
-        let nothing_read = HostDownloads::default();
-        let downloads = read.unwrap_or(&nothing_read);
-        let newest = downloads.latest_job(&entry.namespace);
-        let last_begun = downloads.heard.last_begun(&entry.namespace);
-        let has_begun = last_begun > self.last_begun;
-        let is_active = newest.is_some_and(|job| job.stage.is_active());
-        let has_newer_job = has_begun && (is_active || self.was_queue_read);
-        if let Some(newest) = newest {
-            self.reads.end_runs_but_that_of(&newest.id);
-        }
-        if has_begun && self.was_queue_read {
-            self.reads.end_the_run_without_a_job();
-        }
-        self.last_begun = last_begun;
-        self.newest_job = NewestJob::of(entry, downloads, name_of, tr);
-        self.is_run_closed = self.last_run().is_some_and(|last| {
-            let job = last.job_id.as_ref();
-            let is_job_closed = job.is_some_and(|job| downloads.closed_failures.contains(job));
-            is_job_closed || closed_runs.contains(&ClosedRun::of(last))
-        });
-        if has_newer_job {
-            self.has_job_since_click = true;
+        let run = self
+            .entry
+            .as_ref()
+            .and_then(|entry| entry.active_run.as_ref());
+        let is_updating = run.is_some_and(|run| run.method == UPDATE_RUN);
+        if is_updating && !self.is_updating {
+            self.has_run_since_click = true;
             self.has_check_failed = false;
+            self.reads.end_last_run();
         }
-        self.was_queue_read = read.is_some();
-    }
-
-    pub fn has_failed_since(
-        &self,
-        before: &Self,
-    ) -> bool {
-        let job = |card: &Self| {
-            let failed = card.newest_job.failed_update();
-            failed.map(|failed| failed.job.clone())
-        };
-        job(self).is_some() && job(self) != job(before)
+        self.is_updating = is_updating;
+        let last = self.last_run();
+        self.is_run_closed = last.is_some_and(|last| closed_runs.contains(&ClosedRun::of(last)));
     }
 
     pub fn read(
@@ -169,7 +135,7 @@ impl UpdateCard {
             self.available = row.available.clone();
             self.is_offer_older = false;
         }
-        self.reads.answered(row, self.newest_job.failed_update());
+        self.reads.answered(row);
     }
 
     pub fn last_run(&self) -> Option<&LastReturn> {
@@ -178,7 +144,7 @@ impl UpdateCard {
 
     pub fn begin_update(&mut self) {
         self.is_update_sent = true;
-        self.has_job_since_click = false;
+        self.has_run_since_click = false;
         let entry = self.entry.as_ref();
         self.run_at_click = entry.and_then(|entry| entry.last_return.clone());
     }
@@ -220,7 +186,7 @@ impl UpdateCard {
         let Err(error) = answer else {
             return false;
         };
-        self.has_job_since_click && ActionFailure::from(error).status.is_none()
+        self.has_run_since_click && ActionFailure::from(error).status.is_none()
     }
 
     pub fn answered(
@@ -255,13 +221,11 @@ impl UpdateCard {
         Some(update_rows(&UpdateFacts {
             installed: &installed,
             available: self.available.as_ref(),
-            reads: &self.reads,
             state: entry.state,
             is_checked: self.is_checked || row.is_some(),
             is_update_sent: self.is_update_sent,
             is_check_sent: self.is_check_sent,
             has_check_failed: self.has_check_failed,
-            newest_job: &self.newest_job,
             failed_run: self.failed_run(),
         }))
     }

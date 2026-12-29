@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::{OutsideArrow, OutsideRead};
-use crate::domain::{ArrowEntry, DownloadStage};
+use crate::domain::{ArrowEntry, DownloadJob};
 use crate::downloads::HostDownloads;
 use crate::namespace::bare_namespace;
 
@@ -48,12 +48,8 @@ pub fn outside_to_read(
     row: impl Fn(&str) -> Option<ArrowEntry>,
 ) -> Vec<String> {
     let mut found: BTreeMap<&str, &str> = BTreeMap::new();
-    for job in &downloads.queue.jobs {
-        if job.stage == DownloadStage::Cancelled
-            || downloads.outside.read_of(&job.namespace).is_some()
-        {
-            continue;
-        }
+    let unread = |job: &&DownloadJob| downloads.outside.read_of(&job.namespace).is_none();
+    for job in downloads.jobs.iter().filter(unread) {
         let bare = bare_namespace(&job.namespace);
         if row(&job.namespace).or_else(|| row(bare)).is_none() {
             found.entry(bare).or_insert(&job.namespace);
@@ -65,7 +61,7 @@ pub fn outside_to_read(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{DownloadJob, DownloadQueue};
+    use crate::domain::DownloadStage;
     use crate::library::fixtures::plain;
 
     const GAME: &str = "github.com/a/game@stable";
@@ -87,13 +83,9 @@ mod tests {
             job(GAME, DownloadStage::Done),
             job("github.com/a/game@beta", DownloadStage::Failed),
             job(MAPS, DownloadStage::Done),
-            job("github.com/a/gone@v1", DownloadStage::Cancelled),
         ];
         HostDownloads {
-            queue: DownloadQueue {
-                paused: false,
-                jobs,
-            },
+            jobs,
             ..HostDownloads::default()
         }
     }

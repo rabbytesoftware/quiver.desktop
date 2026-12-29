@@ -10,7 +10,7 @@ pub struct PageNotice {
 impl PageNotice {
     pub fn can_be_closed(&self) -> bool {
         match self.source {
-            NoticeSource::Job { .. } | NoticeSource::Run(_) => true,
+            NoticeSource::Run(_) => true,
             NoticeSource::LostTrack | NoticeSource::Unfit => false,
         }
     }

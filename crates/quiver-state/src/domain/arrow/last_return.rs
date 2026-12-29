@@ -9,8 +9,6 @@ use super::{Outcome, StepProgress};
 pub struct LastReturn {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub execution_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub job_id: Option<String>,
     pub method: String,
     pub outcome: Outcome,
     #[serde(default)]
@@ -26,7 +24,6 @@ impl fmt::Debug for LastReturn {
     ) -> fmt::Result {
         let Self {
             execution_id,
-            job_id,
             method,
             outcome,
             variables,
@@ -34,7 +31,6 @@ impl fmt::Debug for LastReturn {
         } = self;
         f.debug_struct("LastReturn")
             .field("execution_id", execution_id)
-            .field("job_id", job_id)
             .field("method", method)
             .field("outcome", outcome)
             .field("variables", &variables.keys())

@@ -2,7 +2,6 @@ mod failed_read;
 mod places;
 mod readme;
 mod refused;
-mod waiting_job;
 mod where_the_keyboard_goes;
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
@@ -10,8 +9,8 @@ use quiver_state::arrow_details::page::{NoticeSource, PageNotice};
 use quiver_state::arrow_details::tries::ClosedRun;
 use quiver_state::core_api::Method;
 use quiver_state::domain::{
-    ActiveRun, ArrowState, ConnectionStatus, DownloadJob, DownloadQueue, DownloadStage, LastReturn,
-    Outcome, RuntimeUpdate,
+    ActiveRun, ArrowState, ConnectionStatus, DownloadJob, DownloadStage, LastReturn, Outcome,
+    RuntimeUpdate,
 };
 use quiver_state::extensions::ExtensionsSection;
 use quiver_state::namespace::namespace_segment;
@@ -88,12 +87,9 @@ fn queue(
         position: Some(0),
         ..DownloadJob::default()
     };
-    let queue = DownloadQueue {
-        jobs: vec![job],
-        ..DownloadQueue::default()
-    };
+    let jobs = vec![job];
     rig.app.update(rig.window, |model, _| {
-        model.services.downloads.set_queue(HOST, queue);
+        model.services.downloads.show(HOST, jobs);
     });
     rig.window.run_until_parked();
 }
@@ -310,12 +306,14 @@ async fn an_arrow_that_vanished_closes_its_dialog_and_leaves_the_keyboard_to_the
 async fn a_download_is_steered_from_the_banner(cx: &mut TestAppContext) {
     let mut rig = page_shown(&ALONE, json!({}), cx).await;
     queue(&mut rig, DownloadStage::Downloading);
-    for (button, method, path) in [
-        ("arrow.job.pause", Method::Post, "/v0/download/job-1/pause"),
-        ("arrow.job.cancel", Method::Delete, "/v0/download/job-1"),
+    for (button, method) in [
+        ("arrow.job.pause", Method::Patch),
+        ("arrow.job.cancel", Method::Delete),
     ] {
         press(rig.window, button);
-        rig.core.wait_call(method, path).await;
+        rig.core
+            .wait_call(method, "/v0/runtime/job-1/download")
+            .await;
     }
 }
 
@@ -354,14 +352,19 @@ async fn the_longest_row_of_buttons_stays_beside_the_art_and_on_the_card(cx: &mu
 }
 
 #[gpui::test]
-async fn a_failed_download_is_closed_on_this_computer(cx: &mut TestAppContext) {
-    let mut rig = page_shown(&ALONE, json!({}), cx).await;
-    queue(&mut rig, DownloadStage::Failed);
+async fn a_failed_update_is_closed_on_this_computer(cx: &mut TestAppContext) {
+    let rig = page_shown(&ALONE, json!({}), cx).await;
+    rig.app.update(rig.window, |model, _| {
+        model.services.arrows.apply_runtime_update(RuntimeUpdate {
+            namespace: GAME.into(),
+            state: ArrowState::Ready,
+            last_return: Some(has_failed("_update")),
+            ..RuntimeUpdate::default()
+        });
+    });
+    rig.window.run_until_parked();
     let source = rig.shown().notice.map(|notice: PageNotice| notice.source);
-    let expected = NoticeSource::Job {
-        id: JOB.into(),
-        run: None,
-    };
+    let expected = NoticeSource::Run(ClosedRun::of(&has_failed("_update")));
     assert_eq!(source, Some(expected));
     press(rig.window, "arrow.notice.close");
     rig.window.run_until_parked();

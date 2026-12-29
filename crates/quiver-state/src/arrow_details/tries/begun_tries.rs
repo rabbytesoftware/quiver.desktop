@@ -35,6 +35,17 @@ impl Tries {
         })
     }
 
+    pub fn closed_runs_on(
+        &self,
+        host: &str,
+    ) -> BTreeMap<String, BTreeSet<ClosedRun>> {
+        self.closed_runs.read(|closed| {
+            let of_the_host = closed.iter().filter(|((on, _), _)| on == host);
+            let by_arrow = of_the_host.map(|((_, arrow), runs)| (arrow.clone(), runs.clone()));
+            by_arrow.collect()
+        })
+    }
+
     pub fn close_run(
         &self,
         host: &str,

@@ -4,99 +4,64 @@ use quiver_state::settings::QuiverPart;
 use super::CoreSettings;
 
 impl CoreSettings {
-    pub(super) fn read_jobs(
+    pub(super) fn read_runs(
         &mut self,
         cx: &mut Context<Self>,
     ) {
         for part in QuiverPart::ALL {
-            self.read_job_of(part, cx);
+            self.read_run_of(part, cx);
         }
     }
 
-    fn read_job_of(
+    fn read_run_of(
         &mut self,
         part: QuiverPart,
         cx: &mut Context<Self>,
     ) {
-        let services = &self.app.read(cx).services;
-        let translator = self.app.read(cx).translator;
+        let tries = self.app.read(cx).services.starts.tries().clone();
         let card = self.updates.card_mut(part);
         let before = card.clone();
         let namespace = card.entry.as_ref().map(|entry| entry.namespace.as_str());
-        let tries = services.starts.tries();
         let closed = tries.closed_runs_of(&self.host, namespace.unwrap_or_default());
-        let name_of = |row: &str| services.arrows.entry(row).map(|entry| entry.name);
-        services.downloads.store().read(|hosts| {
-            card.hear(hosts.get(&self.host), &closed, name_of, &translator);
-        });
-        if *card == before {
-            return;
+        card.hear(&closed);
+        if *card != before {
+            cx.notify();
         }
-        if card.has_failed_since(&before) {
-            self.read_detail(part, cx);
-        }
-        cx.notify();
     }
 }
 
 #[cfg(test)]
 mod tests {
     use gpui::{Entity, TestAppContext};
-    use quiver_state::core_api::Method;
-    use quiver_state::domain::{
-        ArrowDetail, ConnectionStatus, DownloadFailure, DownloadJob, DownloadQueue, DownloadStage,
-        DownloadVerb,
-    };
-    use quiver_state::downloads::HostDownloads;
+    use quiver_state::core_api::{FakeCoreApi, Method};
+    use quiver_state::domain::{ArrowDetail, ConnectionStatus};
     use quiver_state::settings::{AvailableVersion, UpdateStep};
-    use serde_json::{json, Value};
+    use serde_json::json;
 
     use super::*;
     use crate::model::AppModel;
     use crate::views::consent::{CANCEL, CONSENT_MODAL};
     use crate::views::settings::core::testing::{
         check_of, core_settings, detail_path, fail_a_step, install_a_build, stable, update_of,
-        want_consent, with_two_versions, with_two_versions_followed,
+        want_consent, with_two_versions,
     };
-    use crate::views::starting::testing::{press, wait_for, ModalsOf, GAME};
+    use crate::views::starting::testing::{press, wait_for, ModalsOf};
 
     const CORE: QuiverPart = QuiverPart::Core;
     const HOST: &str = "local";
     const WRONG: &str = "a file is not the one the manifest names";
 
-    fn queue_of(jobs: &[(&str, &str, DownloadStage)]) -> DownloadQueue {
-        let jobs = jobs.iter().map(|(id, namespace, stage)| DownloadJob {
-            id: (*id).into(),
-            namespace: (*namespace).into(),
-            verb: DownloadVerb::Update,
-            target_ref: "v99".into(),
-            stage: *stage,
-            queued_at: format!("2026-12-24T10:0{id}:00Z"),
-            failure: (*stage == DownloadStage::Failed).then(|| DownloadFailure {
-                code: "checksum_mismatch".into(),
-                message: WRONG.into(),
-                detail: None,
-            }),
-            ..DownloadJob::default()
-        });
-        DownloadQueue {
-            paused: false,
-            jobs: jobs.collect(),
-        }
-    }
-
     fn problem(settings: &CoreSettings) -> Option<String> {
         settings.updates.card(CORE).rows().unwrap().problem
     }
 
-    async fn after_a_failed_job(
+    async fn after_a_failed_run(
         app: &Entity<AppModel>,
+        core: &FakeCoreApi,
         cx: &mut TestAppContext,
     ) -> Entity<CoreSettings> {
-        use DownloadStage::Failed;
+        fail_a_step(core, &stable(), "1", WRONG);
         let settings = core_settings(app.clone(), cx);
-        let jobs = queue_of(&[("1", GAME, Failed), ("2", &stable(), Failed)]);
-        app.read_with(cx, |app, _| app.services.downloads.set_queue(HOST, jobs));
         wait_for(&settings, cx, |settings| problem(settings).is_some()).await;
         settings
     }
@@ -116,8 +81,8 @@ mod tests {
         cx: &TestAppContext,
     ) -> bool {
         app.read_with(cx, |app, _| {
-            let of_core = |all: &HostDownloads| all.failed_job(&stable()).is_none();
-            app.services.downloads.read(HOST, of_core)
+            let tries = app.services.starts.tries();
+            !tries.closed_runs_of(HOST, &stable()).is_empty()
         })
     }
 
@@ -126,85 +91,26 @@ mod tests {
     }
 
     #[gpui::test]
-    async fn the_failure_of_a_job_is_closed_when_core_has_taken_the_next_update(
-        cx: &mut TestAppContext
-    ) {
+    async fn a_failure_is_closed_when_core_has_taken_the_next_update(cx: &mut TestAppContext) {
         let (app, core) = with_two_versions(cx).await;
         core.route_status(Method::Post, &update_of(&stable()), 202, None);
-        let settings = after_a_failed_job(&app, cx).await;
+        let settings = after_a_failed_run(&app, &core, cx).await;
         assert_eq!(settings.read_with(cx, |it, _| problem(it)).unwrap(), WRONG);
         update(&settings, cx);
         wait_for(&settings, cx, is_answered).await;
         assert_eq!(settings.read_with(cx, |it, _| problem(it)), None);
         assert!(has_closed_the_failure(&app, cx));
 
-        let ours = stable();
-        let again = queue_of(&[
-            ("2", &ours, DownloadStage::Failed),
-            ("3", &ours, DownloadStage::Failed),
-        ]);
-        app.read_with(cx, |app, _| app.services.downloads.set_queue(HOST, again));
+        fail_a_step(&core, &stable(), "2", WRONG);
+        settings.update(cx, |settings, cx| settings.read_detail(CORE, cx));
         wait_for(&settings, cx, |settings| problem(settings).is_some()).await;
     }
 
-    fn fail_a_job(
-        app: &Entity<AppModel>,
-        code: &str,
-        detail: Option<Value>,
-        cx: &TestAppContext,
-    ) {
-        let mut jobs = queue_of(&[("2", &stable(), DownloadStage::Failed)]);
-        jobs.jobs[0].failure = Some(DownloadFailure {
-            code: code.into(),
-            message: WRONG.into(),
-            detail,
-        });
-        app.read_with(cx, |app, _| app.services.downloads.set_queue(HOST, jobs));
-    }
-
     #[gpui::test]
-    async fn a_job_that_fails_at_a_step_reads_its_run_and_takes_it_along(cx: &mut TestAppContext) {
-        let (app, core, _listeners) = with_two_versions_followed(cx).await;
-        let settings = core_settings(app.clone(), cx);
-        let error = "exit status 1";
-        fail_a_step(&core, &stable(), "2", error);
-        core.route_status(Method::Post, &update_of(&stable()), 202, None);
-        fail_a_job(&app, "step_failed", None, cx);
-        let says = |settings: &CoreSettings| problem(settings).as_deref() == Some(error);
-        wait_for(&settings, cx, says).await;
-        wait_for(&settings, cx, |settings| {
-            settings.updates.card(CORE).last_run().is_some()
-        })
-        .await;
-
-        update(&settings, cx);
-        wait_for(&settings, cx, is_answered).await;
-        settings.read_with(cx, |settings, _| {
-            assert!(settings.updates.card(CORE).last_run().is_some());
-            assert_eq!(problem(settings), None);
-        });
-    }
-
-    #[gpui::test]
-    async fn a_dependency_that_failed_is_told_with_the_reason_its_own_run_gives(
-        cx: &mut TestAppContext
-    ) {
-        const JAVA: &str = "github.com/acme/java@21";
-        let (app, core, _listeners) = with_two_versions_followed(cx).await;
-        let settings = core_settings(app.clone(), cx);
-        fail_a_step(&core, JAVA, "2", "no space left");
-        let detail = Some(json!({"namespaces": [JAVA]}));
-        fail_a_job(&app, "dependency_failed", detail, cx);
-        let expected = format!("{JAVA} couldn't be installed: no space left");
-        let says = |settings: &CoreSettings| problem(settings).as_ref() == Some(&expected);
-        wait_for(&settings, cx, says).await;
-    }
-
-    #[gpui::test]
-    async fn the_failure_of_a_job_is_back_when_the_consent_is_refused(cx: &mut TestAppContext) {
+    async fn a_failure_is_back_when_the_consent_is_refused(cx: &mut TestAppContext) {
         let (app, core) = with_two_versions(cx).await;
         want_consent(&core, &stable());
-        let settings = after_a_failed_job(&app, cx).await;
+        let settings = after_a_failed_run(&app, &core, cx).await;
         update(&settings, cx);
         wait_for(&app, cx, |app| app.modals.is_open(CONSENT_MODAL)).await;
         let shown = app.clone();
@@ -221,12 +127,10 @@ mod tests {
     }
 
     #[gpui::test]
-    async fn the_failure_of_a_job_stays_behind_a_request_that_was_not_sent(
-        cx: &mut TestAppContext
-    ) {
+    async fn a_failure_stays_behind_a_request_that_was_not_sent(cx: &mut TestAppContext) {
         let (app, core) = with_two_versions(cx).await;
         core.route_error(Method::Post, &update_of(&stable()), 502, "no answer");
-        let settings = after_a_failed_job(&app, cx).await;
+        let settings = after_a_failed_run(&app, &core, cx).await;
         update(&settings, cx);
         wait_for(&settings, cx, is_answered).await;
         assert_eq!(settings.read_with(cx, |it, _| problem(it)).unwrap(), WRONG);
@@ -234,15 +138,11 @@ mod tests {
     }
 
     #[gpui::test]
-    async fn the_failed_job_of_one_host_is_not_told_on_another(cx: &mut TestAppContext) {
-        let (app, _core) = with_two_versions(cx).await;
-        let settings = core_settings(app.clone(), cx);
-        let (downloads, host) = app.read_with(cx, |app, _| {
-            (app.services.downloads.clone(), app.services.host.clone())
-        });
-        let failed = queue_of(&[("1", &stable(), DownloadStage::Failed)]);
-        downloads.set_queue(HOST, failed);
-        wait_for(&settings, cx, |settings| problem(settings).is_some()).await;
+    async fn the_failure_of_one_host_is_not_told_on_another(cx: &mut TestAppContext) {
+        let (app, core) = with_two_versions(cx).await;
+        let settings = after_a_failed_run(&app, &core, cx).await;
+        install_a_build(&core, &stable(), "a1");
+        let host = app.read_with(cx, |app, _| app.services.host.clone());
         host.enter("lab");
         wait_for(&settings, cx, |settings| settings.host == "lab").await;
         assert_eq!(settings.read_with(cx, |it, _| problem(it)), None);
@@ -295,9 +195,7 @@ mod tests {
     #[gpui::test]
     async fn a_check_that_finds_nothing_reads_the_row_before_it_says_so(cx: &mut TestAppContext) {
         let (app, core) = with_two_versions(cx).await;
-        install_a_build(&core, &stable(), "a1");
-        let settings = after_a_failed_job(&app, cx).await;
-        wait_for(&settings, cx, |it| commit_of(it).as_deref() == Some("a1")).await;
+        let settings = after_a_failed_run(&app, &core, cx).await;
         install_a_build(&core, &stable(), "b2");
         core.route(Method::Patch, &check_of(CORE), json!({}));
         settings.update(cx, |settings, cx| {

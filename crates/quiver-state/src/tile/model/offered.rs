@@ -14,10 +14,9 @@ impl TileInput {
     pub fn with_downloads(
         self,
         downloads: &HostDownloads,
-        name_of: impl Fn(&str) -> String,
     ) -> Self {
         Self {
-            job: downloads.card_job(&self.namespace, name_of),
+            job: downloads.card_job(&self.namespace),
             offered: self.offered_beside(downloads),
             ..self
         }
@@ -73,23 +72,21 @@ mod tests {
     #[test]
     fn a_card_never_offers_what_a_job_of_its_arrow_already_does() {
         use ArrowState::{Absent, Detached, Outdated, Ready};
-        use DownloadStage::{Downloading, Failed, Installing, Queued};
+        use DownloadStage::{Downloading, Failed, Installing, Waiting};
         use DownloadVerb::{Install, Switch, Update};
         let start = || vec![Action::Start];
         let stop = || vec![Action::Stop];
         let update = vec![Action::Update, Action::Start];
         for (state, verb, stage, alone, beside_the_job) in [
-            (Absent, Install, Queued, vec![Action::Install], vec![]),
+            (Absent, Install, Waiting, vec![Action::Install], vec![]),
             (Outdated, Update, Downloading, update, start()),
-            (Ready, Update, Queued, start(), start()),
-            (Ready, Switch, Queued, start(), vec![]),
+            (Ready, Update, Waiting, start(), start()),
+            (Ready, Switch, Waiting, start(), start()),
             (Ready, Update, Installing, start(), vec![]),
-            (Detached, Switch, Queued, stop(), stop()),
+            (Detached, Switch, Waiting, stop(), stop()),
             (Ready, Switch, Failed, start(), start()),
         ] {
-            let offered = |downloads: &HostDownloads| {
-                card(state).with_downloads(downloads, str::to_owned).offered
-            };
+            let offered = |downloads: &HostDownloads| card(state).with_downloads(downloads).offered;
             let case = format!("{state:?} {verb:?} {stage:?}");
             assert_eq!(offered(&HostDownloads::default()), alone, "{case}");
             assert_eq!(
@@ -119,9 +116,7 @@ mod tests {
             ..card(ArrowState::Ready)
         };
         for input in [working, nothing_to_run, collection, untold] {
-            let offered = input
-                .with_downloads(&HostDownloads::default(), str::to_owned)
-                .offered;
+            let offered = input.with_downloads(&HostDownloads::default()).offered;
             assert_eq!(offered, []);
         }
     }

@@ -30,11 +30,11 @@ impl DownloadCard {
         translator: &Translator,
     ) -> CardFacts {
         let amounts = amounts(&self.facts, translator);
+        let is_known = self.facts.received > 0 || self.facts.total.is_some();
         CardFacts {
             stage: self.job.text(translator),
-            kept_end: self.job.kept_end(translator),
             step: self.step.as_ref().map(|step| step.text(translator)),
-            size: size_of(&amounts, translator),
+            size: is_known.then(|| size_of(&amounts, translator)),
             speed: amounts.rate,
             time_left: amounts.time_left,
         }
@@ -44,9 +44,6 @@ impl DownloadCard {
         &self,
         translator: &Translator,
     ) -> String {
-        if self.job.waits_for.is_some() {
-            return self.job.text(translator);
-        }
         let step = self.step.as_ref().map(|step| step.text(translator));
         step.or_else(|| self.facts.total.map(size_text))
             .unwrap_or_default()
@@ -79,13 +76,12 @@ mod tests {
             job: CardJob {
                 stage,
                 verb: DownloadVerb::Install,
-                waits_for: None,
             },
             facts: DownloadFacts {
                 received: RECEIVED,
                 total,
                 rate: is_downloading.then_some(RATE),
-                eta_seconds: total.filter(|_| is_downloading).map(|_| 38),
+                seconds_left: total.filter(|_| is_downloading).map(|_| 38),
             },
             step,
             buttons: Vec::new(),
@@ -104,7 +100,7 @@ mod tests {
         let total = Some(168_000_000);
         let facts = |stage: &str, size: &str| CardFacts {
             stage: stage.into(),
-            size: size.into(),
+            size: Some(size.into()),
             ..CardFacts::default()
         };
         let of_total = "45.4 MB of 168.0 MB";

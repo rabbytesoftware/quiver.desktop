@@ -7,7 +7,7 @@ pub(super) fn entry_of(
     job: &DownloadJob,
     row: impl Fn(&str) -> Option<ArrowEntry>,
 ) -> Option<ArrowEntry> {
-    row(&job.namespace).or_else(|| job.switch_to.as_deref().and_then(&row))
+    row(&job.namespace)
 }
 
 pub(super) fn tile_of(

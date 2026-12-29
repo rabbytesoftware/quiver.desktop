@@ -170,7 +170,7 @@ async fn a_page_with_no_download_says_so_where_the_first_card_would_be(cx: &mut 
     app.read_with(window, |app, _| {
         apply_scenario(app, Scenario::Empty);
         let host = app.services.host.id();
-        app.services.downloads.set_queue(&host, Default::default());
+        app.services.downloads.show(&host, Vec::new());
     });
     window.run_until_parked();
     let empty = ("downloads.empty", [338.0, 102.0, ANY, 18.2]);

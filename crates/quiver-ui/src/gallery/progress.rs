@@ -57,7 +57,6 @@ fn bar(
 ) -> DotBar {
     let numbers = BarNumbers {
         percent: reached.map(|share| format!("{:.0}%", share * 100.0).into()),
-        kept_end: None,
         stage: stage.into(),
         step: None,
         speed: Some("24 MB/s".into()),

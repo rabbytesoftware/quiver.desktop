@@ -32,20 +32,17 @@ impl DownloadsView {
         self.app.update(cx, |app, cx| {
             let title = title_of_job(app, &job_id, downloads::NOT_MOVED);
             let request =
-                |queue: DownloadActions| async move { queue.drop_card(&job_id, &target).await };
+                |actions: DownloadActions| async move { actions.drop_card(&job_id, &target).await };
             ask(app, title, request, cx);
         });
     }
 
     pub(super) fn clear_finished(
         &self,
-        cx: &mut Context<Self>,
+        cx: &Context<Self>,
     ) {
-        self.app.update(cx, |app, cx| {
-            let title = app.t(downloads::NOT_CLEARED);
-            let request = |queue: DownloadActions| async move { queue.clear_finished().await };
-            ask(app, title, request, cx);
-        });
+        let services = &self.app.read(cx).services;
+        services.downloads.clear_finished(&services.host.id());
     }
 }
 
@@ -62,10 +59,13 @@ fn title_of_job(
     app.translator.t_with(failed, &named)
 }
 
-fn queue_of(app: &AppModel) -> DownloadActions {
+fn actions_of(app: &AppModel) -> DownloadActions {
     let services = &app.services;
-    let queue = DownloadMutations::new(services.api.clone(), services.host.clone());
-    DownloadActions::new(services.downloads.clone(), queue)
+    DownloadActions {
+        store: services.downloads.clone(),
+        downloads: DownloadMutations::new(services.api.clone()),
+        host: services.host.id(),
+    }
 }
 
 fn ask<F>(
@@ -76,7 +76,7 @@ fn ask<F>(
 ) where
     F: Future<Output = Result<()>> + Send + 'static,
 {
-    let (request, handle) = (request(queue_of(app)), app.handle().clone());
+    let (request, handle) = (request(actions_of(app)), app.handle().clone());
     spawn_action(cx, &handle, request, |model, answer, cx| {
         if let Err(error) = answer {
             let press = RefusedPress::of(title, &error, &model.translator);
@@ -92,13 +92,6 @@ pub fn press_job(
     cx: &mut Context<AppModel>,
 ) {
     let title = title_of_job(app, &job_id, button.failed());
-    let request = |queue: DownloadActions| async move { queue.press(&job_id, button).await };
+    let request = |actions: DownloadActions| async move { actions.press(&job_id, button).await };
     ask(app, title, request, cx);
-}
-
-pub fn close_failed_job(
-    app: &AppModel,
-    job_id: &str,
-) {
-    queue_of(app).close_failure(job_id);
 }

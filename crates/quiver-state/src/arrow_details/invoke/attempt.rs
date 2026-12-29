@@ -1,3 +1,6 @@
+mod installing;
+mod switching;
+
 use std::sync::Arc;
 
 use super::checks::{adds_to_library, not_accepted, parent_to_open};
@@ -10,8 +13,8 @@ use crate::core_api::CoreApi;
 use crate::domain::{ArrowDetail, ArrowState};
 use crate::queries::arrow::fetch_arrow_detail;
 use crate::queries::mutations::{Mutations, UpdateOutcome, Variables};
-use crate::queries::DownloadMutations;
-use crate::Result;
+use crate::transport::http_status::GATEWAY_TIMEOUT;
+use crate::{Error, Result};
 
 pub(super) struct Attempt<'a> {
     pub(super) starts: &'a Starts,
@@ -19,7 +22,6 @@ pub(super) struct Attempt<'a> {
     pub(super) api: Arc<dyn CoreApi>,
     pub(super) mutations: Mutations,
     pub(super) turn: &'a Turn,
-    pub(super) downloads: DownloadMutations,
 }
 
 fn run_that_reads(action: &Action) -> Option<Action> {
@@ -28,6 +30,10 @@ fn run_that_reads(action: &Action) -> Option<Action> {
         Action::Stop | Action::AddToLibrary | Action::Switch { .. } => None,
         run => Some(run.clone()),
     }
+}
+
+fn has_no_answer_yet(err: &Error) -> bool {
+    matches!(err, Error::Api(answer) if answer.is_unanswered && answer.status == GATEWAY_TIMEOUT)
 }
 
 impl<'a> Attempt<'a> {
@@ -42,7 +48,6 @@ impl<'a> Attempt<'a> {
             request,
             turn,
             mutations: Mutations::new(api.clone(), starts.queries.clone()),
-            downloads: DownloadMutations::new(api.clone(), starts.host.clone()),
             api,
         }
     }
@@ -79,6 +84,19 @@ impl<'a> Attempt<'a> {
         detail: &ArrowDetail,
         values: &mut RunValues,
     ) -> Result<StartAnswer> {
+        let action = &self.request.action;
+        let lasts = matches!(action, Action::Update | Action::Switch { .. }) || action.installs();
+        match self.ask_core(detail, values).await {
+            Err(err) if lasts && has_no_answer_yet(&err) => Ok(StartAnswer::Sent),
+            answer => answer,
+        }
+    }
+
+    async fn ask_core(
+        &self,
+        detail: &ArrowDetail,
+        values: &mut RunValues,
+    ) -> Result<StartAnswer> {
         let (namespace, mutations) = (&self.request.namespace, &self.mutations);
         let variables = &values.variables;
         let sent = match &self.request.action {
@@ -86,7 +104,7 @@ impl<'a> Attempt<'a> {
             Action::AddToLibrary => Ok(()),
             Action::Switch { to } => self.switch(to, variables).await,
             Action::Restart => return self.restart(detail, values).await,
-            Action::Install | Action::Reinstall => mutations.install(namespace, variables).await,
+            Action::Install | Action::Reinstall => self.install(variables).await,
             Action::Start => mutations.execute_arrow(namespace, variables).await,
             Action::Stop => mutations.stop(namespace, variables).await,
             Action::Run(method) => mutations.execute(namespace, method, variables).await,

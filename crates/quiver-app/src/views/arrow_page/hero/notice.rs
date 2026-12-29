@@ -4,7 +4,6 @@ use quiver_state::i18n::en::arrow_page::page as text;
 use quiver_ui::BannerNotice;
 
 use crate::views::arrow_page::ArrowPageView;
-use crate::views::downloads::close_failed_job;
 
 const NOTICE: &str = "arrow.notice";
 
@@ -42,12 +41,6 @@ impl ArrowPageView {
         let (host, tries) = (services.host.id(), services.starts.tries());
         match source {
             NoticeSource::Run(run) => tries.close_run(&host, &detail.namespace, run),
-            NoticeSource::Job { id, run } => {
-                close_failed_job(self.app.read(cx), id);
-                if let Some(run) = run {
-                    tries.close_run(&host, &detail.namespace, run);
-                }
-            }
             NoticeSource::LostTrack | NoticeSource::Unfit => {}
         }
     }

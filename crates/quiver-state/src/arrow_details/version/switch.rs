@@ -1,9 +1,6 @@
-use quiver_core_client::NewRoute;
-
 use super::channel::ChannelFacts;
 use super::SwitchAffordance;
 use crate::domain::{ArrowDetail, ArrowState, DownloadJob};
-use crate::queries::Host;
 
 pub fn is_at_rest(state: ArrowState) -> bool {
     matches!(
@@ -14,14 +11,10 @@ pub fn is_at_rest(state: ArrowState) -> bool {
 
 pub fn switch_affordance(
     detail: &ArrowDetail,
-    host: &Host,
     job: Option<&DownloadJob>,
 ) -> SwitchAffordance {
-    let host_can_switch = [NewRoute::Downloads, NewRoute::Switch]
-        .into_iter()
-        .all(|route| host.supports(route));
     let has_choice = detail.user_installed && !detail.channels.is_empty();
-    if !host_can_switch || !has_choice {
+    if !has_choice {
         return SwitchAffordance::Hidden;
     }
     let has_run = detail.active_run.is_some() || detail.beside_run.is_some();
@@ -48,16 +41,9 @@ pub fn is_older(
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
     use super::*;
     use crate::arrow_details::channel::ChannelKind;
-    use crate::core_api::{ApiError, FakeCoreApi};
     use crate::domain::{ActiveRun, ArrowChannel, ChannelKind as WireKind};
-
-    fn host() -> Host {
-        Host::new(Arc::new(FakeCoreApi::new()), Arc::default())
-    }
 
     fn detail(state: ArrowState) -> ArrowDetail {
         ArrowDetail {
@@ -80,13 +66,13 @@ mod tests {
         use ArrowState as S;
         for state in [S::Absent, S::Removed, S::Ready, S::Outdated] {
             assert_eq!(
-                switch_affordance(&detail(state), &host(), None),
+                switch_affordance(&detail(state), None),
                 SwitchAffordance::Enabled
             );
         }
         for state in [S::Running, S::Detached, S::Installing, S::Stopping] {
             assert_eq!(
-                switch_affordance(&detail(state), &host(), None),
+                switch_affordance(&detail(state), None),
                 SwitchAffordance::Disabled
             );
         }
@@ -94,28 +80,11 @@ mod tests {
             beside_run: Some(ActiveRun::default()),
             ..detail(S::Ready)
         };
+        assert_eq!(switch_affordance(&beside, None), SwitchAffordance::Disabled);
         assert_eq!(
-            switch_affordance(&beside, &host(), None),
+            switch_affordance(&detail(S::Ready), Some(&DownloadJob::default())),
             SwitchAffordance::Disabled
         );
-        assert_eq!(
-            switch_affordance(&detail(S::Ready), &host(), Some(&DownloadJob::default())),
-            SwitchAffordance::Disabled
-        );
-    }
-
-    #[tokio::test]
-    async fn an_older_host_never_offers_it() {
-        for route in [NewRoute::Downloads, NewRoute::Switch] {
-            let older = host();
-            let refused = async { Err(ApiError::new("404 page not found", 404).into()) };
-            let answer: crate::Result<()> = older.ask(route, refused).await;
-            assert!(answer.is_err());
-            assert_eq!(
-                switch_affordance(&detail(ArrowState::Ready), &older, None),
-                SwitchAffordance::Hidden
-            );
-        }
     }
 
     #[test]
@@ -126,12 +95,12 @@ mod tests {
             channels: vec![],
             ..ready.clone()
         };
-        assert_eq!(switch_affordance(&single, &host(), None), hidden);
+        assert_eq!(switch_affordance(&single, None), hidden);
         let browsed = ArrowDetail {
             user_installed: false,
             ..ready
         };
-        assert_eq!(switch_affordance(&browsed, &host(), None), hidden);
+        assert_eq!(switch_affordance(&browsed, None), hidden);
     }
 
     #[test]
@@ -145,7 +114,7 @@ mod tests {
                 ..detail(state)
             };
             let offered = [ArrowState::Ready, ArrowState::Updating]
-                .map(|state| switch_affordance(&own(state), &host(), None));
+                .map(|state| switch_affordance(&own(state), None));
             let wanted = [SwitchAffordance::Enabled, SwitchAffordance::Disabled];
             assert_eq!(offered, wanted, "{namespace}");
         }

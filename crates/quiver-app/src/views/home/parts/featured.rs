@@ -31,9 +31,8 @@ pub(super) fn card(
 ) -> LargeCard {
     let app = view.app.read(cx);
     let downloads = app.services.downloads.of(&app.services.host.id());
-    let name_of = |namespace: &str| app.services.arrows.name_of(namespace);
     let platform = app.services.host.platform().unwrap_or_default();
-    let featured = Featured::of(listed, &downloads, name_of, &platform, &app.translator);
+    let featured = Featured::of(listed, &downloads, &platform, &app.translator);
     let fit = LargeCardFit::page(content_width(app, window));
     let surface = view.banner.read(cx).surface();
     let input = TileInput::from_listed(listed);
@@ -69,7 +68,6 @@ fn progress(
     let (verb, line) = (block.verb.clone(), block.line.clone());
     let reported = probe(PROGRESS, Kind::Other, verb.clone(), true, line.clone());
     ProgressBlock::new(verb, line, block.share.unwrap_or_default())
-        .keeping_end(block.kept_end.clone())
         .ink(controls.ink)
         .tooltip(PROGRESS, tooltip(block.details.clone()))
         .child(reported)

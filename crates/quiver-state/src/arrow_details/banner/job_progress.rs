@@ -1,9 +1,7 @@
 use super::progress::share_done;
 use super::ProgressBlock;
 use crate::domain::{ActiveRun, DownloadJob};
-use crate::downloads::{
-    amounts, job_buttons, Amounts, CardJob, CardStage, DownloadFacts, HostDownloads, JobStep,
-};
+use crate::downloads::{amounts, job_buttons, Amounts, CardJob, CardStage, DownloadFacts, JobStep};
 use crate::i18n::Translator;
 
 const SEPARATOR: &str = " · ";
@@ -31,25 +29,12 @@ fn step_line(
 
 pub fn job_block(
     job: &DownloadJob,
-    downloads: &HostDownloads,
     run: Option<&ActiveRun>,
-    name_of: impl Fn(&str) -> String,
     tr: &Translator,
 ) -> ProgressBlock {
-    let paused = downloads.is_paused(job);
-    let card_job = CardJob::of(job, paused, name_of);
+    let card_job = CardJob::of(job);
     let (stage, verb) = (card_job.stage, card_job.text(tr));
-    if card_job.waits_for.is_some() {
-        return ProgressBlock {
-            details: verb.clone(),
-            verb,
-            kept_end: card_job.kept_end(tr),
-            share: run.and_then(share_done),
-            job_id: Some(job.id.clone()),
-            ..ProgressBlock::default()
-        };
-    }
-    let facts = DownloadFacts::of(job, downloads.progress.as_ref(), paused);
+    let facts = DownloadFacts::of(job);
     let amounts = amounts(&facts, tr);
     let line = match stage {
         CardStage::Installing => step_line(run, tr),
@@ -63,71 +48,52 @@ pub fn job_block(
     };
     ProgressBlock {
         verb,
-        kept_end: None,
         line,
         details,
         share,
         job_id: Some(job.id.clone()),
-        buttons: job_buttons(job, paused),
+        buttons: job_buttons(job),
     }
-}
-
-pub fn has_started(job: &DownloadJob) -> bool {
-    CardStage::of(job, false).has_started()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{example_steps, DownloadProgress, DownloadStage, DownloadVerb, StepStatus};
+    use crate::domain::{example_steps, DownloadStage, DownloadVerb, StepStatus};
     use crate::downloads::JobButton;
 
-    fn job(
-        stage: DownloadStage,
-        position: Option<u32>,
-    ) -> DownloadJob {
+    const TOTAL: Option<u64> = Some(176_000_000);
+
+    fn job(stage: DownloadStage) -> DownloadJob {
         DownloadJob {
             id: "1".into(),
             verb: DownloadVerb::Update,
             stage,
-            position,
-            total: Some(176_000_000),
+            total: TOTAL,
             ..DownloadJob::default()
         }
     }
 
     fn block(
         job: &DownloadJob,
-        downloads: &HostDownloads,
         run: Option<&ActiveRun>,
     ) -> ProgressBlock {
-        job_block(
-            job,
-            downloads,
-            run,
-            |_| "Game".into(),
-            &Translator::default(),
-        )
+        job_block(job, run, &Translator::default())
     }
 
     #[test]
     fn a_download_shows_its_numbers() {
-        let mut downloads = HostDownloads {
-            progress: Some(DownloadProgress {
-                job_id: "1".into(),
-                received: 44_000_000,
-                total: Some(176_000_000),
-                rate: 3_000_000,
-                eta_seconds: Some(44),
-            }),
-            ..HostDownloads::default()
+        let loading = |total, seconds_left| DownloadJob {
+            received: 44_000_000,
+            total,
+            rate: Some(3_000_000),
+            seconds_left,
+            ..job(DownloadStage::Downloading)
         };
-        let front = job(DownloadStage::Downloading, Some(0));
         assert_eq!(
-            block(&front, &downloads, None),
+            block(&loading(TOTAL, Some(44)), None),
             ProgressBlock {
                 verb: "Downloading".into(),
-                kept_end: None,
                 line: "25%".into(),
                 details: "44.0 MB / 176.0 MB · 3.0 MB/s · 44 s left".into(),
                 share: Some(0.25),
@@ -135,32 +101,18 @@ mod tests {
                 buttons: vec![JobButton::Pause, JobButton::Cancel],
             }
         );
-        downloads.progress = Some(DownloadProgress {
-            job_id: "1".into(),
-            received: 44_000_000,
-            total: None,
-            rate: 3_000_000,
-            eta_seconds: None,
-        });
-        let unknown = block(&front, &downloads, None);
-        assert_eq!(
-            (
-                unknown.line.as_str(),
-                unknown.details.as_str(),
-                unknown.share
-            ),
-            ("44.0 MB", "44.0 MB · 3.0 MB/s", None)
-        );
+        let unknown = block(&loading(None, None), None);
+        let (line, details) = (unknown.line.as_str(), unknown.details.as_str());
+        assert_eq!((line, details), ("44.0 MB", "44.0 MB · 3.0 MB/s"));
+        assert_eq!(unknown.share, None);
     }
 
     #[test]
     fn a_waiting_job_shows_its_size_and_can_go_first() {
-        let waiting = job(DownloadStage::Queued, Some(2));
         assert_eq!(
-            block(&waiting, &HostDownloads::default(), None),
+            block(&job(DownloadStage::Waiting), None),
             ProgressBlock {
                 verb: "Waiting".into(),
-                kept_end: None,
                 line: "176.0 MB".into(),
                 details: "176.0 MB".into(),
                 share: None,
@@ -176,38 +128,12 @@ mod tests {
             steps: example_steps(&[StepStatus::Completed, StepStatus::Running]),
             ..ActiveRun::default()
         };
-        let installing = job(DownloadStage::Installing, None);
         assert_eq!(
-            block(&installing, &HostDownloads::default(), Some(&run)),
+            block(&job(DownloadStage::Installing), Some(&run)),
             ProgressBlock {
                 verb: "Updating".into(),
-                kept_end: None,
                 line: "2/2 - Step 2".into(),
                 details: "2/2 - Step 2".into(),
-                share: Some(0.75),
-                job_id: Some("1".into()),
-                buttons: vec![],
-            }
-        );
-    }
-
-    #[test]
-    fn a_job_that_waits_for_an_app_to_close_says_only_that_and_its_bar_stays() {
-        let run = ActiveRun {
-            steps: example_steps(&[StepStatus::Completed, StepStatus::Running]),
-            ..ActiveRun::default()
-        };
-        let waiting = DownloadJob {
-            waiting_for: Some("github.com/a/game@v1".into()),
-            ..job(DownloadStage::Installing, None)
-        };
-        assert_eq!(
-            block(&waiting, &HostDownloads::default(), Some(&run)),
-            ProgressBlock {
-                verb: "Waiting for Game to close".into(),
-                kept_end: Some(" to close".into()),
-                line: String::new(),
-                details: "Waiting for Game to close".into(),
                 share: Some(0.75),
                 job_id: Some("1".into()),
                 buttons: vec![],

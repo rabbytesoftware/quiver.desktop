@@ -2,19 +2,12 @@ use super::*;
 use crate::arrow_details::banner::Action;
 use crate::arrow_details::release_variables::{ReleaseFailure, ReleaseResolveErrorKind};
 use crate::consent::ConsentQuestion;
-use crate::domain::{
-    example_steps, AvailableVersion, DownloadFailure, DownloadJob, DownloadStage, DownloadVerb,
-    StepStatus,
-};
+use crate::domain::{example_steps, ActiveRun, AvailableVersion, StepStatus};
 use crate::library::fixtures::plain;
 use crate::settings::AvailableVersion as Said;
 use crate::Error;
 
-mod card_with_queue;
-mod newer_jobs;
-mod older_runs;
-
-use self::card_with_queue::CardWithQueue;
+mod newer_runs;
 
 fn entry(
     state: ArrowState,
@@ -26,8 +19,6 @@ fn entry(
         ..plain("github.com/acme/app@v1")
     })
 }
-
-const ROW: &str = "github.com/acme/app@v1";
 
 impl UpdateCard {
     fn read_anew(
@@ -50,24 +41,11 @@ fn detail(
     }
 }
 
-fn job(
-    number: usize,
-    namespace: &str,
-) -> DownloadJob {
-    DownloadJob {
-        id: number.to_string(),
-        namespace: namespace.into(),
-        queued_at: format!("2026-12-24T10:0{number}:00Z"),
-        ..DownloadJob::default()
-    }
-}
-
-fn failed_run(job: &str) -> LastReturn {
+fn failed_run(id: &str) -> LastReturn {
     let mut steps = example_steps(&[StepStatus::Failed]);
     steps[0].error = Some("exit 1".into());
     LastReturn {
-        execution_id: Some(format!("run of {job}")),
-        job_id: Some(job.into()),
+        execution_id: Some(id.into()),
         method: "_update".into(),
         outcome: Outcome::Failed,
         steps,
@@ -75,26 +53,14 @@ fn failed_run(job: &str) -> LastReturn {
     }
 }
 
-fn shown_card() -> CardWithQueue {
-    let mut card = CardWithQueue::default();
+fn shown_card() -> UpdateCard {
+    let mut card = UpdateCard::default();
     card.show(entry(ArrowState::Ready, "v1"));
     card
 }
 
 fn problem(card: &UpdateCard) -> Option<String> {
     card.rows().unwrap().problem
-}
-
-fn failed_job(number: usize) -> DownloadJob {
-    DownloadJob {
-        verb: DownloadVerb::Update,
-        stage: DownloadStage::Failed,
-        failure: Some(DownloadFailure {
-            message: "wrong checksum".into(),
-            ..DownloadFailure::default()
-        }),
-        ..job(number, ROW)
-    }
 }
 
 #[test]
@@ -240,30 +206,17 @@ fn a_failed_check_is_over_when_the_row_updates_or_has_another_version() {
 }
 
 #[test]
-fn a_failure_that_was_closed_stays_closed_when_its_job_has_left_the_queue() {
+fn a_failure_that_was_closed_stays_closed() {
     let last = failed_run("1");
-    let by_run = BTreeSet::from([ClosedRun::of(&last)]);
-    for (closed_jobs, closed_runs, is_told) in [
-        (&[][..], BTreeSet::new(), true),
-        (&["2"], BTreeSet::new(), true),
-        (&["1"], BTreeSet::new(), false),
-        (&[], by_run, false),
+    for (closed_runs, is_told) in [
+        (BTreeSet::new(), true),
+        (BTreeSet::from([ClosedRun::of(&failed_run("2"))]), true),
+        (BTreeSet::from([ClosedRun::of(&last)]), false),
     ] {
-        let mut card = UpdateCard::default();
-        card.show(entry(ArrowState::Ready, "v1"));
+        let mut card = shown_card();
         card.read_anew(detail("a1", Some(last.clone())));
-        let downloads = HostDownloads {
-            closed_failures: closed_jobs.iter().map(|id| (*id).into()).collect(),
-            ..HostDownloads::default()
-        };
-        card.hear(
-            Some(&downloads),
-            &closed_runs,
-            |_| None,
-            &Translator::default(),
-        );
-        let told = card.rows().unwrap().problem.is_some();
-        assert_eq!(told, is_told, "{closed_jobs:?} {closed_runs:?}");
+        card.hear(&closed_runs);
+        assert_eq!(problem(&card).is_some(), is_told, "{closed_runs:?}");
     }
 }
 

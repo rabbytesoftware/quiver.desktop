@@ -12,19 +12,26 @@ async fn a_reason_that_is_cut_on_its_card_is_whole_in_its_tooltip(cx: &mut TestA
             id: "failed".into(),
             namespace: GAME.into(),
             stage: DownloadStage::Failed,
-            failure: Some(DownloadFailure {
-                message: message.into(),
-                ..DownloadFailure::default()
+            last: Some(LastReturn {
+                outcome: Outcome::Failed,
+                steps: vec![StepProgress {
+                    index: 0,
+                    title: String::new(),
+                    status: StepStatus::Failed,
+                    step_type: "fetch".into(),
+                    error: Some(message.into()),
+                    note: None,
+                    output: None,
+                    download: None,
+                }],
+                ..LastReturn::default()
             }),
             ..DownloadJob::default()
         };
         app.read_with(cx, |app, _| {
-            let queue = DownloadQueue {
-                jobs: vec![failed],
-                ..DownloadQueue::default()
-            };
+            let jobs = vec![failed];
             let downloads = &app.services.downloads;
-            downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+            downloads.show(LOCAL_CONNECTION_ID, jobs);
         });
         let (_, window) = open(cx, app.clone());
         window.run_until_parked();

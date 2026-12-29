@@ -120,14 +120,14 @@ mod tests {
 
     #[test]
     fn an_update_is_not_offered_while_a_job_of_the_arrow_waits_or_runs() {
-        use DownloadStage::{Cancelled, Done, Downloading, Failed, Installing, Queued};
+        use DownloadStage::{Done, Downloading, Failed, Installing, Paused, Waiting};
         for (stage, can_update) in [
-            (Queued, false),
+            (Waiting, false),
             (Downloading, false),
             (Installing, false),
             (Done, true),
             (Failed, true),
-            (Cancelled, true),
+            (Paused, false),
         ] {
             for verb in [DownloadVerb::Update, DownloadVerb::Switch] {
                 for state in [S::Ready, S::Running, S::Outdated] {

@@ -1,5 +1,5 @@
 use quiver_state::domain::{
-    DownloadFailure, DownloadJob, DownloadProgress, DownloadQueue, DownloadStage, DownloadVerb,
+    DownloadJob, DownloadStage, DownloadVerb, LastReturn, Outcome, StepProgress, StepStatus,
     LOCAL_CONNECTION_ID,
 };
 
@@ -9,7 +9,7 @@ const CURRENT: &str = "QUIVER_DEMO_CURRENT";
 const MEGABYTE: u64 = 1_000_000;
 const RATE: u64 = 3_200_000;
 const SECONDS_LEFT: u64 = 38;
-const FINISHED_AT: &str = "2026-12-24T09:30:00Z";
+const FINISHED_AT: i64 = 1_798_104_600_000;
 const REASON: &str = "The checksum of terraria-server.zip does not match the one in the manifest.";
 
 fn job(
@@ -25,7 +25,6 @@ fn job(
         verb,
         target_ref: target.into(),
         stage,
-        files: 1,
         total: Some(megabytes * MEGABYTE),
         ..DownloadJob::default()
     }
@@ -38,7 +37,8 @@ fn finished(
     megabytes: u64,
 ) -> DownloadJob {
     DownloadJob {
-        finished_at: Some(FINISHED_AT.into()),
+        finished_at: Some(FINISHED_AT),
+        received: megabytes * MEGABYTE,
         ..job(slug, verb, target, DownloadStage::Done, megabytes)
     }
 }
@@ -48,27 +48,51 @@ fn is_current(state: &str) -> bool {
 }
 
 fn stage_of_the_current() -> DownloadStage {
-    match is_current("installing") {
-        true => DownloadStage::Installing,
-        false => DownloadStage::Downloading,
+    let asked = [
+        ("installing", DownloadStage::Installing),
+        ("paused", DownloadStage::Paused),
+    ];
+    let asked = asked.into_iter().find(|(state, _)| is_current(state));
+    asked.map_or(DownloadStage::Downloading, |(_, stage)| stage)
+}
+
+fn failed_run() -> LastReturn {
+    LastReturn {
+        outcome: Outcome::Failed,
+        steps: vec![StepProgress {
+            index: 0,
+            title: String::new(),
+            status: StepStatus::Failed,
+            step_type: "fetch".into(),
+            error: Some(REASON.into()),
+            note: None,
+            output: None,
+            download: None,
+        }],
+        ..LastReturn::default()
     }
 }
 
 fn jobs() -> Vec<DownloadJob> {
-    use DownloadStage::{Failed, Installing, Queued};
+    use DownloadStage::{Failed, Installing, Waiting};
     use DownloadVerb::{Install, Switch, Update};
     let waiting = [
-        job("caddy", Update, "v2.9.0", stage_of_the_current(), 168),
-        job("minecraft", Update, "v1.21.5", Queued, 98),
+        DownloadJob {
+            received: 45 * MEGABYTE,
+            rate: (!is_current("paused")).then_some(RATE),
+            seconds_left: (!is_current("paused")).then_some(SECONDS_LEFT),
+            ..job("caddy", Update, "v2.9.0", stage_of_the_current(), 168)
+        },
+        job("minecraft", Update, "v1.21.5", Waiting, 98),
         DownloadJob {
             total: None,
-            ..job("postgres", Switch, "v18.0", Queued, 0)
+            ..job("postgres", Switch, "v18.0", Waiting, 0)
         },
         job(
             "a-very-long-repository-name-for-one-arrow",
             Install,
             "v0.1.0-nightly.20261224",
-            Queued,
+            Waiting,
             2400,
         ),
     ];
@@ -77,11 +101,8 @@ fn jobs() -> Vec<DownloadJob> {
         ..job
     });
     let failed = DownloadJob {
-        finished_at: Some(FINISHED_AT.into()),
-        failure: Some(DownloadFailure {
-            message: REASON.into(),
-            ..DownloadFailure::default()
-        }),
+        finished_at: Some(FINISHED_AT),
+        last: Some(failed_run()),
         ..job("terraria", Update, "v1.4.5", Failed, 80)
     };
     let mut jobs: Vec<_> = placed.collect();
@@ -95,18 +116,5 @@ fn jobs() -> Vec<DownloadJob> {
 }
 
 pub fn seed(model: &AppModel) {
-    let downloads = &model.services.downloads;
-    let queue = DownloadQueue {
-        paused: is_current("paused"),
-        jobs: jobs(),
-    };
-    downloads.set_queue(LOCAL_CONNECTION_ID, queue);
-    let progress = DownloadProgress {
-        job_id: "caddy".into(),
-        received: 45 * MEGABYTE,
-        total: Some(168 * MEGABYTE),
-        rate: RATE,
-        eta_seconds: Some(SECONDS_LEFT),
-    };
-    downloads.set_progress(LOCAL_CONNECTION_ID, progress);
+    model.services.downloads.show(LOCAL_CONNECTION_ID, jobs());
 }

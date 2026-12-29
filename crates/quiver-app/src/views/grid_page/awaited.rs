@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use gpui::TestAppContext;
-use quiver_state::domain::{DownloadQueue, LOCAL_CONNECTION_ID};
+use quiver_state::domain::LOCAL_CONNECTION_ID;
 
 use crate::demo::{apply_scenario, downloads, popular, Scenario};
 use crate::model::{AppModel, Route};
@@ -89,7 +89,7 @@ async fn the_library_and_its_rows_come_where_their_placeholders_stood(cx: &mut T
         |app| {
             apply_scenario(app, Scenario::Normal);
             let downloads = &app.services.downloads;
-            downloads.set_queue(LOCAL_CONNECTION_ID, DownloadQueue::default());
+            downloads.show(LOCAL_CONNECTION_ID, Vec::new());
         },
     ];
     assert_no_jump(Route::Library, &pairs, states, cx).await;

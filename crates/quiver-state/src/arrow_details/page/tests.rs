@@ -1,5 +1,4 @@
 mod lost_process;
-mod not_accepted;
 mod not_for_the_host;
 
 use std::collections::BTreeSet;
@@ -159,45 +158,36 @@ fn a_closed_run_stays_closed_and_the_next_one_shows() {
 }
 
 #[test]
-fn a_failed_job_says_what_core_says_and_the_step_that_broke_it() {
-    let detail = ArrowDetail {
-        last_return: Some(failed("_update", Some("of an older run"))),
-        ..game(S::Outdated)
-    };
-    let mut downloads = job(DownloadVerb::Update, DownloadStage::Failed, None);
+fn a_switch_that_failed_is_told_as_one() {
     let last = LastReturn {
-        job_id: Some("j".into()),
+        execution_id: Some("run-1".into()),
         ..failed("_update", Some("exit status 1"))
     };
-    let run = Some(ClosedRun::of(&last));
-    let runs = [(GAME.to_string(), last)].into();
-    downloads.last_returns.insert("j".into(), runs);
-    let line = |downloads: &HostDownloads| page_of(&input(&detail, downloads)).notice;
-    assert_eq!(
-        line(&downloads),
-        Some(PageNotice {
-            line: "Couldn't update Game: exit status 1".into(),
-            short: "Couldn't update: exit status 1".into(),
-            source: NoticeSource::Job {
-                id: "j".into(),
-                run,
-            },
-        })
-    );
-    let failure = downloads.queue.jobs[0].failure.as_mut().unwrap();
-    failure.code = "checksum_mismatch".into();
-    failure.message = "a file is not the one the manifest names".into();
-    assert_eq!(
-        line(&downloads),
-        Some(PageNotice {
-            line: "Couldn't update Game: a file is not the one the manifest names".into(),
-            short: "Couldn't update: a file is not the one the manifest names".into(),
-            source: NoticeSource::Job {
-                id: "j".into(),
-                run: None,
-            },
-        })
-    );
+    let detail = ArrowDetail {
+        last_return: Some(last.clone()),
+        ..game(S::Ready)
+    };
+    for (verb, line, short) in [
+        (
+            DownloadVerb::Update,
+            "Couldn't update Game: exit status 1",
+            "Couldn't update: exit status 1",
+        ),
+        (
+            DownloadVerb::Switch,
+            "Couldn't switch Game: exit status 1",
+            "Couldn't switch: exit status 1",
+        ),
+    ] {
+        let mut downloads = job(verb, DownloadStage::Failed, None);
+        downloads.jobs[0].last = Some(last.clone());
+        let expected = PageNotice {
+            line: line.into(),
+            short: short.into(),
+            source: NoticeSource::Run(ClosedRun::of(&last)),
+        };
+        assert_eq!(page_of(&input(&detail, &downloads)).notice, Some(expected));
+    }
 }
 
 #[test]
@@ -234,8 +224,8 @@ fn no_failure_from_before_shows_while_a_job_is_under_way() {
         ..game(S::Ready)
     };
     let mut downloads = job(DownloadVerb::Update, DownloadStage::Failed, None);
-    let waiting = job(DownloadVerb::Update, DownloadStage::Queued, Some(0));
-    downloads.queue.jobs.extend(waiting.queue.jobs);
+    let waiting = job(DownloadVerb::Update, DownloadStage::Waiting, Some(0));
+    downloads.jobs.extend(waiting.jobs);
     assert_eq!(page_of(&input(&detail, &downloads)).notice, None);
 }
 

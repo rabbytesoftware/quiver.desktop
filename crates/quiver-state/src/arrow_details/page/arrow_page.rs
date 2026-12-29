@@ -1,7 +1,6 @@
 use super::notice::{not_made_for, notice};
 use super::{Hero, MetaRow, NoticeSource, PageInput, PageNotice, Requirement, SideCard};
 use crate::arrow_details::banner::{action_row, ActionRow};
-use crate::downloads::named_among;
 use crate::extensions::{extensions_section, ExtensionsSection};
 use crate::i18n::Translator;
 
@@ -41,13 +40,7 @@ impl ArrowPage {
             true => Vec::new(),
             false => std::mem::take(&mut side.requirements),
         };
-        let row = action_row(
-            detail,
-            input.downloads,
-            input.platform,
-            named_among(input.entries),
-            tr,
-        );
+        let row = action_row(detail, input.downloads, input.platform, tr);
         let unfit = row.is_unfit.then(|| not_made_for(input.platform, tr));
         Self {
             hero: Hero::of(detail),

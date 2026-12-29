@@ -8,11 +8,11 @@ use quiver_arrow_host::ArrowHosts;
 use quiver_core_client::console::ConsoleExecManager;
 use quiver_core_client::self_announce::LocalSelfAnnounce;
 use quiver_core_client::{
-    ConnectionManager, LocalConfig, ManagerDeps, MissingRoutes, SelfAnnounce, SelfAnnounceConfig,
+    ConnectionManager, LocalConfig, ManagerDeps, SelfAnnounce, SelfAnnounceConfig,
 };
 use quiver_platform::presence::{Comeback, Presence, Returns};
 use quiver_platform::{fdlimit, ARROW_SETTINGS_FILE, LIBRARY_FILE};
-use quiver_state::arrow_details::invoke::{KeychainLimits, Starts};
+use quiver_state::arrow_details::invoke::{KeychainLimits, Starts, StartsDeps};
 use quiver_state::connection::{
     setup_connection_listeners, Backend, ConnectionListeners, ConnectionStore,
 };
@@ -163,7 +163,7 @@ impl AppServices {
         let queries = QueryClient::new();
         let cache = Arc::new(EntityCache::with_persistence(key_value.clone()));
         let ws = WsManager::new(api.clone());
-        let host = Host::new(api.clone(), Arc::new(MissingRoutes::default()));
+        let host = Host::new(api.clone());
         let downloads = DownloadStore::default();
         let saved_file = ArrowSettingsFile::open(&config.data_dir.join(ARROW_SETTINGS_FILE));
         let saved = SavedSettings::new(Arc::new(saved_file), config.arrow_secrets);
@@ -202,15 +202,16 @@ impl AppServices {
             || Arc::new(NoPages) as Arc<dyn PageLauncher>,
             |pages| pages as Arc<dyn PageLauncher>,
         );
-        let starts = Starts::new(
-            api.clone(),
-            host.clone(),
-            arrows.clone(),
-            saved.clone(),
-            queries.clone(),
-            Arc::new(ReleaseOfThisApp::new(config.release.clone())),
-            KeychainLimits::default(),
-        );
+        let starts = Starts::new(StartsDeps {
+            api: api.clone(),
+            host: host.clone(),
+            arrows: arrows.clone(),
+            downloads: downloads.clone(),
+            saved: saved.clone(),
+            queries: queries.clone(),
+            release: Arc::new(ReleaseOfThisApp::new(config.release.clone())),
+            limits: KeychainLimits::default(),
+        });
         let core_config = ConfigQueues::new(api.clone(), Handle::current());
         let arrow_windows = ArrowWindows::new(launcher, Arc::new(ArrowHosts::new()), upstream);
 
@@ -328,9 +329,7 @@ mod tests {
     use quiver_core_client::stores::MemorySecretStore;
     use std::path::Path;
 
-    use quiver_state::domain::{
-        DownloadJob, DownloadQueue, DownloadStage, QUIVER_DESKTOP_NAMESPACE,
-    };
+    use quiver_state::domain::{DownloadJob, DownloadStage, QUIVER_DESKTOP_NAMESPACE};
     use quiver_state::first_launch::FirstLaunch;
     use quiver_state::saved_settings::MemorySecrets;
 
@@ -393,11 +392,7 @@ mod tests {
             stage,
             ..DownloadJob::default()
         };
-        let queue = DownloadQueue {
-            jobs: vec![own],
-            ..DownloadQueue::default()
-        };
-        services.downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+        services.downloads.show(LOCAL_CONNECTION_ID, vec![own]);
     }
 
     #[tokio::test]

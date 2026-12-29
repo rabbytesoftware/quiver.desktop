@@ -3,6 +3,7 @@ use super::*;
 pub(super) struct Rig {
     pub(super) api: FakeCoreApi,
     pub(super) arrows: ArrowStore,
+    pub(super) downloads: DownloadStore,
     pub(super) saved: SavedSettings,
     pub(super) host: Host,
     pub(super) starts: Starts,
@@ -28,21 +29,24 @@ pub(super) fn rig_with_limits(
     }
     api.route_status(Method::Post, PATH, 201, None);
     let core: Arc<dyn CoreApi> = Arc::new(api.clone());
-    let host = Host::new(core.clone(), Arc::default());
+    let host = Host::new(core.clone());
     let release = FakeRelease::default();
     let arrows = ArrowStore::default();
-    let starts = Starts::new(
-        core,
-        host.clone(),
-        arrows.clone(),
-        saved.clone(),
-        QueryClient::new(),
-        Arc::new(release.clone()),
+    let downloads = DownloadStore::default();
+    let starts = Starts::new(StartsDeps {
+        api: core,
+        host: host.clone(),
+        arrows: arrows.clone(),
+        downloads: downloads.clone(),
+        saved: saved.clone(),
+        queries: QueryClient::new(),
+        release: Arc::new(release.clone()),
         limits,
-    );
+    });
     Rig {
         api,
         arrows,
+        downloads,
         saved,
         host,
         starts,

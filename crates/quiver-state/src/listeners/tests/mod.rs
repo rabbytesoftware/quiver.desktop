@@ -64,7 +64,7 @@ fn rig() -> Rig {
         arrows: ArrowStore::default(),
         library: LibraryStore::new(Arc::new(InMemoryKeyValueStore::new())),
         status: StatusStore::default(),
-        host: Host::new(Arc::new(api.clone()), Arc::default()),
+        host: Host::new(Arc::new(api.clone())),
         downloads: DownloadStore::default(),
         saved: in_memory_settings(),
         queries: QueryClient::new(),

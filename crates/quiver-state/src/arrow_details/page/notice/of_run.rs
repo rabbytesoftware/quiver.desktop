@@ -2,27 +2,27 @@ use std::collections::BTreeSet;
 
 use super::failed_work::FailedWork;
 use super::said::Said;
-use super::{NoticeSource, PageNotice};
+use super::{NoticeSource, PageInput, PageNotice};
 use crate::arrow_details::banner::{EXECUTE, INSTALL, STOP, UNINSTALL, UPDATE};
 use crate::arrow_details::run_failure::reason_of;
 use crate::arrow_details::tries::ClosedRun;
-use crate::domain::{ArrowDetail, ArrowState, LastReturn, Outcome};
+use crate::domain::{ArrowDetail, ArrowState, DownloadVerb, LastReturn, Outcome};
+use crate::downloads::HostDownloads;
 use crate::i18n::Translator;
 
-fn said(
-    last: &LastReturn,
-    name: &str,
-    tr: &Translator,
-) -> Said {
-    let failed = match last.method_name() {
+fn failed_work<'a>(
+    last: &'a LastReturn,
+    downloads: &HostDownloads,
+) -> FailedWork<'a> {
+    match last.method_name() {
         EXECUTE => FailedWork::LastRun,
         INSTALL => FailedWork::Install,
+        UPDATE if downloads.verb_of(last) == Some(DownloadVerb::Switch) => FailedWork::Switch,
         UPDATE => FailedWork::Update,
         STOP => FailedWork::Stop,
         UNINSTALL => FailedWork::Uninstall,
         custom => FailedWork::Run(custom),
-    };
-    Said::of(failed, name, tr)
+    }
 }
 
 fn is_about_now(
@@ -36,12 +36,14 @@ fn is_about_now(
     }
 }
 
-fn failure_of(
+pub(super) fn failure_of(
     last: &LastReturn,
-    detail: &ArrowDetail,
+    name: &str,
+    downloads: &HostDownloads,
     tr: &Translator,
 ) -> PageNotice {
-    let said = said(last, &detail.name, tr).because(reason_of(last).as_deref(), tr);
+    let said = Said::of(failed_work(last, downloads), name, tr);
+    let said = said.because(reason_of(last).as_deref(), tr);
     PageNotice {
         line: said.line,
         short: said.short,
@@ -49,7 +51,7 @@ fn failure_of(
     }
 }
 
-fn is_told(
+pub(super) fn is_told(
     last: &LastReturn,
     closed: &BTreeSet<ClosedRun>,
 ) -> bool {
@@ -57,21 +59,24 @@ fn is_told(
 }
 
 pub(super) fn of_main_run(
-    detail: &ArrowDetail,
-    closed: &BTreeSet<ClosedRun>,
+    input: &PageInput<'_>,
     tr: &Translator,
 ) -> Option<PageNotice> {
+    let detail = input.detail;
     let last = detail.last_return.as_ref();
-    let last = last.filter(|last| is_about_now(detail, last) && is_told(last, closed))?;
-    Some(failure_of(last, detail, tr))
+    let last =
+        last.filter(|last| is_about_now(detail, last) && is_told(last, input.closed_runs))?;
+    Some(failure_of(last, &detail.name, input.downloads, tr))
 }
 
 pub(super) fn of_run(
-    detail: &ArrowDetail,
-    closed: &BTreeSet<ClosedRun>,
+    input: &PageInput<'_>,
     tr: &Translator,
 ) -> Option<PageNotice> {
+    let detail = input.detail;
     let beside = detail.last_beside_return.as_ref();
-    let beside = beside.filter(|last| detail.beside_run.is_none() && is_told(last, closed));
-    of_main_run(detail, closed, tr).or_else(|| Some(failure_of(beside?, detail, tr)))
+    let beside =
+        beside.filter(|last| detail.beside_run.is_none() && is_told(last, input.closed_runs));
+    let of_beside = || Some(failure_of(beside?, &detail.name, input.downloads, tr));
+    of_main_run(input, tr).or_else(of_beside)
 }

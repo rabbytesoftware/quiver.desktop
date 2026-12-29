@@ -88,7 +88,7 @@ pub fn amounts(
         received: size_text(facts.received),
         total: facts.total.map(size_text),
         rate: facts.rate.map(|rate| rate_text(rate, tr)),
-        time_left: facts.eta_seconds.map(|eta| time_left_text(eta, tr)),
+        time_left: facts.seconds_left.map(|eta| time_left_text(eta, tr)),
     }
 }
 
@@ -147,7 +147,7 @@ mod tests {
             received: 47_185_920,
             total: Some(176_160_768),
             rate: Some(3_355_443),
-            eta_seconds: Some(39),
+            seconds_left: Some(39),
         };
         assert_eq!(
             amounts(&facts, &Translator::default()),

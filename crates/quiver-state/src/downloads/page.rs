@@ -1,7 +1,6 @@
 use super::reorder::arrange;
-use super::{share_of, DownloadCard, DownloadFacts, FinishedDownload, HostDownloads};
+use super::{share_of, DownloadCard, FinishedDownload, HostDownloads};
 use crate::domain::{ArrowEntry, DownloadJob, DownloadStage};
-use crate::namespace::name_in;
 use crate::page_state::PageState;
 use crate::theme::{NamedArt, PageArt};
 
@@ -34,20 +33,21 @@ fn first_in(
 }
 
 fn current_job(downloads: &HostDownloads) -> Option<&DownloadJob> {
-    let jobs = &downloads.queue.jobs;
+    let jobs = &downloads.jobs;
+    let front = jobs.iter().find(|job| job.is_front());
     first_in(jobs, DownloadStage::Downloading)
+        .or_else(|| front.filter(|job| job.stage == DownloadStage::Paused))
         .or_else(|| first_in(jobs, DownloadStage::Installing))
-        .or_else(|| jobs.iter().find(|job| job.is_front()))
+        .or(front)
 }
 
 pub fn current_share(downloads: &HostDownloads) -> Option<f32> {
-    let job = current_job(downloads).filter(|job| !downloads.is_paused(job))?;
-    let facts = DownloadFacts::of(job, downloads.progress.as_ref(), false);
-    Some(share_of(facts.received, facts.total).unwrap_or_default())
+    let job = current_job(downloads).filter(|job| job.stage != DownloadStage::Paused)?;
+    Some(share_of(job.received, job.total).unwrap_or_default())
 }
 
 fn state_of(downloads: &HostDownloads) -> PageState {
-    match (downloads.is_known, downloads.queue.jobs.is_empty()) {
+    match (downloads.is_known, downloads.jobs.is_empty()) {
         (false, _) => PageState::unread(downloads.has_failed),
         (true, true) => PageState::Empty,
         (true, false) => PageState::Shown,
@@ -58,11 +58,8 @@ pub fn downloads_page(
     downloads: &HostDownloads,
     row: impl Fn(&str) -> Option<ArrowEntry>,
 ) -> DownloadsPage {
-    let name_of = |namespace: &str| {
-        row(namespace).map_or_else(|| name_in(namespace).to_owned(), |entry| entry.name)
-    };
-    let card = |job: &DownloadJob| DownloadCard::of(job, downloads, &row, name_of);
-    let jobs = &downloads.queue.jobs;
+    let card = |job: &DownloadJob| DownloadCard::of(job, downloads, &row);
+    let jobs = &downloads.jobs;
     let current = current_job(downloads);
     let installing = jobs
         .iter()

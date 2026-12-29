@@ -25,14 +25,10 @@ impl Render for CardOf {
     }
 }
 
-fn with_a_job(
-    stage: CardStage,
-    waits_for: Option<&str>,
-) -> TileInput {
+fn with_a_job(stage: CardStage) -> TileInput {
     let job = CardJob {
         stage,
         verb: DownloadVerb::Switch,
-        waits_for: waits_for.map(Into::into),
     };
     TileInput {
         job: Some(job),
@@ -66,11 +62,10 @@ fn every_card_with_a_badge() -> Vec<TileInput> {
         ..game(Ready)
     };
     let jobs = [
-        with_a_job(CardStage::Waiting, None),
-        with_a_job(CardStage::Downloading, None),
-        with_a_job(CardStage::Paused, None),
-        with_a_job(CardStage::Installing, None),
-        with_a_job(CardStage::Installing, Some("An App With A Long Name")),
+        with_a_job(CardStage::Waiting),
+        with_a_job(CardStage::Downloading),
+        with_a_job(CardStage::Paused),
+        with_a_job(CardStage::Installing),
     ];
     let others = [working, counted].into_iter().chain(jobs);
     states.map(game).into_iter().chain(others).collect()

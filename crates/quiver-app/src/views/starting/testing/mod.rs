@@ -6,8 +6,7 @@ mod picks_last;
 use std::sync::Arc;
 
 use gpui::{Entity, KeyUpEvent, Keystroke, TestAppContext, VisualTestContext};
-use quiver_core_client::MissingRoutes;
-use quiver_state::arrow_details::invoke::{KeychainLimits, Starts};
+use quiver_state::arrow_details::invoke::{KeychainLimits, Starts, StartsDeps};
 use quiver_state::core_api::{CoreApi, FakeCoreApi, Method};
 use quiver_state::domain::{ArrowState, Extends, RuntimeUpdate};
 use quiver_state::namespace::{bare_namespace, name_in};
@@ -100,16 +99,17 @@ pub async fn core_app_on(
     let api: Arc<dyn CoreApi> = Arc::new(core.clone());
     let wired = Arc::get_mut(&mut services).unwrap();
     wired.saved = saved;
-    wired.host = Host::new(api.clone(), Arc::new(MissingRoutes::default()));
-    wired.starts = Starts::new(
-        api.clone(),
-        wired.host.clone(),
-        wired.arrows.clone(),
-        wired.saved.clone(),
-        wired.queries.clone(),
-        Arc::new(NoRelease),
-        KeychainLimits::default(),
-    );
+    wired.host = Host::new(api.clone());
+    wired.starts = Starts::new(StartsDeps {
+        api: api.clone(),
+        host: wired.host.clone(),
+        arrows: wired.arrows.clone(),
+        downloads: wired.downloads.clone(),
+        saved: wired.saved.clone(),
+        queries: wired.queries.clone(),
+        release: Arc::new(NoRelease),
+        limits: KeychainLimits::default(),
+    });
     wired.core_config = ConfigQueues::new(api.clone(), wired.handle().clone());
     wired.api = api;
     let app = cx.update(|cx| {

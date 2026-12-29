@@ -30,21 +30,14 @@ impl JobButton {
     }
 }
 
-pub fn job_buttons(
-    job: &DownloadJob,
-    paused: bool,
-) -> Vec<JobButton> {
-    let waits = matches!(
-        job.stage,
-        DownloadStage::Queued | DownloadStage::Downloading
-    );
-    if !waits {
-        return Vec::new();
-    }
-    let first = match (job.is_front(), paused) {
-        (true, true) => JobButton::Resume,
-        (true, false) => JobButton::Pause,
-        (false, _) => JobButton::DownloadNow,
+pub fn job_buttons(job: &DownloadJob) -> Vec<JobButton> {
+    let first = match job.stage {
+        DownloadStage::Waiting => JobButton::DownloadNow,
+        DownloadStage::Downloading => JobButton::Pause,
+        DownloadStage::Paused => JobButton::Resume,
+        DownloadStage::Installing | DownloadStage::Done | DownloadStage::Failed => {
+            return Vec::new();
+        }
     };
     vec![first, JobButton::Cancel]
 }
@@ -52,35 +45,24 @@ pub fn job_buttons(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn buttons(
-        stage: DownloadStage,
-        position: Option<u32>,
-        paused: bool,
-    ) -> Vec<JobButton> {
-        let job = DownloadJob {
-            stage,
-            position,
-            ..DownloadJob::default()
-        };
-        job_buttons(&job, paused)
-    }
+    use DownloadStage::{Done, Downloading, Failed, Installing, Paused, Waiting};
+    use JobButton::{Cancel, DownloadNow, Pause, Resume};
 
     #[test]
-    fn the_front_pauses_or_resumes_and_the_others_can_go_first() {
-        use DownloadStage::{Downloading, Queued};
-        use JobButton::{Cancel, DownloadNow, Pause, Resume};
-        assert_eq!(buttons(Downloading, Some(0), false), [Pause, Cancel]);
-        assert_eq!(buttons(Queued, Some(0), true), [Resume, Cancel]);
-        assert_eq!(buttons(Queued, Some(1), true), [DownloadNow, Cancel]);
-        assert_eq!(buttons(Queued, Some(2), false), [DownloadNow, Cancel]);
-    }
-
-    #[test]
-    fn nothing_is_left_to_press_once_the_steps_started() {
-        use DownloadStage::{Cancelled, Done, Failed, Installing};
-        for stage in [Installing, Done, Failed, Cancelled] {
-            assert_eq!(buttons(stage, None, false), []);
+    fn what_a_card_offers_follows_from_where_its_download_is() {
+        for (stage, expected) in [
+            (Waiting, vec![DownloadNow, Cancel]),
+            (Downloading, vec![Pause, Cancel]),
+            (Paused, vec![Resume, Cancel]),
+            (Installing, vec![]),
+            (Done, vec![]),
+            (Failed, vec![]),
+        ] {
+            let job = DownloadJob {
+                stage,
+                ..DownloadJob::default()
+            };
+            assert_eq!(job_buttons(&job), expected, "{stage:?}");
         }
     }
 }

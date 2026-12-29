@@ -14,7 +14,7 @@ mod step_preview;
 
 pub use action::{Action, EXECUTE, INSTALL, STOP, UNINSTALL, UPDATE};
 pub use action_row::{action_row, ActionRow};
-pub use job_progress::{has_started, job_block};
+pub use job_progress::job_block;
 pub use main_action::main_action;
 pub use offer::Offer;
 pub use progress::{run_block, share_done};

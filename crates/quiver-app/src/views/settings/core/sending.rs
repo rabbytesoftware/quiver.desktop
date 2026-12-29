@@ -83,7 +83,7 @@ impl CoreSettings {
         let card = self.updates.card_mut(part);
         let is_overtaken = card.is_overtaken(&answer);
         card.answered(&answer);
-        self.read_jobs(cx);
+        self.read_runs(cx);
         cx.notify();
         if !is_overtaken {
             self.hand_over(part, asked, answer, cx);
@@ -118,11 +118,6 @@ fn close_what_failed(
     request: &StartRequest,
     app: &AppModel,
 ) {
-    if let Some(failed) = before.newest_job.failed_update() {
-        app.services
-            .downloads
-            .close_failure(&request.host, &failed.job);
-    }
     if let Some(last) = before.failed_run() {
         let run = ClosedRun::of(last);
         let tries = app.services.starts.tries();

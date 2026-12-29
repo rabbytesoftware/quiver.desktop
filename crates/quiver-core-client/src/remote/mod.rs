@@ -1,8 +1,6 @@
 mod address;
 mod address_book;
 mod https_only;
-mod missing_routes;
-mod new_route;
 mod pairing;
 mod probe;
 mod refused_pages;
@@ -23,8 +21,6 @@ use crate::Result;
 pub(crate) use address::checked_address;
 pub use address_book::AddressBook;
 pub use https_only::HttpsOnly;
-pub use missing_routes::MissingRoutes;
-pub use new_route::NewRoute;
 pub(crate) use pairing::pair;
 pub use pairing::redeem_pairing_code;
 pub use probe::probe_health;

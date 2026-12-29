@@ -1,9 +1,9 @@
-use super::attempt::Attempt;
+use super::Attempt;
 use crate::namespace::with_selector;
 use crate::queries::mutations::Variables;
 use crate::{Error, Result};
 
-fn may_go_on(refusal: &Error) -> bool {
+pub(super) fn may_go_on(refusal: &Error) -> bool {
     matches!(refusal, Error::Api(answer) if answer.is_unanswered)
 }
 
@@ -14,10 +14,12 @@ impl Attempt<'_> {
     ) -> Result<()> {
         let (host, from) = (&self.request.host, &self.request.namespace);
         let row = with_selector(from, to);
-        match row == *from {
-            true => Ok(()),
-            false => self.starts.saved.begin_switch(host, from, &row),
+        if row == *from {
+            return Ok(());
         }
+        self.starts.saved.begin_switch(host, from, &row)?;
+        self.starts.downloads.begin_switch(host, &row);
+        Ok(())
     }
 
     pub(super) async fn switch(
@@ -28,7 +30,7 @@ impl Attempt<'_> {
         let (host, from) = (&self.request.host, &self.request.namespace);
         let saved = &self.starts.saved;
         self.note_switch(to)?;
-        match self.downloads.switch(from, to, variables).await {
+        match self.mutations.switch(from, to, variables).await {
             Ok(row) => saved.switch_goes_to(host, from, &row),
             Err(err) if may_go_on(&err) => {
                 saved.switch_goes_on(host, from);
@@ -36,6 +38,9 @@ impl Attempt<'_> {
             }
             Err(err) => {
                 saved.switch_was_refused(host, from);
+                self.starts
+                    .downloads
+                    .end_switch(host, &with_selector(from, to));
                 Err(err)
             }
         }

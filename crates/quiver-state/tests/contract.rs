@@ -7,8 +7,6 @@ mod arrow_details;
 mod arrow_event_dto;
 #[path = "contract/arrow_events.rs"]
 mod arrow_events;
-#[path = "contract/downloads.rs"]
-mod downloads;
 #[path = "contract/example.rs"]
 mod example;
 #[path = "contract/extensions.rs"]
@@ -34,7 +32,6 @@ fn checks() -> Vec<Check> {
     [
         arrow_details::CHECKS,
         arrow_events::CHECKS,
-        downloads::CHECKS,
         extensions::CHECKS,
         library::CHECKS,
         answers::CHECKS,

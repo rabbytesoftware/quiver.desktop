@@ -27,7 +27,7 @@ impl CoreSettings {
                 self.read_detail(part, cx);
             }
         }
-        self.read_jobs(cx);
+        self.read_runs(cx);
         if followed.is_some() && followed != self.core_row() {
             self.read_the_config_again(cx);
         }
@@ -101,7 +101,7 @@ impl CoreSettings {
             log::warn!("a part of Quiver could not be read: {error}");
         }
         card.read(number, detail.ok());
-        self.read_jobs(cx);
+        self.read_runs(cx);
         self.tell_nothing_found(part, cx);
     }
 

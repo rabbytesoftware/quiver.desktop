@@ -60,6 +60,7 @@ fn an_arrow_that_is_not_installed_has_no_size() {
         fresh_usage: detail.usage.as_ref(),
         entries: &[],
         downloads: &HostDownloads::default(),
+        closed_runs: &BTreeMap::new(),
         dependents: &BTreeMap::new(),
         has_allowed: false,
         is_leaving: false,

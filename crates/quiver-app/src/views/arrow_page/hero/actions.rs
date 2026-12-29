@@ -109,7 +109,6 @@ fn progress(
     let (verb, line) = (block.verb.clone(), block.line.clone());
     let reported = probe(PROGRESS, Kind::Other, verb.clone(), true, line.clone());
     ProgressBlock::new(verb, line, block.share.unwrap_or_default())
-        .keeping_end(block.kept_end.clone())
         .ink(controls.ink)
         .tooltip(PROGRESS, tooltip(block.details.clone()))
         .child(reported)

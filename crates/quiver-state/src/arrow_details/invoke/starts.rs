@@ -4,11 +4,12 @@ use tokio::time::Instant;
 
 use super::attempt::Attempt;
 use super::leaving::{check_it_can_leave, still_there};
-use super::{KeychainLimits, OwnRelease, StartAnswer, StartRequest};
+use super::{KeychainLimits, OwnRelease, StartAnswer, StartRequest, StartsDeps};
 use crate::arrow_details::banner::UNINSTALL;
 use crate::arrow_details::tries::{Tried, Tries, Turn};
 use crate::core_api::CoreApi;
 use crate::domain::ArrowDetail;
+use crate::downloads::DownloadStore;
 use crate::extensions::{removal_answer, RemovalAnswer};
 use crate::queries::keys::arrow_detail_prefix;
 use crate::queries::mutations::{Mutations, Variables};
@@ -22,6 +23,7 @@ pub struct Starts {
     api: Arc<dyn CoreApi>,
     pub(super) host: Host,
     pub(super) arrows: ArrowStore,
+    pub(super) downloads: DownloadStore,
     pub(super) saved: SavedSettings,
     pub(super) queries: QueryClient,
     pub(super) release: Arc<dyn OwnRelease>,
@@ -30,23 +32,16 @@ pub struct Starts {
 }
 
 impl Starts {
-    pub fn new(
-        api: Arc<dyn CoreApi>,
-        host: Host,
-        arrows: ArrowStore,
-        saved: SavedSettings,
-        queries: QueryClient,
-        release: Arc<dyn OwnRelease>,
-        limits: KeychainLimits,
-    ) -> Self {
+    pub fn new(deps: StartsDeps) -> Self {
         Self {
-            api,
-            host,
-            arrows,
-            saved,
-            queries,
-            release,
-            limits,
+            api: deps.api,
+            host: deps.host,
+            arrows: deps.arrows,
+            downloads: deps.downloads,
+            saved: deps.saved,
+            queries: deps.queries,
+            release: deps.release,
+            limits: deps.limits,
             tries: Tries::default(),
         }
     }
@@ -193,7 +188,7 @@ impl Starts {
             self.queries.invalidate(&arrow_detail_prefix());
             return Ok(None);
         };
-        check_it_can_leave(api.as_ref(), &self.host, &detail).await?;
+        check_it_can_leave(&detail)?;
         self.still_on(host)?;
         Ok(Some(detail))
     }

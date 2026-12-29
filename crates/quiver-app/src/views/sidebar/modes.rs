@@ -71,13 +71,11 @@ pub(super) fn modes(
     let sidebar_width = model
         .shell
         .shown_width(f64::from(f32::from(window.viewport_size().width)));
-    let modes = Mode::offered_by(&model.services.host);
-    let selected = modes.iter().position(|mode| Some(*mode) == lit);
-    let tabs = modes.iter().map(|mode| tab_of(*mode, sidebar, cx));
-    let tabs = tabs.collect();
+    let selected = Mode::ALL.iter().position(|mode| Some(*mode) == lit);
+    let tabs = Mode::ALL.map(|mode| tab_of(mode, sidebar, cx)).into();
     let app = sidebar.app.clone();
     let go = move |index: usize, _: &mut Window, cx: &mut App| {
-        let Some(mode) = modes.get(index) else {
+        let Some(mode) = Mode::ALL.get(index) else {
             return;
         };
         app.update(cx, |app, cx| app.navigate(route_of(*mode), cx));
@@ -92,12 +90,10 @@ pub(super) fn modes(
 #[cfg(test)]
 mod tests {
     use gpui::TestAppContext;
-    use quiver_core_client::NewRoute;
     use quiver_state::settings::SettingsTab;
 
     use super::*;
     use crate::demo::testing::demo_app;
-    use crate::views::showing::is_shown;
     use crate::views::sidebar::testing::{open, press, shown};
     use crate::window::testing::wear;
 
@@ -144,17 +140,5 @@ mod tests {
         assert!(cx.debug_bounds("mode-pill").is_none());
         press("sidebar.mode.library", cx);
         assert!(cx.debug_bounds("mode-pill").is_some());
-    }
-
-    #[gpui::test]
-    async fn a_host_without_downloads_has_no_tab_for_them(cx: &mut TestAppContext) {
-        let app = demo_app(cx).await;
-        cx.update(|cx| wear(cx, quiver_theme::Mode::Light));
-        let host = app.read_with(cx, |app, _| app.services.host.clone());
-        host.lose(NewRoute::Downloads).await;
-        let (_, window) = shown(&app, cx);
-        let is_there = ["discover", "library", "downloads"]
-            .map(|mode| is_shown(window, &format!("sidebar.mode.{mode}")));
-        assert_eq!(is_there, [true, true, false]);
     }
 }

@@ -109,7 +109,7 @@ impl super::Sidebar {
 #[cfg(test)]
 mod tests {
     use gpui::{Entity, TestAppContext, VisualTestContext};
-    use quiver_state::domain::{DownloadJob, DownloadQueue, DownloadStage, LOCAL_CONNECTION_ID};
+    use quiver_state::domain::{DownloadJob, DownloadStage, LOCAL_CONNECTION_ID};
     use quiver_state::downloads::CardStage;
     use quiver_state::library::merging::{CatalogUpdate, ReplacedRow};
     use quiver_state::library::placement::{Dragged, Landing};
@@ -214,11 +214,7 @@ mod tests {
         });
         let hear = |jobs: Vec<DownloadJob>, cx: &mut VisualTestContext| {
             app.read_with(cx, |app, _| {
-                let queue = DownloadQueue {
-                    jobs,
-                    paused: false,
-                };
-                app.services.downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+                app.services.downloads.show(LOCAL_CONNECTION_ID, jobs);
             });
             cx.run_until_parked();
         };

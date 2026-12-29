@@ -34,7 +34,6 @@ async fn a_refused_install_leaves_no_row_and_no_notice(cx: &mut TestAppContext) 
             })
         }
     });
-    core.answer_downloads(&json!({"paused": false, "jobs": []}));
     core.route_status(Method::Delete, &path_of(GAME), 204, None);
     core.route_error(Method::Post, INSTALL_GAME, 422, "no room left");
     press(rig.window, "arrow.action.install");

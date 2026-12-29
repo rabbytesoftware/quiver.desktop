@@ -14,7 +14,6 @@ fn upserted() -> ArrowEventDto {
     ArrowEventDto {
         event: "upserted".into(),
         namespace: "github.com/char2cs/crowbar@nightly".into(),
-        replaces: Some("github.com/char2cs/crowbar@stable".into()),
         stars: Some(1240),
     }
 }
@@ -23,7 +22,6 @@ fn removed() -> ArrowEventDto {
     ArrowEventDto {
         event: "removed".into(),
         namespace: "github.com/char2cs/crowbar@stable".into(),
-        replaces: None,
         stars: None,
     }
 }

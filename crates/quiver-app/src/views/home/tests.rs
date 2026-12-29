@@ -1,6 +1,6 @@
 use gpui::{px, size, TestAppContext, VisualTestContext};
 
-use quiver_state::domain::{DownloadJob, DownloadQueue, DownloadStage, Home, LOCAL_CONNECTION_ID};
+use quiver_state::domain::{DownloadJob, DownloadStage, Home, LOCAL_CONNECTION_ID};
 use quiver_state::library::ListedArrow;
 use quiver_state::shell::SidebarPresence;
 
@@ -120,18 +120,15 @@ async fn the_row_of_the_large_card_is_as_high_as_the_block_of_its_job(cx: &mut T
         let waiting = DownloadJob {
             id: "job-1".into(),
             namespace: namespace.clone(),
-            stage: DownloadStage::Queued,
+            stage: DownloadStage::Waiting,
             position: Some(0),
             total,
             ..DownloadJob::default()
         };
-        let queue = DownloadQueue {
-            jobs: vec![waiting],
-            ..DownloadQueue::default()
-        };
+        let jobs = vec![waiting];
         app.read_with(window, |app, _| {
             let downloads = &app.services.downloads;
-            downloads.set_queue(LOCAL_CONNECTION_ID, queue);
+            downloads.show(LOCAL_CONNECTION_ID, jobs);
         });
         window.simulate_resize(size(px(card + AROUND_THE_PAGE), px(HIGH)));
         window.run_until_parked();

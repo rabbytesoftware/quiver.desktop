@@ -11,19 +11,21 @@ macro_rules! example {
 
 pub const ARROW_REMOVED: &str = example!("arrow_removed.json");
 pub const ARROW_UPSERTED: &str = example!("arrow_upserted.json");
-pub const DOWNLOAD_PROGRESS: &str = example!("download_progress.json");
-pub const DOWNLOAD_PROGRESS_UNKNOWN_SIZE: &str = example!("download_progress_unknown_size.json");
-pub const DOWNLOAD_QUEUE: &str = example!("download_queue.json");
-pub const DOWNLOAD_QUEUE_EMPTY: &str = example!("download_queue_empty.json");
 pub const RUNTIME_BESIDE_ENDED: &str = example!("runtime_beside_ended.json");
 pub const RUNTIME_BESIDE_RUN: &str = example!("runtime_beside_run.json");
+pub const RUNTIME_DOWNLOADING: &str = example!("runtime_downloading.json");
 
-const ACCEPTED_JOB: &str = example!("accepted_job.json");
-const DOWNLOAD_LIST: &str = example!("download_list.json");
 const GAME_DETAIL: &str = example!("arrow_detail.json");
+const ACCEPTED_CHANGES: [&str; 3] = [
+    "/v0/arrow/github.com%2Fchar2cs%2Fcrowbar%40stable/switch",
+    "/v0/runtime/github.com%2Facme%2Fblender%40stable/install",
+    "/v0/runtime/github.com%2Fchar2cs%2Fcrowbar%40stable/update",
+];
+const DOWNLOAD_OF_BLENDER: &str = "/v0/runtime/github.com%2Facme%2Fblender%40stable/download";
 const OK: u16 = 200;
+const NO_CONTENT: u16 = 204;
 const ACCEPTED: u16 = 202;
-const DOWNLOAD_PATH: &str = "/v0/download";
+const RUNTIMES_PATH: &str = "/v0/runtime";
 
 const ANSWERS: &[(Method, &str, u16, &str)] = &[
     (Method::Get, "/v0/arrow", OK, example!("arrow_list.json")),
@@ -50,24 +52,6 @@ const ANSWERS: &[(Method, &str, u16, &str)] = &[
         "/v0/arrow/github.com%2Facme%2Fgame%40stable/usage",
         OK,
         example!("usage.json"),
-    ),
-    (
-        Method::Post,
-        "/v0/arrow/github.com%2Fchar2cs%2Fcrowbar%40stable/switch",
-        ACCEPTED,
-        ACCEPTED_JOB,
-    ),
-    (
-        Method::Post,
-        "/v0/runtime/github.com%2Facme%2Fblender%40stable/install",
-        ACCEPTED,
-        ACCEPTED_JOB,
-    ),
-    (
-        Method::Post,
-        "/v0/runtime/github.com%2Fchar2cs%2Fcrowbar%40stable/update",
-        ACCEPTED,
-        ACCEPTED_JOB,
     ),
     (
         Method::Get,
@@ -103,12 +87,15 @@ impl FakeCoreApi {
             let data = serde_json::from_str::<Value>(body)?;
             fake.route_status(*method, path, *status, Some(data));
         }
-        fake.answer_downloads(&serde_json::from_str(DOWNLOAD_LIST)?);
-        fake.answer_update(
-            &serde_json::from_str(GAME_DETAIL)?,
-            serde_json::from_str(ACCEPTED_JOB)?,
-        );
-        fake.send_on_open(DOWNLOAD_PATH, DOWNLOAD_QUEUE);
+        let runtime: Value = serde_json::from_str(RUNTIME_DOWNLOADING)?;
+        fake.route(Method::Get, RUNTIMES_PATH, Value::Array(vec![runtime]));
+        for method in [Method::Patch, Method::Delete] {
+            fake.route_status(method, DOWNLOAD_OF_BLENDER, NO_CONTENT, None);
+        }
+        for path in ACCEPTED_CHANGES {
+            fake.route_status(Method::Post, path, ACCEPTED, None);
+        }
+        fake.answer_update(&serde_json::from_str(GAME_DETAIL)?);
         Ok(fake)
     }
 }
@@ -138,7 +125,6 @@ mod tests {
         let game = arrow("github.com/acme/game@stable");
         let collection = encode_uri_component("github.com/acme/collection");
         for (path, example) in [
-            (DOWNLOAD_PATH.to_string(), example!("download_list.json")),
             (
                 "/v0/arrow?user_installed=true".into(),
                 example!("arrow_list.json"),
@@ -186,7 +172,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn install_update_and_switch_are_accepted_with_a_job() {
+    async fn install_update_and_switch_are_accepted() {
         let api = FakeCoreApi::with_examples().unwrap();
         let crowbar = "github.com/char2cs/crowbar@stable";
         for path in [
@@ -195,36 +181,32 @@ mod tests {
             format!("{}/switch", arrow(crowbar)),
         ] {
             let answer = api.request(Method::Post, &path, None).await.unwrap();
-            let job = json!({"job_id": "0d6b8a54-3f1e-4c7d-9b60-2ae5d7f4c913"});
-            assert_eq!((answer.status, answer.data), (ACCEPTED, Some(job)));
+            assert_eq!((answer.status, answer.data), (ACCEPTED, None));
         }
     }
 
     #[tokio::test]
-    async fn the_download_stream_opens_with_the_queue_and_every_live_message_can_be_sent() {
+    async fn every_live_message_can_be_sent() {
         let api = FakeCoreApi::with_examples().unwrap();
-        let downloads = [
-            DOWNLOAD_PROGRESS,
-            DOWNLOAD_PROGRESS_UNKNOWN_SIZE,
-            DOWNLOAD_QUEUE_EMPTY,
-        ];
         let arrows = [ARROW_UPSERTED, ARROW_REMOVED];
-        let runs = [RUNTIME_BESIDE_RUN, RUNTIME_BESIDE_ENDED];
-        assert_pushes(&api, DOWNLOAD_PATH, &[DOWNLOAD_QUEUE], &downloads).await;
-        assert_pushes(&api, "/v0/arrow", &[], &arrows).await;
-        assert_pushes(&api, "/v0/runtime", &[], &runs).await;
+        let runs = [
+            RUNTIME_DOWNLOADING,
+            RUNTIME_BESIDE_RUN,
+            RUNTIME_BESIDE_ENDED,
+        ];
+        assert_pushes(&api, "/v0/arrow", &arrows).await;
+        assert_pushes(&api, "/v0/runtime", &runs).await;
     }
 
     async fn assert_pushes(
         api: &FakeCoreApi,
         path: &str,
-        on_open: &[&str],
         sent: &[&str],
     ) {
         let mut stream = api.open_stream(path).await.unwrap();
         let handle = api.wait_stream(path, 0).await;
         sent.iter().for_each(|text| handle.send_text(*text));
-        for expected in on_open.iter().chain(sent) {
+        for expected in sent {
             let message = StreamEvent::Message((*expected).into());
             assert_eq!(stream.next().await, message, "{path}");
         }

@@ -11,9 +11,10 @@ use super::collection::collection_path;
 use super::keys::collection_key;
 use crate::core_api::{ApiResult, CoreApi, CoreApiExt, Method};
 use crate::domain::CollectionDetail;
-use crate::namespace::namespace_segment;
+use crate::dto::switch_request::SwitchRequestDto;
+use crate::namespace::{namespace_segment, with_selector};
 use crate::transport::http_status::ACCEPTED;
-use crate::Result;
+use crate::{Error, Result};
 
 pub use recheck_result::RecheckResult;
 pub use update_outcome::UpdateOutcome;
@@ -101,6 +102,23 @@ impl Mutations {
         variables: &Variables,
     ) -> Result<()> {
         self.runtime_method(namespace, method, variables).await
+    }
+
+    pub async fn switch(
+        &self,
+        namespace: &str,
+        selector: &str,
+        variables: &Variables,
+    ) -> Result<String> {
+        let path = format!("/v0/arrow/{}/switch", namespace_segment(namespace));
+        let request = SwitchRequestDto {
+            selector: selector.to_string(),
+            variables: variables.clone(),
+        };
+        let body = serde_json::to_value(&request).map_err(|err| Error::decode("request", err))?;
+        let answer = self.api.send(Method::Post, &path, Some(body)).await?;
+        let row = answer.as_ref().and_then(|data| data["namespace"].as_str());
+        Ok(row.map_or_else(|| with_selector(namespace, selector), Into::into))
     }
 
     pub async fn register_arrow(

@@ -20,7 +20,7 @@ impl SidebarList {
     ) {
         let active: Vec<&DownloadJob> = downloads.active_jobs().collect();
         for row in &mut self.rows {
-            follow_in(arrows_of(row), &active, downloads);
+            follow_in(arrows_of(row), &active);
         }
     }
 }
@@ -35,28 +35,26 @@ fn arrows_of(row: &mut SidebarRow) -> &mut [ArrowRow] {
 fn follow_in(
     rows: &mut [ArrowRow],
     active: &[&DownloadJob],
-    downloads: &HostDownloads,
 ) {
     for row in rows {
-        row.job = job_of(row, active, downloads);
-        follow_in(&mut row.extensions, active, downloads);
+        row.job = job_of(row, active);
+        follow_in(&mut row.extensions, active);
     }
 }
 
 fn job_of(
     row: &ArrowRow,
     active: &[&DownloadJob],
-    downloads: &HostDownloads,
 ) -> Option<RowJob> {
     let namespace = &row.entry.namespace;
     let job = active.iter().find(|job| job.concerns(namespace))?;
-    Some(RowJob::of(job, downloads))
+    Some(RowJob::of(job))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{DownloadProgress, DownloadQueue, DownloadStage, DownloadVerb};
+    use crate::domain::{DownloadStage, DownloadVerb};
     use crate::downloads::{CardJob, CardStage, DownloadFacts};
     use crate::library::fixtures::entry;
     use crate::sidebar::FolderRow;
@@ -110,22 +108,17 @@ mod tests {
         }
     }
 
-    fn downloads(paused: bool) -> HostDownloads {
+    fn downloads(of_the_theme: DownloadStage) -> HostDownloads {
         HostDownloads {
-            queue: DownloadQueue {
-                jobs: vec![
-                    job(APP, DownloadStage::Done),
-                    job(THEME, DownloadStage::Downloading),
-                    job(GAME, DownloadStage::Queued),
-                ],
-                paused,
-            },
-            progress: Some(DownloadProgress {
-                job_id: THEME.into(),
-                received: RECEIVED,
-                total: Some(TOTAL),
-                ..DownloadProgress::default()
-            }),
+            jobs: vec![
+                job(APP, DownloadStage::Done),
+                DownloadJob {
+                    received: RECEIVED,
+                    total: Some(TOTAL),
+                    ..job(THEME, of_the_theme)
+                },
+                job(GAME, DownloadStage::Waiting),
+            ],
             ..HostDownloads::default()
         }
     }
@@ -137,7 +130,6 @@ mod tests {
         let card = CardJob {
             stage,
             verb: DownloadVerb::Install,
-            waits_for: None,
         };
         Some(RowJob { card, facts })
     }
@@ -145,18 +137,17 @@ mod tests {
     #[test]
     fn each_row_knows_its_own_job_and_forgets_it_when_it_ends() {
         let mut found = list([None, None, None]);
-        found.follow_jobs(&downloads(false));
+        found.follow_jobs(&downloads(DownloadStage::Downloading));
         let received = DownloadFacts {
             received: RECEIVED,
             total: Some(TOTAL),
-            rate: Some(0),
-            eta_seconds: None,
+            ..DownloadFacts::default()
         };
         let waits = known(CardStage::Waiting, DownloadFacts::default());
-        let loads = known(CardStage::Downloading, received);
+        let loads = known(CardStage::Downloading, received.clone());
         assert_eq!(found, list([None, loads, waits.clone()]));
-        found.follow_jobs(&downloads(true));
-        let rests = known(CardStage::Paused, DownloadFacts::default());
+        found.follow_jobs(&downloads(DownloadStage::Paused));
+        let rests = known(CardStage::Paused, received);
         assert_eq!(found, list([None, rests, waits]));
         found.follow_jobs(&HostDownloads::default());
         assert_eq!(found, list([None, None, None]));
