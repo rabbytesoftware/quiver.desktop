@@ -66,8 +66,8 @@ recommended, remote, search, settings, shell, sidebar, theme.
 ### Contract examples
 
 `crates/quiver-state/tests/fixtures/contract/` holds quiver.core's example of every body and live message, byte for
-byte, and `source.txt` names the commit they come from, with the heads of branches that aren't in it yet. The examples
-change in quiver.core first and are then copied again. For what quiver.core has no example of, such as a runtime that
+byte, and `source.txt` names the commit they come from. The examples change in quiver.core first and are then
+copied again. For what quiver.core has no example of, such as a runtime that
 loads a file, the example is written from its DTO.
 
 `tests/contract.rs` has one check for each file, in `tests/contract/`. It fails when the files and the checks aren't
