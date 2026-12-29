@@ -178,7 +178,7 @@ mod tests {
             folder.path(),
             &info_plist("1.2.3").replace(&plist_entry(), ""),
         );
-        let plist = folder.path().join("Contents").join("Info.plist");
+        let plist = folder.path().join("Contents/Info.plist");
         assert_eq!(
             check(folder.path()).unwrap_err().to_string(),
             format!(
