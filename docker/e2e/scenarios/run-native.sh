@@ -31,14 +31,14 @@ record "host:        $(uname -sm) in a container, display $DISPLAY"
 record ""
 
 needed=("$BUILD_BIN/quiver-$CORE_V1" "$BUILD_BIN/quiver-$CORE_V2" "$BUILD_BIN/quiver-$CORE_V3" "$BUILD_BIN/quiver-$CORE_V4"
-	"$BUILD_BIN/quiverdesktop-$DESK_V1")
+	"$BUILD_BIN/quiver-$CORE_BETA" "$BUILD_BIN/quiverdesktop-$DESK_V1")
 missing=0
 for artifact in "${needed[@]}"; do [ -f "$artifact" ] || missing=1; done
 
 if [ "${SKIP_BUILD:-0}" = "1" ] && [ "$missing" = "0" ]; then
 	record "build: skipped (SKIP_BUILD=1)"
 else
-	say "Building quiver.core (four versions) and the app (with the e2e bridge) from source"
+	say "Building quiver.core (five versions) and the app (with the e2e bridge) from source"
 	bash "$HERE/build.sh" 2>&1 | tee "$NATIVE_RESULTS/build.log" | tail -5
 	[ "${PIPESTATUS[0]}" = "0" ] || { record "build: FAILED (see results/native/build.log)"; exit 1; }
 	record "build: ok"
@@ -61,7 +61,7 @@ if [ "${PLAYGROUND:-0}" != "online" ]; then
 fi
 
 ASSETS="$RUN_DIR/native-assets"
-for tag in "$CORE_V1" "$CORE_V2" "$CORE_V3" "$CORE_V4"; do
+for tag in "$CORE_V1" "$CORE_V2" "$CORE_V3" "$CORE_V4" "$CORE_BETA"; do
 	mkdir -p "$ASSETS/$tag"
 	install -m 0755 "$BUILD_BIN/quiver-$tag" "$ASSETS/$tag/$CORE_ASSET"
 done

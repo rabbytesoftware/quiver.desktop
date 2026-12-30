@@ -29,8 +29,8 @@ docker compose -f docker/e2e/docker-compose.yml up --build                      
 
 `scenarios/run-native.sh`:
 
-1. `build.sh` builds four stamped quiver.core versions from `QUIVER_CORE_DEV_PATH` (`stable-26.5.90`..`93`,
-   `-ldflags` stamps as the release workflows do), then the app with `--features e2e-bridge` (release profile,
+1. `build.sh` builds five stamped quiver.core versions from `QUIVER_CORE_DEV_PATH` (`stable-26.5.90`..`93` and
+   `beta-26.5.90`, `-ldflags` stamps as the release workflows do), then the app with `--features e2e-bridge` (release profile,
    LTO off, stamped `QUIVER_DESKTOP_RELEASE_TAG=stable-1.0`) then the
    scenarios test binary.
 2. Lays the app out as an installed bundle: `quiverdesktop` and the oldest quiver.core as

@@ -27,7 +27,7 @@ build_core_at() {
 	local version="$1" out="$2"
 	echo "[core] building $version -> $out"
 	local seed commit channel=stable
-	case "$version" in nightly*) channel=nightly ;; esac
+	case "$version" in nightly*) channel=nightly ;; beta*) channel=beta ;; esac
 	seed="$(mktemp -d)"
 	"$E2E_DIR/fixtures/seed-commit.sh" "$seed" "$CORE_SRC/ARROW.md" develop >/dev/null
 	commit="$("$E2E_DIR/fixtures/tag-release.sh" "$seed/.git" "$version")"
@@ -45,6 +45,7 @@ build_core() {
 	build_core_at "$CORE_V2" "$BUILD_BIN/quiver-$CORE_V2"
 	build_core_at "$CORE_V3" "$BUILD_BIN/quiver-$CORE_V3"
 	build_core_at "$CORE_V4" "$BUILD_BIN/quiver-$CORE_V4"
+	build_core_at "$CORE_BETA" "$BUILD_BIN/quiver-$CORE_BETA"
 }
 
 built_app_binary() {

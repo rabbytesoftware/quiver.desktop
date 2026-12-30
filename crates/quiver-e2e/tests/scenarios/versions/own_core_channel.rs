@@ -3,7 +3,7 @@ use crate::support::core_update::{open_engine, Setup};
 use crate::support::desktop::native_menu::opened;
 use crate::support::desktop::version_menu::{choose_channel, wait_channel, IN_SETTINGS};
 use crate::support::events::wait::LONG;
-use crate::support::upstream::{ReleaseOptions, Upstream};
+use crate::support::upstream::Upstream;
 use crate::support::NS_CORE;
 
 const OTHER: &str = "beta";
@@ -14,12 +14,7 @@ const FIRST_MENU: usize = 1;
 #[tokio::test]
 #[ignore = "runs only in the E2E box"]
 async fn quiver_core_goes_to_another_channel_and_both_places_show_it() {
-    let same_program = Upstream::core_tags()[0].clone();
-    let options = ReleaseOptions {
-        binary_of: Some(&same_program),
-        ..ReleaseOptions::default()
-    };
-    Upstream::load().publish_core_release_with(OTHER_RELEASE, options);
+    Upstream::load().publish_core_release(OTHER_RELEASE);
     let mut s = Setup::start("own_core_channel").await;
     s.app.click(&format!("sidebar.row.{NS_CORE}")).await;
     s.app.click("arrow.open-settings").await;

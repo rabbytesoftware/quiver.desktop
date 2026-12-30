@@ -6,6 +6,7 @@ CORE_V2="${CORE_V2:-stable-26.5.91}"
 CORE_V3="${CORE_V3:-stable-26.5.92}"
 CORE_V4="${CORE_V4:-stable-26.5.93}"
 CORE_V5="${CORE_V5:-stable-26.5.94}"
+CORE_BETA="${CORE_BETA:-beta-26.5.90}"
 DESK_V1="${DESK_V1:-stable-2026-10-13}"
 
 BUILD_BIN=/workspace/build/bin
