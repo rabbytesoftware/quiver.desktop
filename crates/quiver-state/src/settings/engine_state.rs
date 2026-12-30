@@ -42,6 +42,10 @@ impl EngineState {
         }
     }
 
+    pub fn is_read(&self) -> bool {
+        !self.loading && self.view.is_some() && self.error.is_none()
+    }
+
     pub fn begin_patch(&mut self) {
         self.loading = true;
         self.round.begin();
@@ -189,5 +193,16 @@ mod tests {
         state.begin_load();
         state.loaded(Ok(view(7000)));
         assert_eq!(state, shown(7000));
+    }
+
+    #[test]
+    fn it_is_read_from_an_answer_until_it_is_asked_for_again() {
+        let mut state = shown(7000);
+        assert!(state.is_read());
+        state.begin_load();
+        assert!(!state.is_read());
+        state.loaded(Err("starting".into()));
+        assert!(!state.is_read());
+        assert!(!EngineState::default().is_read());
     }
 }

@@ -45,6 +45,24 @@ impl CoreSettings {
         }
     }
 
+    pub(super) fn read_what_is_missing(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.is_config_wanted {
+            return;
+        }
+        if !self.engine.is_read() {
+            self.load_config(cx);
+        }
+        if !matches!(self.channels, Some(Ok(_))) {
+            self.load_channels(cx);
+        }
+        if !self.path.is_read() {
+            self.load_path(cx);
+        }
+    }
+
     pub fn load_config(
         &mut self,
         cx: &mut Context<Self>,

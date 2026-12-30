@@ -49,6 +49,7 @@ impl CoreSettings {
         for part in QuiverPart::ALL {
             self.read_detail(part, cx);
         }
+        self.read_what_is_missing(cx);
     }
 
     pub(super) fn read_detail(

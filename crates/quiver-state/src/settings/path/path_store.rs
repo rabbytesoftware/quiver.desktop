@@ -42,6 +42,10 @@ impl PathStore {
         }
     }
 
+    pub fn is_read(&self) -> bool {
+        !self.loading && self.status.is_some() && self.error.is_none()
+    }
+
     pub fn begin_setup(&mut self) {
         self.setting_up = true;
     }

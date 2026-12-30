@@ -2,6 +2,7 @@ use std::future::pending;
 
 use gpui::TestAppContext;
 use quiver_state::core_api::Method;
+use quiver_state::domain::ConnectionStatus;
 use quiver_state::settings::{EngineState, PatchResult, QuiverPart, SettingsTab};
 use serde_json::json;
 
@@ -15,6 +16,7 @@ use crate::views::settings::testing::{change_all, OpenSettings, CONFIG};
 use crate::views::starting::testing::wait_for;
 
 const PATH: &str = "/v0/system/path";
+const CHANNELS: &str = "/v0/arrow/github.com%2Frabbytesoftware%2Fquiver.core/channels";
 
 #[gpui::test]
 async fn every_control_sends_what_it_was_set_to(cx: &mut TestAppContext) {
@@ -132,6 +134,40 @@ async fn the_channels_that_could_not_be_read_are_read_again(cx: &mut TestAppCont
     open.press("settings.engine.channel.retry");
     let is_read = |core: &CoreSettings| matches!(core.channels, Some(Ok(_)));
     wait_for(&open.core, open.window, is_read).await;
+}
+
+fn is_read(core: &CoreSettings) -> [bool; 3] {
+    let has_channels = matches!(core.channels, Some(Ok(_)));
+    [core.engine.is_read(), has_channels, core.path.is_read()]
+}
+
+fn core_restarts(open: &mut OpenSettings) {
+    open.app(|app| {
+        let status = &app.services.status;
+        status.set_status(ConnectionStatus::Disconnected);
+        status.set_status(ConnectionStatus::Ready);
+    });
+    open.window.run_until_parked();
+}
+
+#[gpui::test]
+async fn only_what_could_not_be_read_is_read_once_core_is_back(cx: &mut TestAppContext) {
+    let mut open = OpenSettings::on(SettingsTab::Engine, cx).await;
+    wait_for(&open.core, open.window, |core| is_read(core) == [true; 3]).await;
+    core_restarts(&mut open);
+    let after_a_restart = open.core.read_with(open.window, |core, _| is_read(core));
+    assert_eq!(after_a_restart, [true; 3]);
+    open.core.update(open.window, |core, _| {
+        core.engine.loaded(Err("Core is starting".into()));
+        core.channels = Some(Err(failure("Core is starting")));
+        core.path.loaded(Err(failure("Core is starting")));
+        assert_eq!(is_read(core), [false; 3]);
+    });
+    core_restarts(&mut open);
+    wait_for(&open.core, open.window, |core| is_read(core) == [true; 3]).await;
+    for asked in [CONFIG, CHANNELS, PATH] {
+        assert_eq!(open.api.calls_to(Method::Get, asked), 1, "{asked}");
+    }
 }
 
 #[gpui::test]
