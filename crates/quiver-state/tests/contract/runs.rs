@@ -47,7 +47,7 @@ pub const CHECKS: &[Check] = &[
     ("output.json", |example| {
         let printed = OutputDto {
             text: "Listening on 8080\n".into(),
-            execution_id: None,
+            execution_id: Some("3f0c9a52-7d1e-4b86-9c1f-5a2be08d6e47".into()),
         };
         assert_reads(example, printed);
     }),

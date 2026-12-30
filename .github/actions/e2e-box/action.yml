@@ -3,7 +3,7 @@ description: 'Runs the end-to-end scenarios in docker/e2e. quiver.desktop is che
 
 inputs:
   core-ref:
-    description: 'The quiver.core the box builds, feature/atlantis if empty'
+    description: 'The quiver.core the box builds, develop if empty'
     default: ''
 
 runs:
@@ -13,7 +13,7 @@ runs:
       uses: actions/checkout@v4
       with:
         repository: rabbytesoftware/quiver.core
-        ref: ${{ inputs.core-ref || 'feature/atlantis' }}
+        ref: ${{ inputs.core-ref || 'develop' }}
         path: quiver.core
 
     - name: Checkout quiver.chat
