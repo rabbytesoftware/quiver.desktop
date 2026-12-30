@@ -4,7 +4,7 @@ use super::*;
 use crate::arrow_details::not_accepted::Refusal;
 use crate::arrow_details::release_variables::{ReleaseFailure, ReleaseResolveErrorKind};
 use crate::core_api::ApiError;
-use crate::domain::ArrowEntry;
+use crate::domain::{ArrowEntry, ArrowState};
 
 const GAME: &str = "github.com/acme/game@stable";
 const THEME: &str = "github.com/acme/plain-theme@stable";
@@ -271,4 +271,47 @@ fn only_a_start_names_another_arrow_as_what_did_not_start() {
     let reason = "Other arrows depend on this arrow.";
     let wanted = press("Couldn't update Game", reason, None);
     assert_eq!(press_of(Action::Update, &needed, None), wanted);
+}
+
+#[test]
+fn an_update_core_still_finishes_is_named_as_the_reason() {
+    use ArrowState::{Outdated, Ready, Running};
+    const FINISHING: &str = "The last update isn't finished yet.";
+    const SAID: &str = "State violation.";
+    let switch = || Action::Switch {
+        to: "nightly".into(),
+    };
+    let wrong_state = |affected: Option<&str>| {
+        let detail = affected.map(|namespace| Box::new(json!({"namespaces": [namespace]})));
+        TryFailure::Failed(Error::Api(ApiError {
+            code: Some("state_violation".into()),
+            detail,
+            ..ApiError::new("state violation", 422)
+        }))
+    };
+    for (action, state, affected, title, reason) in [
+        (Action::Update, Ready, None, "update", FINISHING),
+        (Action::Update, Outdated, None, "update", FINISHING),
+        (switch(), Ready, None, "switch", FINISHING),
+        (switch(), Ready, Some(THEME), "switch", SAID),
+        (Action::Update, Running, None, "update", SAID),
+        (Action::Start, Ready, None, "start", SAID),
+    ] {
+        let row = ArrowEntry {
+            namespace: GAME.into(),
+            state,
+            ..ArrowEntry::default()
+        };
+        let arrow = TriedArrow {
+            namespace: GAME,
+            name: "Game",
+            other_host: None,
+            entries: &[row],
+        };
+        let request = StartRequest::new(HOST, GAME, action);
+        let tr = Translator::default();
+        let told = RefusedPress::of_start(&request, &wrong_state(affected), &arrow, &tr);
+        let title = format!("Couldn't {title} Game");
+        assert_eq!(told, press(&title, reason, None), "{state:?}");
+    }
 }

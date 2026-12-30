@@ -19,6 +19,7 @@ pub const RUN_SHORT: Key = Key::new("tries.failed.short.run");
 pub const UNINSTALL_SHORT: Key = Key::new("tries.failed.short.uninstall");
 pub const EXTENSION_STAYS: Key = Key::new("tries.failed.extensionStays");
 pub const DEPENDENCY: Key = Key::new("tries.failed.dependency");
+pub const LAST_UPDATE_GOES_ON: Key = Key::new("tries.failed.lastUpdateGoesOn");
 pub const NOT_ACCEPTED: Key = Key::new("tries.failed.notAccepted");
 pub const ANOTHER_HOST: Key = Key::new("tries.failed.anotherHost");
 pub const PARENT_MISSING: Key = Key::new("tries.failed.parentMissing");
@@ -52,6 +53,10 @@ pub(in crate::i18n::en) const MESSAGES: &[(Key, Message)] = &[
         Message::Text("{extensions} couldn't be removed"),
     ),
     (DEPENDENCY, Message::Text("{name} couldn't be installed")),
+    (
+        LAST_UPDATE_GOES_ON,
+        Message::Text("The last update isn't finished yet"),
+    ),
     (NOT_ACCEPTED, Message::Text("{parent} doesn't accept it")),
     (ANOTHER_HOST, Message::Text("Another host is in use")),
     (PARENT_MISSING, Message::Text("{parent} isn't installed")),

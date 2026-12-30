@@ -14,6 +14,7 @@ use crate::namespace::name_in;
 use crate::Error;
 
 const MISSING_VALUE: &str = "missing_variable";
+const WRONG_STATE: &str = "state_violation";
 const NEXT: &str = ", ";
 const BETWEEN_SENTENCES: &str = " ";
 
@@ -74,6 +75,20 @@ fn about_another_line(
     }
     let because = Params::new().with("line", line).with("reason", reason);
     tr.t_with(page::BECAUSE, &because)
+}
+
+fn is_still_finishing(
+    tried: &Tried,
+    failure: &TryFailure,
+    arrow: &TriedArrow<'_>,
+) -> bool {
+    let changes_version = matches!(tried, Tried::Action(Action::Update | Action::Switch { .. }));
+    let TryFailure::Failed(Error::Api(answer)) = failure else {
+        return false;
+    };
+    let is_wrong_state = answer.code.as_deref() == Some(WRONG_STATE);
+    let is_about_it = is_wrong_state && answer.affected_arrow().is_none();
+    changes_version && is_about_it && arrow.is_at_rest()
 }
 
 fn service_of<'a>(
@@ -199,6 +214,12 @@ impl RefusedPress {
         tr: &Translator,
     ) -> Self {
         let title = tried.failed_line(arrow.name, tr);
+        if is_still_finishing(tried, failure, arrow) {
+            return Self::saying(
+                title,
+                with_its_end(&tr.t(failed_tries::LAST_UPDATE_GOES_ON)),
+            );
+        }
         let said = reason(failure, arrow, tr);
         let said = match service_of(tried, failure, arrow) {
             Some(service) => about_another_line(failed_tries::START, service, &said, arrow, tr),
