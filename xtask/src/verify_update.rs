@@ -1,12 +1,3 @@
-//! `verify-update --from <old bundle> --to <new bundle>`: the file-level half of "update from the previous
-//! release", runnable without a display (Linux AppImage or the `.tar.gz` fallback).
-//!
-//! It proves, for two real `cargo xtask package linux` outputs: both unpack to the expected layout
-//! (`quiverdesktop`, sidecar `quiver`), neither contains the e2e bridge, the two
-//! builds actually differ, and the `ARROW.md` Linux update step (replace `Quiver.AppImage` in the XDG data
-//! dir, keep it executable) turns the old install into byte-for-byte the new one. It does NOT start the app
-//! or drive the in-app update; that is the box scenario (docs/release-checklist.md).
-
 use crate::args::Args;
 use crate::checksums::sha256_hex;
 use crate::package_layout::EXPECTED_FILES;
@@ -16,7 +7,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Unpacks `bundle` into `dest` and returns the directory holding `usr/bin`.
 fn unpack(
     bundle: &Path,
     dest: &Path,
@@ -71,7 +61,6 @@ fn inspect(
     Ok(sha256_hex(&fs::read(&app)?))
 }
 
-/// The `ARROW.md` update step: place the new asset over `Quiver.AppImage` and make it executable.
 fn replace_install(
     data_home: &Path,
     from: &Path,

@@ -1,13 +1,10 @@
+use serde_json::{json, Value};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::persistence::KeyValueStore;
 
 const KEY_PREFIX: &str = "quiver:self-announced:";
 
-/// The quiver.desktop identities this app's own announces registered on one daemon connection --
-/// the only rows an announce may later forget. A row the user added (a pin, another channel) is
-/// never on it, and core cannot tell the two apart: both are user-installed, and the
-/// `preinstalled:` probe marks either ready on a machine that has the app.
 pub struct AnnouncedRows {
     key: String,
     store: Arc<dyn KeyValueStore>,
@@ -15,8 +12,6 @@ pub struct AnnouncedRows {
 }
 
 impl AnnouncedRows {
-    /// The record for the connection `active_id`. (`None` from the caller when the connection
-    /// cannot be named, so nothing is recorded or forgotten.)
     pub fn open(
         store: Arc<dyn KeyValueStore>,
         active_id: &str,
@@ -63,15 +58,13 @@ impl AnnouncedRows {
         self.write(&ids);
     }
 
-    /// A private mode or a full quota: the announce itself still stands.
     fn write(
         &self,
         ids: &[String],
     ) {
-        if let Ok(raw) = serde_json::to_string(ids) {
-            if let Err(err) = self.store.set(&self.key, &raw) {
-                log::debug!("core-store: announced rows not saved: {err}");
-            }
+        let raw = json!(ids).to_string();
+        if let Err(err) = self.store.set(&self.key, &raw) {
+            log::debug!("core-store: announced rows not saved: {err}");
         }
     }
 }
@@ -80,16 +73,15 @@ fn read(
     store: &dyn KeyValueStore,
     key: &str,
 ) -> Vec<String> {
-    let Ok(Some(raw)) = store.get(key) else {
+    let kept = store.get(key).unwrap_or_else(|err| {
+        log::debug!("core-store: announced rows not read: {err}");
+        None
+    });
+    let Some(Ok(Value::Array(items))) = kept.map(|raw| serde_json::from_str(&raw)) else {
         return vec![];
     };
-    match serde_json::from_str::<serde_json::Value>(&raw) {
-        Ok(serde_json::Value::Array(items)) => items
-            .into_iter()
-            .filter_map(|i| i.as_str().map(str::to_string))
-            .collect(),
-        _ => vec![],
-    }
+    let identities = items.iter().filter_map(Value::as_str);
+    identities.map(str::to_owned).collect()
 }
 
 #[cfg(test)]

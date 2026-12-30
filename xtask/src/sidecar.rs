@@ -1,10 +1,3 @@
-//! `fetch-sidecar`: downloads the quiver.core release binary the app ships beside it.
-//!
-//! Honours `core-version.local` (first non-comment line pins an exact release tag, seeded from
-//! `core-version.local.example` like the Makefile did); otherwise resolves the `stable` channel named in
-//! `installer/core-channels.json`. Output: `target/sidecar/<triple>/quiver[.exe]`, the file name the app
-//! looks for next to its executable.
-
 use crate::args::Args;
 use crate::core_version::resolve_channel;
 use crate::{gh, target};
@@ -13,17 +6,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const LOCAL_PIN: &str = "core-version.local";
-const LOCAL_PIN_EXAMPLE: &str = "core-version.local.example";
 const CHANNELS_FILE: &str = "installer/core-channels.json";
 
-/// Where the sidecar for `triple` is kept.
 pub fn sidecar_path(triple: &str) -> PathBuf {
     Path::new("target/sidecar")
         .join(triple)
         .join(format!("quiver{}", target::exe_suffix(triple)))
 }
 
-/// The first line of the pin file that is neither a comment nor blank.
 pub fn parse_pin(text: &str) -> Option<String> {
     text.lines()
         .map(str::trim)
@@ -32,11 +22,11 @@ pub fn parse_pin(text: &str) -> Option<String> {
 }
 
 fn local_pin() -> Result<Option<String>> {
-    let pin = Path::new(LOCAL_PIN);
-    if !pin.exists() && Path::new(LOCAL_PIN_EXAMPLE).exists() {
-        fs::copy(LOCAL_PIN_EXAMPLE, pin)?;
+    if !Path::new(LOCAL_PIN).exists() {
+        return Ok(None);
     }
-    Ok(fs::read_to_string(pin).ok().and_then(|t| parse_pin(&t)))
+    let text = fs::read_to_string(LOCAL_PIN).with_context(|| format!("reading {LOCAL_PIN}"))?;
+    Ok(parse_pin(&text))
 }
 
 fn stable_channel() -> Result<String> {
@@ -49,7 +39,6 @@ fn stable_channel() -> Result<String> {
     }
 }
 
-/// The quiver.core tag to ship: the local pin, else the newest on the stable channel.
 pub fn core_tag() -> Result<String> {
     if let Some(pin) = local_pin()? {
         println!("using locally pinned quiver.core version {pin} (from {LOCAL_PIN})");

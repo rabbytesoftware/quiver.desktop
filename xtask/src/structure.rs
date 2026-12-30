@@ -1,11 +1,7 @@
-//! Dependency-direction check: nothing below `quiver-ui` may depend on `gpui`, and no new crate may
-//! depend on `tauri`. Reads `cargo metadata` so it also catches transitive declarations in manifests.
-
 use anyhow::{bail, Context, Result};
 use serde_json::Value;
 use std::process::Command;
 
-/// Crates that must stay free of any GPUI dependency.
 const NO_GPUI: &[&str] = &[
     "quiver-core-client",
     "quiver-state",
@@ -15,7 +11,6 @@ const NO_GPUI: &[&str] = &[
     "quiver-theme",
 ];
 const FORBIDDEN: &[&str] = &["gpui", "gpui-component", "tauri"];
-/// The internal edges each no-GPUI crate may have.
 const ALLOWED_INTERNAL: &[(&str, &[&str])] = &[
     ("quiver-theme", &[]),
     ("quiver-platform", &[]),
@@ -29,11 +24,28 @@ const ALLOWED_INTERNAL: &[(&str, &[&str])] = &[
             "quiver-release",
             "quiver-arrow-host",
             "quiver-platform",
+            "quiver-theme",
         ],
     ),
 ];
 
 pub fn check_dependency_direction() -> Result<()> {
+    let meta = workspace_metadata()?;
+    let packages = meta["packages"]
+        .as_array()
+        .context("no packages in metadata")?;
+    let violations: Vec<String> = packages.iter().flat_map(violations_of).collect();
+    if !violations.is_empty() {
+        bail!(
+            "dependency direction violations:\n  {}",
+            violations.join("\n  ")
+        );
+    }
+    println!("check-deps: ok ({} crates)", packages.len());
+    Ok(())
+}
+
+fn workspace_metadata() -> Result<Value> {
     let out = Command::new("cargo")
         .args(["metadata", "--format-version", "1", "--no-deps"])
         .output()?;
@@ -43,45 +55,56 @@ pub fn check_dependency_direction() -> Result<()> {
             String::from_utf8_lossy(&out.stderr)
         );
     }
-    let meta: Value = serde_json::from_slice(&out.stdout)?;
-    let packages = meta["packages"]
-        .as_array()
-        .context("no packages in metadata")?;
-    let mut violations = Vec::new();
-    for pkg in packages {
-        let name = pkg["name"].as_str().unwrap_or_default();
-        if !name.starts_with("quiver-") && name != "xtask" {
-            continue;
-        }
-        let deps: Vec<&str> = pkg["dependencies"]
-            .as_array()
-            .map(|d| d.iter().filter_map(|x| x["name"].as_str()).collect())
-            .unwrap_or_default();
-        for dep in &deps {
-            if FORBIDDEN.contains(dep) && NO_GPUI.contains(&name) {
-                violations.push(format!(
-                    "{name} depends on `{dep}` (only quiver-ui and quiver-app may use GPUI)"
-                ));
-            }
-            if *dep == "tauri" || dep.starts_with("tauri-") {
-                violations.push(format!("{name} depends on `{dep}` (Tauri is gone)"));
-            }
-            if let Some((_, allowed)) = ALLOWED_INTERNAL.iter().find(|(n, _)| *n == name) {
-                if dep.starts_with("quiver-") && !allowed.contains(dep) {
-                    violations.push(format!(
-                        "{name} -> {dep} points the wrong way (allowed: {allowed:?})"
-                    ));
-                }
-            }
-        }
+    Ok(serde_json::from_slice(&out.stdout)?)
+}
+
+fn violations_of(package: &Value) -> Vec<String> {
+    let name = package["name"].as_str().unwrap_or_default();
+    if !name.starts_with("quiver-") && name != "xtask" {
+        return Vec::new();
     }
-    if violations.is_empty() {
-        println!("check-deps: ok ({} crates)", packages.len());
-        Ok(())
-    } else {
-        bail!(
-            "dependency direction violations:\n  {}",
-            violations.join("\n  ")
-        )
-    }
+    let dependencies = package["dependencies"].as_array().into_iter().flatten();
+    let names = dependencies.filter_map(|dependency| dependency["name"].as_str());
+    names
+        .flat_map(|dependency| faults_of(name, dependency))
+        .collect()
+}
+
+fn faults_of(
+    name: &str,
+    dependency: &str,
+) -> impl Iterator<Item = String> {
+    let faults = [
+        gpui_below_the_ui(name, dependency),
+        another_framework(name, dependency),
+        wrong_direction(name, dependency),
+    ];
+    faults.into_iter().flatten()
+}
+
+fn gpui_below_the_ui(
+    name: &str,
+    dependency: &str,
+) -> Option<String> {
+    let is_forbidden = FORBIDDEN.contains(&dependency) && NO_GPUI.contains(&name);
+    is_forbidden.then(|| {
+        format!("{name} depends on `{dependency}` (only quiver-ui and quiver-app may use GPUI)")
+    })
+}
+
+fn another_framework(
+    name: &str,
+    dependency: &str,
+) -> Option<String> {
+    let is_forbidden = dependency == "tauri" || dependency.starts_with("tauri-");
+    is_forbidden.then(|| format!("{name} depends on `{dependency}` (the app is built on GPUI)"))
+}
+
+fn wrong_direction(
+    name: &str,
+    dependency: &str,
+) -> Option<String> {
+    let (_, allowed) = ALLOWED_INTERNAL.iter().find(|(from, _)| *from == name)?;
+    let is_wrong = dependency.starts_with("quiver-") && !allowed.contains(&dependency);
+    is_wrong.then(|| format!("{name} -> {dependency} points the wrong way (allowed: {allowed:?})"))
 }

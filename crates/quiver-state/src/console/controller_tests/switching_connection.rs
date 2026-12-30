@@ -7,11 +7,11 @@ fn starts_clean_stops_the_stream_and_cancels_what_is_running() {
     rig.deliver(0, log(1, "a"));
     rig.flush();
     rig.submit("install x");
-    assert_eq!(rig.c.state.running, 1);
+    assert_eq!(rig.c.runs.len(), 1);
     rig.sync("remote", true);
     assert!(rig.sockets[0].2);
     assert!(rig.execs[0].2);
-    assert_eq!(rig.c.state.running, 0);
+    assert_eq!(rig.c.runs.len(), 0);
     assert!(rig.c.state.entries.is_empty());
     assert_eq!(rig.c.state.cursor, None);
     assert_eq!(rig.c.state.connection_id.as_deref(), Some("remote"));

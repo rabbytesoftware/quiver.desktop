@@ -1,10 +1,6 @@
-//! Inserting the shim script into an arrow's HTML.
-
 const TAG: &[u8] = br#"<script src="/__arrow/shim.js"></script>"#;
+const ENDS_A_NAME: &[u8] = b">/ \t\n\r";
 
-/// Inserts the shim `<script>` as early as possible: right after `<head ...>`,
-/// else after `<html ...>`, else after the doctype, else at the start. The
-/// match is on the whole tag name, so `<header>` is never taken for `<head>`.
 pub fn inject_shim(html: &[u8]) -> Vec<u8> {
     let lower: Vec<u8> = html.iter().map(u8::to_ascii_lowercase).collect();
     let at = open_tag_end(&lower, b"<head")
@@ -19,22 +15,21 @@ pub fn inject_shim(html: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Index just past the `>` of the first `name` tag whose name ends there.
 fn open_tag_end(
     lower: &[u8],
     name: &[u8],
 ) -> Option<usize> {
     let mut from = 0;
-    while let Some(rel) = find(&lower[from..], name) {
-        let start = from + rel;
-        let after = start + name.len();
-        match lower.get(after) {
-            Some(b'>') | Some(b'/') | Some(b' ') | Some(b'\t') | Some(b'\n') | Some(b'\r') => {
-                let close = lower[after..].iter().position(|&b| b == b'>')?;
-                return Some(after + close + 1);
-            }
-            _ => from = after,
+    while let Some(start) = find(&lower[from..], name) {
+        let after = from + start + name.len();
+        if lower
+            .get(after)
+            .is_some_and(|next| ENDS_A_NAME.contains(next))
+        {
+            let close = lower[after..].iter().position(|&b| b == b'>')?;
+            return Some(after + close + 1);
         }
+        from = after;
     }
     None
 }
@@ -74,7 +69,6 @@ mod tests {
         assert!(out.contains("<HEAD lang=\"en\"><script src=\"/__arrow/shim.js\"></script><meta>"));
     }
 
-    /// `<header>` starts with `<head` but is body content.
     #[test]
     fn a_header_element_is_not_a_head() {
         let out = s(inject_shim(b"<html><body><header>h</header></body></html>"));

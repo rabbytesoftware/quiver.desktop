@@ -46,7 +46,6 @@ fn invalid_utf8_is_replaced_not_fatal() {
 fn an_oversize_line_is_replaced_by_a_marker_and_the_stream_recovers() {
     let mut s = NdjsonSplitter::new();
     let big = vec![b'x'; MAX_FRAME_BYTES + 10];
-    // No newline yet: the splitter must already have stopped buffering.
     assert!(s.push(&big).is_empty());
     assert!(s.tail.is_empty(), "memory must stay bounded");
     let lines = s.push(b"more\nnext\n");
@@ -73,5 +72,3 @@ fn an_oversize_line_cut_off_by_the_end_of_the_stream_is_marked() {
     assert!(s.push(&vec![b'x'; MAX_FRAME_BYTES + 1]).is_empty());
     assert!(s.finish().unwrap().contains("too long"));
 }
-
-// --- run_exec -----------------------------------------------------------

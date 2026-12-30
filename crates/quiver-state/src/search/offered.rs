@@ -1,84 +1,244 @@
-//! Which facet chips the results screen offers.
+mod facet_column;
 
-use super::narrow::{facets_for, Facet, FacetKind, Selection};
-use crate::domain::SearchEntry;
+use std::collections::BTreeMap;
+
+use super::narrow::{count_values, Facet, FacetKind, Selection};
+use crate::domain::{AcceptedType, SearchEntry};
+
+pub use facet_column::FacetColumn;
 
 const HOSTS: usize = 4;
 const TAGS: usize = 12;
+const RESULTS_A_TAG_MUST_LEAVE_OUT: usize = 2;
 
-/// Below this the answer is readable as it stands and the row is just chrome.
-const MIN_TO_NARROW: usize = 4;
-
-/// Every host and (all but one-of-a-kind) tag of the whole answer, as the old results header offered
-/// them, host counts included even when every result carries the host. A chosen facet stays so it can
-/// be unchosen.
 pub fn offered_facets(
     answer: &[SearchEntry],
-    _selection: &Selection,
-) -> Vec<(FacetKind, Facet)> {
-    if answer.len() < MIN_TO_NARROW {
-        return Vec::new();
+    accepts: &[AcceptedType],
+    asked_hosts: &[&str],
+    selection: &Selection,
+) -> FacetColumn {
+    FacetColumn {
+        types: types(answer, accepts, selection),
+        tags: tags(answer, selection),
+        hosts: hosts(answer, asked_hosts, selection),
     }
-    [(FacetKind::Host, HOSTS), (FacetKind::Tag, TAGS)]
-        .into_iter()
-        .flat_map(|(kind, take)| {
-            facets_for(answer, kind, take)
-                .into_iter()
-                .map(move |f| (kind, f))
+}
+
+fn types(
+    answer: &[SearchEntry],
+    accepts: &[AcceptedType],
+    selection: &Selection,
+) -> Vec<Facet> {
+    let counts = count_values(answer, FacetKind::Type);
+    accepts
+        .iter()
+        .map(|accepted| Facet {
+            value: accepted.key.clone(),
+            label: accepted.plural.clone(),
+            count: counts.get(accepted.key.as_str()).copied().unwrap_or(0),
+            is_chosen: selection.has(FacetKind::Type, &accepted.key),
         })
         .collect()
+}
+
+fn tags(
+    answer: &[SearchEntry],
+    selection: &Selection,
+) -> Vec<Facet> {
+    let mut counts = count_values(answer, FacetKind::Tag);
+    counts.retain(|tag, count| {
+        let tells_apart = *count + RESULTS_A_TAG_MUST_LEAVE_OUT <= answer.len();
+        tells_apart || selection.has(FacetKind::Tag, tag)
+    });
+    most_common(counts, TAGS, FacetKind::Tag, selection)
+}
+
+fn hosts(
+    answer: &[SearchEntry],
+    asked: &[&str],
+    selection: &Selection,
+) -> Vec<Facet> {
+    let mut counts = count_values(answer, FacetKind::Host);
+    if counts.is_empty() {
+        counts = asked.iter().map(|host| (*host, 0)).collect();
+    }
+    most_common(counts, HOSTS, FacetKind::Host, selection)
+}
+
+fn most_common<'a>(
+    mut counts: BTreeMap<&'a str, usize>,
+    take: usize,
+    kind: FacetKind,
+    selection: &'a Selection,
+) -> Vec<Facet> {
+    for chosen in selection.chosen(kind) {
+        counts.entry(chosen).or_insert(0);
+    }
+    let mut facets: Vec<Facet> = counts
+        .into_iter()
+        .map(|(value, count)| Facet {
+            value: value.to_owned(),
+            label: value.to_owned(),
+            count,
+            is_chosen: selection.has(kind, value),
+        })
+        .collect();
+    facets.sort_by_key(|facet| (std::cmp::Reverse(facet.count), facet.value.to_lowercase()));
+    let (mut shown, rest) = split_at_most(facets, take);
+    shown.extend(rest.into_iter().filter(|facet| facet.is_chosen));
+    shown
+}
+
+fn split_at_most(
+    mut facets: Vec<Facet>,
+    take: usize,
+) -> (Vec<Facet>, Vec<Facet>) {
+    let rest = facets.split_off(take.min(facets.len()));
+    (facets, rest)
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::relevance::fixtures::entry;
     use super::*;
+    use crate::domain::Extends;
 
     fn tagged(
-        ns: &str,
+        namespace: &str,
         tags: &[&str],
     ) -> SearchEntry {
         SearchEntry {
-            tags: tags.iter().map(|t| (*t).into()).collect(),
-            ..entry(ns, ns)
+            tags: tags.iter().map(|tag| (*tag).into()).collect(),
+            ..entry(namespace, namespace)
+        }
+    }
+
+    fn facet(
+        value: &str,
+        count: usize,
+    ) -> Facet {
+        Facet {
+            value: value.into(),
+            label: value.into(),
+            count,
+            is_chosen: false,
+        }
+    }
+
+    fn chosen(
+        value: &str,
+        count: usize,
+    ) -> Facet {
+        Facet {
+            is_chosen: true,
+            ..facet(value, count)
+        }
+    }
+
+    fn offered(
+        answer: &[SearchEntry],
+        selection: &Selection,
+    ) -> FacetColumn {
+        offered_facets(answer, &[], &["github.com"], selection)
+    }
+
+    #[test]
+    fn a_tag_on_every_result_or_all_but_one_is_not_offered_unless_chosen() {
+        let answer = [
+            tagged("github.com/a/one", &["server", "java"]),
+            tagged("github.com/b/two", &["server", "Proxy"]),
+            tagged("github.com/c/three", &["server"]),
+            tagged("codeberg.org/d/four", &["Proxy"]),
+        ];
+        let hosts = vec![facet("github.com", 3), facet("codeberg.org", 1)];
+        for (selected, tags) in [
+            (vec![], vec![facet("Proxy", 2), facet("java", 1)]),
+            (
+                vec!["server".to_owned()],
+                vec![chosen("server", 3), facet("Proxy", 2), facet("java", 1)],
+            ),
+        ] {
+            let selection = Selection {
+                tag: selected,
+                ..Selection::default()
+            };
+            assert_eq!(
+                offered(&answer, &selection),
+                FacetColumn {
+                    types: vec![],
+                    tags,
+                    hosts: hosts.clone(),
+                }
+            );
         }
     }
 
     #[test]
-    fn a_short_answer_offers_nothing_to_narrow() {
-        let answer = [tagged("github.com/a/x", &[]), tagged("gitlab.com/b/y", &[])];
-        assert!(offered_facets(&answer, &Selection::default()).is_empty());
-    }
-
-    #[test]
-    fn a_host_every_result_carries_is_still_offered_with_its_count() {
-        let answer: Vec<_> = (0..4)
-            .map(|i| tagged(&format!("github.com/a/x{i}"), &[]))
-            .collect();
-        let offered = offered_facets(&answer, &Selection::default());
-        assert_eq!(offered.len(), 1);
-        assert_eq!(offered[0].1.count, 4);
-    }
-
-    #[test]
-    fn a_second_host_makes_hosts_a_choice_and_a_selected_one_stays() {
-        let answer = [
-            tagged("github.com/a/x", &[]),
-            tagged("gitlab.com/b/y", &[]),
-            tagged("github.com/c/z", &[]),
-            tagged("github.com/d/w", &[]),
-        ];
-        let offered = offered_facets(&answer, &Selection::default());
-        assert_eq!(offered.len(), 2);
-        let narrowed = Selection {
-            host: vec!["github.com".into()],
+    fn four_sources_and_twelve_tags_at_most_and_what_is_chosen_stays() {
+        let tags: Vec<String> = (10..30).map(|n| format!("t{n}")).collect();
+        let tags: Vec<&str> = tags.iter().map(String::as_str).collect();
+        let mut answer = vec![tagged("h0.com/a/x", &tags)];
+        answer.extend((1..6).map(|n| tagged(&format!("h{n}.com/a/x"), &[])));
+        let selection = Selection {
+            tag: vec!["t29".into()],
+            host: vec!["h5.com".into(), "gone.com".into()],
             ..Selection::default()
         };
-        let kept = offered_facets(&answer, &narrowed);
+        let mut expected_tags: Vec<Facet> = (10..22).map(|n| facet(&format!("t{n}"), 1)).collect();
+        expected_tags.push(chosen("t29", 1));
+        let mut expected_hosts: Vec<Facet> =
+            (0..4).map(|n| facet(&format!("h{n}.com"), 1)).collect();
+        expected_hosts.extend([chosen("h5.com", 1), chosen("gone.com", 0)]);
         assert_eq!(
-            kept.len(),
-            2,
-            "the facets come from the whole answer, so a chosen one never leaves"
+            offered(&answer, &selection),
+            FacetColumn {
+                types: vec![],
+                tags: expected_tags,
+                hosts: expected_hosts,
+            }
+        );
+    }
+
+    #[test]
+    fn the_sources_asked_show_even_when_nothing_matched() {
+        assert_eq!(
+            offered(&[], &Selection::default()),
+            FacetColumn {
+                hosts: vec![facet("github.com", 0)],
+                ..FacetColumn::default()
+            }
+        );
+    }
+
+    #[test]
+    fn the_types_are_the_apps_own_in_its_own_order() {
+        let accepts = [("theme", "Themes"), ("tool", "Tools")].map(|(key, plural)| AcceptedType {
+            key: key.into(),
+            label: key.into(),
+            plural: plural.into(),
+        });
+        let selection = Selection {
+            extension_type: Some("tool".into()),
+            ..Selection::default()
+        };
+        let answer = [SearchEntry {
+            extends: Some(Extends {
+                namespace: "github.com/x/app".into(),
+                extension_type: "tool".into(),
+            }),
+            ..entry("github.com/a/one", "One")
+        }];
+        let offered = offered_facets(&answer, &accepts, &[], &selection);
+        let labelled = |facet: Facet, label: &str| Facet {
+            label: label.into(),
+            ..facet
+        };
+        assert_eq!(
+            offered.types,
+            [
+                labelled(facet("theme", 0), "Themes"),
+                labelled(chosen("tool", 1), "Tools")
+            ]
         );
     }
 }

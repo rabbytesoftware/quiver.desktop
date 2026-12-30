@@ -1,20 +1,18 @@
-//! Running one command against the daemon's exec route and relaying its frames.
-
 use std::time::Duration;
 
 use ::http::Request;
 
+use super::check_line;
 use super::splitter::NdjsonSplitter;
-use crate::bridge::FrameSink;
-use crate::transport::Transport;
+use crate::console::FrameSink;
+use crate::transport::{StreamResponse, Transport};
 
-/// The exec route.
 const EXEC_PATH: &str = "/v0/console/exec";
+const ENDED_EARLY: &str = "the connection ended before the command finished";
+const OK: u16 = 200;
 
-/// How much of an error response body is read to find its message.
 pub(super) const MAX_ERROR_BODY_BYTES: usize = 64 * 1024;
 
-/// `{"type":"error",...}`: a failure that is not the command's own exit.
 pub(super) fn error_frame(
     status: u16,
     message: &str,
@@ -22,8 +20,6 @@ pub(super) fn error_frame(
     serde_json::json!({"type": "error", "status": status, "message": message}).to_string()
 }
 
-/// The daemon's message out of a non-streaming error body
-/// (`{"success":false,"error":"..."}`), falling back to the bare status.
 fn error_message(
     status: u16,
     body: &[u8],
@@ -43,9 +39,6 @@ fn is_exit_frame(line: &str) -> bool {
 }
 
 fn exec_request(line: &str) -> Request<Vec<u8>> {
-    // Neither step can fail: a JSON object of one string always serialises, and the
-    // builder is given a fixed method, a well-formed URI and valid header names.
-    // The error arms exist so that no panic path is left in.
     let body = serde_json::to_vec(&serde_json::json!({ "line": line })).unwrap_or_default();
     Request::builder()
         .method("POST")
@@ -56,63 +49,50 @@ fn exec_request(line: &str) -> Request<Vec<u8>> {
         .unwrap_or_else(|_| Request::new(Vec::new()))
 }
 
-/// Run `line` on `transport`, pushing every frame to `sink`, until the
-/// command exits or the connection ends.
-///
-/// The whole of the exec path, so it can be driven
-/// against a real server or a stand-in transport.
 pub async fn run_exec<S: FrameSink>(
     transport: &dyn Transport,
     line: &str,
     sink: &S,
     deadline: Duration,
 ) {
+    if let Err(err) = check_line(line) {
+        return sink.send(error_frame(0, &err.to_string()));
+    }
     let request = exec_request(line);
     let mut response = match transport.request_stream(request, deadline).await {
-        Ok(r) => r,
-        Err(e) => return sink.send(error_frame(0, &e.to_string())),
+        Ok(response) => response,
+        Err(error) => return sink.send(error_frame(0, &error.to_string())),
     };
-
-    if response.status != 200 {
-        let mut body = Vec::new();
-        while let Some(Ok(chunk)) = response.chunks.recv().await {
-            body.extend_from_slice(&chunk);
-            if body.len() > MAX_ERROR_BODY_BYTES {
-                break;
-            }
-        }
-        return sink.send(error_frame(
-            response.status,
-            &error_message(response.status, &body),
-        ));
+    if response.status != OK {
+        return sink.send(refusal(response).await);
     }
 
+    let mut has_exited = false;
+    let mut hand_on = |frame: String| {
+        has_exited |= is_exit_frame(&frame);
+        sink.send(frame);
+    };
     let mut splitter = NdjsonSplitter::new();
-    let mut exited = false;
-    let mut failure: Option<String> = None;
+    let mut why = ENDED_EARLY.to_owned();
     while let Some(chunk) = response.chunks.recv().await {
-        match chunk {
-            Ok(bytes) => {
-                for frame in splitter.push(&bytes) {
-                    exited |= is_exit_frame(&frame);
-                    sink.send(frame);
-                }
-            }
-            Err(e) => {
-                failure = Some(e.to_string());
-                break;
-            }
-        }
-    }
-    if let Some(last) = splitter.finish() {
-        exited |= is_exit_frame(&last);
-        sink.send(last);
-    }
-    if !exited {
-        let why = match failure {
-            Some(why) => why,
-            None => "the connection ended before the command finished".into(),
+        let Ok(bytes) = chunk.map_err(|error| why = error.to_string()) else {
+            break;
         };
+        splitter.push(&bytes).into_iter().for_each(&mut hand_on);
+    }
+    splitter.finish().into_iter().for_each(&mut hand_on);
+    if !has_exited {
         sink.send(error_frame(0, &why));
     }
+}
+
+async fn refusal(mut response: StreamResponse) -> String {
+    let mut body = Vec::new();
+    while body.len() <= MAX_ERROR_BODY_BYTES {
+        let Some(Ok(chunk)) = response.chunks.recv().await else {
+            break;
+        };
+        body.extend_from_slice(&chunk);
+    }
+    error_frame(response.status, &error_message(response.status, &body))
 }

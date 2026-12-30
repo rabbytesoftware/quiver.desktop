@@ -1,0 +1,14 @@
+pub(crate) mod arrow_icon;
+pub(crate) mod assets;
+pub(crate) mod avatar;
+pub(crate) mod decoding;
+pub(crate) mod dot_pattern;
+pub(crate) mod failed_pictures;
+pub(crate) mod icon;
+pub(crate) mod icon_name;
+pub(crate) mod measured;
+pub(crate) mod photo;
+pub(crate) mod picture_file;
+pub(crate) mod picture_progress;
+pub(crate) mod rasters;
+pub(crate) mod shipped_picture;

@@ -1,11 +1,7 @@
-//! The tiny observable layer: shared state plus a revision a view can subscribe to.
-
 use std::sync::{Arc, PoisonError, RwLock};
 
 use tokio::sync::watch;
 
-/// Shared state behind an `Arc<RwLock<T>>`. Every [`Store::update`] bumps a revision counter that
-/// [`Store::subscribe`] receivers observe, so a GPUI view can re-render on change.
 pub struct Store<T> {
     value: Arc<RwLock<T>>,
     revision: Arc<watch::Sender<u64>>,
@@ -35,7 +31,6 @@ impl<T> Store<T> {
         }
     }
 
-    /// Reads through a closure, so no lock guard escapes.
     pub fn read<R>(
         &self,
         f: impl FnOnce(&T) -> R,
@@ -43,7 +38,6 @@ impl<T> Store<T> {
         f(&self.value.read().unwrap_or_else(PoisonError::into_inner))
     }
 
-    /// Mutates and notifies subscribers.
     pub fn update<R>(
         &self,
         f: impl FnOnce(&mut T) -> R,
@@ -53,8 +47,6 @@ impl<T> Store<T> {
         out
     }
 
-    /// Mutates WITHOUT notifying: for a caller that decides afterwards, with [`Store::notify`], whether anything
-    /// observable changed (a poll that returns what the views already show must not repaint the window).
     pub fn update_quiet<R>(
         &self,
         f: impl FnOnce(&mut T) -> R,
@@ -62,12 +54,10 @@ impl<T> Store<T> {
         f(&mut self.value.write().unwrap_or_else(PoisonError::into_inner))
     }
 
-    /// Wakes subscribers without touching the value.
     pub fn notify(&self) {
         self.revision.send_modify(|r| *r += 1);
     }
 
-    /// Replaces the value and notifies subscribers.
     pub fn set(
         &self,
         value: T,
@@ -79,7 +69,6 @@ impl<T> Store<T> {
         *self.revision.borrow()
     }
 
-    /// A receiver that changes every time the state does.
     pub fn subscribe(&self) -> watch::Receiver<u64> {
         self.revision.subscribe()
     }

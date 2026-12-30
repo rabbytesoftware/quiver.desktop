@@ -1,10 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-use crate::domain::{ArrowOrigin, InferenceConfidence};
+use super::known_start::KnownStart;
+use crate::domain::{AcceptedType, ArrowOrigin, Extends, InferenceConfidence};
 
-/// One cached catalog row, keyed by `(connection_id, namespace)`. `origin`/`confidence` are absent
-/// on a row cached before quiver.core reported them, which reads as declared.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ArrowCatalogRecord {
     #[serde(rename = "connectionId")]
     pub connection_id: String,
@@ -21,4 +20,25 @@ pub struct ArrowCatalogRecord {
     pub origin: Option<ArrowOrigin>,
     #[serde(default)]
     pub confidence: Option<InferenceConfidence>,
+    #[serde(default)]
+    pub host_confidence: Option<InferenceConfidence>,
+    #[serde(default)]
+    pub extends: Option<Extends>,
+    #[serde(default)]
+    pub accepts: Vec<AcceptedType>,
+    #[serde(default)]
+    pub parent: Option<String>,
+    #[serde(default)]
+    pub compatible_os: Vec<String>,
+    #[serde(default)]
+    pub stars: Option<u64>,
+    #[serde(default)]
+    pub start: Option<KnownStart>,
+}
+
+impl ArrowCatalogRecord {
+    pub fn startable(&self) -> Option<bool> {
+        let start = self.start.as_ref()?;
+        (start.version == self.version).then_some(start.can_start)
+    }
 }

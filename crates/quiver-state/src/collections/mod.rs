@@ -1,43 +1,31 @@
-//! The full Collections view that "View all N collections" on Home leads to (port of
-//! `src/features/collections`). The count and install state live in the tile's status badge.
+mod collections_page;
+mod media;
 
 use crate::domain::CollectionListItem;
-use crate::i18n::{en::design, Params, Translator};
+use crate::i18n::{en::design, Translator};
 
-/// "3 arrows · all installed" when every member is in the library, else "3 arrows". `installed_members`
-/// is what the view layer knows of the catalog; `None` means it does not know.
-pub fn collection_badge_label(
+pub use collections_page::{collection_cards, CollectionsPage};
+pub use media::KnownMedia;
+
+fn collection_badge_label(
     tr: &Translator,
     arrow_count: usize,
-    installed_members: Option<usize>,
 ) -> String {
-    if arrow_count > 0 && installed_members == Some(arrow_count) {
-        tr.t_with(
-            design::COLLECTION_ALL_INSTALLED,
-            &Params::count(arrow_count),
-        )
-    } else {
-        tr.t_count(design::COLLECTION_ARROWS, arrow_count)
-    }
+    tr.t_count(design::COLLECTION_ARROWS, arrow_count)
 }
 
-/// Followed collections, by name.
 pub fn sorted_collections(collections: &[CollectionListItem]) -> Vec<CollectionListItem> {
     let mut sorted = collections.to_vec();
-    sorted.sort_by(|a, b| {
-        a.name
-            .to_lowercase()
-            .cmp(&b.name.to_lowercase())
-            .then_with(|| a.name.cmp(&b.name))
-    });
+    sorted.sort_by_key(|collection| (collection.name.to_lowercase(), collection.name.clone()));
     sorted
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::CollectionMedia;
 
-    fn item(name: &str) -> CollectionListItem {
+    pub(super) fn item(name: &str) -> CollectionListItem {
         CollectionListItem {
             namespace: format!("github.com/x/{name}"),
             name: name.into(),
@@ -45,20 +33,15 @@ mod tests {
             tags: vec![],
             followed: true,
             arrow_count: 1,
+            media: CollectionMedia::default(),
         }
     }
 
     #[test]
-    fn the_badge_says_what_is_inside_and_whether_you_have_it() {
+    fn the_badge_counts_what_is_inside() {
         let tr = Translator::default();
-        assert_eq!(
-            collection_badge_label(&tr, 3, Some(3)),
-            "3 arrows · all installed"
-        );
-        assert_eq!(collection_badge_label(&tr, 3, Some(1)), "3 arrows");
-        assert_eq!(collection_badge_label(&tr, 3, None), "3 arrows");
-        assert_eq!(collection_badge_label(&tr, 1, Some(0)), "1 arrow");
-        assert_eq!(collection_badge_label(&tr, 0, Some(0)), "0 arrows");
+        let labels = [0, 1, 3].map(|count| collection_badge_label(&tr, count));
+        assert_eq!(labels, ["0 arrows", "1 arrow", "3 arrows"]);
     }
 
     #[test]

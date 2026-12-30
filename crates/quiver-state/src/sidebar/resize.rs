@@ -1,48 +1,100 @@
-use crate::shell::{normalise_width, SidebarSide};
+mod key_step;
+mod resize_drag;
 
-pub const NUDGE: f64 = 8.0;
+use crate::shell::{widest_in, ShellSettings, SIDEBAR_MIN};
 
-/// The width a drag of `dx` pixels from `from` lands on. Dragging towards the content grows the rail
-/// whichever edge it sits on, so the right-hand rail inverts the delta.
-pub fn width_after(
-    side: SidebarSide,
-    dx: f64,
-    from: f64,
-) -> f64 {
-    let signed = if side == SidebarSide::Left { dx } else { -dx };
-    normalise_width(Some(from + signed))
+pub use key_step::KeyStep;
+pub use resize_drag::ResizeDrag;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ResizeKey {
+    Left,
+    Right,
+    Home,
+    End,
+    Enter,
 }
 
-/// The pixel delta of an arrow key on the separator; the side inversion happens in [`width_after`].
-pub fn nudge_for_key(key: &str) -> Option<f64> {
-    match key {
-        "ArrowLeft" => Some(-NUDGE),
-        "ArrowRight" => Some(NUDGE),
-        _ => None,
+impl ResizeKey {
+    pub fn read(key: &str) -> Option<Self> {
+        match key {
+            "left" => Some(Self::Left),
+            "right" => Some(Self::Right),
+            "home" => Some(Self::Home),
+            "end" => Some(Self::End),
+            "enter" => Some(Self::Enter),
+            _ => None,
+        }
+    }
+
+    pub fn width_after(
+        self,
+        step: KeyStep,
+        shell: &ShellSettings,
+        window_width: f64,
+    ) -> f64 {
+        let current = shell.docked_width(window_width);
+        let widest = widest_in(window_width);
+        let moved = match self {
+            Self::Home => return 0.0,
+            Self::End => return widest,
+            Self::Enter if current > 0.0 => return 0.0,
+            Self::Enter => return shell.sidebar_width.min(widest),
+            Self::Left => -step.pixels(),
+            Self::Right => step.pixels(),
+        };
+        let target = current + moved * shell.sidebar_side.growth_sign();
+        if target < 0.0 {
+            return 0.0;
+        }
+        target.clamp(SIDEBAR_MIN, widest)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shell::{SIDEBAR_MAX, SIDEBAR_MIN};
+    use crate::shell::{SidebarPresence, SidebarSide};
 
     #[test]
-    fn a_left_rail_grows_with_the_pointer_and_a_right_rail_against_it() {
-        assert_eq!(width_after(SidebarSide::Left, 20.0, 240.0), 260.0);
-        assert_eq!(width_after(SidebarSide::Right, 20.0, 240.0), 220.0);
+    fn a_key_moves_the_edge_by_sixteen_or_with_shift_by_sixty_four() {
+        for (key, step, side, expected) in [
+            ("right", KeyStep::Fine, SidebarSide::Left, 316.0),
+            ("left", KeyStep::Fine, SidebarSide::Left, 284.0),
+            ("left", KeyStep::Fine, SidebarSide::Right, 316.0),
+            ("right", KeyStep::Coarse, SidebarSide::Left, 364.0),
+            ("left", KeyStep::Coarse, SidebarSide::Left, 250.0),
+            ("home", KeyStep::Fine, SidebarSide::Left, 0.0),
+            ("end", KeyStep::Fine, SidebarSide::Left, 640.0),
+            ("enter", KeyStep::Fine, SidebarSide::Left, 0.0),
+        ] {
+            let shell = ShellSettings {
+                sidebar_side: side,
+                sidebar_width: 300.0,
+                sidebar: SidebarPresence::Docked,
+            };
+            let read = ResizeKey::read(key).map(|key| key.width_after(step, &shell, 1200.0));
+            assert_eq!(read, Some(expected), "{key}, {step:?}, {side:?}");
+        }
     }
 
     #[test]
-    fn the_width_is_clamped_to_the_bounds() {
-        assert_eq!(width_after(SidebarSide::Left, 500.0, 240.0), SIDEBAR_MAX);
-        assert_eq!(width_after(SidebarSide::Left, -500.0, 240.0), SIDEBAR_MIN);
+    fn a_hidden_sidebar_opens_with_enter_and_stays_closed_when_it_would_shrink() {
+        let shell = ShellSettings {
+            sidebar: SidebarPresence::Hidden,
+            ..ShellSettings::default()
+        };
+        for (key, expected) in [(ResizeKey::Enter, 294.0), (ResizeKey::Left, 0.0)] {
+            assert_eq!(
+                key.width_after(KeyStep::Fine, &shell, 1200.0),
+                expected,
+                "{key:?}"
+            );
+        }
     }
 
     #[test]
-    fn arrow_keys_nudge_by_eight_and_other_keys_do_nothing() {
-        assert_eq!(nudge_for_key("ArrowLeft"), Some(-8.0));
-        assert_eq!(nudge_for_key("ArrowRight"), Some(8.0));
-        assert_eq!(nudge_for_key("Enter"), None);
+    fn other_keys_do_nothing() {
+        assert_eq!(ResizeKey::read("a"), None);
     }
 }

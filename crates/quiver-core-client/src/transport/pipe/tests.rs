@@ -12,11 +12,6 @@ fn serve(name: &str) -> NamedPipeServer {
         .create(pipe_path(name))
         .expect("create pipe")
 }
-
-/// Answers one connection with one canned HTTP/1.1 response, after reading
-/// the request (see `testing::drain_request` for why the order matters on
-/// Windows). Hands the server back so the caller controls when it closes:
-/// disconnecting early would discard the response before the client read it.
 async fn accept_and_reply(
     server: NamedPipeServer,
     raw: &'static str,
@@ -88,4 +83,13 @@ async fn open_ws_completes_the_upgrade_against_a_real_peer() {
     };
     let (ws, _) = tokio::join!(t.open_ws("/v0/arrow"), peer);
     assert!(ws.is_ok(), "upgrade must succeed");
+}
+
+#[tokio::test]
+async fn a_pipe_that_somebody_else_holds_is_busy_and_not_gone() {
+    let name = test_name("busy");
+    let _server = serve(&name);
+    let _held = ClientOptions::new().open(pipe_path(&name)).unwrap();
+    let err = PipeTransport::new(&name).open().unwrap_err();
+    assert!(matches!(err, Error::Busy(_)), "got {err:?}");
 }

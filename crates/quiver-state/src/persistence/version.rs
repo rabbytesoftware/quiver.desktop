@@ -1,12 +1,9 @@
 use super::entity_cache::EntityCache;
 use super::key_value::KeyValueStore;
 
-/// Bump to throw away every cached row on the next start.
 pub const QUIVER_CACHE_VERSION: &str = "1";
 pub const CACHE_VERSION_KEY: &str = "quiver:cache-version";
 
-/// Wipes the entity cache when the stored cache version differs from this build's. An unreadable
-/// store counts as a mismatch; a store that cannot be written still gets the wipe.
 pub fn maybe_wipe_on_version_change(
     cache: &EntityCache,
     store: &dyn KeyValueStore,

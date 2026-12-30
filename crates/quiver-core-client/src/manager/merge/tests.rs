@@ -14,9 +14,6 @@ fn config(
     }
 }
 
-/// Reproduces a real bug: with `active` = local and a saved remote, the
-/// remote used to appear once (correctly) -- this pins that the fix did
-/// not regress the unremarkable case.
 #[test]
 fn merge_connections_lists_local_once_alongside_every_saved_remote() {
     let local = config("local", "Local");
@@ -28,10 +25,6 @@ fn merge_connections_lists_local_once_alongside_every_saved_remote() {
     assert_eq!(ids, ["local", "home-lab"]);
 }
 
-/// The actual bug: when the active connection IS a saved remote, the old
-/// `[active] + remotes` concatenation listed that remote twice (once as
-/// `active`, once again from its own persisted entry) and dropped
-/// "local" entirely, since "local" is never itself a persisted remote.
 #[test]
 fn merge_connections_does_not_duplicate_the_active_remote_or_drop_local() {
     let local_default = config("local", "Local");
@@ -48,22 +41,27 @@ fn merge_connections_does_not_duplicate_the_active_remote_or_drop_local() {
     );
 }
 
-/// The active connection's live config (e.g. a rename not yet persisted)
-/// wins over the stale persisted copy for that same id.
 #[test]
-fn merge_connections_prefers_the_live_active_config_over_the_persisted_one() {
+fn the_active_remote_has_its_saved_name_and_address_and_the_version_it_speaks() {
     let local_default = config("local", "Local");
-    let live = config("home-lab", "Renamed");
-    let stale = config("home-lab", "Home Lab");
+    let live = ConnectionConfig {
+        api_version: "v1".into(),
+        ..config("home-lab", "Home Lab")
+    };
+    let saved = ConnectionConfig {
+        url: Some("https://moved.example".into()),
+        ..config("home-lab", "Renamed")
+    };
+    let wanted = ConnectionConfig {
+        api_version: "v1".into(),
+        ..saved.clone()
+    };
 
-    let list = merge_connections("home-lab", live, local_default, vec![stale]);
+    let list = merge_connections("home-lab", live, local_default.clone(), vec![saved]);
 
-    assert_eq!(list[1].name, "Renamed");
+    assert_eq!(list, [local_default, wanted]);
 }
 
-/// A connection can still be active after `remove_connection` drops it
-/// from the saved list (removal never touches `active`); it must keep
-/// showing up rather than disappear from the merged list.
 #[test]
 fn merge_connections_keeps_an_active_connection_that_is_no_longer_saved() {
     let local_default = config("local", "Local");

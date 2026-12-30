@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""Performance measurements of the Quiver Desktop apps inside the perf box (Xvfb + openbox + software rendering).
-
-  measure.py startup --variant native-release|native-bridge|tauri [--runs 5] [--idle 30] [--demo] [--out file.json]
-  measure.py scroll  --scenario sidebar|library|readme --count N [--steps 60] [--out file.json]
-
-Nothing here is a test: it is a measurement script, so it sleeps for fixed windows on purpose (settle time, the idle CPU window).
-All timestamps are time.monotonic() deltas from just before the app is spawned.
-"""
 import argparse
 import json
 import os
@@ -52,7 +44,6 @@ def one_startup(variant, idle_s, demo, extra_env):
                 bridge.signal(name)
                 after = time.monotonic()
                 result[key] = app.ms(after)
-                # A latched signal answers at once: then the value is only an upper bound.
                 result[key + "_waited_ms"] = round((after - before) * 1000, 1)
             bridge.node("sidebar.list")
             result["home_ms"] = app.ms(time.monotonic())

@@ -1,79 +1,150 @@
-//! The slice of the daemon's JSON envelope API the announce needs (port of
-//! `apiRequest` / `apiFetch` in `src/lib/transport/api.ts`).
-
-use http::Request;
+use http::{Request, StatusCode};
 use serde::Deserialize;
 
 use crate::transport::Transport;
-use crate::{Error, Result};
+use crate::{malformed, Error, Result};
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 struct Envelope {
     #[serde(default)]
     success: bool,
     error: Option<String>,
+    code: Option<String>,
+    detail: Option<Box<serde_json::Value>>,
     data: Option<serde_json::Value>,
 }
 
-/// One call. Succeeds with the envelope's `data` (`None` for an empty answer).
-///
-/// An error status, or an envelope that is not `success`, is [`Error::Api`]
-/// carrying the status: callers branch on it. A 204, or a 2xx with no
-/// parseable body, is a success with no data. A 202 that does not carry a
-/// success envelope is a bare acknowledgement.
+fn build_request(
+    method: &str,
+    path: &str,
+    json: Option<serde_json::Value>,
+) -> Result<Request<Vec<u8>>> {
+    let mut builder = Request::builder()
+        .method(method)
+        .uri(format!("quiver://localhost{path}"));
+    if json.is_some() {
+        builder = builder.header("content-type", "application/json");
+    }
+    let body = json.map_or_else(|| Ok(Vec::new()), |value| serde_json::to_vec(&value));
+    let body = body.map_err(|e| Error::Protocol(e.to_string()))?;
+    builder
+        .body(body)
+        .map_err(|e| Error::Protocol(e.to_string()))
+}
+
+fn status_line(status: StatusCode) -> String {
+    format!(
+        "{} {}",
+        status.as_u16(),
+        status.canonical_reason().unwrap_or_default()
+    )
+}
+
 pub(super) async fn call(
     transport: &dyn Transport,
     method: &str,
     path: &str,
     json: Option<serde_json::Value>,
 ) -> Result<Option<serde_json::Value>> {
-    let mut builder = Request::builder()
-        .method(method)
-        .uri(format!("quiver://localhost{path}"));
-    let body = match json {
-        Some(value) => {
-            builder = builder.header("content-type", "application/json");
-            serde_json::to_vec(&value).map_err(|e| Error::Protocol(e.to_string()))?
-        }
-        None => Vec::new(),
-    };
-    let req = builder
-        .body(body)
-        .map_err(|e| Error::Protocol(e.to_string()))?;
-
-    let resp = transport.request(req).await?;
+    let resp = transport
+        .request(build_request(method, path, json)?)
+        .await?;
     let status = resp.status();
     let envelope = serde_json::from_slice::<Envelope>(resp.body()).ok();
-
-    if status.is_success() && (status.as_u16() == 204 || envelope.is_none()) {
+    let is_bare = status == StatusCode::NO_CONTENT || envelope.is_none();
+    if status.is_success() && is_bare {
         return Ok(None);
     }
-    let success = envelope.as_ref().is_some_and(|e| e.success);
-    if status.as_u16() == 202 && !success {
+    let envelope = envelope.unwrap_or_default();
+    if status.is_success() && envelope.success {
+        return Ok(envelope.data);
+    }
+    if status == StatusCode::ACCEPTED {
         return Ok(None);
     }
-    if !status.is_success() || !success {
-        let message = envelope.and_then(|e| e.error).unwrap_or_else(|| {
-            format!(
-                "{} {}",
-                status.as_u16(),
-                status.canonical_reason().unwrap_or("")
-            )
-        });
-        return Err(Error::Api {
-            status: status.as_u16(),
-            message,
-        });
-    }
-    Ok(envelope.and_then(|e| e.data))
+    Err(Error::Api {
+        status: status.as_u16(),
+        message: envelope.error.unwrap_or_else(|| status_line(status)),
+        code: envelope.code,
+        detail: envelope.detail,
+    })
 }
 
-/// `GET` and decode `data` as `T`.
 pub(super) async fn fetch<T: serde::de::DeserializeOwned>(
     transport: &dyn Transport,
     path: &str,
 ) -> Result<T> {
     let data = call(transport, "GET", path, None).await?;
-    serde_json::from_value(data.unwrap_or(serde_json::Value::Null))
-        .map_err(|e| Error::Protocol(format!("unexpected response from {path}: {e}")))
+    serde_json::from_value(data.unwrap_or(serde_json::Value::Null)).map_err(|e| {
+        let place = malformed(&e);
+        Error::Protocol(format!("unexpected response from {path}: {place}"))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use async_trait::async_trait;
+    use http::Response;
+    use serde_json::json;
+
+    use super::*;
+    use crate::transport::WsStream;
+
+    struct Answers(u16, serde_json::Value);
+
+    #[async_trait]
+    impl Transport for Answers {
+        async fn request(
+            &self,
+            _: Request<Vec<u8>>,
+        ) -> Result<Response<Vec<u8>>> {
+            Ok(Response::builder()
+                .status(self.0)
+                .body(self.1.to_string().into_bytes())
+                .unwrap())
+        }
+
+        async fn open_ws(
+            &self,
+            path: &str,
+        ) -> Result<WsStream> {
+            Err(Error::Protocol(path.into()))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_refusal_keeps_the_code_and_the_detail_core_gave() {
+        let body = json!({
+            "success": false, "error": "other arrows depend on this arrow",
+            "code": "dependents_exist", "detail": {"namespaces": ["a@stable"]}
+        });
+        let refused = call(&Answers(409, body), "DELETE", "/v0/arrow/b", None).await;
+        let Err(Error::Api {
+            status,
+            message,
+            code,
+            detail,
+        }) = refused
+        else {
+            panic!("a refusal");
+        };
+        assert_eq!(
+            (status, message.as_str(), code.as_deref(), detail),
+            (
+                409,
+                "other arrows depend on this arrow",
+                Some("dependents_exist"),
+                Some(Box::new(json!({"namespaces": ["a@stable"]})))
+            )
+        );
+    }
+
+    #[tokio::test]
+    async fn an_answer_without_an_envelope_reads_as_its_status_line() {
+        let refused = call(&Answers(404, json!("gone")), "GET", "/v0/x", None).await;
+        assert_eq!(
+            refused.unwrap_err().to_string(),
+            "404 Not Found (status 404)"
+        );
+    }
 }

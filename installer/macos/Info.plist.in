@@ -5,6 +5,7 @@
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleExecutable</key><string>quiverdesktop</string>
   <key>CFBundleIconFile</key><string>icon.icns</string>
+  <key>CFBundleIconName</key><string>quiver</string>
   <key>CFBundleIdentifier</key><string>com.rabbytesoftware.quiver</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>Quiver</string>

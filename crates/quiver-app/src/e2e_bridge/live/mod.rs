@@ -1,63 +1,82 @@
-//! The real bridge: a tokio server (from `quiver-e2e`) plus a GPUI-thread command runner.
-
 mod attach;
 mod commands;
 mod driver;
 mod input;
 mod logs;
-mod os_mouse;
-mod screenshot;
+#[cfg(any(test, not(target_os = "linux")))]
+mod no_os_mouse;
 #[cfg(target_os = "linux")]
-mod screenshot_pages;
+mod os_mouse;
+mod refusal;
+mod screenshot;
+mod target;
 
-use gpui::{AnyWindowHandle, App};
+use gpui::{
+    canvas, deferred, px, AnyWindowHandle, App, IntoElement, Styled as _, Window, WindowId,
+};
 use quiver_e2e::server::{serve, BridgeHandles};
+use quiver_ui::inspect;
 use serde_json::Value;
 use std::sync::{Arc, LazyLock};
+use tokio::sync::watch;
 
 pub use attach::attach;
-pub use logs::install_logger;
+pub use logs::logged;
+#[cfg(not(target_os = "linux"))]
+use no_os_mouse as os_mouse;
 
-/// Produces the JSON the `state.dump` call returns.
 pub type StateSnapshot = Arc<dyn Fn() -> Value + Send + Sync>;
 
-/// Process-wide handles: created on first use so a signal raised before [`start`] is latched, not lost.
 static HANDLES: LazyLock<BridgeHandles> = LazyLock::new(BridgeHandles::new);
 
-/// Raises a named signal for `wait.signal` (latched).
 pub fn signal(name: &str) {
     HANDLES.signals.raise(name);
 }
 
-/// Call once per painted root frame: refreshes the element registry and wakes `wait.node` watchers.
-pub fn frame_painted() {
-    let frame = quiver_ui::inspect::begin_frame();
-    if frame == 1 {
-        signal("first-frame");
-    }
-    HANDLES.frames.send_replace(frame);
+pub fn state_changed() {
+    HANDLES.states.send_modify(|revision| *revision += 1);
 }
 
-/// Marks the current frame as completely painted and wakes `wait.node` watchers: the registry is exact from here
-/// until the next frame starts (nodes register while painting, which is after the frame-start wake-up).
-fn frame_settled() {
-    quiver_ui::inspect::settle();
-    HANDLES.frames.send_replace(quiver_ui::inspect::frame());
+pub fn frame_painted(
+    window: &Window,
+    title: &str,
+) {
+    inspect::begin_frame(window.window_handle().window_id(), title.to_owned());
+    signal("first-frame");
+    tree_changed();
 }
 
-/// An invisible element that must be the LAST thing painted in the root view: its paint reports the frame settled.
-/// Deferred with the highest priority so it also comes after any deferred layer (popups, tooltips).
-pub fn settle_marker() -> impl gpui::IntoElement {
-    use gpui::{canvas, deferred, px, Styled as _};
-    deferred(
-        canvas(|_, _, _| (), |_, _, _, _| frame_settled())
-            .absolute()
-            .size(px(0.)),
-    )
-    .with_priority(usize::MAX)
+pub fn window_closed(window: WindowId) {
+    inspect::forget(window);
+    tree_changed();
 }
 
-/// Starts the bridge if `QUIVER_E2E_PORT` is set. Must be called on the GPUI thread with the main window.
+fn tree_changed() {
+    HANDLES.frames.send_replace(inspect::frame());
+}
+
+pub fn settle_marker() -> impl IntoElement {
+    let settle = canvas(
+        |_, _, _| (),
+        |_, (), window, _| {
+            inspect::settle(window.window_handle().window_id());
+            tree_changed();
+        },
+    );
+    deferred(settle.absolute().size(px(0.))).with_priority(usize::MAX)
+}
+
+fn enters(cx: &mut App) -> watch::Receiver<u64> {
+    let (heard, enters) = watch::channel(0);
+    cx.intercept_keystrokes(move |event, _, _| {
+        if event.keystroke.key == driver::ENTER {
+            heard.send_modify(|count| *count += 1);
+        }
+    })
+    .detach();
+    enters
+}
+
 pub(crate) fn start(
     cx: &mut App,
     window: AnyWindowHandle,
@@ -71,7 +90,12 @@ pub(crate) fn start(
         return;
     };
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
-    let driver = Arc::new(driver::GpuiDriver::new(tx, state));
+    let driver = Arc::new(driver::GpuiDriver::new(
+        tx,
+        state,
+        HANDLES.frames.subscribe(),
+        enters(cx),
+    ));
     runtime.spawn(async move {
         if let Err(e) = serve(port, driver, HANDLES.clone()).await {
             log::error!("e2e bridge stopped: {e}");

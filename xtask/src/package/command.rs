@@ -1,5 +1,3 @@
-//! Running the external tools packaging needs (`hdiutil`, `makensis`, `dpkg-deb`, ...).
-
 use anyhow::{bail, Context, Result};
 use std::path::Path;
 use std::process::Command;
@@ -19,7 +17,6 @@ pub fn run(
     Ok(())
 }
 
-/// Like [`run`] for paths: they are passed as UTF-8 or the task fails.
 pub fn run_with_paths(
     program: &str,
     args: &[&str],

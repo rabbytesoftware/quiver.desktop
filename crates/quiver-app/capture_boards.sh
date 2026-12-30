@@ -1,13 +1,8 @@
 #!/usr/bin/env bash
-# Captures every AFTER-board screen (light, then the screens that differ in dark) into docker/native/evidence/boards-<mode>/.
-#   QUIVER_BOX_SLOT=visual scripts/box.sh bash crates/quiver-app/capture_boards.sh [light|dark|both]
-# One app launch per screen: QUIVER_DEMO_ROUTE / QUIVER_DEMO_THEME pick the screen (see demo/route.rs).
 set -uo pipefail
 MODE=${1:-both}
-OUT=${OUT:-docker/native/evidence}
+OUT=${OUT:-target/pictures}
 MC=github.com/rabbyte/minecraft
-# name|route|actions (capture.sh syntax). `palette` clicks the top row's connection chip, which opens the command palette;
-# `row-menu` right-clicks the Minecraft row, which opens the OS's own (GTK) context menu.
 SCREENS=(
   "home||"
   "home-scrolled||:scroll=800"
@@ -25,9 +20,9 @@ SCREENS=(
   "arrow-activity|arrow:github.com/rabbyte/caddy|"
   "arrow-nobanner|arrow:github.com/rabbyte/terraria|"
   "arrow-narrow|arrow:$MC|:resize=1000,800"
-  "arrow-methods|arrow:$MC:methods|"
   "arrow-settings|arrow:$MC:settings|"
-  "arrow-app|arrow-app|"
+  "arrow-variables|arrow:$MC:variables|"
+  "arrow-inspect|arrow:$MC:inspect|"
   "arrow-404|arrow:github.com/none/missing|"
   "arrow-error|arrow:error|"
 )

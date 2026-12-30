@@ -10,7 +10,7 @@ Quiver is a truly decentralized, cross-platform, open-source application store. 
 
 #### What's in this repo
 
-`quiver.desktop` is the visual interface for Quiver: a fully native Rust application on [GPUI](https://www.gpui.rs) that lets users browse, install, and manage Arrows, and remotely manage multiple hosts from a single window. The core engine lives in a separate repository. The architecture (crate graph, module mapping from the former Tauri app) is in [docs/architecture.md](docs/architecture.md).
+`quiver.desktop` is the visual interface for Quiver: a fully native Rust application on [GPUI](https://www.gpui.rs) that lets users browse, install, and manage Arrows, and remotely manage multiple hosts from a single window. The core engine lives in a separate repository. The architecture is in [docs/architecture.md](docs/architecture.md).
 
 ---
 
@@ -28,7 +28,7 @@ Windows (PowerShell):
 irm https://raw.githubusercontent.com/rabbytesoftware/quiver.desktop/develop/install.ps1 | iex
 ```
 
-Both scripts read the latest GitHub release, pick the right asset for your machine, and put it where `quiver.core` looks for it: the AppImage under `~/.local/share/Quiver` on Linux, `Quiver.app` in `/Applications` on macOS, and the per-user NSIS install under `%LOCALAPPDATA%\Quiver` on Windows. `ARROW.md` installs to exactly the same places, so it makes no difference which route you take.
+Both scripts read the latest GitHub release, pick the right asset for your machine, and put it where `quiver.core` looks for it: the AppImage under `~/.local/share/Quiver` on Linux, `Quiver.app` in `/Applications` on macOS, and the per-user NSIS install under `%LOCALAPPDATA%\Quiver` on Windows. `ARROW.md` installs to exactly the same places, so it makes no difference which route you take. [docs/installing.md](docs/installing.md) has the rest.
 
 ---
 
@@ -48,7 +48,7 @@ You need a stable Rust toolchain. On Linux install the GPUI system libraries lis
 | `make dev-local` | Run against a sibling quiver.core checkout (`QUIVER_CORE_DEV_PATH`) |
 | `cargo run -p quiver-app -- --demo` | Run over seeded in-memory data, no daemon (design review, screenshots) |
 | `make build` | Release build of the workspace binaries (no e2e bridge) |
-| `make test` | `cargo test --workspace` |
+| `make test` | `cargo test --workspace` without `WAYLAND_DISPLAY`, so on Linux the windows of tests open on X11 |
 | `make gate` | The PR gate: fmt, clippy `-D warnings`, test, cargo-deny, cargo-audit, machete, dependency direction, file layout |
 | `make package` | Assemble the installer/bundle for this OS in `target/bundle/` |
 | `make test-e2e-box` | End-to-end scenarios against a real quiver.core in the Linux desktop container (Docker) |
@@ -56,13 +56,13 @@ You need a stable Rust toolchain. On Linux install the GPUI system libraries lis
 Before opening a PR run `make gate`. Run `make help` for the rest.
 
 The crates below `quiver-ui` never depend on `gpui`; `cargo xtask check-deps` enforces it. Files stay under
-300 lines (500 is a hard limit, `cargo xtask check-layout`). See [CONTRIBUTING.md](CONTRIBUTING.md).
+300 lines (500 is a hard limit) with one type and no comments (`cargo xtask check-layout`). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
 ## License
 
-Quiver is licensed under the [GPL-3.0](LICENSE).
+Quiver is licensed under the [GPL-3.0](LICENSE). The theme code ported from Zen Browser, in [`crates/quiver-theme/src/gradient`](crates/quiver-theme/src/gradient) and [`crates/quiver-ui/src/theme_picker`](crates/quiver-ui/src/theme_picker), stays under the [Mozilla Public License 2.0](crates/quiver-theme/src/gradient/LICENSE).
 
 ---
 

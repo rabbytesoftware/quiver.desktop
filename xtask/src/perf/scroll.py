@@ -1,4 +1,3 @@
-"""Scroll smoothness over the bridge: real wheel events through xdotool, frames counted by the app (app.ping)."""
 import subprocess
 import tempfile
 import time
@@ -11,7 +10,6 @@ import x11
 from bridge import Bridge
 
 SCENARIOS = {
-    # scenario: (QUIVER_DEMO_ROUTE or None, node that proves the screen is up, node to scroll over)
     "sidebar": (None, "sidebar.list", "sidebar.list"),
     "library": ("library", "screen.library", "screen.library"),
     "readme": ("arrow:github.com/rabbyte/minecraft", "arrow.readme", "screen.arrow"),
@@ -28,7 +26,6 @@ def wheel(display, x, y, count, delay_ms):
 
 
 def burst(bridge, display, x, y, clicks, delay_ms):
-    """Fires `clicks` wheel notches and watches the frame counter until it stays still for 400 ms."""
     start_frame, start = frames(bridge), time.monotonic()
     wheel(display, x, y, clicks, delay_ms)
     sent = time.monotonic()
@@ -48,7 +45,6 @@ def burst(bridge, display, x, y, clicks, delay_ms):
 
 
 def latency(bridge, display, x, y, steps):
-    """One notch at a time: ms from the notch being sent to the next frame."""
     samples = []
     for _ in range(steps):
         f0 = frames(bridge)

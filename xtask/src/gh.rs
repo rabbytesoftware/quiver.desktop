@@ -1,5 +1,3 @@
-//! The GitHub CLI calls the release tasks make (`gh` is how the old scripts talked to GitHub, too).
-
 use anyhow::{bail, Context, Result};
 use std::path::Path;
 use std::process::Command;
@@ -22,7 +20,6 @@ fn gh(args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-/// The newest 100 release tags of a repository.
 pub fn release_tags(repo: &str) -> Result<Vec<String>> {
     let json = gh(&[
         "release", "list", "--repo", repo, "--json", "tagName", "-L", "100",
@@ -44,7 +41,6 @@ pub fn release_notes(
     ])
 }
 
-/// Downloads the single asset `pattern` of release `tag` into `dir`, replacing a file already there.
 pub fn download_asset(
     repo: &str,
     tag: &str,

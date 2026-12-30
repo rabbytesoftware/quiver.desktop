@@ -1,9 +1,9 @@
-//! Demo data for Search: a small pool of arrows (two the library already holds), narrowed by the
-//! query exactly as a real answer would be, then pushed through the store the way a finished pass is.
-
 use quiver_state::domain::{DiscoveryProvider, DiscoverySummary, SearchEntry};
-use quiver_state::search::matches_query;
+use quiver_state::namespace::name_in;
+use quiver_state::search::{matches_query, SearchAsk};
 use quiver_state::store::{SearchJob, SearchStore};
+
+use super::{extensions, pictures, Condition};
 
 fn entry(
     namespace: &str,
@@ -13,36 +13,41 @@ fn entry(
     held: bool,
     stars: u64,
 ) -> SearchEntry {
+    let slug = name_in(namespace);
+    let is_pictured = namespace == extensions::APP;
     SearchEntry {
         namespace: namespace.into(),
         name: name.into(),
         description: description.into(),
         tags: tags.iter().map(|t| (*t).into()).collect(),
-        icon: None,
-        // The library's Minecraft row has the banner (the old mock's only one), so its search card does too.
-        banner: (namespace == "github.com/rabbyte/minecraft").then(|| "demo".into()),
+        icon: is_pictured.then(|| pictures::worn_icon(slug)).flatten(),
+        banner: is_pictured.then(|| pictures::worn_banner(slug)),
         versions: vec!["v1".into()],
         compatible_os: vec![],
         provenance: None,
         installed: held,
         known: true,
-        stars,
+        stars: Some(stars),
         source: Some("github.com".into()),
         origin: None,
         confidence: None,
+        ..SearchEntry::default()
     }
 }
 
 fn pool() -> Vec<SearchEntry> {
     vec![
-        entry(
-            "github.com/rabbyte/minecraft",
-            "Minecraft Server",
-            "Vanilla Minecraft dedicated server with automatic world backups.",
-            &["game", "server", "java"],
-            true,
-            870,
-        ),
+        SearchEntry {
+            accepts: extensions::accepts(),
+            ..entry(
+                "github.com/rabbyte/minecraft",
+                "Minecraft Server",
+                "Vanilla Minecraft dedicated server with automatic world backups.",
+                &["game", "server", "java"],
+                true,
+                870,
+            )
+        },
         entry(
             "github.com/rabbyte/valheim",
             "Valheim Server",
@@ -100,7 +105,7 @@ fn pool() -> Vec<SearchEntry> {
             120,
         ),
         entry(
-            "github.com/loomlabs/factorio-server",
+            "github.com/loomlabs/factorio-headless",
             "Factorio Headless",
             "Headless Factorio server with automatic save rotation.",
             &["game", "server", "headless"],
@@ -126,27 +131,16 @@ fn pool() -> Vec<SearchEntry> {
     ]
 }
 
-/// What the store holds after a finished pass for `query` (nothing for a blank one).
-pub fn seed(
-    store: &SearchStore,
-    query: &str,
-) {
-    store.set_query(query);
-    if query.trim().is_empty() {
-        return;
-    }
-    let (held, open): (Vec<_>, Vec<_>) = pool()
-        .into_iter()
-        .filter(|e| matches_query(e, query))
-        .partition(|e| e.installed);
-    store.set_local(held.clone());
-    store.begin_pass(SearchJob {
-        id: "demo".into(),
-        expires_at: "2099-01-01T00:00:00Z".into(),
-    });
-    for entry in open {
-        store.receive(entry);
-    }
+fn answers(
+    ask: &SearchAsk,
+    entry: &SearchEntry,
+) -> bool {
+    let app = entry.extends.as_ref().map(|extends| &extends.namespace);
+    let is_asked = ask.extends.is_none() || ask.extends.as_ref() == app;
+    is_asked && (ask.words.trim().is_empty() || matches_query(entry, &ask.words))
+}
+
+fn summary(words: &str) -> DiscoverySummary {
     let provider = |host: &str, ok: bool| DiscoveryProvider {
         host: host.into(),
         ok,
@@ -154,13 +148,99 @@ pub fn seed(
         reason: None,
         retry_after: None,
     };
-    store.end_pass(DiscoverySummary {
+    DiscoverySummary {
         job_id: "demo".into(),
-        query: query.into(),
+        query: words.into(),
         found: 0,
         verified: 0,
         skipped: 0,
         providers: vec![provider("github.com", true), provider("gitlab.com", false)],
+    }
+}
+
+pub fn seed(
+    store: &SearchStore,
+    ask: &SearchAsk,
+) {
+    store.set_query(ask.clone());
+    if ask.extends.is_none() && ask.words.trim().is_empty() {
+        return;
+    }
+    let condition = Condition::from_environment();
+    if matches!(condition, Some(Condition::Failed | Condition::Unreachable)) {
+        return store.set_local_error();
+    }
+    let (held, open) = match condition {
+        Some(_) => (Vec::new(), Vec::new()),
+        None => found(ask),
+    };
+    store.set_local(held.clone());
+    store.begin_pass(SearchJob {
+        id: "demo".into(),
+        expires_at: "2099-01-01T00:00:00Z".into(),
     });
+    if condition == Some(Condition::Loading) {
+        return;
+    }
+    for entry in open {
+        store.receive(entry);
+    }
+    store.end_pass(summary(&ask.words));
     store.settle(held);
+}
+
+fn found(ask: &SearchAsk) -> (Vec<SearchEntry>, Vec<SearchEntry>) {
+    pool()
+        .into_iter()
+        .chain(extensions::pool())
+        .filter(|entry| answers(ask, entry))
+        .partition(|entry| entry.installed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::demo::library::DemoLibrary;
+    use crate::demo::popular;
+
+    fn facts(entry: &SearchEntry) -> [String; 3] {
+        let SearchEntry {
+            namespace,
+            name,
+            description,
+            ..
+        } = entry.clone();
+        [namespace, name, description]
+    }
+
+    #[test]
+    fn what_the_search_finds_in_the_library_is_exactly_what_the_library_has() {
+        let library: Vec<[String; 3]> = DemoLibrary::of_the_boards()
+            .records
+            .into_iter()
+            .map(|row| [row.namespace, row.name, row.description])
+            .collect();
+        for entry in pool().into_iter().chain(extensions::pool()) {
+            let is_there = library.contains(&facts(&entry));
+            assert_eq!(is_there, entry.installed, "{}", entry.namespace);
+        }
+    }
+
+    #[test]
+    fn an_arrow_that_is_popular_too_reads_the_same_in_the_search() {
+        let shelves = popular::home().shelves;
+        let popular: Vec<SearchEntry> =
+            shelves.into_iter().flat_map(|shelf| shelf.arrows).collect();
+        let found: Vec<[String; 3]> = pool()
+            .iter()
+            .filter(|entry| !entry.installed)
+            .map(facts)
+            .collect();
+        for entry in found {
+            assert!(
+                popular.iter().map(facts).any(|known| known == entry),
+                "{entry:?}"
+            );
+        }
+    }
 }

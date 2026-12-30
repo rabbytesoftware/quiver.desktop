@@ -1,31 +1,37 @@
-//! Collections (`CollectionsAfter`): the collections you follow, one tile each. The badge on the art
-//! says how many arrows are inside and whether you hold them all. Which collections you follow can
-//! only change from a collection's own page (Follow / Following); there is nothing to create or
-//! rename here, because quiver.core owns collections (they are git repositories).
+mod media_feed;
+
+use std::rc::Rc;
+use std::sync::Arc;
 
 use gpui::prelude::*;
-use gpui::{div, Context, Entity, Render, Window};
-use quiver_state::collections::{collection_badge_label, sorted_collections};
+use gpui::{Context, Div, Entity, Window};
+use quiver_state::collections::{CollectionsPage, KnownMedia};
+use quiver_state::core_api::CoreApi;
 use quiver_state::domain::CollectionListItem;
-use quiver_state::i18n::en::{collections as keys, home};
+use quiver_state::i18n::en::home;
+use quiver_state::page_state::PageState;
 use quiver_state::queries::collection::fetch_followed_collections;
 use quiver_state::queries::keys::followed_collections_key;
-use quiver_state::queries::Query;
-use quiver_state::tile::TileInput;
-use quiver_ui::{ActiveQuiver, TileSize};
+use quiver_state::queries::{Query, QueryClient};
 
-use crate::bridge::observe_store;
-use crate::model::{AppModel, Route};
+use self::media_feed::MediaFeed;
+use crate::bridge::follow_store;
+use crate::model::AppModel;
 use crate::views::grid_page::{
-    error_state, grid_tile_width, notice, page, page_header, skeleton, start_feed, tile_grid, Feed,
+    below_the_header, below_the_way_back, failed_read, notice, page, page_header, placeholders,
+    start_feed, Feed,
 };
-use crate::views::screen_probe;
-use crate::views::tiles::tile;
+use crate::views::tiles::Cards;
+
+const SCREEN: &str = "collections";
+const COLUMNS: usize = 4;
+const PLACEHOLDERS: usize = 8;
 
 pub struct CollectionsView {
     app: Entity<AppModel>,
     followed: Query<Vec<CollectionListItem>>,
-    _feed: Option<Feed>,
+    page: Rc<CollectionsPage>,
+    _feeds: Option<[Feed; 2]>,
 }
 
 impl CollectionsView {
@@ -34,109 +40,95 @@ impl CollectionsView {
         cx: &mut Context<Self>,
     ) -> Self {
         let followed = Query::default();
-        observe_store(cx, followed.store());
-        let (services, demo) = {
-            let a = app.read(cx);
-            (a.services.clone(), a.demo)
-        };
-        // The demo has no daemon: it is seeded, never fetched.
-        let feed = if demo {
-            crate::demo::collections::seed_followed(&followed);
-            None
-        } else {
-            Some(start_feed(
-                &services,
-                followed.clone(),
-                followed_collections_key(),
-                |api| async move { fetch_followed_collections(api.as_ref()).await },
-            ))
-        };
-        Self {
+        follow_store(cx, followed.store(), Self::refresh);
+        let feeds = follow(&app, &followed, cx);
+        let mut view = Self {
             app,
             followed,
-            _feed: feed,
+            page: Rc::default(),
+            _feeds: feeds,
+        };
+        view.refresh(cx);
+        view
+    }
+
+    fn refresh(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let translator = self.app.read(cx).translator;
+        let page = CollectionsPage::of(&self.followed.snapshot(), &translator);
+        if *self.page != page {
+            self.page = Rc::new(page);
+            cx.notify();
         }
     }
+
+    fn failed(
+        &self,
+        cx: &Context<Self>,
+    ) -> Div {
+        let key = followed_collections_key();
+        let failed = failed_read(SCREEN, key, &self.app, cx);
+        below_the_way_back(SCREEN, failed, &self.app, cx)
+    }
+}
+
+pub fn follow<V: 'static>(
+    app: &Entity<AppModel>,
+    followed: &Query<Vec<CollectionListItem>>,
+    cx: &Context<V>,
+) -> Option<[Feed; 2]> {
+    let app = app.read(cx);
+    if app.demo {
+        crate::demo::collections::seed_followed(followed);
+        return None;
+    }
+    let key = followed_collections_key();
+    let queries = app.services.queries.clone();
+    let list = start_feed(&app.services, followed.clone(), key, move |api| {
+        read_list(api, queries.clone())
+    });
+    let media = MediaFeed::new(app.services.clone(), followed.clone()).follow();
+    Some([list, Feed::from(app.handle().spawn(media))])
+}
+
+async fn read_list(
+    api: Arc<dyn CoreApi>,
+    queries: QueryClient,
+) -> quiver_state::Result<Vec<CollectionListItem>> {
+    let list = fetch_followed_collections(api.as_ref()).await?;
+    let before = queries.get_data(&followed_collections_key());
+    Ok(KnownMedia::of(before.unwrap_or_default()).completed(&list))
 }
 
 impl Render for CollectionsView {
     fn render(
         &mut self,
-        window: &mut Window,
+        _: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
-        let app = self.app.clone();
-        let state = self.followed.snapshot();
-        let items = sorted_collections(state.data.as_deref().unwrap_or_default());
-        let (title, subtitle) = {
-            let a = app.read(cx);
-            (
-                a.t(home::COLLECTIONS),
-                a.translator.t_with(
-                    keys::SUBTITLE,
-                    &quiver_state::i18n::Params::count(items.len()),
-                ),
-            )
+        let app = self.app.read(cx);
+        let title = app.t(home::COLLECTIONS);
+        let body = match self.page.state {
+            PageState::Failed => return page(SCREEN, &self.app, self.failed(cx), cx),
+            PageState::Loading => below_the_header(placeholders(SCREEN, PLACEHOLDERS, COLUMNS)),
+            PageState::Empty => notice("collections.empty", app.t(home::EMPTY_TITLE), None),
+            PageState::Shown => {
+                let shown = self.page.clone();
+                let cards = Cards {
+                    screen: SCREEN,
+                    count: shown.cards.len(),
+                    columns: COLUMNS,
+                    has_heading: false,
+                };
+                below_the_header(cards.grid(&self.app, move |index| shown.cards[index].clone()))
+            }
         };
-        let header = page_header(&app, "collections", title, Some(subtitle), vec![], cx);
-        let body = if state.data.is_none() && state.error.is_some() {
-            error_state("collections", &app, followed_collections_key(), cx).into_any_element()
-        } else if state.data.is_none() {
-            skeleton("collections", 4, TileSize::Compact.width(), cx).into_any_element()
-        } else if items.is_empty() {
-            let a = app.read(cx);
-            let (title, body) = (a.t(home::EMPTY_TITLE), a.t(home::EMPTY_DESCRIPTION));
-            notice("collections.empty", title, body, None, cx).into_any_element()
-        } else {
-            let width = grid_tile_width(&app, window, items.len(), cx);
-            let tiles = items.iter().map(|item| {
-                // The list payload names no members, so how many are already in the library is
-                // unknown here and the badge says the count only.
-                let label =
-                    collection_badge_label(&app.read(cx).translator, item.arrow_count, None);
-                let input = TileInput::from_collection_item(item, label);
-                let go = app.clone();
-                let id = item.namespace.clone();
-                tile("collections", &input, TileSize::Custom(width), &app, cx)
-                    .on_click(move |_, _, cx| {
-                        let route = Route::Collection { id: id.clone() };
-                        go.update(cx, |m, cx| m.navigate(route, cx));
-                    })
-                    .into_any_element()
-            });
-            tile_grid(tiles).into_any_element()
-        };
-        div()
-            .id("collections")
-            .relative()
-            .size_full()
-            .bg(p.background)
-            .child(page(
-                "collections.scroll",
-                p.background,
-                div().flex().flex_col().child(header).child(body),
-            ))
-            .child(screen_probe("collections"))
+        let header = page_header(SCREEN, title, &self.app, cx);
+        page(SCREEN, &self.app, header.child(body), cx)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::views::grid_page::testing::demo_app;
-
-    #[gpui::test]
-    fn the_demo_followed_list_is_seeded_and_sorted_by_name(cx: &mut gpui::TestAppContext) {
-        let app = demo_app(cx);
-        let view = cx.new(|cx| CollectionsView::new(app, cx));
-        let names: Vec<String> = view.read_with(cx, |v, _| {
-            let data = v.followed.snapshot().data.unwrap_or_default();
-            sorted_collections(&data)
-                .into_iter()
-                .map(|c| c.name)
-                .collect()
-        });
-        assert_eq!(names, ["Game Servers", "Monitoring Stack"]);
-    }
-}
+mod tests;

@@ -1,12 +1,7 @@
-//! The two lookups behind "Enter takes me there" (port of `resolve-namespace.ts`): ask
-//! `GET /v0/{collection,arrow}/:namespace`, in parallel, and let `pick_target` decide.
-
 use super::resolve::{looks_like_namespace, pick_target, should_check_collection, NamespaceTarget};
 use crate::core_api::{ApiError, CoreApi, CoreApiExt, Method};
 use crate::namespace::encode_uri_component;
 
-/// 404 is "no such thing"; any other failure is a real one and propagates (a daemon that is down must
-/// not read as "nothing there", or Enter would silently fall through to a search).
 async fn exists(
     api: &dyn CoreApi,
     path: String,
@@ -18,8 +13,6 @@ async fn exists(
     }
 }
 
-/// `None` for anything that is not namespace-shaped (no request is made) or names neither an arrow nor
-/// a collection.
 pub async fn resolve_namespace(
     api: &dyn CoreApi,
     input: &str,
@@ -38,8 +31,6 @@ pub async fn resolve_namespace(
     };
     let (is_collection, is_arrow) =
         tokio::join!(collection, exists(api, format!("/v0/arrow/{encoded}")));
-    // An arrow's repository answers `/v0/collection` with a 500 rather than a 404 (core tries to read a
-    // COLLECTION.md that is not there): an arrow that does exist is not hidden behind that failure.
     let is_collection = match (is_collection, &is_arrow) {
         (Err(_), Ok(true)) => false,
         (other, _) => other?,

@@ -1,5 +1,3 @@
-//! Embeds `windows/quiver.rc` (the app icon and version strings) into the Windows executable.
-
 fn main() {
     println!("cargo:rerun-if-changed=windows/quiver.rc");
     println!("cargo:rerun-if-changed=../../installer/icons/icon.ico");

@@ -1,22 +1,21 @@
-//! Gallery page: dialog and sheet.
-
 use gpui::prelude::*;
 use gpui::{div, AnyElement, Context};
 
 use super::layout::{row, section};
 use super::state::{dismiss as g_dismiss, Gallery};
 use crate::{
-    Button, ButtonVariant, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel,
-    DialogTitle, Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetSide,
+    Button, ButtonTone, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel,
+    DialogTitle, Popover, Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetSide,
     SheetTitle,
 };
+
+const POPOVER_WIDTH: f32 = 300.0;
 
 pub(super) fn page(
     g: &mut Gallery,
     cx: &mut Context<Gallery>,
 ) -> Vec<AnyElement> {
     let open_dialog = Button::new("g-open-dialog")
-        .variant(ButtonVariant::Outline)
         .label("Open dialog")
         .on_click(cx.listener(|this, _, _, cx| {
             this.dialog_open = true;
@@ -24,7 +23,6 @@ pub(super) fn page(
         }));
     let sheet_button = |id: &'static str, label: &'static str, side: SheetSide| {
         Button::new(id)
-            .variant(ButtonVariant::Outline)
             .label(label)
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.sheet_open = Some(side);
@@ -40,7 +38,7 @@ pub(super) fn page(
         .on_dismiss(g_dismiss(cx, |this| this.dialog_open = false))
         .child(
             DialogHeader::new()
-                .child(DialogTitle::new().child("Remove connection"))
+                .child(DialogTitle::new("Remove connection"))
                 .child(
                     DialogDescription::new()
                         .child("This removes the saved connection. The daemon keeps running."),
@@ -54,16 +52,29 @@ pub(super) fn page(
             DialogFooter::new()
                 .child(
                     Button::new("g-dialog-cancel")
-                        .variant(ButtonVariant::Outline)
                         .label("Cancel")
                         .on_click(close_dialog),
                 )
                 .child(
                     Button::new("g-dialog-ok")
-                        .variant(ButtonVariant::Destructive)
+                        .tone(ButtonTone::Destructive)
                         .label("Remove"),
                 ),
         );
+    let open_popover = Button::new("g-open-popover")
+        .label("Open popover")
+        .on_click(cx.listener(|this, _, window, cx| {
+            this.popover_open = true;
+            window.focus(&this.popover_focus);
+            cx.notify();
+        }));
+    let popover = g.popover_open.then(|| {
+        let dismiss = g_dismiss(cx, |this| this.popover_open = false);
+        Popover::new("g-popover", POPOVER_WIDTH, &g.popover_focus, dismiss)
+            .child(div().child("Reads"))
+            .child(div().child("server-name, motd"))
+    });
+    let popover = div().child(open_popover).children(popover);
     let side = g.sheet_open.unwrap_or_default();
     let sheet = Sheet::new("g-sheet")
         .open(g.sheet_open.is_some())
@@ -80,6 +91,15 @@ pub(super) fn page(
         section(
             "Dialog",
             vec![row("popup", vec![open_dialog.into_any_element()], cx)],
+            cx,
+        ),
+        section(
+            "Popover",
+            vec![row(
+                "beside its button",
+                vec![popover.into_any_element()],
+                cx,
+            )],
             cx,
         ),
         section(

@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Mints the CA and leaf certificate the upstream fixture serves under, and
-# makes the container trust the CA.
-#
-# Go reads the system pool on Linux (/etc/ssl/certs), which is what
-# update-ca-certificates maintains, so quiver.core needs no flag, no env var
-# and no build change to accept these -- which is the whole point: the binary
-# under test stays a production binary.
 set -euo pipefail
 
 TLS_DIR="${TLS_DIR:-/workspace/run/tls}"

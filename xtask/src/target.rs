@@ -1,9 +1,6 @@
-//! The platform a task builds for: the Rust target triple and the names that follow from it.
-
 use anyhow::{bail, Context, Result};
 use std::process::Command;
 
-/// The host triple, from `rustc -vV`.
 pub fn host_triple() -> Result<String> {
     let out = Command::new("rustc")
         .arg("-vV")
@@ -24,7 +21,6 @@ pub fn exe_suffix(triple: &str) -> &'static str {
     }
 }
 
-/// The quiver.core release asset that runs on `triple`.
 pub fn core_asset_name(triple: &str) -> String {
     match triple {
         "aarch64-apple-darwin" => "quiver-darwin-arm64".into(),
@@ -36,7 +32,6 @@ pub fn core_asset_name(triple: &str) -> String {
     }
 }
 
-/// Name of the Debian architecture / AppImage arch label for a triple.
 pub fn deb_arch(triple: &str) -> &'static str {
     if triple.starts_with("aarch64") {
         "arm64"

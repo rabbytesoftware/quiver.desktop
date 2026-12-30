@@ -3,8 +3,16 @@ name = "quiver-theme"
 description = "Quiver design tokens (colours, radii, type, layout) ported from src/index.css. Pure data."
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license = "GPL-3.0-only AND MPL-2.0"
 publish.workspace = true
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true

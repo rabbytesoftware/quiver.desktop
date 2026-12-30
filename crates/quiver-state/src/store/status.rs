@@ -1,16 +1,18 @@
 use crate::domain::ConnectionStatus;
 use crate::observable::Store;
+use crate::remote::AddressProblem;
 
-/// The daemon connection status; starts as `Starting`.
 #[derive(Clone)]
 pub struct StatusStore {
     store: Store<ConnectionStatus>,
+    problem: Store<Option<AddressProblem>>,
 }
 
 impl Default for StatusStore {
     fn default() -> Self {
         Self {
             store: Store::new(ConnectionStatus::Starting),
+            problem: Store::default(),
         }
     }
 }
@@ -25,6 +27,17 @@ impl StatusStore {
         status: ConnectionStatus,
     ) {
         self.store.set(status);
+    }
+
+    pub fn problem(&self) -> Option<AddressProblem> {
+        self.problem.snapshot()
+    }
+
+    pub fn set_problem(
+        &self,
+        problem: Option<AddressProblem>,
+    ) {
+        self.problem.set(problem);
     }
 
     pub fn store(&self) -> &Store<ConnectionStatus> {

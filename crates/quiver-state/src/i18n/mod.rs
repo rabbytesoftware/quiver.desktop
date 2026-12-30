@@ -1,26 +1,26 @@
-//! Translation: typed keys, `{name}` interpolation and plural selection (port of `src/lib/i18n`).
-//!
-//! `t(key)` / `t_with(key, params)` resolve against the locale in force; a key missing from a
-//! non-source locale falls back to the source locale (English).
-
+mod civil_time;
 pub mod detect;
 pub mod en;
 pub mod format;
 mod message;
 mod preference;
+#[cfg(test)]
+mod tests;
+mod translator;
 
+pub use civil_time::CivilTime;
 pub use detect::{detect_locale, locale_forced, match_locale};
 pub use message::{Key, Message, Param, Params};
 pub use preference::{normalise_preference, LocalePreference};
+pub use translator::Translator;
 
-/// A shipped locale.
+pub const SOURCE_LOCALE: Locale = Locale::En;
+pub const LOCALES: [Locale; 1] = [Locale::En];
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Locale {
     En,
 }
-
-pub const SOURCE_LOCALE: Locale = Locale::En;
-pub const LOCALES: [Locale; 1] = [Locale::En];
 
 impl Locale {
     pub const fn tag(self) -> &'static str {
@@ -42,7 +42,6 @@ impl Locale {
         }
     }
 
-    /// CLDR plural category for English: `one` only for exactly 1.
     fn is_singular(
         self,
         count: f64,
@@ -53,8 +52,6 @@ impl Locale {
     }
 }
 
-/// Fills `{name}` holes. A hole with no parameter stays visible; substituted text is not rescanned;
-/// numbers are formatted for the locale.
 pub fn interpolate(
     template: &str,
     params: Option<&Params>,
@@ -87,7 +84,6 @@ pub fn interpolate(
     out
 }
 
-/// Chooses the plural form for `count` (English: `one` only for exactly 1).
 fn select_plural(
     locale: Locale,
     one: &'static str,
@@ -101,7 +97,6 @@ fn select_plural(
     }
 }
 
-/// Renders a message. A plural message reached without a numeric `count` is treated as zero.
 pub fn render_message(
     locale: Locale,
     message: Message,
@@ -121,7 +116,6 @@ pub fn render_message(
     }
 }
 
-/// Translates `key` in `locale`; the key id itself when no catalogue has it.
 pub fn translate_in(
     locale: Locale,
     key: Key,
@@ -132,52 +126,3 @@ pub fn translate_in(
         None => key.id().to_owned(),
     }
 }
-
-/// A translator bound to one locale.
-#[derive(Clone, Copy, Debug)]
-pub struct Translator {
-    locale: Locale,
-}
-
-impl Translator {
-    pub const fn new(locale: Locale) -> Self {
-        Self { locale }
-    }
-
-    pub const fn locale(&self) -> Locale {
-        self.locale
-    }
-
-    pub fn t(
-        &self,
-        key: Key,
-    ) -> String {
-        translate_in(self.locale, key, None)
-    }
-
-    pub fn t_with(
-        &self,
-        key: Key,
-        params: &Params,
-    ) -> String {
-        translate_in(self.locale, key, Some(params))
-    }
-
-    /// Plural message keyed on `{count}` only.
-    pub fn t_count(
-        &self,
-        key: Key,
-        count: usize,
-    ) -> String {
-        self.t_with(key, &Params::count(count))
-    }
-}
-
-impl Default for Translator {
-    fn default() -> Self {
-        Self::new(SOURCE_LOCALE)
-    }
-}
-
-#[cfg(test)]
-mod tests;

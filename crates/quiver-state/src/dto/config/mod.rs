@@ -1,0 +1,182 @@
+mod config_display_row;
+mod config_row;
+
+use serde_json::{Map, Value};
+
+pub use config_display_row::ConfigDisplayRow;
+pub use config_row::ConfigRow;
+
+pub fn flatten_config(section: &Map<String, Value>) -> Vec<ConfigRow> {
+    let mut rows = Vec::new();
+    flatten_into(section, "", &mut rows);
+    rows
+}
+
+fn flatten_into(
+    section: &Map<String, Value>,
+    prefix: &str,
+    rows: &mut Vec<ConfigRow>,
+) {
+    for (name, value) in section {
+        let key = if prefix.is_empty() {
+            name.clone()
+        } else {
+            format!("{prefix}.{name}")
+        };
+        match value {
+            Value::Object(inner) if !inner.is_empty() => flatten_into(inner, &key, rows),
+            _ => rows.push(ConfigRow {
+                key,
+                value: value.clone(),
+            }),
+        }
+    }
+}
+
+fn scalar_text(value: &Value) -> String {
+    match value {
+        Value::String(s) => s.clone(),
+        Value::Number(n) => match n.as_f64() {
+            Some(f) if n.is_f64() && f.fract() == 0.0 && f.abs() < 1e15 => format!("{f:.0}"),
+            _ => n.to_string(),
+        },
+        other => other.to_string(),
+    }
+}
+
+pub fn format_config_value(value: &Value) -> String {
+    match value {
+        Value::Array(items) if items.is_empty() => "[]".into(),
+        Value::Array(items) => items
+            .iter()
+            .map(|item| match item {
+                Value::Object(_) | Value::Array(_) => item.to_string(),
+                other => scalar_text(other),
+            })
+            .collect::<Vec<_>>()
+            .join(", "),
+        Value::Object(_) => "{}".into(),
+        other => scalar_text(other),
+    }
+}
+
+pub fn to_config_display_rows(section: &Map<String, Value>) -> Vec<ConfigDisplayRow> {
+    flatten_config(section)
+        .into_iter()
+        .map(|ConfigRow { key, value }| ConfigDisplayRow {
+            key,
+            value: format_config_value(&value),
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn rows(value: Value) -> Vec<(String, Value)> {
+        flatten_config(value.as_object().unwrap())
+            .into_iter()
+            .map(|r| (r.key, r.value))
+            .collect()
+    }
+
+    fn pair(
+        k: &str,
+        v: Value,
+    ) -> (String, Value) {
+        (k.to_string(), v)
+    }
+
+    #[test]
+    fn keeps_a_flat_section_in_wire_order() {
+        assert_eq!(
+            rows(json!({"per_provider_limit": 25, "provider_timeout": "10s"})),
+            vec![
+                pair("per_provider_limit", json!(25)),
+                pair("provider_timeout", json!("10s"))
+            ]
+        );
+    }
+
+    #[test]
+    fn flattens_nested_objects_to_dotted_keys_at_any_depth() {
+        assert_eq!(
+            rows(json!({"fetch_concurrency": 8, "unmarked": {"enabled": true, "min_stars": 50}})),
+            vec![
+                pair("fetch_concurrency", json!(8)),
+                pair("unmarked.enabled", json!(true)),
+                pair("unmarked.min_stars", json!(50))
+            ]
+        );
+        assert_eq!(
+            rows(json!({"a": {"b": {"c": {"d": 1}}, "e": false}})),
+            vec![pair("a.b.c.d", json!(1)), pair("a.e", json!(false))]
+        );
+    }
+
+    #[test]
+    fn keeps_arrays_null_and_empty_objects_as_leaves() {
+        assert_eq!(
+            rows(json!({"hosts": ["a", "b"]})),
+            vec![pair("hosts", json!(["a", "b"]))]
+        );
+        assert_eq!(
+            rows(json!({"unmarked": {"min_stars": null}, "channel": null})),
+            vec![
+                pair("unmarked.min_stars", Value::Null),
+                pair("channel", Value::Null)
+            ]
+        );
+        assert_eq!(
+            rows(json!({"unmarked": {}})),
+            vec![pair("unmarked", json!({}))]
+        );
+        assert!(rows(json!({})).is_empty());
+    }
+
+    #[test]
+    fn formats_each_leaf_kind() {
+        for (value, expected) in [
+            (json!(25), "25"),
+            (json!("10s"), "10s"),
+            (json!(true), "true"),
+            (json!(false), "false"),
+            (json!(null), "null"),
+            (json!({}), "{}"),
+            (json!([]), "[]"),
+            (json!(["a", 2, true]), "a, 2, true"),
+            (json!(["a", null]), "a, null"),
+            (json!([{"a": 1}, {"b": 2}]), r#"{"a":1}, {"b":2}"#),
+            (json!(2.0), "2"),
+            (json!(1.5), "1.5"),
+        ] {
+            assert_eq!(format_config_value(&value), expected, "{value}");
+        }
+    }
+
+    #[test]
+    fn display_rows_never_render_an_opaque_object() {
+        let section = json!({
+            "per_provider_limit": 25, "fetch_concurrency": 8, "provider_timeout": "10s",
+            "unmarked": {"min_stars": 50, "probe_limit": 10}
+        });
+        let rows = to_config_display_rows(section.as_object().unwrap());
+        let flat: Vec<_> = rows
+            .iter()
+            .map(|r| (r.key.as_str(), r.value.as_str()))
+            .collect();
+        assert_eq!(
+            flat,
+            vec![
+                ("per_provider_limit", "25"),
+                ("fetch_concurrency", "8"),
+                ("provider_timeout", "10s"),
+                ("unmarked.min_stars", "50"),
+                ("unmarked.probe_limit", "10")
+            ]
+        );
+    }
+}

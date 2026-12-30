@@ -1,11 +1,3 @@
-//! Linux: `Quiver_<version>_<arch>.AppImage` (the asset the updater selects and `ARROW.md` installs to
-//! `~/.local/share/Quiver/Quiver.AppImage`), a `.tar.gz` of the same AppDir when `appimagetool` is not
-//! available, and a `.deb`.
-//!
-//! The AppImage is NOT self-contained: it carries the three binaries but relies on the host's system
-//! libraries (X11/Wayland, Vulkan, libxkbcommon, and WebKitGTK for arrow apps), as the `.deb` declares.
-//! The Tauri build bundled libraries with linuxdeploy; porting that is not done.
-
 use super::command::{exists_on_path, run, run_with_paths};
 use super::deb;
 use super::inputs::{copy_pieces, Inputs, INSTALLED_APP, PRODUCT};
@@ -14,17 +6,12 @@ use anyhow::{Context, Result};
 use std::fs;
 use std::path::PathBuf;
 
-/// The app's id: GPUI sends it as the window's Wayland app_id / X11 WM_CLASS, and the desktop shell matches it to
-/// `<id>.desktop` and the `<id>` icon. Everything installed below uses it, or the window gets a generic icon.
 pub(super) const APP_ID: &str = "com.rabbytesoftware.quiver";
 pub(super) const DESKTOP_ENTRY: &str =
     include_str!("../../../installer/linux/com.rabbytesoftware.quiver.desktop");
-/// `<size>x<size>/apps/<APP_ID>.png` for each size, laid out as the freedesktop icon theme wants.
 const ICON_THEME: &str = "installer/icons/hicolor";
-/// The largest one, which an AppImage also carries at its top level.
 const ICON: &str = "installer/icons/hicolor/512x512/apps/com.rabbytesoftware.quiver.png";
 
-/// Copies every icon size into `<root>/usr/share/icons/hicolor`.
 pub(super) fn install_icons(root: &std::path::Path) -> Result<()> {
     install_icons_from(std::path::Path::new(ICON_THEME), root)
 }
@@ -82,7 +69,6 @@ pub fn package(inputs: &Inputs) -> Result<Vec<PathBuf>> {
     let image = inputs.out.join(appimage_name(&inputs.version, arch));
     let tool = std::env::var("APPIMAGETOOL").unwrap_or_else(|_| "appimagetool".into());
     if exists_on_path(&tool) {
-        // The tool is itself an AppImage; extract-and-run avoids needing FUSE (CI, containers).
         std::env::set_var("APPIMAGE_EXTRACT_AND_RUN", "1");
         let machine = if arch == "arm64" { "aarch64" } else { "x86_64" };
         std::env::set_var("ARCH", machine);
@@ -125,7 +111,6 @@ mod tests {
             assert!(icon.is_file(), "missing {}", icon.display());
         }
         fs::remove_dir_all(out).unwrap();
-        // By line: a Windows checkout has CRLF endings, which a "...\n" substring match would miss.
         let has = |wanted: String| DESKTOP_ENTRY.lines().any(|l| l == wanted);
         assert!(has(format!("Icon={APP_ID}")));
         assert!(has(format!("StartupWMClass={APP_ID}")));

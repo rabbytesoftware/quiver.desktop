@@ -1,6 +1,6 @@
 # E2E Short App
 
-A static interface whose run step exits on its own after a few seconds, so
+A static interface whose run step ends when the pipe `~/short.gate` is opened, so
 the arrow-apps spec can see the interface close with its process, the shell
 return to the arrow's details, and the arrow start again.
 
@@ -9,7 +9,7 @@ schema: "arrow@v0"
 
 metadata:
   name: "E2E Short App"
-  description: "Serves a static page for as long as a short sleep runs."
+  description: "Serves a static page until a pipe is opened."
   version: "1.0"
 
 targets:
@@ -27,8 +27,8 @@ targets:
           timeout: "30s"
       execute:
         - type: run
-          command: "sleep 12"
-          title: "Keep the interface open for a while"
+          command: 'true < "$HOME/short.gate" || true'
+          title: "Keep the interface open"
           timeout: "60s"
           ui:
             title: "E2E Short App"

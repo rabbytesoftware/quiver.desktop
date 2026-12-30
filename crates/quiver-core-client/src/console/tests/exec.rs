@@ -1,4 +1,9 @@
+use async_trait::async_trait;
+use http::Request;
+use http::Response;
+
 use super::*;
+use crate::transport::{Transport, WsStream};
 
 #[tokio::test]
 async fn frames_are_forwarded_verbatim_and_the_request_is_the_contract() {
@@ -151,5 +156,3 @@ async fn a_transport_that_cannot_connect_reports_one_error_frame() {
     assert_eq!(frames.len(), 1);
     assert!(frames[0].contains("no socket"));
 }
-
-// --- manager ------------------------------------------------------------

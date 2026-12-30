@@ -1,13 +1,8 @@
-//! Automatic arrow registration is quiver.core's Fletcher: it builds a manifest for a repository that
-//! ships none. It is the only switch; the search pass that surfaces such repositories is not flagged.
-
-use super::engine::Rejection;
+use super::Rejection;
 use serde_json::{json, Value};
 
 const FLETCHER_KEY: &str = "manifold.fletcher";
 
-/// On only when `manifold.fletcher.enabled` is `true`. A daemon that predates the key omits it, and
-/// that reads as off, as does every malformed shape.
 pub fn is_auto_register_on(config: &Value) -> bool {
     config
         .get("manifold")
@@ -17,18 +12,14 @@ pub fn is_auto_register_on(config: &Value) -> bool {
         .unwrap_or(false)
 }
 
-/// The config patch that turns Fletcher on or off.
 pub fn auto_register_patch(on: bool) -> Value {
     json!({ "manifold": { "fletcher": { "enabled": on } } })
 }
 
-/// The patch that puts Fletcher back to whatever the daemon defaults to.
 pub fn auto_register_reset_patch() -> Value {
     json!({ "manifold": { "fletcher": { "enabled": null } } })
 }
 
-/// Why the daemon refused the switch, if it did. An older daemon does not know the key and rejects it
-/// by name, at whatever depth it stopped reading.
 pub fn auto_register_rejection(rejected: &[Rejection]) -> Option<&str> {
     rejected
         .iter()

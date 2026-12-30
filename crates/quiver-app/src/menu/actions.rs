@@ -1,0 +1,31 @@
+use gpui::actions;
+
+actions!(
+    quiver,
+    [
+        Quit,
+        ShowAbout,
+        HideApp,
+        HideOthers,
+        ShowAll,
+        Minimize,
+        CloseWindow,
+        GoBack,
+        GoForward,
+        OpenSettings,
+        ToggleConsole,
+        CloseConsole,
+        OlderCommand,
+        NewerCommand,
+        CompleteCommand,
+        CancelCommand,
+        FocusNext,
+        FocusPrevious,
+        FocusPage,
+        ReloadPage,
+        Cut,
+        Copy,
+        Paste,
+        SelectAll,
+    ]
+);

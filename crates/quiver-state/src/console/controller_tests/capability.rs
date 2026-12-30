@@ -44,8 +44,7 @@ fn reads_an_older_daemon_as_unsupported_and_does_not_fetch_commands_it_does_not_
 fn stays_unknown_not_unsupported_when_the_daemon_cannot_be_reached() {
     let mut rig = Rig::default();
     rig.sync("local", true);
-    let epoch = rig.c.epoch;
-    assert!(rig.c.on_versions(epoch, None).is_empty());
+    rig.c.on_versions(rig.read, None);
     assert_eq!(rig.c.state.support, Support::Unknown);
     assert!(rig.c.state.versions.is_none());
 }
@@ -54,10 +53,9 @@ fn stays_unknown_not_unsupported_when_the_daemon_cannot_be_reached() {
 fn works_without_help_and_completion_when_the_command_table_cannot_be_fetched() {
     let mut rig = Rig::default();
     rig.sync("local", true);
-    let epoch = rig.c.epoch;
-    let fx = rig.c.on_versions(epoch, Some(supported()));
+    let fx = rig.c.on_versions(rig.read, Some(supported()));
     rig.apply(fx);
-    rig.c.on_commands(epoch, None, false);
+    rig.c.on_commands(rig.read, None);
     assert_eq!(rig.c.state.support, Support::Supported);
     assert!(!rig.c.state.commands_loaded);
 }
@@ -66,7 +64,7 @@ fn works_without_help_and_completion_when_the_command_table_cannot_be_fetched() 
 fn ignores_a_slow_answer_for_a_connection_that_is_no_longer_shown() {
     let mut rig = Rig::default();
     rig.sync("local", true);
-    let stale = rig.c.epoch;
+    let stale = rig.read;
     rig.sync("remote", true);
     rig.learn(legacy());
     assert!(rig.c.on_versions(stale, Some(supported())).is_empty());

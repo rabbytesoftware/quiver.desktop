@@ -1,242 +1,139 @@
-//! The webviews themselves. A [`Pages`] lives on exactly one thread (the one that may touch webviews) and
-//! is only reached through jobs posted to it.
-
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
 
-use quiver_arrow_host::{
-    HostToWindow, PageBounds, ProtocolRequest, ProtocolResponse, WindowToHost, SCHEME,
-};
-use tokio::sync::mpsc::UnboundedSender;
-use wry::dpi::{LogicalPosition, LogicalSize};
-use wry::http::Response;
-use wry::{Rect, RequestAsyncResponder, WebView, WebViewBuilder};
+use gpui::AnyWindowHandle;
+use quiver_arrow_host::WindowToHost;
 
-use super::parent::ParentHandle;
-
-type Pending = Arc<Mutex<HashMap<u64, RequestAsyncResponder>>>;
-
-struct Page {
-    view: WebView,
-    pending: Pending,
-    /// Bumped on every show/hide: a photograph that lands after the page was shown again is dropped.
-    turn: u64,
-}
+use super::page::look::PageLook;
+use super::page::{Page, PageWork};
+use super::page_job::PageJob;
+#[cfg(target_os = "linux")]
+use crate::services::gtk_thread;
 
 #[derive(Default)]
 pub(crate) struct Pages {
-    views: HashMap<u64, Page>,
-}
-
-fn rect(b: PageBounds) -> Rect {
-    Rect {
-        position: LogicalPosition::new(f64::from(b.x), f64::from(b.y)).into(),
-        size: LogicalSize::new(f64::from(b.width.max(1.0)), f64::from(b.height.max(1.0))).into(),
-    }
+    open: HashMap<u64, Page>,
+    look: PageLook,
 }
 
 impl Pages {
-    /// Creates page `id` inside `parent`, hidden, loading `url`. Its protocol requests go to `events`.
-    pub fn create(
+    pub(super) fn run(
         &mut self,
-        id: u64,
-        parent: &ParentHandle,
-        url: &str,
-        events: UnboundedSender<WindowToHost>,
-    ) -> Result<(), String> {
-        let pending: Pending = Arc::default();
-        let next_request = Arc::new(AtomicU64::new(1));
-        let waiting = pending.clone();
-        let shim_events = events.clone();
-        let view = WebViewBuilder::new()
-            .with_visible(true)
-            .with_bounds(rect(PageBounds {
-                x: 0.0,
-                y: 0.0,
-                width: 1.0,
-                height: 1.0,
-            }))
-            .with_asynchronous_custom_protocol(SCHEME.to_string(), move |_, request, responder| {
-                let id = next_request.fetch_add(1, Ordering::Relaxed);
-                let forwarded = ProtocolRequest {
-                    id,
-                    method: request.method().to_string(),
-                    uri: request.uri().to_string(),
-                    headers: request
-                        .headers()
-                        .iter()
-                        .filter_map(|(k, v)| {
-                            v.to_str().ok().map(|v| (k.to_string(), v.to_string()))
-                        })
-                        .collect(),
-                    body: request.body().to_vec(),
-                };
-                if let Ok(mut map) = waiting.lock() {
-                    map.insert(id, responder);
-                }
-                let _ = events.send(WindowToHost::ProtocolRequest(forwarded));
-            })
-            .with_ipc_handler(move |request| {
-                let _ = shim_events.send(WindowToHost::Shim {
-                    json: request.body().clone(),
-                });
-            })
-            .with_url(url)
-            .build_as_child(parent)
-            .map_err(|e| e.to_string())?;
-        self.views.insert(
-            id,
-            Page {
-                view,
-                pending,
-                turn: 0,
-            },
-        );
-        Ok(())
+        job: PageJob,
+    ) {
+        match job {
+            PageJob::Open(work) => self.open(*work),
+            PageJob::Destroy(id) => {
+                self.open.remove(&id);
+            }
+            PageJob::Tell(id, message) => {
+                self.with_page(id, |page| page.hear(message));
+            }
+            PageJob::Draw(id) => self.with_page(id, |page| page.native().draw()),
+            PageJob::Load(id, url) => self.with_page(id, |page| page.load(&url)),
+            PageJob::Wear(look) => self.wear(look),
+            PageJob::Rescale(window, scale) => self.rescale(window, scale),
+            PageJob::SaveTo(id, download, written) => {
+                self.with_page(id, |page| page.save_to(download, written));
+            }
+            #[cfg(windows)]
+            PageJob::AnswerDialog(id, given) => {
+                self.with_page(id, |page| page.answer_dialog(given))
+            }
+            PageJob::EndAll => self.open.clear(),
+            #[cfg(target_os = "linux")]
+            PageJob::Settle(done) => gtk_thread::after_what_was_queued(move || {
+                done.send(()).ok();
+            }),
+        }
     }
 
-    /// Applies one host message. False once the page is gone (it was asked to close).
-    pub fn apply(
+    fn open(
         &mut self,
-        id: u64,
-        message: HostToWindow,
-    ) -> bool {
-        let Some(page) = self.views.get_mut(&id) else {
-            return false;
+        work: PageWork,
+    ) {
+        let (id, events) = (work.id, work.events.clone());
+        let name = work.speaker.name.clone();
+        let outcome = match Page::open(work, self.look) {
+            Ok(page) => {
+                self.open.insert(id, page);
+                vec![WindowToHost::Ready]
+            }
+            Err(error) => {
+                log::error!("could not open the page of {name}: {error}");
+                vec![WindowToHost::Failed, WindowToHost::Gone]
+            }
         };
-        match message {
-            HostToWindow::Navigate { url } => {
-                let _ = page.view.load_url(&url);
-            }
-            HostToWindow::Reload => {
-                let _ = page.view.evaluate_script("location.reload()");
-            }
-            HostToWindow::Title { .. } => {}
-            HostToWindow::Bounds(b) => {
-                let _ = page.view.set_bounds(rect(b));
-            }
-            HostToWindow::Visible { visible } => {
-                page.turn += 1;
-                if visible {
-                    let _ = page.view.set_visible(true);
-                    crate::services::arrow_windows::cover::publish(None);
-                } else if !photograph_then_hide(id, page) {
-                    hide(page);
-                }
-            }
-            HostToWindow::ProtocolResponse(response) => respond(&page.pending, response),
-            HostToWindow::Deliver { json } => {
-                if let Ok(literal) = serde_json::to_string(&json) {
-                    let _ = page
-                        .view
-                        .evaluate_script(&format!("window.__arrowShimReceive({literal})"));
-                }
-            }
-            HostToWindow::Close => {
-                self.destroy(id);
-                return false;
-            }
+        for message in outcome {
+            events.send(message).ok();
         }
-        true
     }
 
-    /// The photograph is on screen: the page may step aside, unless it was shown again meanwhile.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-    fn hide_after_photograph(
+    fn with_page(
         &mut self,
         id: u64,
-        turn: u64,
+        act: impl FnOnce(&mut Page),
     ) {
-        if let Some(page) = self.views.get(&id).filter(|p| p.turn == turn) {
-            hide(page);
+        if let Some(page) = self.open.get_mut(&id) {
+            act(page);
         }
     }
 
-    pub fn destroy(
+    fn wear(
         &mut self,
-        id: u64,
+        look: PageLook,
     ) {
-        if let Some(page) = self.views.remove(&id) {
-            let _ = page.view.focus_parent();
+        self.look = look;
+        for page in self.open.values() {
+            page.native().wear(look);
+        }
+    }
+
+    fn rescale(
+        &self,
+        window: AnyWindowHandle,
+        scale: f32,
+    ) {
+        let moved = self
+            .open
+            .values()
+            .filter(|page| page.parent().window() == window);
+        for page in moved {
+            page.parent().rescale(scale);
+            page.place_again();
         }
     }
 }
 
-/// Answers a pending request (on the page thread, where WebKit wants scheme tasks finished).
-fn respond(
-    pending: &Pending,
-    response: ProtocolResponse,
-) {
-    let Some(responder) = pending
-        .lock()
-        .ok()
-        .and_then(|mut map| map.remove(&response.id))
-    else {
-        return;
-    };
-    let mut builder = Response::builder().status(response.status);
-    for (name, value) in response.headers.iter() {
-        builder = builder.header(name, value);
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use quiver_platform::PageSpeaker;
+    use tokio::sync::mpsc::unbounded_channel;
+
+    use super::*;
+    use crate::services::arrow_windows::embedded::files_thread::FilesThread;
+    use crate::services::arrow_windows::embedded::parent::ParentHandle;
+    use crate::services::arrow_windows::embedded::thread::FakeThread;
+
+    #[test]
+    fn a_page_that_cannot_be_made_says_it_failed() {
+        let (events, mut heard) = unbounded_channel();
+        let work = PageWork {
+            id: 7,
+            url: "arrow-app://ab.localhost/".to_owned(),
+            parent: ParentHandle::nowhere(),
+            speaker: PageSpeaker::default(),
+            places: Default::default(),
+            files: FilesThread::start().unwrap(),
+            events,
+            asks: unbounded_channel().0,
+            thread: Arc::new(FakeThread::new().0),
+        };
+        let mut pages = Pages::default();
+        pages.run(PageJob::Open(Box::new(work)));
+        let said = [heard.try_recv(), heard.try_recv()];
+        assert_eq!(said, [Ok(WindowToHost::Failed), Ok(WindowToHost::Gone)]);
+        assert!(pages.open.is_empty());
     }
-    match builder.body(response.body) {
-        Ok(ok) => responder.respond(ok),
-        Err(_) => responder.respond(
-            Response::builder()
-                .status(502)
-                .body(Vec::new())
-                .unwrap_or_default(),
-        ),
-    }
-}
-
-fn hide(page: &Page) {
-    let _ = page.view.set_visible(false);
-    let _ = page.view.focus_parent();
-}
-
-/// Photographs the page for the pane to draw while it is covered ([`crate::services::arrow_windows::cover`]),
-/// then hides it. False when no photograph can be taken: the caller hides it at once.
-#[cfg(target_os = "linux")]
-fn photograph_then_hide(
-    id: u64,
-    page: &Page,
-) -> bool {
-    use std::time::Duration;
-    use webkit2gtk::{SnapshotOptions, SnapshotRegion, WebViewExt as _};
-    use wry::WebViewExtUnix as _;
-
-    let turn = page.turn;
-    page.view.webview().snapshot(
-        SnapshotRegion::Visible,
-        SnapshotOptions::NONE,
-        None::<&gtk::gio::Cancellable>,
-        move |shot| {
-            let image = shot
-                .ok()
-                .and_then(|s| crate::services::arrow_windows::cover::from_cairo(&s));
-            let Some(image) = image else {
-                super::thread_gtk::with_pages(|pages| pages.hide_after_photograph(id, turn));
-                return;
-            };
-            super::thread_gtk::with_pages(|pages| {
-                if pages.views.get(&id).is_some_and(|p| p.turn == turn) {
-                    crate::services::arrow_windows::cover::publish(Some(Arc::new(image)));
-                }
-            });
-            // A frame or two for GPUI to draw the photograph under the page before the page goes.
-            gtk::glib::timeout_add_local_once(Duration::from_millis(48), move || {
-                super::thread_gtk::with_pages(|pages| pages.hide_after_photograph(id, turn));
-            });
-        },
-    );
-    true
-}
-
-#[cfg(not(target_os = "linux"))]
-fn photograph_then_hide(
-    _id: u64,
-    _page: &Page,
-) -> bool {
-    false
 }

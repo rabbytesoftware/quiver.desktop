@@ -1,12 +1,18 @@
-//! The reactive stores (`src/lib/core-store/store`): the arrows catalog with its runtime overlay,
-//! the connection status, and the two-lane search state with its pass controller.
-
+mod answered_read;
 pub mod arrows;
+mod arrows_state;
+mod catalog_status;
+mod live_overlay;
+mod removal_under_way;
+mod removals_under_way;
 pub mod search;
 pub mod search_pass;
 pub mod status;
 
-pub use arrows::{ArrowStore, ArrowsState, CatalogStatus};
+pub use arrows::ArrowStore;
+pub use arrows_state::ArrowsState;
+pub use catalog_status::CatalogStatus;
+pub use live_overlay::rows_without_state;
 pub use search::{SearchJob, SearchPhase, SearchState, SearchStore};
 pub use status::StatusStore;
 

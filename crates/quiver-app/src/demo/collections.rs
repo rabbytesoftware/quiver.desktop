@@ -1,12 +1,12 @@
-//! Demo data for Collections and Collection (the boards' "Game Servers" with a member that did not
-//! resolve). Seeded straight into the views' queries: the demo has no daemon to fetch from.
-
 use quiver_state::domain::{
     CollectionArrow, CollectionDetail, CollectionListItem, CollectionMedia,
 };
 use quiver_state::queries::Query;
 
+use super::{pictures, Condition};
+
 const GAME_SERVERS: &str = "github.com/rabbyte/game-servers";
+const PICTURED: &str = "game-servers";
 
 fn item(
     namespace: &str,
@@ -22,17 +22,24 @@ fn item(
         tags: tags.iter().map(|t| (*t).into()).collect(),
         followed: true,
         arrow_count: count,
+        media: CollectionMedia::default(),
     }
 }
 
 fn game_servers() -> CollectionListItem {
-    item(
-        GAME_SERVERS,
-        "Game Servers",
-        "Everything needed to host a weekend with friends.",
-        &["gaming", "self-hosted"],
-        4,
-    )
+    CollectionListItem {
+        media: CollectionMedia {
+            icon: pictures::worn_icon(PICTURED),
+            banner: Some(pictures::worn_banner(PICTURED)),
+        },
+        ..item(
+            GAME_SERVERS,
+            "Game Servers",
+            "Everything needed to host a weekend with friends.",
+            &["gaming", "self-hosted"],
+            4,
+        )
+    }
 }
 
 fn followed() -> Vec<CollectionListItem> {
@@ -49,6 +56,9 @@ fn followed() -> Vec<CollectionListItem> {
 }
 
 pub fn seed_followed(query: &Query<Vec<CollectionListItem>>) {
+    if let Some(condition) = Condition::from_environment() {
+        return condition.read_as(query, Some(Vec::new()));
+    }
     query.store().update(|s| s.data = Some(followed()));
 }
 
@@ -66,6 +76,7 @@ fn member(
         description: name.map(|_| description.into()),
         icon: None,
         banner: None,
+        ..CollectionArrow::default()
     }
 }
 
@@ -73,6 +84,9 @@ pub fn seed_detail(
     query: &Query<CollectionDetail>,
     id: &str,
 ) {
+    if let Some(condition) = Condition::from_environment() {
+        return condition.read_as(query, None);
+    }
     let item = followed()
         .into_iter()
         .find(|c| c.namespace == id)
@@ -102,8 +116,8 @@ pub fn seed_detail(
         url: Some(format!("https://{}", item.namespace)),
         maintainers: vec!["rabbyte".into()],
         media: CollectionMedia {
-            icon: None,
-            banner: Some("demo".into()),
+            icon: pictures::own_icon(PICTURED),
+            banner: Some(pictures::worn_banner(PICTURED)),
         },
         arrows,
         item,

@@ -9,10 +9,9 @@ fn post(path: &str) -> Request<Vec<u8>> {
         .unwrap()
 }
 
-/// A chunk written by the peer reaches the caller before the peer finishes.
 #[tokio::test]
 async fn request_stream_delivers_chunks_before_the_response_ends() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -46,13 +45,9 @@ async fn request_stream_delivers_chunks_before_the_response_ends() {
     tokio::join!(server, client);
 }
 
-/// The request carries its own deadline, not the client's: a stalled peer is
-/// cut off at the deadline asked for (150ms), well inside the client-wide test
-/// value (750ms) that would otherwise apply. The 600ms only bounds the wait, so
-/// a deadline that was ignored fails the test instead of passing it slowly.
 #[tokio::test]
 async fn request_stream_ends_a_stalled_peer_at_the_requests_own_deadline() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -66,7 +61,6 @@ async fn request_stream_ends_a_stalled_peer_at_the_requests_own_deadline() {
         s.write_all(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n")
             .await
             .unwrap();
-        // Say nothing more: hold the connection until the client is done with it.
         let _ = done_rx.await;
     };
     let client = async {
@@ -90,7 +84,7 @@ async fn request_stream_ends_a_stalled_peer_at_the_requests_own_deadline() {
 
 #[tokio::test]
 async fn dropping_the_stream_closes_the_connection() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -138,7 +132,7 @@ async fn collect(mut resp: StreamResponse) -> Vec<Result<Vec<u8>, Error>> {
 
 #[tokio::test]
 async fn request_stream_to_a_dead_port_is_a_connect_error() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let t = unreachable().await;
     let err = t
@@ -149,10 +143,9 @@ async fn request_stream_to_a_dead_port_is_a_connect_error() {
     assert!(matches!(err, Error::Connect(_)), "got {err:?}");
 }
 
-/// A peer that accepts and hangs up before answering is a protocol failure, not a refused connection.
 #[tokio::test]
 async fn request_stream_to_a_peer_that_hangs_up_is_a_protocol_error() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -168,10 +161,9 @@ async fn request_stream_to_a_peer_that_hangs_up_is_a_protocol_error() {
     assert!(matches!(err.err().unwrap(), Error::Protocol(_)));
 }
 
-/// The caller's own headers go through; the inbound Host (the local proxy's) does not.
 #[tokio::test]
 async fn request_stream_forwards_headers_but_not_the_inbound_host() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -200,10 +192,9 @@ async fn request_stream_forwards_headers_but_not_the_inbound_host() {
     assert_eq!(resp.unwrap().status, 200);
 }
 
-/// The daemon hanging up mid-body is reported after what arrived.
 #[tokio::test]
 async fn request_stream_reports_a_body_cut_short() {
-    let _serialised = crate::FD_TESTS.lock().await;
+    let _serialised = crate::SOCKET_TESTS.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

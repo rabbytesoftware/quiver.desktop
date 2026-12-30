@@ -1,6 +1,3 @@
-//! The `.deb`: the three binaries in `/usr/bin` (the layout the Tauri .deb had, and what the `ARROW.md`
-//! Linux detect command expects: `quiverdesktop` on PATH), a menu entry and an icon.
-
 use super::command::run;
 use super::inputs::{copy_pieces, Inputs, Piece};
 use anyhow::{Context, Result};
@@ -8,7 +5,6 @@ use std::fs;
 use std::path::PathBuf;
 
 use super::linux::{install_icons, APP_ID, DESKTOP_ENTRY};
-/// Runtime libraries the GPUI app and its embedded WebKitGTK views load.
 const DEPENDS: &str = "libwebkit2gtk-4.1-0, libgtk-3-0, libxkbcommon-x11-0, libvulkan1, libfontconfig1, libssl3, libxcb1";
 
 pub fn control(

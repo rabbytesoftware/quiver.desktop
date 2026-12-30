@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
-# Screenshot the app (--demo) under Xvfb, client area only. Run through the container:
-#   QUIVER_BOX_SLOT=views scripts/box.sh bash crates/quiver-app/capture.sh home home-scrolled:scroll=800
-# Each argument is name[:action...] (actions separated by ':'): scroll=<px>, click=<x>,<y>, hover=<x>,<y>, key=<xdotool key>,
-# resize=<w>,<h> (the window, before the shot).
-# PNGs (1200x800, the window's client area) land in docker/native/evidence/<name>.png
 set -euo pipefail
-OUT=${OUT:-docker/native/evidence}
+OUT=${OUT:-target/pictures}
 BIN=${QUIVER_BIN:-/work/target/debug/quiver}
 mkdir -p "$OUT"
 Xvfb :1 -screen 0 1600x1000x24 >/dev/null 2>&1 &

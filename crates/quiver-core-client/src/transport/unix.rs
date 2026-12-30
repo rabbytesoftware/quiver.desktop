@@ -1,14 +1,10 @@
-//! The local transport on macOS and Linux: quiver.core over its unix socket.
-//!
-//! Windows reaches the same daemon over a named pipe instead (`super::pipe`);
-//! both hand their connected stream to `super::stream`, so the HTTP and
-//! WebSocket handling exists once.
+use std::io;
+use std::path::Path;
+use std::time::Duration;
 
 use ::http::{Request, Response};
 use async_trait::async_trait;
 use tokio::net::UnixStream;
-
-use std::time::Duration;
 
 use super::stream::{open_ws_over, request_over, request_stream_over};
 use super::{Error, StreamResponse, Transport, WsStream};
@@ -27,7 +23,19 @@ impl UnixTransport {
     async fn connect(&self) -> Result<UnixStream, Error> {
         UnixStream::connect(&self.socket_path)
             .await
-            .map_err(|e| Error::Connect(e.to_string()))
+            .map_err(|error| self.failure_of(&error))
+    }
+
+    fn failure_of(
+        &self,
+        error: &io::Error,
+    ) -> Error {
+        let is_there = || Path::new(&self.socket_path).exists();
+        match error.kind() {
+            io::ErrorKind::WouldBlock => Error::Busy(error.to_string()),
+            io::ErrorKind::ConnectionRefused if is_there() => Error::Busy(error.to_string()),
+            _ => Error::Connect(error.to_string()),
+        }
     }
 }
 

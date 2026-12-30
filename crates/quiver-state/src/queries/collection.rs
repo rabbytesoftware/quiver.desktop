@@ -6,12 +6,6 @@ use crate::dto::collection::{
 use crate::namespace::encode_uri_component;
 use crate::Result;
 
-/// A bare `/collection/` route (an empty splat) has nothing to fetch -- don't fire
-/// `/v0/collection/` at the backend for it.
-pub fn is_enabled(namespace: &str) -> bool {
-    !namespace.is_empty()
-}
-
 pub fn collection_path(namespace: &str) -> String {
     format!("/v0/collection/{}", encode_uri_component(namespace))
 }
@@ -26,8 +20,6 @@ pub async fn fetch_collection_detail(
     ))
 }
 
-/// `GET /v0/collection?followed=true` -- the collections the user has already opted into, for Home
-/// and the full Collections page.
 pub async fn fetch_followed_collections(api: &dyn CoreApi) -> Result<Vec<CollectionListItem>> {
     let items = api
         .get::<Vec<CollectionListItemDto>>("/v0/collection?followed=true")
@@ -54,7 +46,6 @@ mod tests {
             .await
             .unwrap();
         assert_eq!((d.item.arrow_count, d.item.followed), (1, true));
-        assert!(!is_enabled(""));
     }
 
     #[tokio::test]

@@ -1,16 +1,11 @@
-/// Appends `add` to `list`, keeping only the newest `cap` items. Never mutates its inputs.
-pub fn append_capped<T: Clone>(
-    list: &[T],
-    add: &[T],
+pub(super) fn append_capped<T>(
+    list: &mut Vec<T>,
+    more: Vec<T>,
     cap: usize,
-) -> Vec<T> {
-    let mut merged = Vec::with_capacity((list.len() + add.len()).min(cap.saturating_add(1)));
-    merged.extend_from_slice(list);
-    merged.extend_from_slice(add);
-    if merged.len() > cap {
-        merged.drain(..merged.len() - cap);
-    }
-    merged
+) {
+    list.extend(more);
+    let over = list.len().saturating_sub(cap);
+    list.drain(..over);
 }
 
 #[cfg(test)]
@@ -18,27 +13,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn appends_under_the_cap_and_drops_the_oldest_over_it() {
-        assert_eq!(append_capped(&[1, 2], &[3], 5), [1, 2, 3]);
-        assert_eq!(append_capped(&[1, 2, 3], &[4, 5, 6], 4), [3, 4, 5, 6]);
-    }
-
-    #[test]
-    fn nothing_to_add_still_trims_a_list_already_over_the_cap() {
-        assert_eq!(append_capped(&[1, 2, 3, 4], &[], 2), [3, 4]);
-        assert_eq!(append_capped::<i32>(&[], &[], 2), Vec::<i32>::new());
-    }
-
-    #[test]
-    fn a_batch_larger_than_the_cap_keeps_its_newest() {
-        assert_eq!(append_capped(&[1], &[2, 3, 4, 5], 2), [4, 5]);
-    }
-
-    #[test]
-    fn inputs_are_never_mutated() {
-        let list = vec![1, 2, 3];
-        let add = vec![4];
-        let _ = append_capped(&list, &add, 2);
-        assert_eq!((list, add), (vec![1, 2, 3], vec![4]));
+    fn a_list_keeps_its_newest_up_to_its_cap() {
+        for (list, more, cap, wanted) in [
+            (vec![1, 2], vec![3], 5, vec![1, 2, 3]),
+            (vec![1, 2, 3], vec![4, 5, 6], 4, vec![3, 4, 5, 6]),
+            (vec![1, 2, 3, 4], vec![], 2, vec![3, 4]),
+            (vec![1], vec![2, 3, 4, 5], 2, vec![4, 5]),
+            (vec![], vec![], 2, vec![]),
+        ] {
+            let mut kept = list;
+            append_capped(&mut kept, more, cap);
+            assert_eq!(kept, wanted);
+        }
     }
 }

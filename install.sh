@@ -1,27 +1,4 @@
 #!/usr/bin/env sh
-#
-# Quiver Desktop installer for macOS and Linux.
-#
-#   curl -fsSL https://raw.githubusercontent.com/rabbytesoftware/quiver.desktop/develop/install.sh | bash
-#
-# No package manager is involved, deliberately. There is no one package manager
-# across Debian, Fedora, Arch and everything else, and the .deb this project
-# publishes only installs on the Debian family and only with root. The AppImage
-# is a single executable file that runs the same everywhere and needs neither,
-# so that is what this installs on Linux; macOS gets the .dmg.
-#
-# Where things land is the same as ARROW.md's own install lifecycle, so that
-# quiver.core's preinstalled probe recognises a script install and an arrow
-# install identically:
-#
-#   Linux   ${XDG_DATA_HOME:-$HOME/.local/share}/Quiver/Quiver.AppImage
-#   macOS   /Applications/Quiver.app, or $HOME/Applications/Quiver.app when
-#           /Applications is not writable
-#
-# POSIX sh with one documented exception: `local`, which is not in POSIX but is
-# implemented by every shell this can realistically run under (dash, bash, ash,
-# ksh, zsh). rustup's installer makes the same assumption for the same reason,
-# hence the file-wide SC3043 suppression below.
 
 # shellcheck disable=SC3043
 
@@ -30,12 +7,8 @@ set -eu
 QUIVER_REPO="${QUIVER_REPO:-rabbytesoftware/quiver.desktop}"
 QUIVER_API="${QUIVER_API:-https://api.github.com}"
 
-# The release tag to install. Empty means "whatever /releases/latest points at".
 QUIVER_TAG="${QUIVER_TAG:-}"
 
-# Paths the exit trap cleans up. Set by main and install_macos rather than by a
-# trap of their own: a second `trap ... EXIT` replaces the first, so nesting
-# them would silently drop the download directory on macOS.
 QUIVER_TMPDIR=""
 QUIVER_MOUNTPOINT=""
 
@@ -47,10 +20,6 @@ cleanup() {
 		rm -rf "$QUIVER_TMPDIR"
 	fi
 }
-
-# --- output -----------------------------------------------------------------
-# Everything goes to stderr: stdout is reserved for the values functions
-# return, which is what makes them testable by capturing their output.
 
 say() {
 	printf '%s\n' "$1" >&2
@@ -89,11 +58,6 @@ ENVIRONMENT:
 EOF
 }
 
-# --- platform ---------------------------------------------------------------
-
-# detect_platform prints "linux" or "macos". Anything else is a hard error:
-# this script has no correct behaviour on a platform whose assets it cannot
-# name. Windows users want install.ps1.
 detect_platform() {
 	local kernel
 	kernel=$(uname -s)
@@ -110,10 +74,6 @@ detect_platform() {
 	esac
 }
 
-# detect_arch prints "amd64" or "arm64". An unrecognised machine name is not
-# fatal on its own: it prints "unknown", which asset selection reads as "do not
-# narrow by architecture", so a release carrying exactly one asset of the right
-# kind still installs.
 detect_arch() {
 	local machine
 	machine=$(uname -m)
@@ -124,11 +84,6 @@ detect_arch() {
 	esac
 }
 
-# --- http -------------------------------------------------------------------
-
-# http_get prints the body of $1 on stdout. curl first, wget as the fallback:
-# minimal images ship one or the other, rarely neither, and insisting on curl
-# would fail on a wget-only image for no reason this script cares about.
 http_get() {
 	if command -v curl >/dev/null 2>&1; then
 		curl -fsSL --proto '=https' --tlsv1.2 "$1"
@@ -139,7 +94,6 @@ http_get() {
 	fi
 }
 
-# http_download writes $1 to the file at $2.
 http_download() {
 	if command -v curl >/dev/null 2>&1; then
 		curl -fsSL --proto '=https' --tlsv1.2 -o "$2" "$1"
@@ -150,8 +104,6 @@ http_download() {
 	fi
 }
 
-# --- release metadata -------------------------------------------------------
-
 release_url() {
 	if [ -n "$QUIVER_TAG" ]; then
 		printf '%s/repos/%s/releases/tags/%s\n' "$QUIVER_API" "$QUIVER_REPO" "$QUIVER_TAG"
@@ -160,24 +112,11 @@ release_url() {
 	fi
 }
 
-# list_asset_urls prints one asset download URL per line, read from the release
-# JSON on stdin.
-#
-# Parsed with grep and sed rather than jq, because jq is not installed by
-# default on any of the distributions this has to work on. The API returns the
-# document on a single line and every asset URL appears exactly once as a
-# "browser_download_url" value, so a match-only grep over the whole blob is
-# enough. The one property this relies on is that a URL cannot contain an
-# unescaped double quote.
 list_asset_urls() {
 	grep -o '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]*"' |
 		sed -e 's/.*"browser_download_url"[[:space:]]*:[[:space:]]*"//' -e 's/"$//'
 }
 
-# arch_pattern prints the extended-regex alternation matching $1 in an asset
-# filename. Tauri names the Linux bundle with the Debian architecture (amd64)
-# and macOS ones with the Rust triple's (x86_64); both spellings, plus the
-# x64/aarch64 variants other tooling emits, are accepted.
 arch_pattern() {
 	case "$1" in
 	amd64) printf '(amd64|x86_64|x64)\n' ;;
@@ -186,17 +125,6 @@ arch_pattern() {
 	esac
 }
 
-# select_asset_url prints the download URL to install, given the release JSON
-# on stdin plus a platform ($1) and an architecture ($2).
-#
-# Selection is by extension, never by filename: quiver.desktop's release
-# filenames carry tauri.conf.json's static "0.1.0", which does not track the
-# git tag, so no name can be predicted from the tag being installed.
-#
-# The .deb and the .msi are published too and are deliberately never chosen.
-# The .deb needs root and a Debian-family distro; the .msi installs per-machine
-# and needs elevation. ARROW.md's install lifecycle makes the same two choices,
-# so both routes put the same thing in the same place.
 select_asset_url() {
 	local platform arch urls pattern narrowed
 	platform=$1
@@ -221,47 +149,10 @@ select_asset_url() {
 	printf '%s\n' "$urls" | head -n 1
 }
 
-# select_checksums_url prints the URL of the release's checksum manifest, or
-# nothing when there is none.
-#
-# .github/workflows/stable-release.yml uploads the bundle files and nothing
-# else, so no release publishes a checksum manifest today and this prints
-# nothing. It stays because publishing one later turns this route on with no
-# change here, and because it is the only route for an asset that predates
-# GitHub recording digests of its own (see asset_digest, which is tried first
-# and is what actually verifies a release cut today).
 select_checksums_url() {
 	list_asset_urls | grep -Ei '/(checksums(\.txt)?|SHA256SUMS(\.txt)?)$' | head -n 1 || true
 }
 
-# asset_digest prints the bare sha256 hex GitHub recorded for the asset whose
-# download URL is $1, read from the release JSON on stdin, or nothing when
-# there is none.
-#
-# The releases API reports a "digest" per asset -- GitHub's own record of what
-# it stored, written as "sha256:<hex>". That needs no extra request and needs
-# nobody to have published a checksum manifest, which is why it is tried
-# first: it is what lets a quiver.desktop release verify at all, since this
-# repository's release workflow publishes no manifest.
-#
-# Parsed without jq for the same reason list_asset_urls is: jq is not installed
-# by default on any of the distributions this has to work on. The API pretty-
-# prints, so the document is flattened first and then reduced to just the two
-# fields that matter, in document order; awk pairs each browser_download_url
-# with the digest of the same asset and answers for the one URL asked about.
-#
-# Splitting the document on "{" would be shorter and is what an earlier draft
-# did, but an asset object contains a nested "uploader" object, so the split
-# cuts assets in half and only happens to work while the field order holds.
-# This does not care about field order, only that each asset carries both keys
-# -- which GitHub does, writing "digest":null for an asset it has no digest
-# for. That null is what resets the pairing, so an asset without a digest can
-# never inherit the previous asset's.
-#
-# A digest that is not sha256, or not 64 hex characters, prints nothing:
-# quiver.core's fetch step compares bare sha256 hex and nothing else, so
-# anything it could not use must read as "no digest" rather than as a checksum
-# that then fails to match for the wrong reason.
 asset_digest() {
 	local url digest hex
 	url=$1
@@ -293,10 +184,6 @@ asset_digest() {
 	printf '%s\n' "$hex" | tr 'A-F' 'a-f'
 }
 
-# --- verification -----------------------------------------------------------
-
-# sha256_of prints the SHA-256 of file $1, or nothing when the machine has
-# neither tool that computes one.
 sha256_of() {
 	if command -v sha256sum >/dev/null 2>&1; then
 		sha256sum "$1" | cut -d' ' -f1
@@ -307,34 +194,16 @@ sha256_of() {
 	fi
 }
 
-# expected_sum prints the digest recorded for file name $2 in the
-# sha256sum-format manifest $1, or nothing when that name is absent. Handles
-# both the text (two spaces) and binary ("*name") forms sha256sum writes.
 expected_sum() {
 	printf '%s\n' "$1" | awk -v want="$2" '
 		{ name = $2; sub(/^\*/, "", name); if (name == want) { print $1; exit } }
 	'
 }
 
-# verify_checksum checks the downloaded file $1 against the digest GitHub
-# recorded for it ($3, when there is one) or, failing that, the manifest at URL
-# $2. Nothing published anywhere, or a manifest with no line for this file, is
-# reported and accepted: the download still came from GitHub over TLS. A digest
-# that is present and does not match is fatal, and takes the file with it.
-#
-# Quiver's in-app Update button reads the same two sources in the same order
-# and then parts company deliberately: it REFUSES an asset it cannot verify,
-# because the fetch step it hands the checksum to cannot be told to skip
-# verification, and because refusing an update leaves a working app on screen
-# where refusing a first install would leave nothing. Same inputs, different
-# stakes.
 verify_checksum() {
 	local file sums_url digest name sums want got
 	file=$1
 	sums_url=$2
-	# Defaulted so a two-argument call is still legal under `set -u`: the
-	# digest is the newest of the three sources and the least surprising thing
-	# for a caller to leave off.
 	digest=${3:-}
 	name=$(basename "$file")
 
@@ -365,12 +234,6 @@ verify_checksum() {
 	say "Checksum verified."
 }
 
-# --- installation -----------------------------------------------------------
-
-# appimage_path prints where the AppImage is installed. This is the same path
-# ARROW.md's QUIVER_DESKTOP_APPIMAGE_PATH variable defaults to. The two must
-# not drift: if they do, quiver.core's preinstalled probe stops recognising
-# what this script installed.
 appimage_path() {
 	printf '%s/Quiver/Quiver.AppImage\n' "${XDG_DATA_HOME:-$HOME/.local/share}"
 }
@@ -407,16 +270,12 @@ install_macos() {
 	mkdir -p "$dest" || err "cannot create ${dest}: no write permission"
 
 	rm -rf "$dest/Quiver.app"
-	# ditto, not cp -R: it is the copy that preserves a bundle's extended
-	# attributes, and so its code signature.
 	ditto "$QUIVER_MOUNTPOINT/Quiver.app" "$dest/Quiver.app" ||
 		err "cannot write ${dest}/Quiver.app: no write permission"
 
 	say "Installed to ${dest}/Quiver.app"
 	say "Open it with: open -a \"${dest}/Quiver.app\""
 }
-
-# --- entry point ------------------------------------------------------------
 
 main() {
 	while [ $# -gt 0 ]; do
@@ -478,9 +337,6 @@ main() {
 	say "Done."
 }
 
-# Sourcing this file with QUIVER_INSTALL_SOURCE_ONLY=1 defines every function
-# and runs nothing, which is how the unit tests exercise platform detection,
-# asset selection and checksum matching without touching the network.
 if [ "${QUIVER_INSTALL_SOURCE_ONLY:-0}" != "1" ]; then
 	main "$@"
 fi

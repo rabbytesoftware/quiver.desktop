@@ -1,4 +1,3 @@
-/// Everything that can go wrong while driving the app.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("bridge i/o: {0}")]

@@ -1,88 +1,156 @@
-use crate::arrow_details::release_variables::is_self_arrow;
-use crate::arrow_details::{compute_actions, ArrowActionKind, ArrowFacts};
-use crate::i18n::Key;
+mod arrow_menu;
+mod arrow_now;
+mod list_state;
+mod menu_command;
+mod menu_item;
+mod menu_label;
+mod menu_line;
+mod row_menu;
 
-use ArrowActionKind as K;
+use crate::i18n::en::sidebar as text;
+use crate::settings::RemoteControl;
+use crate::shell::SidebarSide;
 
-/// Actions the sidebar can run straight from the menu; the rest need the details page.
-fn is_direct(kind: ArrowActionKind) -> bool {
-    matches!(
-        kind,
-        K::Execute
-            | K::Stop
-            | K::Install
-            | K::Reinstall
-            | K::Update
-            | K::Uninstall
-            | K::RemoveFromLibrary
-    )
+pub use arrow_menu::ArrowMenu;
+pub use arrow_now::ArrowNow;
+pub use list_state::ListState;
+pub use menu_command::MenuCommand;
+pub use menu_item::MenuItem;
+pub use menu_label::MenuLabel;
+pub use menu_line::MenuLine;
+
+pub fn sidebar_menu(
+    side: SidebarSide,
+    remote: RemoteControl,
+    list: ListState,
+) -> Vec<MenuLine> {
+    let mut pages = vec![MenuLine::named(text::MENU_SETTINGS, MenuCommand::Settings)];
+    if remote.is_on() {
+        pages.push(MenuLine::named(text::MENU_REMOTE, MenuCommand::ManageHosts));
+    }
+    MenuLine::separated([
+        vec![MenuLine::named(text::MENU_HIDE, MenuCommand::HideSidebar)],
+        vec![new_folder(list)],
+        pages,
+        vec![MenuLine::Item(MenuItem {
+            label: MenuLabel::Text(text::MENU_ON_THE_RIGHT),
+            command: MenuCommand::PutSidebarOn(side.opposite()),
+            is_checked: side == SidebarSide::Right,
+        })],
+    ])
 }
 
-fn is_release_action(kind: ArrowActionKind) -> bool {
-    matches!(kind, K::Install | K::Reinstall | K::Update)
+fn new_folder(list: ListState) -> MenuLine {
+    match list {
+        ListState::InUse => MenuLine::named(text::MENU_NEW_FOLDER, MenuCommand::NewFolder),
+        ListState::Still => MenuLine::Off(MenuLabel::Text(text::MENU_NEW_FOLDER)),
+    }
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct ArrowMenuItem {
-    pub kind: ArrowActionKind,
-    pub label: Key,
-    /// Needs input or sequencing the details page owns: the menu item navigates there instead of running.
-    pub via_details: bool,
+pub fn folder_menu() -> Vec<MenuLine> {
+    MenuLine::separated([
+        vec![
+            MenuLine::named(text::MENU_RENAME, MenuCommand::RenameFolder),
+            MenuLine::named(text::MENU_NEW_FOLDER, MenuCommand::NewFolder),
+        ],
+        vec![MenuLine::named(
+            text::MENU_REMOVE_FOLDER,
+            MenuCommand::RemoveFolder,
+        )],
+    ])
 }
 
-/// The menu mirrors the details page's own action set (`compute_actions`), so the two can never disagree
-/// about what an arrow can do right now. An action that asks for variables, or is Quiver's own
-/// self-update, is routed to the details page rather than guessed at.
-pub fn arrow_menu_items(facts: &ArrowFacts) -> Vec<ArrowMenuItem> {
-    compute_actions(facts)
-        .into_iter()
-        .filter(|action| !action.force_disabled)
-        .map(|action| ArrowMenuItem {
-            kind: action.kind,
-            label: action.label,
-            via_details: !is_direct(action.kind)
-                || !action.uses_variables.is_empty()
-                || (is_release_action(action.kind) && is_self_arrow(&facts.namespace)),
-        })
-        .collect()
+pub fn host_menu() -> Vec<MenuLine> {
+    vec![
+        MenuLine::named(text::MENU_MANAGE_HOSTS, MenuCommand::ManageHosts),
+        MenuLine::named(text::MENU_ADD_HOST, MenuCommand::AddHost),
+    ]
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrow_details::facts::fixtures::installed;
-    use crate::arrow_details::RunState;
 
-    #[test]
-    fn mirrors_the_details_page_action_set() {
-        let items = arrow_menu_items(&installed(RunState::Ready));
-        let kinds: Vec<_> = items.iter().map(|i| i.kind).collect();
-        assert_eq!(kinds, [K::Execute, K::Uninstall]);
-        assert!(items.iter().all(|i| !i.via_details));
+    fn sidebar_on_the_right(
+        command: MenuCommand,
+        is_checked: bool,
+    ) -> MenuLine {
+        MenuLine::Item(MenuItem {
+            label: MenuLabel::Text(text::MENU_ON_THE_RIGHT),
+            command,
+            is_checked,
+        })
     }
 
     #[test]
-    fn routes_an_action_that_needs_variables_through_the_details_page() {
-        let mut facts = installed(RunState::Ready);
-        facts.variable_names = vec!["server-name".into()];
-        let items = arrow_menu_items(&facts);
-        let via = |k| items.iter().find(|i| i.kind == k).map(|i| i.via_details);
-        assert_eq!(via(K::Execute), Some(true));
-        assert_eq!(via(K::Uninstall), Some(false));
-    }
-
-    #[test]
-    fn routes_quivers_own_update_through_the_details_page() {
-        let mut facts = installed(RunState::Ready);
-        facts.namespace = "github.com/rabbytesoftware/quiver.desktop@stable".into();
-        facts.available_ref = Some("v2".into());
-        let items = arrow_menu_items(&facts);
+    fn the_empty_sidebar_offers_the_sidebar_itself() {
+        let hide = MenuLine::named(text::MENU_HIDE, MenuCommand::HideSidebar);
+        let new_folder = MenuLine::named(text::MENU_NEW_FOLDER, MenuCommand::NewFolder);
+        let settings = MenuLine::named(text::MENU_SETTINGS, MenuCommand::Settings);
+        let remote = MenuLine::named(text::MENU_REMOTE, MenuCommand::ManageHosts);
         assert_eq!(
-            items
-                .iter()
-                .find(|i| i.kind == K::Update)
-                .map(|i| i.via_details),
-            Some(true)
+            sidebar_menu(SidebarSide::Left, RemoteControl::Off, ListState::InUse),
+            [
+                hide.clone(),
+                MenuLine::Separator,
+                new_folder.clone(),
+                MenuLine::Separator,
+                settings.clone(),
+                MenuLine::Separator,
+                sidebar_on_the_right(MenuCommand::PutSidebarOn(SidebarSide::Right), false),
+            ]
+        );
+        assert_eq!(
+            sidebar_menu(SidebarSide::Right, RemoteControl::On, ListState::InUse),
+            [
+                hide,
+                MenuLine::Separator,
+                new_folder,
+                MenuLine::Separator,
+                settings,
+                remote,
+                MenuLine::Separator,
+                sidebar_on_the_right(MenuCommand::PutSidebarOn(SidebarSide::Left), true),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_folder_is_added_only_to_a_list_that_is_in_use() {
+        let offered = |list| {
+            let lines = sidebar_menu(SidebarSide::Left, RemoteControl::Off, list);
+            lines[2].clone()
+        };
+        assert_eq!(
+            [ListState::InUse, ListState::Still].map(offered),
+            [
+                MenuLine::named(text::MENU_NEW_FOLDER, MenuCommand::NewFolder),
+                MenuLine::Off(MenuLabel::Text(text::MENU_NEW_FOLDER)),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_folder_is_renamed_or_removed_from_its_own_menu() {
+        assert_eq!(
+            folder_menu(),
+            [
+                MenuLine::named(text::MENU_RENAME, MenuCommand::RenameFolder),
+                MenuLine::named(text::MENU_NEW_FOLDER, MenuCommand::NewFolder),
+                MenuLine::Separator,
+                MenuLine::named(text::MENU_REMOVE_FOLDER, MenuCommand::RemoveFolder),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_host_button_leads_to_the_hosts() {
+        assert_eq!(
+            host_menu(),
+            [
+                MenuLine::named(text::MENU_MANAGE_HOSTS, MenuCommand::ManageHosts),
+                MenuLine::named(text::MENU_ADD_HOST, MenuCommand::AddHost),
+            ]
         );
     }
 }

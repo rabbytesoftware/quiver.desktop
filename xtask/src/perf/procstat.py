@@ -1,4 +1,3 @@
-"""Reads /proc: process trees, RSS/PSS, CPU ticks and context switches (summed over every thread)."""
 import os
 
 CLK_TCK = os.sysconf("SC_CLK_TCK")
@@ -20,7 +19,6 @@ def children_map():
         stat = _read(f"/proc/{name}/stat")
         if not stat:
             continue
-        # comm may contain spaces and parentheses: split after the last ')'.
         rest = stat[stat.rindex(")") + 2 :].split()
         out.setdefault(int(rest[1]), []).append(int(name))
     return out
@@ -66,7 +64,6 @@ def memory(pids):
 
 
 def threads(pid):
-    """{tid: (comm, ticks, switches)} for one process."""
     out = {}
     try:
         tids = os.listdir(f"/proc/{pid}/task")
@@ -96,7 +93,6 @@ def snapshot(pids):
 
 
 def delta(before, after, seconds):
-    """CPU% (of one core) and context switches per second over threads that exist in both snapshots."""
     ticks = switches = 0
     by_name = {}
     for key, (name, t1, s1) in after.items():

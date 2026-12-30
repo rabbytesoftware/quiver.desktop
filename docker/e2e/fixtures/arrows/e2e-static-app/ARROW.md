@@ -1,8 +1,8 @@
 # E2E Static App __N__
 
-A static interface for the arrow-apps WebDriver spec. upstream-up.sh renders
-one copy per `__N__` (1 to 3), so the spec has several arrow apps to open at
-once without a second chat.
+A static interface for the scenarios of arrow apps. upstream-up.sh renders
+one copy per `__N__` (1 to 4), so there are several arrow apps to open at once
+without a second chat.
 
 ```arrow
 schema: "arrow@v0"

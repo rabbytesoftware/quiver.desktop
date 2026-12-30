@@ -1,47 +1,17 @@
-/// Whatever `build.rs` baked in, unvalidated.
-///
-/// `option_env!` is a macro over the COMPILER's environment, so this is a
-/// constant in the binary, not a lookup.
+use super::release_number::is_release_number;
+
 const BAKED_TAG: Option<&str> = option_env!("QUIVER_DESKTOP_BUILD_TAG");
 
-/// Does this string name a real quiver.desktop release tag?
-///
-/// The shape is not a guess: `stable-release.yml`'s `Derive stable tag` step
-/// produces exactly `stable-${SERIES}` (e.g. `stable-26.5`) or
-/// `stable-${BASE}.$((PATCH + 1))` (e.g. `stable-26.5.1`), and nothing else.
-///
-/// Validating HERE rather than in `build.rs` is deliberate: `build.rs` cannot
-/// be unit-tested (cargo compiles it as its own crate and runs it, it has no
-/// test harness), so it stays dumb -- it forwards a candidate and this side,
-/// which `cargo test` does reach, decides. It also means a stray local git tag
-/// (`wip`, `v2`, a vendor's tag on a fork) or a mistyped CI variable can never
-/// make a build claim to be a release: it is rejected and the app falls back to
-/// the refless announce, which is always safe.
 fn is_release_tag(candidate: &str) -> bool {
-    let Some(series) = candidate.strip_prefix("stable-") else {
-        return false;
-    };
-    let parts: Vec<&str> = series.split('.').collect();
-    // `stable-<major>.<minor>` or `stable-<major>.<minor>.<patch>`.
-    matches!(parts.len(), 2 | 3)
-        && parts
-            .iter()
-            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+    let number = candidate.strip_prefix("stable-");
+    number.is_some_and(is_release_number)
 }
 
-/// The pure core of [`release_tag`], taking the baked-in value as an argument.
-///
-/// Split out purely so both branches -- built from a tag, and not -- are
-/// reachable from a test. `release_tag` itself can only ever exercise the one
-/// branch the test binary was compiled with (always `None` under `cargo test`,
-/// since a test run is not a release build).
 pub(crate) fn resolve_tag(baked: Option<&str>) -> Option<&str> {
     let tag = baked?.trim();
     is_release_tag(tag).then_some(tag)
 }
 
-/// The release tag this binary was built from, or `None` for any build that
-/// was not cut from one.
 pub fn release_tag() -> Option<&'static str> {
     resolve_tag(BAKED_TAG)
 }
@@ -60,10 +30,11 @@ mod tests {
         assert_eq!(resolve_tag(Some("stable-26.5")), Some("stable-26.5"));
         assert_eq!(resolve_tag(Some("stable-26.5.1")), Some("stable-26.5.1"));
         assert_eq!(resolve_tag(Some("stable-0.1.12")), Some("stable-0.1.12"));
+        for dated in ["stable-2026-10-13", "stable-2026-10-13.1"] {
+            assert_eq!(resolve_tag(Some(dated)), Some(dated));
+        }
     }
 
-    /// `git describe` ends its output with a newline, and a CI variable can
-    /// pick up stray whitespace. Neither should cost a release its stamp.
     #[test]
     fn surrounding_whitespace_is_not_part_of_the_tag() {
         assert_eq!(resolve_tag(Some("  stable-26.5\n")), Some("stable-26.5"));
@@ -75,35 +46,28 @@ mod tests {
         assert_eq!(resolve_tag(Some("   ")), None);
     }
 
-    /// The original defect: `tauri.conf.json`'s productVersion is not a ref,
-    /// and announcing it demanded a git tag named `0.1.0` that nothing ever
-    /// creates. It must never be mistaken for a release tag.
     #[test]
     fn the_product_version_is_not_a_release_tag() {
         assert_eq!(resolve_tag(Some("0.1.0")), None);
         assert_eq!(resolve_tag(Some("v0.1.0")), None);
     }
 
-    /// The whole point of `--exact-match`. A plain `git describe` on a commit
-    /// three past a tag answers `stable-26.5-3-gabc1234`; if that ever reached
-    /// here, a dev build would announce a ref that does not name its own
-    /// commit. Belt to `build.rs`'s braces.
     #[test]
     fn a_commit_past_a_tag_is_not_a_release_tag() {
         assert_eq!(resolve_tag(Some("stable-26.5-3-gabc1234")), None);
         assert_eq!(resolve_tag(Some("stable-26.5.1-1-gdeadbee")), None);
+        assert_eq!(resolve_tag(Some("stable-2026-10-13-598-g42d87f0")), None);
     }
 
-    /// This repo tags pre-releases too, and they are not stable releases:
-    /// `prerelease.yml` cuts `beta-*`/`hotfix-*`, `nightly.yml` cuts a rolling
-    /// `nightly-*`. A rolling tag in particular must never be stamped -- it
-    /// moves, so the ref would stop naming this build.
     #[test]
     fn only_stable_tags_count() {
         for other in [
             "beta-26.6",
             "beta-26.6-2",
+            "beta-2026-10-13",
             "hotfix-26.5.1",
+            "hotfix-2026-10-13.1",
+            "nightly-rolling",
             "nightly-latest",
             "develop",
             "master",
@@ -123,6 +87,9 @@ mod tests {
             "stable-26.5 rc1",
             "Stable-26.5",
             "stable-26.5.1a",
+            "stable-2026-13-01",
+            "stable-2026-10-32",
+            "stable-2026-10-13-1",
         ] {
             assert_eq!(
                 resolve_tag(Some(malformed)),
@@ -132,9 +99,6 @@ mod tests {
         }
     }
 
-    /// A test binary is not a release build, so nothing should have stamped
-    /// it. This is what would catch `build.rs` stamping unconditionally -- the
-    /// failure mode where every dev build starts claiming to be a release.
     #[test]
     fn this_test_build_is_not_a_release_build() {
         assert_eq!(

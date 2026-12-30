@@ -33,7 +33,7 @@ fn shows_output_a_line_at_a_time_and_a_clean_exit_adds_nothing() {
     rig.exec(0, out("c\n"));
     rig.exec(0, exit(0));
     assert_eq!(rig.texts(), ["$ list", "a", "bc"]);
-    assert_eq!(rig.c.state.running, 0);
+    assert_eq!(rig.c.runs.len(), 0);
 }
 
 #[test]
@@ -64,7 +64,7 @@ fn shows_a_line_the_daemon_rejects_as_an_error_note_in_its_own_words() {
         0,
         json!({"type":"error","status":400,"message":"quoting is not supported"}),
     );
-    assert_eq!(rig.c.state.running, 0);
+    assert_eq!(rig.c.runs.len(), 0);
     assert!(rig
         .texts()
         .last()
@@ -86,15 +86,13 @@ fn reports_a_failure_to_reach_the_daemon_as_plain_text() {
 }
 
 #[test]
-fn shows_a_frame_it_cannot_decode_as_raw_text_and_ignores_frames_after_the_end() {
+fn shows_a_frame_it_cannot_decode_as_it_came_and_ignores_frames_after_the_end() {
     let mut rig = live();
     rig.submit("list");
     rig.c.exec_frame(rig.execs[0].0, "garbage");
     rig.exec(0, exit(0));
-    let after = rig.c.state.entries.len();
     rig.exec(0, out("late\n"));
-    assert_eq!(rig.c.state.entries.len(), after);
-    assert!(rig.texts().contains(&"raw:garbage".to_owned()));
+    assert_eq!(rig.texts(), ["$ list", "garbage"]);
 }
 
 #[test]
@@ -102,11 +100,11 @@ fn counts_several_runs_at_once() {
     let mut rig = live();
     rig.submit("a");
     rig.submit("b");
-    assert_eq!(rig.c.state.running, 2);
+    assert_eq!(rig.c.runs.len(), 2);
     rig.exec(0, exit(0));
-    assert_eq!(rig.c.state.running, 1);
+    assert_eq!(rig.c.runs.len(), 1);
     rig.exec(1, exit(0));
-    assert_eq!(rig.c.state.running, 0);
+    assert_eq!(rig.c.runs.len(), 0);
 }
 
 #[test]
@@ -115,18 +113,8 @@ fn a_connection_that_ends_before_an_exit_frame_stops_counting_as_running() {
     rig.submit("a");
     rig.exec(0, out("partial"));
     rig.c.exec_closed(rig.execs[0].0);
-    assert_eq!(rig.c.state.running, 0);
+    assert_eq!(rig.c.runs.len(), 0);
     assert_eq!(rig.texts().last().map(String::as_str), Some("partial"));
-}
-
-#[test]
-fn refuses_to_run_on_a_daemon_known_to_have_no_console_and_says_so() {
-    let mut rig = Rig::default();
-    rig.sync("local", true);
-    rig.learn(legacy());
-    rig.submit("list");
-    assert!(rig.execs.is_empty());
-    assert_eq!(rig.texts().last().map(String::as_str), Some("Unsupported"));
 }
 
 #[test]

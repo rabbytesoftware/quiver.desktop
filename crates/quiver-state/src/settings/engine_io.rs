@@ -1,59 +1,50 @@
-//! The Engine tab's calls to Core: read `GET /v0/config`, patch it, read and set up `PATH`. Decisions on
-//! what the answers mean are in `engine` / `path`; this only moves them (port of `engine-api.ts`,
-//! `path-api.ts` and the engine store's load/patch).
-
 use serde_json::Value;
 
-use super::engine::{parse_patch_response, ConfigView, PatchResult, Rejection};
+use super::engine::parse_patch_response;
 use super::path::PathStatus;
+use super::{ConfigView, PatchResult, Patched};
 use crate::arrow_details::invoke::ActionFailure;
-use crate::core_api::{CoreApi, CoreApiExt, Method};
+use crate::core_api::{ApiError, CoreApi, CoreApiExt, Method};
 use crate::dto::path::{to_path_status, PathStatusDto};
 use crate::transport::api::RawFetch;
+use crate::Error;
 
 const CONFIG_PATH: &str = "/v0/config";
 const PATH_PATH: &str = "/v0/system/path";
 
-pub async fn load_config(api: &dyn CoreApi) -> Result<ConfigView, String> {
-    let value = api.get_json(CONFIG_PATH).await.map_err(|e| e.to_string())?;
-    ConfigView::from_json(&value).ok_or_else(|| "the daemon sent an unreadable config".to_owned())
+pub async fn load_config(api: &dyn CoreApi) -> crate::Result<ConfigView> {
+    let value = api.get_json(CONFIG_PATH).await?;
+    let unreadable = || Error::Backend("the daemon sent an unreadable config".to_owned());
+    ConfigView::from_json(&value).ok_or_else(unreadable)
 }
 
-/// Core answers a fully rejected patch with a 422 whose body still carries the per-key reasons, so this
-/// reads the raw envelope instead of going through the usual "non-2xx is an error" rule.
-pub async fn patch_config(
+async fn patch_config(
     raw: &dyn RawFetch,
     patch: &Value,
-) -> Result<PatchResult, ActionFailure> {
+) -> Result<PatchResult, ApiError> {
     let response = raw
         .fetch(Method::Patch, CONFIG_PATH, Some(patch.to_string()))
-        .await
-        .map_err(|e| ActionFailure {
-            status: Some(e.status).filter(|s| *s != 0),
-            message: e.message,
-        })?;
+        .await?;
+    if response.unanswered {
+        return Err(ApiError::unanswered(response.body, response.status));
+    }
     let body: Option<Value> = serde_json::from_str(&response.body).ok();
     parse_patch_response(response.status, &response.status_text, body.as_ref())
 }
 
-/// Patches, then re-reads: the daemon owns `restart_required` and `corrected`, so the answer is never
-/// merged in by hand.
 pub async fn patch_and_reload(
     raw: &dyn RawFetch,
     api: &dyn CoreApi,
     patch: &Value,
-) -> Result<(Vec<Rejection>, ConfigView), String> {
-    let result = patch_config(raw, patch).await.map_err(|f| f.message)?;
+) -> Patched {
+    let result = patch_config(raw, patch).await?;
     let view = load_config(api).await?;
-    Ok((result.rejected, view))
+    Ok((result, view))
 }
 
-fn path_status(value: Option<Value>) -> Result<PathStatus, ActionFailure> {
-    let dto: PathStatusDto =
-        serde_json::from_value(value.unwrap_or(Value::Null)).map_err(|e| ActionFailure {
-            status: None,
-            message: e.to_string(),
-        })?;
+fn path_status(value: Option<Value>) -> crate::Result<PathStatus> {
+    let dto: PathStatusDto = serde_json::from_value(value.unwrap_or(Value::Null))
+        .map_err(|err| Error::decode("the PATH", err))?;
     let status = to_path_status(dto);
     Ok(PathStatus {
         bin_dir: status.bin_dir,
@@ -63,28 +54,14 @@ fn path_status(value: Option<Value>) -> Result<PathStatus, ActionFailure> {
     })
 }
 
-fn failure(error: crate::core_api::ApiError) -> ActionFailure {
-    ActionFailure {
-        status: Some(error.status).filter(|s| *s != 0),
-        message: error.message,
-    }
-}
-
 pub async fn load_path(api: &dyn CoreApi) -> Result<PathStatus, ActionFailure> {
-    path_status(
-        api.send(Method::Get, PATH_PATH, None)
-            .await
-            .map_err(failure)?,
-    )
+    let read = api.send(Method::Get, PATH_PATH, None).await;
+    let read = read.map_err(Error::from).and_then(path_status);
+    read.map_err(|error| ActionFailure::from(&error))
 }
 
-/// Only ever called from an explicit user action: Core never edits `PATH` on its own.
-pub async fn setup_path(api: &dyn CoreApi) -> Result<PathStatus, ActionFailure> {
-    path_status(
-        api.send(Method::Post, PATH_PATH, None)
-            .await
-            .map_err(failure)?,
-    )
+pub async fn setup_path(api: &dyn CoreApi) -> crate::Result<PathStatus> {
+    path_status(api.send(Method::Post, PATH_PATH, None).await?)
 }
 
 #[cfg(test)]
@@ -93,6 +70,8 @@ mod tests {
     use crate::core_api::FakeCoreApi;
     use crate::transport::api::RawResponse;
     use serde_json::json;
+
+    const LOST: u16 = 504;
 
     struct Canned(u16, &'static str);
 
@@ -107,7 +86,7 @@ mod tests {
             Ok(RawResponse {
                 status: self.0,
                 status_text: "x".into(),
-                proxy_error: false,
+                unanswered: self.0 == LOST,
                 body: self.1.into(),
             })
         }
@@ -118,6 +97,12 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_core_that_cannot_be_reached_is_told_in_the_words_of_the_transport() {
+        let answer = patch_config(&Canned(LOST, "no answer in time"), &json!({})).await;
+        assert_eq!(answer, Err(ApiError::unanswered("no answer in time", LOST)));
+    }
+
+    #[tokio::test]
     async fn a_rejected_patch_keeps_its_reasons_and_the_view_is_re_read() {
         let api = FakeCoreApi::new();
         api.route(Method::Get, CONFIG_PATH, config());
@@ -125,10 +110,10 @@ mod tests {
             422,
             r#"{"success":false,"error":null,"data":{"applied":[],"rejected":[{"key":"logger.level","message":"unusable"}]}}"#,
         );
-        let (rejected, view) = patch_and_reload(&raw, &api, &json!({"logger": {"level": "x"}}))
+        let (result, view) = patch_and_reload(&raw, &api, &json!({"logger": {"level": "x"}}))
             .await
             .unwrap();
-        assert_eq!(rejected[0].message, "unusable");
+        assert_eq!(result.rejected[0].message, "unusable");
         assert_eq!(view.configured["logger"]["level"], "info");
         assert_eq!(api.calls_to(Method::Get, CONFIG_PATH), 1);
     }
@@ -138,7 +123,7 @@ mod tests {
         let err = patch_config(&Canned(502, "<html>"), &json!({}))
             .await
             .unwrap_err();
-        assert_eq!(err.status, Some(502));
+        assert_eq!(err.status, 502);
     }
 
     #[tokio::test]

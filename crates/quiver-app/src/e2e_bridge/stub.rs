@@ -1,9 +1,20 @@
-//! No-op counterparts of the bridge hooks, compiled when `e2e-bridge` is off.
+use gpui::{Window, WindowId};
 
-/// Raises a named signal for `wait.signal`. Does nothing in a release build.
 #[inline(always)]
 pub fn signal(_name: &str) {}
 
-/// Call once per painted root frame. Does nothing in a release build.
 #[inline(always)]
-pub fn frame_painted() {}
+pub fn state_changed() {}
+
+#[inline(always)]
+pub fn frame_painted(
+    _window: &Window,
+    _title: &str,
+) {
+}
+
+#[inline(always)]
+pub fn window_closed(_window: WindowId) {}
+
+#[inline(always)]
+pub fn logged(_line: &str) {}

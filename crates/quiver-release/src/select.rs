@@ -1,39 +1,27 @@
-//! Picking the bundle to install out of a release's asset list.
-
 use crate::asset::ReleaseAsset;
 use crate::{Error, Result};
 
-/// The filename suffix identifying this platform's bundle.
-///
-/// These are `ARROW.md`'s own three choices, and `install.sh`'s and
-/// `install.ps1`'s: the AppImage on Linux (the `.deb` published beside it
-/// needs root and a Debian-family distro), the `.dmg` on macOS, and the NSIS
-/// `*-setup.exe` on Windows (the `.msi` published beside it installs
-/// per-machine and would need elevation). Diverging here would mean the app
-/// updating itself into a different place than it installed itself.
 fn platform_suffix(os: &str) -> Option<&'static str> {
     match os {
         "linux" => Some(".appimage"),
-        "macos" => Some(".dmg"),
+        "macos" | "darwin" => Some(".dmg"),
         "windows" => Some("-setup.exe"),
         _ => None,
     }
 }
 
-/// Every spelling of an architecture that appears in a bundle filename.
-///
-/// Tauri names the Linux bundle with the Debian architecture (`amd64`) and the
-/// macOS one with the Rust triple's (`x86_64`); `x64` and `aarch64` are what
-/// other tooling emits. An unrecognised architecture returns an empty slice,
-/// which [`select_asset`] reads as "do not narrow" -- so a release carrying
-/// exactly one asset of the right kind still resolves, exactly as `install.sh`
-/// treats its `unknown`.
+const NAMES_OF_AMD64: &[&str] = &["amd64", "x86_64", "x64"];
+const NAMES_OF_ARM64: &[&str] = &["arm64", "aarch64"];
+
 fn arch_aliases(arch: &str) -> &'static [&'static str] {
-    match arch {
-        "x86_64" => &["amd64", "x86_64", "x64"],
-        "aarch64" => &["arm64", "aarch64"],
-        _ => &[],
-    }
+    [NAMES_OF_AMD64, NAMES_OF_ARM64]
+        .into_iter()
+        .find(|names| names.contains(&arch))
+        .unwrap_or_default()
+}
+
+fn names_no_arch(name: &str) -> bool {
+    !names_arch(name, NAMES_OF_AMD64) && !names_arch(name, NAMES_OF_ARM64)
 }
 
 fn names_arch(
@@ -44,15 +32,6 @@ fn names_arch(
     aliases.iter().any(|alias| lower.contains(alias))
 }
 
-/// Picks the asset to install out of a release's asset list.
-///
-/// Selection is by extension, never by filename: quiver.desktop's release
-/// filenames carry a product version that does not track the git tag, so no
-/// name can be predicted from the tag being installed.
-///
-/// Architecture narrows the candidates only when it leaves at least one --
-/// a release publishing a single universal bundle (which is what the macOS
-/// `.dmg` is) must not be narrowed out of existence.
 pub fn select_asset<'a>(
     assets: &'a [ReleaseAsset],
     os: &str,
@@ -64,24 +43,18 @@ pub fn select_asset<'a>(
         )));
     };
 
-    let candidates: Vec<&ReleaseAsset> = assets
-        .iter()
-        .filter(|asset| asset.name.to_ascii_lowercase().ends_with(suffix))
-        .collect();
-
-    let Some(first) = candidates.first().copied() else {
-        return Err(Error::NoAsset(format!(
-            "this release publishes no *{suffix} asset for {os}/{arch}"
-        )));
-    };
-
+    let is_of_the_system =
+        |asset: &&ReleaseAsset| asset.name.to_ascii_lowercase().ends_with(suffix);
+    let of_the_system = || assets.iter().filter(is_of_the_system);
     let aliases = arch_aliases(arch);
-    let narrowed = candidates
-        .iter()
-        .copied()
-        .find(|asset| names_arch(&asset.name, aliases));
-
-    Ok(narrowed.unwrap_or(first))
+    of_the_system()
+        .find(|asset| names_arch(&asset.name, aliases))
+        .or_else(|| of_the_system().find(|asset| names_no_arch(&asset.name)))
+        .ok_or_else(|| {
+            Error::NoAsset(format!(
+                "this release publishes no *{suffix} asset for {os}/{arch}"
+            ))
+        })
 }
 
 #[cfg(test)]
@@ -99,9 +72,6 @@ mod tests {
         }
     }
 
-    /// The whole reason selection is by extension: these are the names a
-    /// real `tauri build` publishes, all carrying the same static product
-    /// version, none of them naming the tag.
     fn full_release() -> Vec<ReleaseAsset> {
         vec![
             asset("quiver-desktop_0.1.0_amd64.AppImage"),
@@ -126,9 +96,6 @@ mod tests {
         assert_eq!(chosen.name, "Quiver_0.1.0_aarch64.dmg");
     }
 
-    /// The `.msi` is published beside the NSIS bundle and installs
-    /// per-machine, so it would need elevation. `ARROW.md` and `install.ps1`
-    /// both take the `-setup.exe`; so must this.
     #[test]
     fn windows_takes_the_nsis_setup_and_never_the_msi() {
         let assets = full_release();
@@ -152,8 +119,6 @@ mod tests {
         );
     }
 
-    /// A universal bundle names no architecture at all. Narrowing must not
-    /// remove the only candidate.
     #[test]
     fn a_release_with_one_unnamed_bundle_still_resolves() {
         let assets = vec![asset("Quiver_0.1.0_universal.dmg")];
@@ -163,15 +128,29 @@ mod tests {
         );
     }
 
-    /// `install.sh` prints `unknown` for a machine name it does not know and
-    /// carries on without narrowing. Same rule here.
     #[test]
-    fn an_unknown_architecture_does_not_narrow() {
-        let assets = vec![asset("quiver-desktop_0.1.0_amd64.AppImage")];
-        assert_eq!(
-            select_asset(&assets, "linux", "powerpc64").unwrap().name,
-            "quiver-desktop_0.1.0_amd64.AppImage"
-        );
+    fn a_file_for_another_architecture_is_not_taken() {
+        for (os, arch) in [
+            ("linux", "aarch64"),
+            ("linux", "powerpc64"),
+            ("macos", "x86_64"),
+            ("windows", "aarch64"),
+        ] {
+            let err = select_asset(&full_release(), os, arch).unwrap_err();
+            assert_eq!(err.kind(), NO_ASSET, "{os}/{arch}");
+        }
+    }
+
+    #[test]
+    fn a_platform_named_as_core_names_it_gets_the_same_file() {
+        let assets = full_release();
+        for (os, arch, name) in [
+            ("linux", "amd64", "quiver-desktop_0.1.0_amd64.AppImage"),
+            ("darwin", "arm64", "Quiver_0.1.0_aarch64.dmg"),
+            ("windows", "amd64", "Quiver_0.1.0_x64-setup.exe"),
+        ] {
+            assert_eq!(select_asset(&assets, os, arch).unwrap().name, name);
+        }
     }
 
     #[test]
@@ -194,9 +173,6 @@ mod tests {
         assert_eq!(err.kind(), UNSUPPORTED_PLATFORM);
     }
 
-    /// GitHub preserves upload order, and the case of an extension is the
-    /// bundler's choice (`.AppImage`), so matching must be case-insensitive
-    /// without the match itself reordering anything.
     #[test]
     fn extension_matching_ignores_case() {
         let assets = vec![asset("Quiver_0.1.0_amd64.appimage")];

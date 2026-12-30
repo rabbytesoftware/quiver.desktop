@@ -1,0 +1,30 @@
+{
+  "namespace": "github.com/acme/blender@stable",
+  "state": "installing",
+  "active_run": {
+    "method": "_install",
+    "variables": {
+      "REF": "v5.1.0"
+    },
+    "steps": [
+      {
+        "index": 0,
+        "status": "completed",
+        "title": "Resolve dependencies",
+        "type": "dependencies"
+      },
+      {
+        "index": 1,
+        "status": "running",
+        "title": "Downloading",
+        "type": "fetch",
+        "download": {
+          "state": "loading",
+          "place": 0,
+          "received": 5242880,
+          "total": 20971520
+        }
+      }
+    ]
+  }
+}

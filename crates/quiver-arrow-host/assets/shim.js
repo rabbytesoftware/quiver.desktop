@@ -1,11 +1,3 @@
-/* Quiver arrow shim. Runs inside an arrow's page (a webview embedded in the app window).
- *
- * The page has no access to Quiver. The only thing this script does is
- * replace WebSocket with a version that relays text frames to the app
- * (window.ipc.postMessage), which forwards them to THIS arrow's own server
- * through the daemon and hands the answers back through
- * window.__arrowShimReceive. Plain script (no modules): it ships inside the
- * app binary and is injected into the arrow's HTML. */
 (function () {
 	'use strict';
 
@@ -16,9 +8,6 @@
 	var CLOSED = 3;
 	var sockets = {};
 	var nextId = 1;
-	// Ids restart in every document of the page but the app tracks them
-	// per page, so a per-document nonce keeps a new document's ids from
-	// colliding with a stale socket of the previous one.
 	var nonce = crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
 
 	function post(message) {
@@ -27,7 +16,6 @@
 		window.ipc.postMessage(JSON.stringify(message));
 	}
 
-	// Lets the app drop whatever the previous document of this page left.
 	post({ type: 'hello' });
 
 	class ArrowWebSocket extends EventTarget {
@@ -35,7 +23,6 @@
 			super();
 			var parsed = new URL(String(url), window.location.href);
 			var scheme = parsed.protocol;
-			// A relative url resolves to the page's own (custom) scheme.
 			var pageScheme = new URL(window.location.href).protocol;
 			if (
 				scheme !== 'ws:' &&
@@ -95,7 +82,6 @@
 	ArrowWebSocket.prototype.CLOSING = CLOSING;
 	ArrowWebSocket.prototype.CLOSED = CLOSED;
 
-	// The app calls this with each message for the page (a JSON string).
 	Object.defineProperty(window, '__arrowShimReceive', { value: function (json) {
 		var m;
 		try {

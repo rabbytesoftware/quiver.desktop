@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{div, px, Context, Modifiers, TestAppContext, Window};
-use quiver_ui::{Button, ButtonVariant};
+use quiver_ui::Button;
 
 use crate::{centre, focus_first, open, tap};
 
@@ -24,12 +24,7 @@ impl Render for Host {
             .flex()
             .gap(px(8.))
             .child(Button::new("first").label("First").on_click(on("first")))
-            .child(
-                Button::new("second")
-                    .variant(ButtonVariant::Outline)
-                    .label("Second")
-                    .on_click(on("second")),
-            )
+            .child(Button::new("second").label("Second").on_click(on("second")))
             .child(
                 Button::new("off")
                     .disabled(true)
@@ -82,6 +77,5 @@ fn disabled_buttons_are_skipped_by_tab(cx: &mut TestAppContext) {
     focus_first(cx);
     cx.simulate_keystrokes("tab tab");
     tap(cx, "enter");
-    // first, second, then wraps past the two inert buttons back to first.
     assert_eq!(host.read_with(cx, |h, _| h.clicks.clone()), vec!["first"]);
 }

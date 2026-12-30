@@ -1,18 +1,10 @@
-//! `cargo xtask perf`: native vs old Tauri performance, measured in the perf box
-//! (`scripts/perf-box.sh cargo xtask perf <task>`: Xvfb + openbox + software rendering). See docs/performance.md.
-//!
-//! * `build [core|native|tauri|all]`: quiver.core, the two native builds, the Tauri release binary.
-//! * `startup [--runs N] [--idle S] [--demo] [variant...]`: cold starts, RSS, idle CPU and wake-ups.
-//! * `scroll`: the long-list and big-README scenarios of the demo.
-//! * `all`: every measurement, JSON into docker/native/evidence/perf/.
-
 use anyhow::{bail, Context, Result};
 use std::path::Path;
 use std::process::Command;
 
 const DIR: &str = "xtask/src/perf";
-const OUT: &str = "docker/native/evidence/perf";
-const VARIANTS: [&str; 3] = ["native-release", "native-bridge", "tauri"];
+const OUT: &str = "target/perf";
+const VARIANTS: [&str; 2] = ["native-release", "native-bridge"];
 
 fn sh(
     script: &str,
@@ -31,6 +23,7 @@ fn sh(
 
 fn measure(args: &[&str]) -> Result<()> {
     let status = Command::new("python3")
+        .arg("-B")
         .arg(format!("{DIR}/measure.py"))
         .args(args)
         .status()
@@ -45,39 +38,28 @@ fn build(what: &str) -> Result<()> {
     match what {
         "core" => sh("build-core.sh", &[]),
         "native" => sh("build-native.sh", &[]),
-        "tauri" => sh("build-tauri.sh", &[]),
         "all" => {
             build("core")?;
-            build("native")?;
-            build("tauri")
+            build("native")
         }
-        other => bail!("unknown build target `{other}`: core, native, tauri, all"),
+        other => bail!("unknown build target `{other}`: core, native, all"),
     }
 }
 
 fn startup(rest: &[String]) -> Result<()> {
-    let flags: Vec<&str> = rest
+    let (mut variants, flags): (Vec<&str>, Vec<&str>) = rest
         .iter()
         .map(String::as_str)
-        .filter(|a| !VARIANTS.contains(a))
-        .collect();
-    let mut variants: Vec<&str> = rest
-        .iter()
-        .map(String::as_str)
-        .filter(|a| VARIANTS.contains(a))
-        .collect();
+        .partition(|word| VARIANTS.contains(word));
     if variants.is_empty() {
         variants = VARIANTS.to_vec();
     }
-    let demo = flags.contains(&"--demo");
+    let suffix = match flags.contains(&"--demo") {
+        true => "-demo",
+        false => "",
+    };
     for variant in variants {
-        if demo && variant == "tauri" {
-            continue;
-        }
-        let out = format!(
-            "{OUT}/startup-{variant}{}.json",
-            if demo { "-demo" } else { "" }
-        );
+        let out = format!("{OUT}/startup-{variant}{suffix}.json");
         let mut args = vec!["startup", "--variant", variant, "--out", &out];
         args.extend(&flags);
         measure(&args)?;

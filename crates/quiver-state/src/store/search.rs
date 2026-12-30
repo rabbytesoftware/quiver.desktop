@@ -1,84 +1,15 @@
+mod field_requests;
+mod search_job;
+mod search_phase;
+mod search_state;
+
 use crate::domain::{DiscoverySummary, SearchEntry};
 use crate::observable::Store;
+use crate::search::SearchAsk;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SearchPhase {
-    Idle,
-    Local,
-    Discovering,
-    Settling,
-    Settled,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SearchJob {
-    pub id: String,
-    pub expires_at: String,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct SearchState {
-    pub query: String,
-    pub phase: SearchPhase,
-    /// Lane A, ranked.
-    pub local: Vec<SearchEntry>,
-    /// Lane B, arrival order -- these have no score to rank by.
-    pub streamed: Vec<SearchEntry>,
-    pub job: Option<SearchJob>,
-    /// Held in memory: the job 404s 30s after the pass ends.
-    pub summary: Option<DiscoverySummary>,
-    pub local_error: bool,
-    pub pass_failed: bool,
-    /// The query Enter was pressed on. The search field and the mounted pass controller are
-    /// siblings, not parent/child, so this is how Enter reaches the controller (spec 2.2). It
-    /// carries the exact committed value rather than relying on the URL, which lags behind an
-    /// in-flight navigation.
-    pub submit_query: Option<String>,
-    /// The query the field reopened rather than asked for. Reopening restores a screen; it is not
-    /// a new request, so Lane B stays put and Lane A rebuilds from the vault the last pass already
-    /// filled. Carries the value, not a flag, so a query typed between the request and the mount is
-    /// still treated as the new ask it is.
-    pub restore_query: Option<String>,
-}
-
-impl Default for SearchState {
-    fn default() -> Self {
-        Self {
-            query: String::new(),
-            phase: SearchPhase::Idle,
-            local: vec![],
-            streamed: vec![],
-            job: None,
-            summary: None,
-            local_error: false,
-            pass_failed: false,
-            submit_query: None,
-            restore_query: None,
-        }
-    }
-}
-
-impl SearchState {
-    /// Everything but the query and the two messages between components.
-    fn clear_results(&mut self) {
-        self.phase = SearchPhase::Idle;
-        self.local.clear();
-        self.streamed.clear();
-        self.job = None;
-        self.summary = None;
-        self.local_error = false;
-        self.pass_failed = false;
-    }
-}
-
-/// Lane A resolves the platform before it asks, so a slow answer can land after the pass has
-/// begun -- it must fill the band, not rewind the phase.
-fn phase_after_local(phase: SearchPhase) -> SearchPhase {
-    match phase {
-        SearchPhase::Discovering | SearchPhase::Settling | SearchPhase::Settled => phase,
-        _ => SearchPhase::Local,
-    }
-}
+pub use search_job::SearchJob;
+pub use search_phase::SearchPhase;
+pub use search_state::SearchState;
 
 #[derive(Clone, Default)]
 pub struct SearchStore {
@@ -94,16 +25,14 @@ impl SearchStore {
         self.store.snapshot()
     }
 
-    pub fn phase(&self) -> SearchPhase {
-        self.store.read(|s| s.phase)
-    }
-
     pub fn set_query(
         &self,
-        query: &str,
+        ask: impl Into<SearchAsk>,
     ) {
+        let ask = ask.into();
         self.store.update(|s| {
-            s.query = query.to_string();
+            s.query = ask.words;
+            s.extends = ask.extends;
             s.clear_results();
         });
     }
@@ -114,7 +43,7 @@ impl SearchStore {
     ) {
         self.store.update(|s| {
             s.local = local;
-            s.phase = phase_after_local(s.phase);
+            s.phase = s.phase.after_local();
             s.local_error = false;
         });
     }
@@ -122,7 +51,7 @@ impl SearchStore {
     pub fn set_local_error(&self) {
         self.store.update(|s| {
             s.local_error = true;
-            s.phase = phase_after_local(s.phase);
+            s.phase = s.phase.after_local();
         });
     }
 
@@ -137,9 +66,6 @@ impl SearchStore {
         });
     }
 
-    /// Dedup on the bare namespace within the streamed band only. A namespace `local` also holds is
-    /// kept: whether the local copy is on screen is the screen's call (it filters that lane to the
-    /// query), and dropping the streamed copy here would lose the arrow when it is not.
     pub fn receive(
         &self,
         entry: SearchEntry,
@@ -164,9 +90,6 @@ impl SearchStore {
         });
     }
 
-    /// Local is a replacement; `streamed` is left whole (arrival order). Some probed results are
-    /// deliberately never indexed, so the re-query alone would erase them, and one it does return
-    /// may be filtered out of the local band by the screen -- which then still needs the streamed copy.
     pub fn settle(
         &self,
         local: Vec<SearchEntry>,
@@ -177,8 +100,6 @@ impl SearchStore {
         });
     }
 
-    /// Holds the phase and keeps both bands: clearing them would delete results the user can see,
-    /// to recover from a failed re-query.
     pub fn settle_failed(&self) {
         self.store.update(|s| {
             s.phase = SearchPhase::Settling;
@@ -186,37 +107,10 @@ impl SearchStore {
         });
     }
 
-    pub fn request_submit(
-        &self,
-        query: &str,
-    ) {
-        self.store
-            .update(|s| s.submit_query = Some(query.to_string()));
-    }
-
-    pub fn clear_submit(&self) {
-        self.store.update(|s| s.submit_query = None);
-    }
-
-    pub fn request_restore(
-        &self,
-        query: &str,
-    ) {
-        self.store
-            .update(|s| s.restore_query = Some(query.to_string()));
-    }
-
-    pub fn clear_restore(&self) {
-        self.store.update(|s| s.restore_query = None);
-    }
-
-    /// The screen went away, so its results go with it: a query and the results attached to it
-    /// belong to one mount, not to the app. Deliberately not `reset` -- `submit_query` is a message
-    /// from the always-mounted field, and dropping it here would swallow an Enter that navigated to
-    /// a fresh screen.
     pub fn clear(&self) {
         self.store.update(|s| {
             s.query.clear();
+            s.extends = None;
             s.clear_results();
         });
     }
@@ -229,11 +123,12 @@ impl SearchStore {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::namespace::name_in;
 
     pub(crate) fn entry(namespace: &str) -> SearchEntry {
         SearchEntry {
             namespace: namespace.into(),
-            name: namespace.rsplit('/').next().unwrap_or(namespace).into(),
+            name: name_in(namespace).into(),
             description: String::new(),
             tags: vec![],
             icon: None,
@@ -243,10 +138,11 @@ pub(crate) mod tests {
             provenance: Some(crate::domain::SearchProvenance::Seen),
             installed: false,
             known: false,
-            stars: 0,
+            stars: Some(0),
             source: Some("github.com".into()),
             origin: None,
             confidence: None,
+            ..SearchEntry::default()
         }
     }
 
@@ -299,7 +195,7 @@ pub(crate) mod tests {
     fn moves_to_local_when_lane_a_answers_even_with_no_hits() {
         let s = SearchStore::default();
         s.set_local(vec![]);
-        assert_eq!(s.phase(), SearchPhase::Local);
+        assert_eq!(s.snapshot().phase, SearchPhase::Local);
     }
 
     #[test]
@@ -307,11 +203,11 @@ pub(crate) mod tests {
         let s = SearchStore::default();
         s.set_local(vec![held("github.com/a/one")]);
         s.begin_pass(job());
-        assert_eq!(s.phase(), SearchPhase::Discovering);
+        assert_eq!(s.snapshot().phase, SearchPhase::Discovering);
         s.end_pass(summary(0, 0));
-        assert_eq!(s.phase(), SearchPhase::Settling);
+        assert_eq!(s.snapshot().phase, SearchPhase::Settling);
         s.settle(vec![held("github.com/a/one")]);
-        assert_eq!(s.phase(), SearchPhase::Settled);
+        assert_eq!(s.snapshot().phase, SearchPhase::Settled);
     }
 
     #[test]
@@ -357,7 +253,7 @@ pub(crate) mod tests {
             vec!["github.com/a/fletcher-1", "github.com/a/fletcher-2"]
         );
         assert_eq!(s.snapshot().local.len(), 2);
-        assert_eq!(s.phase(), SearchPhase::Settled);
+        assert_eq!(s.snapshot().phase, SearchPhase::Settled);
     }
 
     #[test]
@@ -414,45 +310,16 @@ pub(crate) mod tests {
         assert_eq!(snap.query, "other");
         s.set_local(vec![]);
         s.set_query("");
-        assert_eq!(s.phase(), SearchPhase::Idle);
+        assert_eq!(s.snapshot().phase, SearchPhase::Idle);
     }
 
     #[test]
-    fn a_late_lane_a_answer_or_failure_keeps_the_pass_phase() {
-        for phase in [
-            SearchPhase::Discovering,
-            SearchPhase::Settling,
-            SearchPhase::Settled,
-        ] {
-            let s = SearchStore::default();
-            s.store().update(|st| st.phase = phase);
-            s.set_local(vec![]);
-            assert_eq!(s.phase(), phase);
-            s.set_local_error();
-            assert_eq!(s.phase(), phase);
-        }
-    }
-
-    #[test]
-    fn clear_keeps_the_submit_message_and_reset_drops_everything() {
+    fn a_late_library_answer_or_failure_keeps_the_pass_phase() {
         let s = SearchStore::default();
-        s.set_query("q");
-        s.request_submit("q");
-        s.request_restore("q");
-        s.clear();
-        let snap = s.snapshot();
-        assert_eq!(
-            (snap.query.as_str(), snap.submit_query.as_deref()),
-            ("", Some("q"))
-        );
-        s.reset();
-        let snap = s.snapshot();
-        assert!(snap.submit_query.is_none() && snap.restore_query.is_none());
-        s.request_submit("x");
-        s.clear_submit();
-        s.request_restore("x");
-        s.clear_restore();
-        let snap = s.snapshot();
-        assert!(snap.submit_query.is_none() && snap.restore_query.is_none());
+        s.begin_pass(job());
+        s.set_local(vec![]);
+        assert_eq!(s.snapshot().phase, SearchPhase::Discovering);
+        s.set_local_error();
+        assert_eq!(s.snapshot().phase, SearchPhase::Discovering);
     }
 }

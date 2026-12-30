@@ -46,16 +46,20 @@ impl Rig {
         &self,
         seed: SeedFn,
     ) -> SubscribeArrowStreamOptions {
-        let tx = self.changed_tx.clone();
+        let (tx, read) = (self.changed_tx.clone(), self.changed_tx.clone());
         SubscribeArrowStreamOptions {
             connection_id: "local".into(),
             seed,
+            on_read: Some(Arc::new(move || {
+                let _ = read.send(());
+            })),
             on_change: Some(Arc::new(move || {
                 let _ = tx.send(());
             })),
             on_seed_error: None,
             on_unversioned_upsert: None,
             on_reconnect: None,
+            on_removed: None,
         }
     }
 
@@ -66,7 +70,6 @@ impl Rig {
         subscribe_arrow_stream(&self.ws, self.cache.clone(), self.opts(seed))
     }
 
-    /// Waits for the initial seed to land and the live socket to be up.
     async fn ready(
         &mut self,
         stream_seed: SeedFn,
@@ -157,6 +160,7 @@ async fn merges_a_live_upsert_frame_with_defaults() {
             last_used_at: None,
             origin: Some(ArrowOrigin::Declared),
             confidence: None,
+            ..ArrowCatalogRecord::default()
         }]
     );
 }
@@ -242,7 +246,7 @@ async fn does_not_ask_again_for_a_namespace_a_reread_showed_is_not_a_library_row
     h.send_json(json!({"event":"upserted","namespace":"dep@1","name":"D"}));
     rig.changed.recv().await.unwrap();
     assert_eq!(asked.recv().await.unwrap(), "dep@1");
-    s.reseed();
+    s.reseeder().reseed();
     rig.changed.recv().await.unwrap();
     h.send_json(json!({"event":"upserted","namespace":"dep@1","name":"D"}));
     rig.changed.recv().await.unwrap();
@@ -276,9 +280,9 @@ async fn reseeds_on_the_reconnect_sentinel_and_survives_a_failed_seed() {
         })
     });
     let (_s, h) = rig.ready(seed).await;
-    h.send_json(reconnect_sentinel()); // second seed fails, no on_change
+    h.send_json(reconnect_sentinel());
     h.send_json(json!({"event":"upserted","namespace":"live@1","name":"L","version":"1"}));
-    rig.changed.recv().await.unwrap(); // the live frame still applies after the failed seed
+    rig.changed.recv().await.unwrap();
     h.send_json(reconnect_sentinel());
     rig.changed.recv().await.unwrap();
     assert_eq!(calls.load(Ordering::SeqCst), 3);
@@ -296,6 +300,44 @@ async fn reseeds_on_the_reconnect_sentinel_and_survives_a_failed_seed() {
 }
 
 #[tokio::test]
+async fn a_live_row_and_an_outrun_read_never_pass_for_a_complete_one() {
+    let rig = rig();
+    let gate = Arc::new(Semaphore::new(0));
+    let (asked, mut was_asked) = mpsc::unbounded_channel();
+    let (heard, mut hears) = mpsc::unbounded_channel();
+    let held = gate.clone();
+    let mut opts = rig.opts(Arc::new(move || {
+        let (held, asked) = (held.clone(), asked.clone());
+        Box::pin(async move {
+            let _ = asked.send(());
+            held.acquire().await.unwrap().forget();
+            Ok(vec![rec("local", "a@1")])
+        })
+    }));
+    let (read, changed) = (heard.clone(), heard);
+    let (reconnected, mut was_reconnected) = mpsc::unbounded_channel();
+    opts.on_reconnect = Some(Arc::new(move || {
+        let _ = reconnected.send(());
+    }));
+    opts.on_read = Some(Arc::new(move || {
+        let _ = read.send("read");
+    }));
+    opts.on_change = Some(Arc::new(move || {
+        let _ = changed.send("changed");
+    }));
+    let _s = subscribe_arrow_stream(&rig.ws, rig.cache.clone(), opts);
+    was_asked.recv().await.unwrap();
+    let handle = rig.api.wait_stream("/v0/arrow", 0).await;
+    handle.send_json(json!({"event":"upserted","namespace":"live@1","name":"L","version":"1"}));
+    handle.send_json(reconnect_sentinel());
+    was_reconnected.recv().await.unwrap();
+    gate.add_permits(2);
+    assert_eq!(hears.recv().await, Some("changed"));
+    assert_eq!(hears.recv().await, Some("read"));
+    assert!(hears.try_recv().is_err());
+}
+
+#[tokio::test]
 async fn coalesces_a_burst_of_reread_requests_into_one_more_seed() {
     let mut rig = rig();
     let gate = Arc::new(Semaphore::new(1));
@@ -310,10 +352,10 @@ async fn coalesces_a_burst_of_reread_requests_into_one_more_seed() {
         })
     });
     let s = rig.subscribe(seed);
-    rig.changed.recv().await.unwrap(); // initial seed through
-    s.reseed(); // in flight, blocked on the gate
+    rig.changed.recv().await.unwrap();
+    s.reseeder().reseed();
     for _ in 0..5 {
-        s.reseed();
+        s.reseeder().reseed();
     }
     gate.add_permits(10);
     rig.changed.recv().await.unwrap();
@@ -348,10 +390,8 @@ async fn a_seed_superseded_by_a_newer_one_writes_nothing() {
     });
     let s = rig.subscribe(seed);
     let _h = rig.api.wait_stream("/v0/arrow", 0).await;
-    // Enqueue a newer seed while the first is parked: it bumps the generation.
-    s.reseed();
+    s.reseeder().reseed();
     first_gate.add_permits(1);
-    rig.changed.recv().await.unwrap();
     rig.changed.recv().await.unwrap();
     let names: Vec<_> = rig
         .cache
@@ -380,8 +420,6 @@ async fn ignores_invalid_frames_and_stops_after_dispose() {
     assert!(rig.changed.try_recv().is_err());
 }
 
-/// The UI asks for a re-read from its own thread, which is not a runtime thread: the stream must
-/// spawn on the runtime it was opened on, not on the ambient one (which does not exist there).
 #[tokio::test]
 async fn a_reseed_requested_from_a_thread_outside_the_runtime_still_runs() {
     let mut rig = rig();
@@ -394,7 +432,7 @@ async fn a_reseed_requested_from_a_thread_outside_the_runtime_still_runs() {
     let (stream, _live) = rig.ready(seed).await;
     let reseeder = stream.reseeder();
     let stream = std::thread::spawn(move || {
-        stream.reseed();
+        stream.reseeder().reseed();
         reseeder.reseed();
         stream
     })
@@ -403,4 +441,36 @@ async fn a_reseed_requested_from_a_thread_outside_the_runtime_still_runs() {
     rig.changed.recv().await.unwrap();
     assert!(reads.load(Ordering::SeqCst) >= 2);
     drop(stream);
+}
+
+#[tokio::test]
+async fn a_row_that_took_the_name_of_another_has_what_was_known_of_it() {
+    for (version, expected) in [(None, "1"), (Some("2"), "2")] {
+        let mut rig = rig();
+        let before = ArrowCatalogRecord {
+            stars: Some(7),
+            ..rec("local", "a@stable")
+        };
+        let mut opts = rig.opts(seed_of(vec![before.clone()]));
+        opts.on_removed = Some(Arc::new(|gone| {
+            assert_eq!(gone, "a@stable");
+            Some("a@nightly".into())
+        }));
+        let _s = subscribe_arrow_stream(&rig.ws, rig.cache.clone(), opts);
+        rig.changed.recv().await.unwrap();
+        let h = rig.api.wait_stream("/v0/arrow", 0).await;
+        h.send_json(json!({
+            "event": "upserted", "namespace": "a@nightly", "name": "A", "version": version
+        }));
+        rig.changed.recv().await.unwrap();
+        h.send_json(json!({"event": "removed", "namespace": "a@stable"}));
+        rig.changed.recv().await.unwrap();
+        let rows = rig.cache.arrows_for("local");
+        let shown: Vec<_> = rows
+            .iter()
+            .map(|row| (row.namespace.as_str(), row.version.as_str(), row.stars))
+            .collect();
+        let stars = version.is_none().then_some(7);
+        assert_eq!(shown, [("a@nightly", expected, stars)]);
+    }
 }

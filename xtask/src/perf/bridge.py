@@ -1,4 +1,3 @@
-"""Minimal client for the e2e bridge (newline-delimited JSON-RPC 2.0 over TCP, see docs/e2e.md)."""
 import json
 import socket
 

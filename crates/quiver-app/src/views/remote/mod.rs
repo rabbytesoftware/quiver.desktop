@@ -1,27 +1,36 @@
-//! Remote Control (`RemoteAfter`): the saved connections, one row each, and the Add / Rename / Remove
-//! dialogs. The flows and their outcomes are `quiver_state::remote`'s; this draws them.
-
-mod actions;
-mod palette;
-mod parts;
-
-pub use palette::{open_palette, CommandPalette};
-pub use parts::toasts;
+mod adding;
+mod connection_row;
+mod host_commands;
+mod labelled;
+mod plain_button;
+mod removing;
+mod renaming;
+#[cfg(test)]
+pub(crate) mod testing;
+#[cfg(test)]
+mod tests;
 
 use gpui::prelude::*;
-use gpui::{div, px, Context, Entity, Render, Window};
-use quiver_state::domain::ConnectionStatus;
-use quiver_state::remote::connection_rows;
-use quiver_ui::{ActiveQuiver, ScrollArea};
+use gpui::{div, px, App, Context, Entity, Render, Window};
+use quiver_state::i18n::en::remote as keys;
+use quiver_state::remote::{host_rows, HostRow};
+use quiver_state::settings::RemoteControl;
+use quiver_ui::IconName;
 
-use crate::bridge::observe_store;
+use crate::bridge::follow_store;
 use crate::model::AppModel;
-use crate::views::screen_probe;
+use crate::views::settings::rows::{action_button, switch, SettingRow, SettingSection};
+
+pub use adding::open_adding;
+
+const CONTROL: &str = "remote.control";
+const ADD: &str = "remote.add";
+const ABOVE_THE_ROWS: f32 = 4.0;
+const ABOVE_THE_BUTTON: f32 = 16.0;
 
 pub struct RemoteView {
-    pub(super) app: Entity<AppModel>,
-    /// An Add is in flight: the dialog's submit is disabled meanwhile.
-    pub(super) add_busy: bool,
+    app: Entity<AppModel>,
+    hosts: Vec<HostRow>,
 }
 
 impl RemoteView {
@@ -29,13 +38,69 @@ impl RemoteView {
         app: Entity<AppModel>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let services = app.read(cx).services.clone();
-        observe_store(cx, services.connections.store());
-        observe_store(cx, services.status.store());
-        Self {
+        let model = app.read(cx);
+        let (services, crossing) = (model.services.clone(), model.crossing.clone());
+        follow_store(cx, services.connections.store(), Self::read_hosts);
+        follow_store(cx, services.status.store(), Self::read_hosts);
+        follow_store(cx, &crossing, Self::read_hosts);
+        cx.observe(&app, |_, _, cx| cx.notify()).detach();
+        let mut view = Self {
             app,
-            add_busy: false,
+            hosts: Vec::new(),
+        };
+        view.read_hosts(cx);
+        view
+    }
+
+    fn read_hosts(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) {
+        let model = self.app.read(cx);
+        let services = &model.services;
+        self.hosts = host_rows(
+            &services.connections.snapshot(),
+            &model.crossing.snapshot(),
+            services.status.status(),
+            services.status.problem().as_ref(),
+        );
+        cx.notify();
+    }
+
+    fn control(
+        &self,
+        cx: &App,
+    ) -> SettingSection {
+        let model = self.app.read(cx);
+        let title = model.t(keys::TITLE);
+        let app = self.app.clone();
+        let change = move |is_on, cx: &mut App| {
+            let remote_control = RemoteControl::from_stored(Some(is_on));
+            app.update(cx, |app, cx| app.turn_remote_control(remote_control, cx));
+        };
+        let is_on = model.remote_control.is_on();
+        let row = SettingRow::new(CONTROL, title.clone())
+            .described(model.t(keys::DESCRIPTION))
+            .child(switch(CONTROL, title.clone(), is_on, change));
+        SettingSection::new(title).child(row)
+    }
+
+    fn connections(
+        &self,
+        cx: &Context<Self>,
+    ) -> Option<SettingSection> {
+        let model = self.app.read(cx);
+        if !model.remote_control.is_on() {
+            return None;
         }
+        let rows = self.hosts.iter().map(|host| self.connection_row(host, cx));
+        let app = self.app.clone();
+        let open = move |window: &mut Window, cx: &mut App| open_adding(&app, window, cx);
+        let add = action_button(ADD, IconName::Plus, model.t(keys::ADD_BUTTON), true, open);
+        let add = div().mt(px(ABOVE_THE_BUTTON)).flex().child(add);
+        let section = SettingSection::new(model.t(keys::CONNECTIONS));
+        let rows = div().mt(px(ABOVE_THE_ROWS)).children(rows);
+        Some(section.child(rows).child(add))
     }
 }
 
@@ -45,40 +110,6 @@ impl Render for RemoteView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let p = cx.quiver().palette;
-        let (state, status) = {
-            let services = &self.app.read(cx).services;
-            (services.connections.snapshot(), services.status.status())
-        };
-        // The list arrives from a one-shot read plus a live event; until either landed it is empty. Local
-        // is always present once it has, so an empty list is "not loaded yet".
-        let loading = state.connections.is_empty() && status != ConnectionStatus::Disconnected;
-        let rows = connection_rows(&state.connections, &state.active_id, status);
-        let body = if loading {
-            parts::loading(cx).into_any_element()
-        } else {
-            parts::rows(self, &rows, cx).into_any_element()
-        };
-        div()
-            .id("remote")
-            .relative()
-            .size_full()
-            .bg(p.background)
-            .child(
-                ScrollArea::new("remote.scroll")
-                    .fade_color(p.background)
-                    .child(
-                        // Board RemoteAfter: the page runs the full width (24 left, 40 right), and the rows sit
-                        // flat under the header's hairline, with no centred column and no card around them.
-                        div()
-                            .w_full()
-                            .pl(px(24.))
-                            .pr(px(40.))
-                            .py(px(24.))
-                            .child(parts::header(self, cx))
-                            .child(body),
-                    ),
-            )
-            .child(screen_probe("remote"))
+        div().child(self.control(cx)).children(self.connections(cx))
     }
 }

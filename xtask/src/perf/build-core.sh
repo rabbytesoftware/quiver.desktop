@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# quiver.core, stamped the way the release workflows stamp it, into /perf/bin/quiver (the daemon both apps talk to).
 set -euo pipefail
 mkdir -p /perf/bin
 cd /core

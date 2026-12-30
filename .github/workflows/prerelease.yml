@@ -28,51 +28,19 @@ jobs:
     - name: Fetch all tags
       run: git fetch --tags
 
+    - uses: actions-rust-lang/setup-rust-toolchain@v1
+      with:
+        toolchain: 'stable'
+
     - name: Derive pre-release tag
       id: tag
       env:
         BRANCH: ${{ github.ref_name }}
       run: |
-        if [[ "$BRANCH" == beta/* ]]; then
-          SERIES="${BRANCH#beta/}"
-          COUNT=$(git tag -l "beta-${SERIES}" "beta-${SERIES}-*" | wc -l | tr -d ' ')
-          if [ "$COUNT" -eq "0" ]; then
-            TAG="beta-${SERIES}"
-          else
-            TAG="beta-${SERIES}-${COUNT}"
-          fi
-
-        elif [[ "$BRANCH" == hotfix/* ]]; then
-          LATEST=$(git tag -l "stable-*" | sort -V | tail -1)
-          if [ -z "$LATEST" ]; then
-            echo "❌ No stable baseline found. A hotfix requires an existing stable release."
-            exit 1
-          fi
-          VERSION="${LATEST#stable-}"
-          PARTS=$(echo "$VERSION" | tr '.' '\n' | wc -l | tr -d ' ')
-          if [ "$PARTS" -eq "2" ]; then
-            HOTFIX_VERSION="${VERSION}.1"
-          else
-            BASE=$(echo "$VERSION" | cut -d'.' -f1,2)
-            PATCH=$(echo "$VERSION" | cut -d'.' -f3)
-            HOTFIX_VERSION="${BASE}.$((PATCH + 1))"
-          fi
-          COUNT=$(git tag -l "hotfix-${HOTFIX_VERSION}" "hotfix-${HOTFIX_VERSION}-*" | wc -l | tr -d ' ')
-          if [ "$COUNT" -eq "0" ]; then
-            TAG="hotfix-${HOTFIX_VERSION}"
-          else
-            TAG="hotfix-${HOTFIX_VERSION}-${COUNT}"
-          fi
-        else
-          echo "❌ Unrecognized branch pattern: ${BRANCH}"
-          exit 1
-        fi
-
+        TAG=$(cargo xtask release-tag prerelease "$BRANCH")
         echo "TAG=${TAG}" >> "$GITHUB_OUTPUT"
         echo "Computed pre-release tag: ${TAG}"
 
-  # beta/* tracks quiver.core's beta channel. hotfix/* is NOT a channel: release-native.yml pins it to the
-  # quiver.core its latest stable release recorded, so a hotfix never picks up an unrelated newer core.
   release:
     name: Pre-release
     needs: prepare

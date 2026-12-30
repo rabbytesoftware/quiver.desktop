@@ -8,10 +8,16 @@ use quiver_state::queries::Query;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
+use super::reading::Reading;
 use crate::services::AppServices;
 
-/// A running read; dropping it stops the loop.
 pub struct Feed(tokio::task::JoinHandle<()>);
+
+impl From<tokio::task::JoinHandle<()>> for Feed {
+    fn from(task: tokio::task::JoinHandle<()>) -> Self {
+        Self(task)
+    }
+}
 
 impl Drop for Feed {
     fn drop(&mut self) {
@@ -19,9 +25,6 @@ impl Drop for Feed {
     }
 }
 
-/// Reads with `fetch` once the connection is ready, again whenever something invalidates `key`, and
-/// mirrors what a mutation wrote optimistically into the query client's cache for `key` (follow /
-/// unfollow flip `followed` before Core answers, and roll back on error).
 pub fn start_feed<T, F, Fut>(
     services: &Arc<AppServices>,
     query: Query<T>,
@@ -35,31 +38,20 @@ where
 {
     let (api, queries) = (services.api.clone(), services.queries.clone());
     let status = services.status.store().clone();
+    let mut status_changes = status.subscribe();
+    let mut invalidations = queries.subscribe();
+    let mut reading = Reading::new(queries, key, query, move || fetch(api.clone()));
     Feed(services.handle().spawn(async move {
-        let mut status_changes = status.subscribe();
-        let mut invalidations = queries.subscribe();
-        let mut seen_epoch = usize::MAX;
-        let mut fetched = false;
         loop {
-            let ready = status.snapshot() == ConnectionStatus::Ready;
-            let epoch = queries.epoch(&key);
-            if ready && (!fetched || epoch != seen_epoch) {
-                fetched = true;
-                seen_epoch = epoch;
-                query.run(fetch(api.clone())).await;
-                if let Some(data) = query.snapshot().data {
-                    queries.set_data(&key, &data);
-                }
-            } else if !ready {
-                fetched = false;
-            } else if let Some(cached) = queries.get_data::<T>(&key) {
-                if query.snapshot().data.as_ref() != Some(&cached) {
-                    query.store().update(|s| s.data = Some(cached));
-                }
-            }
-            tokio::select! {
-                changed = status_changes.changed() => if changed.is_err() { break },
-                changed = invalidations.changed() => if changed.is_err() { break },
+            reading
+                .follow(status.snapshot() == ConnectionStatus::Ready)
+                .await;
+            let changed = tokio::select! {
+                changed = status_changes.changed() => changed,
+                changed = invalidations.changed() => changed,
+            };
+            if changed.is_err() {
+                break;
             }
         }
     }))

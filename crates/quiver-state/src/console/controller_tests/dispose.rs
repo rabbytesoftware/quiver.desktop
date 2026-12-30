@@ -11,7 +11,7 @@ fn stops_the_stream_cancels_runs_and_drops_what_is_queued() {
     assert!(rig.sockets[0].2);
     assert!(rig.execs[0].2);
     assert!(!rig.timers.contains(&TimerKind::Flush));
-    assert_eq!(rig.c.state.running, 0);
+    assert_eq!(rig.c.runs.len(), 0);
     rig.flush();
     assert!(log_msgs(&rig).is_empty());
 }
