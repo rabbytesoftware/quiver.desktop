@@ -1,5 +1,6 @@
 use serde::Serialize;
 
+use super::pull_request_build::PullRequestBuild;
 use super::release_number::{is_count, is_release_number};
 
 const BAKED_COMMIT: Option<&str> = option_env!("QUIVER_DESKTOP_BUILD_COMMIT");
@@ -15,7 +16,7 @@ pub struct BuildStamp {
 
 const COMMIT_DIGITS: usize = 40;
 
-fn valid_commit(candidate: &str) -> Option<&str> {
+pub(super) fn valid_commit(candidate: &str) -> Option<&str> {
     let commit = candidate.trim();
     let is_lower_hex = |b: u8| matches!(b, b'0'..=b'9' | b'a'..=b'f');
     let is_whole = commit.len() == COMMIT_DIGITS && commit.bytes().all(is_lower_hex);
@@ -28,6 +29,7 @@ fn valid_label(candidate: &str) -> Option<&str> {
     let is_valid = match channel {
         "stable" => is_release_number(rest),
         "beta" | "hotfix" => is_built_again(rest) || is_release_number(rest),
+        "pr" => PullRequestBuild::read(label).is_some(),
         _ => false,
     };
     is_valid.then_some(label)
@@ -98,7 +100,7 @@ mod tests {
     }
 
     #[test]
-    fn every_published_release_label_is_kept() {
+    fn the_label_of_a_release_and_of_a_pull_request_is_kept() {
         for ok in [
             "stable-26.5",
             "stable-26.5.1",
@@ -113,6 +115,7 @@ mod tests {
             "beta-2026-10-13",
             "hotfix-2026-09-27.1",
             "hotfix-2026-09-27.1-1",
+            &format!("pr-326-{SHA}"),
         ] {
             assert_eq!(
                 resolve_stamp(None, None, Some(ok)).label.as_deref(),
@@ -123,7 +126,7 @@ mod tests {
     }
 
     #[test]
-    fn a_label_that_is_not_a_release_is_dropped() {
+    fn any_other_label_is_dropped() {
         for bad in [
             "",
             "nightly-rolling",
@@ -141,6 +144,7 @@ mod tests {
             "stable-2026-10-13-598-g42d87f0",
             "beta-2026-13-01",
             "v26.5",
+            "pr-326",
         ] {
             assert_eq!(resolve_stamp(None, None, Some(bad)).label, None, "{bad:?}");
         }

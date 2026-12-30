@@ -1,0 +1,13 @@
+name: 'Select the newest Xcode 26'
+description: 'Points DEVELOPER_DIR at the newest Xcode 26 of the runner, which `cargo xtask package macos` needs.'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Select the newest Xcode 26
+      shell: bash
+      run: |
+        XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1) \
+          || { echo "no Xcode 26 under /Applications"; exit 1; }
+        echo "using $XCODE"
+        echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
