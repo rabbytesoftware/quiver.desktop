@@ -201,6 +201,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     needs: validate-branch
+    env:
+      BUILD_LABEL: pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
     strategy:
       fail-fast: false
       matrix:
@@ -214,12 +216,32 @@ jobs:
         toolchain: ${{ env.RUST_VERSION }}
 
     - run: cargo build --release -p quiver-app
+      env:
+        QUIVER_DESKTOP_STAMP_LABEL: ${{ env.BUILD_LABEL }}
+        QUIVER_DESKTOP_BUILD_CHANNEL: nightly-rolling
     - run: cargo test --workspace --no-fail-fast
     - name: The app with the e2e bridge, warnings are errors
       if: matrix.os == 'windows-latest'
       run: cargo check -p quiver-app --all-targets --features e2e-bridge
       env:
         RUSTFLAGS: -D warnings
+
+    - uses: ./.github/actions/select-xcode
+      if: matrix.os == 'macos-26'
+    - name: Package the app that was built
+      if: matrix.os == 'macos-26'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        cargo xtask fetch-sidecar --tag nightly-latest
+        cargo xtask package macos
+    - uses: actions/upload-artifact@v4
+      if: matrix.os == 'macos-26'
+      with:
+        name: Quiver-${{ env.BUILD_LABEL }}
+        path: target/bundle/*.dmg
+        retention-days: 7
+        if-no-files-found: error
 
   release-artifact:
     name: Release build has no e2e bridge

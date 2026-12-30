@@ -38,6 +38,7 @@ app   nightly 10-04 14:02
 | rolling (nightly) | `nightly MM-DD HH:mm`, the build time in the viewer's zone |
 | stable            | `stable 26.5.1`, `stable 2026-10-13`                       |
 | beta, hotfix      | `beta 26.5 #4`: series and the tag's trailing build count  |
+| a pull request    | `pr 326 9dd0b18`: its number and the commit it stands at   |
 | unstamped         | `dev`                                                      |
 
 A version that can't be read is shown as it came. Without a time or a version the line has the channel alone. The line of
@@ -52,7 +53,7 @@ Where the values come from:
 - **core**: `version`, `built_at` and `channel` of `/versions`. `channel` is the pipeline's raw value (`stable`, `beta`, `hotfix`, `nightly-latest`). A release's version arrives as its tag (`beta-26.5-4`) or bare (`26.5-4`).
 - **app**: `quiver-release/build.rs` at compile time, and the channel in `QUIVER_DESKTOP_BUILD_CHANNEL`:
     - `built_at`: `SOURCE_DATE_EPOCH`, else the time the build script ran.
-    - `label`: `QUIVER_DESKTOP_STAMP_LABEL`, the release tag in any channel, from the `build-label` input of `.github/actions/build-native`. Display only; it is never announced to quiver.core as a ref.
+    - `label`: `QUIVER_DESKTOP_STAMP_LABEL`, the release tag in any channel, from the `build-label` input of `.github/actions/build-native`, or `pr-<number>-<commit>` from `ci.yml`. Display only; it is never announced to quiver.core as a ref.
 
 `quiver-state/src/console/build_info/` decides the words, `views/sidebar/footer/builds.rs` puts them in the sidebar.
 

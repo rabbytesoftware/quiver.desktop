@@ -1,3 +1,5 @@
+use quiver_release::build_info::PullRequestBuild;
+
 use super::release_version::ReleaseVersion;
 use super::BuildChannel;
 use crate::console::frames::parse_rfc3339_ms;
@@ -16,6 +18,9 @@ impl BuildDescriptor {
         &self,
         offset_ms: fn(i64) -> i64,
     ) -> String {
+        if let Some(build) = self.pull_request() {
+            return build.to_string();
+        }
         let detail = match self.channel {
             BuildChannel::Dev => None,
             BuildChannel::Nightly => self
@@ -29,6 +34,10 @@ impl BuildDescriptor {
             Some(detail) => format!("{channel} {detail}"),
             None => channel.to_owned(),
         }
+    }
+
+    fn pull_request(&self) -> Option<PullRequestBuild> {
+        PullRequestBuild::read(self.version.as_deref()?)
     }
 
     fn release(&self) -> Option<String> {
@@ -85,6 +94,11 @@ mod tests {
             ),
             (Nightly, None, "nightly 10-04 14:02"),
             (Dev, Some("26.5.1"), "dev"),
+            (
+                Nightly,
+                Some("pr-326-9dd0b183177a64ec71a2672d1cd7cf0c70bb4877"),
+                "pr 326 9dd0b18",
+            ),
         ] {
             let words = build(channel, version).words(|_| 0);
             assert_eq!(words, expected);

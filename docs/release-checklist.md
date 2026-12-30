@@ -91,7 +91,8 @@ On every connection to the LOCAL daemon the app announces itself (`quiver-core-c
 | beta | `beta` | none | `@beta` | no |
 | hotfix | `hotfix` | none | `@hotfix` | no |
 | nightly | `nightly-rolling` | none | `@nightly-rolling` | no |
-| PR, local or e2e build | none | none | the repository's default channel | no |
+| the check of a pull request | `nightly-rolling` | none | `@nightly-rolling` | no |
+| local or e2e build | none | none | the repository's default channel | no |
 
 The tag of a stable build comes from the workflow, because its checkout has no tags. A local build takes the tag that
 points at its very commit, and no other. `quiver-release::build_info` checks what was stamped: anything that isn't a
@@ -118,6 +119,9 @@ release exists, and for stable creates and pushes the tag. Its `build` job runs 
 --release -p quiver-app` (never `--features e2e-bridge`), `cargo xtask package`, then
 `cargo xtask check-release-artifact` on the binaries. Its `publish` job runs `cargo xtask checksums` and
 `cargo xtask check-release-assets` (below) before `gh release create`.
+
+The check `Build - macos-26` of a pull request (`ci.yml`) packages the app it has built, for arm64 and ad-hoc signed, with the
+sidecar of `nightly-latest`. The image is the artifact `Quiver-pr-<number>-<commit>` of its run and is kept for 7 days.
 
 To build the same bundle locally: `make package` (macOS builds the universal dmg and needs both sidecars).
 Outputs land in `target/bundle/`:

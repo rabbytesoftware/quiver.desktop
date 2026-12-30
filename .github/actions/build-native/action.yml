@@ -144,12 +144,7 @@ runs:
 
     - name: Select the newest Xcode 26 (macOS)
       if: runner.os == 'macOS'
-      shell: bash
-      run: |
-        XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1) \
-          || { echo "no Xcode 26 under /Applications"; exit 1; }
-        echo "using $XCODE"
-        echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
+      uses: ./.github/actions/select-xcode
 
     - name: Build and package
       shell: bash
