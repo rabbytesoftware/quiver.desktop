@@ -162,7 +162,8 @@ mod tests {
         assert_eq!(
             api.get_json(&path).await.unwrap(),
             json!({
-                "method": "execute", "execution_id": "3f0c9a52-7d1e-4b86-9c1f-5a2be08d6e47",
+                "method": "execute",
+                "execution_id": "3f0c9a52-7d1e-4b86-9c1f-5a2be08d6e47",
                 "text": "Listening on 8080\n",
                 "next": 18,
                 "reset": false,
