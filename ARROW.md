@@ -52,7 +52,7 @@ targets:
       ram_gb: 1
       disk_gb: 1
     tools:
-      - "github.com/rabbytesoftware/quiver.core@stable-26.5*"
+      - "github.com/rabbytesoftware/quiver.core"
     lifecycle:
       preinstalled:
         - type: run

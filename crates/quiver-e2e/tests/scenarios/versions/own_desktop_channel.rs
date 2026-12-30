@@ -14,9 +14,11 @@ use crate::support::home::Home;
 use crate::support::procs::pgrep;
 use crate::support::screen::until_shown;
 use crate::support::upstream::Upstream;
+use crate::support::NS_CORE;
 
 const DESKTOP: &str = "github.com/rabbytesoftware/quiver.desktop";
 const QUIVER: &str = "Quiver";
+const OWN_CORE: &str = "stable";
 const OTHER: &str = "beta";
 const OTHER_RELEASE: &str = "beta-1.0";
 const FIRST_MENU: usize = 1;
@@ -52,9 +54,12 @@ async fn open_versions(
     app.node(IN_SETTINGS).await;
 }
 
-async fn rows_of(core: &Daemon) -> Vec<String> {
+async fn rows_of(
+    core: &Daemon,
+    arrow: &str,
+) -> Vec<String> {
     let kept = library(core).await;
-    let own = kept.into_iter().find(|(name, _)| name == DESKTOP);
+    let own = kept.into_iter().find(|(name, _)| name == arrow);
     own.map(|(_, versions)| versions).unwrap_or_default()
 }
 
@@ -89,7 +94,8 @@ async fn quiver_goes_to_another_channel_and_its_next_start_stays_on_it() {
             && arrow.resolved_ref.as_deref() == Some(OTHER_RELEASE)
     })
     .await;
-    assert_eq!(rows_of(&core).await, [OTHER]);
+    assert_eq!(rows_of(&core, DESKTOP).await, [OTHER]);
+    assert_eq!(rows_of(&core, NS_CORE).await, [OWN_CORE]);
 
     let relaunched = pgrep(&["-x", "quiverdesktop"]);
     assert_eq!(relaunched.len(), 1, "{relaunched:?}");
@@ -110,7 +116,8 @@ async fn quiver_goes_to_another_channel_and_its_next_start_stays_on_it() {
     let mut app = App::launch(&env, &home).await;
     app.wait_ready().await;
     app.signal("connection.announced:local").await;
-    assert_eq!(rows_of(&core).await, [OTHER]);
+    assert_eq!(rows_of(&core, DESKTOP).await, [OTHER]);
+    assert_eq!(rows_of(&core, NS_CORE).await, [OWN_CORE]);
     open_versions(&mut app, DESKTOP).await;
     wait_channel(&mut app, IN_SETTINGS, OTHER).await;
     app.shot("after").await;

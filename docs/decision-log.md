@@ -1656,3 +1656,9 @@ quiver.core shows an app that nobody started through it as `running`: an `_execu
 allows for it what it allows at rest, because an app that asks for its own update is always open. So Switch, Uninstall
 and Update stay as they are at rest, and Stop is there too. With an update, Update is the main button of the banner and
 Stop the icon beside it. A run that Quiver started has steps, so a Core that doesn't show such apps changes nothing.
+
+## 2026-12-30 — Quiver needs quiver.core without a version
+
+`ARROW.md` names quiver.core without a selector. quiver.core refuses to leave a version that another arrow names, and
+Quiver is always in the library, so a named one would hold quiver.core on its channel. A need without a version is met
+by the quiver.core that is there. A quiver.core older than that rule would add a second row for it.
